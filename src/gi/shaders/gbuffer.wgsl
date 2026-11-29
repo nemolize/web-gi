@@ -15,16 +15,16 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // surfaces every frame, so temporal reuse rejects their history and every
   // crease keeps a one-sample speckle line. It bought no anti-aliasing either,
   // since the present pass remodulates albedo from the current frame.
-  let hit = traceScenePrimary(
-    uni.cam.pos.xyz,
-    primaryRayDir(uni.cam, pixelNdc(pixel)),
-  );
+  let primaryDir = primaryRayDir(uni.cam, pixelNdc(pixel));
+  let hit = traceScenePrimary(uni.cam.pos.xyz, primaryDir);
 
   if (!hit.hit) {
     textureStore(outDepth, pixel, vec4f(0.0));
     textureStore(outNormal, pixel, vec4f(0.0, 1.0, 0.0, 0.0));
     textureStore(outAlbedo, pixel, vec4f(0.0));
-    textureStore(outEmission, pixel, vec4f(0.0));
+    // An escaped primary ray shows the sky through the emission target, which
+    // the present pass adds on top of the zero albedo.
+    textureStore(outEmission, pixel, vec4f(skyRadiance(primaryDir), 1.0));
     return;
   }
 

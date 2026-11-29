@@ -24,7 +24,9 @@ test("resolution changes interpolate filtered history and reject other surfaces"
     const device = await adapter.requestDevice();
     try {
       device.pushErrorScope("validation");
-      const uniforms = new ArrayBuffer(224);
+      const { createUniformData, UNIFORM_BYTES } =
+        await import("/src/gi/uniforms.ts");
+      const uniforms = createUniformData();
       const floats = new Float32Array(uniforms);
       const integers = new Uint32Array(uniforms);
       for (const offset of [0, 16]) {
@@ -34,7 +36,7 @@ test("resolution changes interpolate filtered history and reject other surfaces"
       integers[41] = 512;
       integers.set([64, 2, 2], 49);
       const uniform = device.createBuffer({
-        size: 224,
+        size: UNIFORM_BYTES,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
       device.queue.writeBuffer(uniform, 0, uniforms);

@@ -109,6 +109,9 @@ fn boxOutwardNormal(shape: GlassShape, position: vec3f) -> vec3f {
   return vec3f(0.0, 0.0, sign(local.z));
 }
 
+/** `quadIndex` of a diffuse sphere hit is this plus its shape index. */
+const DIFFUSE_SPHERE_ID_BASE: u32 = 0x40000000u;
+
 fn resolveHitSurface(hit: HitInfo, ro: vec3f, rd: vec3f) -> HitInfo {
   var resolved = hit;
   resolved.pos = ro + rd * resolved.t;
@@ -129,6 +132,16 @@ fn resolveHitSurface(hit: HitInfo, ro: vec3f, rd: vec3f) -> HitInfo {
   resolved.normal = select(-outwardNormal, outwardNormal, resolved.frontFace);
   resolved.albedo = shape.tintIor.xyz;
   resolved.emission = vec3f(0.0);
+  // A diffuse sphere shares the glass loops and is a diffuse hit from here on,
+  // named by an index no quad can reach. A constant base, not `quadCount`:
+  // reading another uniform in this function stalls the BDPT spatial pass.
+  let diffuseSphere = shape.centerKind.w < -0.5;
+  resolved.quadIndex = select(
+    resolved.quadIndex,
+    DIFFUSE_SPHERE_ID_BASE + resolved.materialIndex - 1u,
+    diffuseSphere,
+  );
+  resolved.materialIndex = select(resolved.materialIndex, 0u, diffuseSphere);
   return resolved;
 }
 
@@ -263,16 +276,12 @@ fn traceScenePrimary(ro: vec3f, rd: vec3f) -> HitInfo {
 }
 
 /**
- * Segment occlusion between two points on the scene's interior surfaces. The
- * room is convex, so a segment with both ends inside it never reaches a wall —
- * and the walls are the last cluster, so stopping at `occluderClusterCount`
- * drops them. A straight connection through a dielectric is not a valid shadow
- * path, so glass shapes still block here; their transmitted light comes from
- * BSDF sampling instead. Closest-hit traversal walks every primitive.
+ * Whether anything among the first `clusterLimit` clusters, the glass shapes
+ * or the diffuse spheres lies on the segment `[RAY_EPS, tMax]` along `rd`.
  */
-fn traceOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
+fn traceOccludedClusters(ro: vec3f, rd: vec3f, tMax: f32, clusterLimit: u32) -> bool {
   let invRd = vec3f(safeInverse(rd.x), safeInverse(rd.y), safeInverse(rd.z));
-  for (var c = 0u; c < uni.occluderClusterCount; c = c + 1u) {
+  for (var c = 0u; c < clusterLimit; c = c + 1u) {
     let cluster = clusters[c];
     if (!segmentHitsBounds(cluster.lo.xyz, cluster.hi.xyz, ro, invRd, tMax)) {
       continue;
@@ -293,6 +302,26 @@ fn traceOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
   return false;
 }
 
+/**
+ * Segment occlusion between two points on a closed scene's interior surfaces.
+ * The room is convex, so such a segment never reaches a wall — and the walls
+ * are the last cluster, so stopping at `occluderClusterCount` drops them. An
+ * open scene sets that count to every cluster. A straight connection through a
+ * dielectric is not a valid shadow path, so glass shapes still block here;
+ * their transmitted light comes from BSDF sampling instead.
+ */
+fn traceOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
+  return traceOccludedClusters(ro, rd, tMax, uni.occluderClusterCount);
+}
+
+/**
+ * Sun shadow ray: it ends outside the scene, not on one of its surfaces, so
+ * the closed-room shortcut does not hold and every cluster is tested.
+ */
+fn traceSunOccluded(ro: vec3f, rd: vec3f) -> bool {
+  return traceOccludedClusters(ro, rd, T_FAR, uni.clusterCount);
+}
+
 /** True when nothing blocks the segment between two surface points. */
 fn mutuallyVisible(origin: vec3f, originNormal: vec3f, destination: vec3f) -> bool {
   let d = destination - origin;
@@ -302,6 +331,37 @@ fn mutuallyVisible(origin: vec3f, originNormal: vec3f, destination: vec3f) -> bo
   }
   let dir = d / dist;
   return !traceOccluded(origin + originNormal * SURFACE_EPS, dir, dist - 2.0 * SURFACE_EPS);
+}
+
+// ---------------------------------------------------------------- sky and sun
+
+/**
+ * Radiance of an escaped ray: horizon colour at and below the horizon, the
+ * zenith colour straight up. Mirrored by `skyRadiance` in `scene.ts`.
+ */
+fn skyRadiance(dir: vec3f) -> vec3f {
+  return mix(uni.skyHorizon.xyz, uni.skyZenith.xyz, max(dir.y, 0.0));
+}
+
+/** False for every scene without a sky, which then never spend a ray on one. */
+fn skyIsLit() -> bool {
+  return maxComponent(uni.skyHorizon.xyz) > 0.0 || maxComponent(uni.skyZenith.xyz) > 0.0;
+}
+
+/**
+ * Light reflected towards the viewer from the sun at a diffuse vertex: one
+ * deterministic shadow ray, no reservoir and no MIS weight (a delta light that
+ * no BSDF sample can hit). Pass `albedo = vec3f(1)` for the demodulated form.
+ */
+fn sunDiffuse(pos: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
+  let cosine = dot(n, uni.sunDirection.xyz);
+  if (cosine <= 0.0 || maxComponent(uni.sunIrradiance.xyz) <= 0.0) {
+    return vec3f(0.0);
+  }
+  if (traceSunOccluded(pos + n * SURFACE_EPS, uni.sunDirection.xyz)) {
+    return vec3f(0.0);
+  }
+  return albedo * uni.sunIrradiance.xyz * (cosine * INV_PI);
 }
 
 // ---------------------------------------------------------------- lights
@@ -489,7 +549,18 @@ fn glassScatterDirection(
   return select(refract(incoming, normal, eta), reflect(incoming, normal), reflected);
 }
 
-fn pathRadiance(
+/**
+ * One path from a visible surface point. `lightSampling` selects what it
+ * gathers: true = quad-light next-event estimation and emitters seen through
+ * glass, plus the sun and sky; false = the sun and sky only (what BDPT adds on
+ * top of its own light transport).
+ *
+ * Sun and sky sit in no technique's MIS set: the sun is a delta light and the
+ * sky is only ever found by an escaping BSDF sample, so both weigh 1. The last
+ * allowed diffuse vertex still sends one ray to see whether it escapes; a
+ * finite-surface hit there ends the path, as it always did.
+ */
+fn tracePath(
   startPos: vec3f,
   startNormal: vec3f,
   startAlbedo: vec3f,
@@ -497,6 +568,7 @@ fn pathRadiance(
   startFrontFace: bool,
   startIncoming: vec3f,
   maxBounces: u32,
+  lightSampling: bool,
 ) -> vec3f {
   var radiance = vec3f(0.0);
   var throughput = vec3f(1.0);
@@ -507,6 +579,7 @@ fn pathRadiance(
   var frontFace = startFrontFace;
   var incoming = startIncoming;
   var diffuseBounces = 0u;
+  var escapeOnly = false;
   let maxSteps = maxBounces + max(4u, uni.glassShapeCount * 4u);
 
   for (var step = 0u; step < maxSteps; step = step + 1u) {
@@ -528,13 +601,17 @@ fn pathRadiance(
         }
       }
     } else {
-      radiance += throughput * nextEventEstimation(pos, normal, albedo);
+      if (lightSampling) {
+        radiance += throughput * nextEventEstimation(pos, normal, albedo);
+      }
+      radiance += throughput * sunDiffuse(pos, normal, albedo);
       diffuseBounces += 1u;
-      if (diffuseBounces >= maxBounces) {
+      escapeOnly = diffuseBounces >= maxBounces;
+      if (escapeOnly && !skyIsLit()) {
         break;
       }
       throughput *= albedo;
-      if (diffuseBounces >= 2u) {
+      if (!escapeOnly && diffuseBounces >= 2u) {
         let survival = clamp(maxComponent(throughput), 0.05, 1.0);
         if (rand() > survival) {
           break;
@@ -546,9 +623,13 @@ fn pathRadiance(
 
     let hit = traceScene(pos + dir * SURFACE_EPS, dir);
     if (!hit.hit) {
+      radiance += throughput * skyRadiance(dir);
       break;
     }
-    if (deltaScatter && maxComponent(hit.emission) > 0.0) {
+    if (escapeOnly) {
+      break;
+    }
+    if (lightSampling && deltaScatter && maxComponent(hit.emission) > 0.0) {
       radiance += throughput * hit.emission;
       break;
     }
@@ -560,4 +641,35 @@ fn pathRadiance(
     incoming = dir;
   }
   return radiance;
+}
+
+fn pathRadiance(
+  startPos: vec3f,
+  startNormal: vec3f,
+  startAlbedo: vec3f,
+  startMaterialIndex: u32,
+  startFrontFace: bool,
+  startIncoming: vec3f,
+  maxBounces: u32,
+) -> vec3f {
+  return tracePath(
+    startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
+    startIncoming, maxBounces, true,
+  );
+}
+
+/** What a path adds from the sun and sky alone; see `tracePath`. */
+fn skySunRadiance(
+  startPos: vec3f,
+  startNormal: vec3f,
+  startAlbedo: vec3f,
+  startMaterialIndex: u32,
+  startFrontFace: bool,
+  startIncoming: vec3f,
+  maxBounces: u32,
+) -> vec3f {
+  return tracePath(
+    startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
+    startIncoming, maxBounces, false,
+  );
 }

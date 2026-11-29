@@ -47,7 +47,8 @@ test("gather preserves camera and linked light weights at every workgroup size",
         heads[pixel * 2 + domain] = node + 1;
         expected[pixel][domain] += weight;
       }
-      const uniform = new Uint32Array(56);
+      const { createUniformData } = await import("/src/gi/uniforms.ts");
+      const uniform = new Uint32Array(createUniformData());
       uniform.set([width, height, 13], 32);
       const upload = (data, usage) => {
         const buffer = device.createBuffer({

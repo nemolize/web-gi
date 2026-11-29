@@ -51,11 +51,15 @@ struct Uniforms {
   exposure: f32,
   clusterCount: u32,
   occluderClusterCount: u32,
-  glassShapeCount: u32,
+  glassShapeCount: u32, // glass shapes, then diffuse spheres: one loop covers both
   atrousTangentSigma: f32,
   historyFrames: u32,
   previousResolution: vec2u,
   transition: vec4f,
+  skyHorizon: vec4f,    // xyz = radiance at and below the horizon
+  skyZenith: vec4f,     // xyz = radiance straight up
+  sunDirection: vec4f,  // xyz = unit vector towards the sun
+  sunIrradiance: vec4f, // xyz = irradiance on a surface facing the sun
 }
 
 /** vec4f throughout for the same reason as `Camera`; layout is unchanged. */

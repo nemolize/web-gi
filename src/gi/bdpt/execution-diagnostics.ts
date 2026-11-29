@@ -8,7 +8,10 @@ import {
   packGlassShapes,
   packLights,
   packQuads,
+  shapeCount,
 } from "@/gi/scene";
+import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { createUniformData, writeSkyAndSun } from "@/gi/uniforms";
 
 const run = async (
   device: GPUDevice,
@@ -44,7 +47,7 @@ const run = async (
   try {
     const scene = buildScene(staged ? "classic" : "glassShapes");
     const camera = cameraBasis(DEFAULT_CAMERA, width / height);
-    const data = new ArrayBuffer(224);
+    const data = createUniformData();
     const f = new Float32Array(data);
     const u = new Uint32Array(data);
     const vector = (v: { x: number; y: number; z: number }) => [v.x, v.y, v.z];
@@ -66,15 +69,12 @@ const run = async (
     u[42] = 256 | 9 | 48;
     f[43] = staged ? 0.04 : 0.15;
     u.set(
-      [
-        scene.clusters.length,
-        scene.occluderClusterCount,
-        scene.glassShapes.length,
-      ],
+      [scene.clusters.length, scene.occluderClusterCount, shapeCount(scene)],
       45,
     );
     u[50] = width;
     u[51] = height;
+    writeSkyAndSun(new DataView(data), scene, DEFAULT_SETTINGS);
     const resources = [
       data,
       packQuads(scene),

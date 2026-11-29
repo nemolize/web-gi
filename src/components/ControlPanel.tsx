@@ -7,8 +7,9 @@ import {
 } from "react";
 
 import type { SceneVariant } from "@/gi/scene";
-import { SCENE_LABELS, SCENE_VARIANTS } from "@/gi/scene";
+import { buildScene, SCENE_LABELS, SCENE_VARIANTS } from "@/gi/scene";
 import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
+import { SUN_AZIMUTH_RANGE, SUN_ELEVATION_RANGE } from "@/gi/uniforms";
 
 const SCENE_OPTIONS = SCENE_VARIANTS.map((value) => ({
   value,
@@ -231,9 +232,51 @@ const SettingsSections = memo(
             value={settings.scene}
             options={SCENE_OPTIONS}
             onChange={(scene) => {
-              updateSettings({ scene });
+              // The sliders' defaults belong to the scene, so a new scene
+              // starts from its own sun.
+              const { azimuthDeg, elevationDeg } = buildScene(scene).sun;
+              updateSettings({
+                scene,
+                sunAzimuthDeg: azimuthDeg,
+                sunElevationDeg: elevationDeg,
+              });
             }}
           />
+        </Section>
+
+        {/*
+         * Known limits: caustics from the sun through glass are missing (glass
+         * blocks the sun's shadow ray and a delta sun cannot be BSDF-sampled),
+         * and a scene lit by the sky alone is noisy in ReSTIR (one sample per
+         * frame) until the sky and sun are sampled as lights.
+         */}
+        <Section title="Sun">
+          <Slider
+            label="Sun azimuth"
+            value={settings.sunAzimuthDeg}
+            min={SUN_AZIMUTH_RANGE.min}
+            max={SUN_AZIMUTH_RANGE.max}
+            step={1}
+            format={(value) => `${String(value)}°`}
+            onChange={(sunAzimuthDeg) => {
+              updateSettings({ sunAzimuthDeg });
+            }}
+          />
+          <Slider
+            label="Sun elevation"
+            value={settings.sunElevationDeg}
+            min={SUN_ELEVATION_RANGE.min}
+            max={SUN_ELEVATION_RANGE.max}
+            step={1}
+            format={(value) => `${String(value)}°`}
+            onChange={(sunElevationDeg) => {
+              updateSettings({ sunElevationDeg });
+            }}
+          />
+          <p className="text-xs text-neutral-400">
+            Only scenes with a sun respond. Sunlight through glass casts no
+            caustics.
+          </p>
         </Section>
 
         <Section title={bdpt ? "Direct light" : "Direct light (ReSTIR DI)"}>

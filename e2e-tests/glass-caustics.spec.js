@@ -34,7 +34,8 @@ test("ReSTIR resolves glass-first diffuse paths without direct-light reservoirs"
         device.queue.writeBuffer(resource, 0, data);
         return resource;
       };
-      const uniforms = new ArrayBuffer(224);
+      const { createUniformData } = await import("/src/gi/uniforms.ts");
+      const uniforms = createUniformData();
       const floats = new Float32Array(uniforms);
       const integers = new Uint32Array(uniforms);
       floats.set([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0]);

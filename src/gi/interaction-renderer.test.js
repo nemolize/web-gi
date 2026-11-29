@@ -111,4 +111,23 @@ describe("interaction target reuse", () => {
       expect(renderer.presentationTransition).toBeNull();
     },
   );
+
+  it.each(["sunAzimuthDeg", "sunElevationDeg"])(
+    "drops accumulation and reuse history when %s changes",
+    (key) => {
+      const renderer = rendererWithTargets();
+      renderer.setSettings({
+        ...DEFAULT_SETTINGS,
+        [key]: DEFAULT_SETTINGS[key] + 10,
+      });
+      expect(renderer.accumFrames).toBe(0);
+      expect(renderer.historyFrames).toBe(0);
+    },
+  );
+
+  it("keeps accumulation when the sun does not move", () => {
+    const renderer = rendererWithTargets();
+    renderer.setSettings({ ...DEFAULT_SETTINGS });
+    expect(renderer.accumFrames).toBe(50);
+  });
 });

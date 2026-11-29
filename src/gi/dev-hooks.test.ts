@@ -57,7 +57,11 @@ const installComparisonHooks = (
     captureAfter,
     getContext,
   );
-  installDevHooks(capture, comparison);
+  installDevHooks(capture, comparison, {
+    useScene: vi.fn(),
+    configure: vi.fn(),
+    setCamera: vi.fn(),
+  });
 };
 
 describe("development comparison hooks", () => {

@@ -3,6 +3,7 @@ export const runBatchedProbe = (page, workgroupSize, cap) =>
     async ({ workgroupSize, cap }) => {
       const { createBdptRuntime } = await import("/src/gi/bdpt/runtime.ts");
       const { cameraBasis, DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
+      const { createUniformData } = await import("/src/gi/uniforms.ts");
       const {
         buildScene,
         packQuads,
@@ -47,7 +48,7 @@ export const runBatchedProbe = (page, workgroupSize, cap) =>
       try {
         const scene = buildScene("classic");
         const camera = cameraBasis(DEFAULT_CAMERA, width / height);
-        const data = new ArrayBuffer(224);
+        const data = createUniformData();
         const floats = new Float32Array(data);
         const words = new Uint32Array(data);
         const xyz = (v) => [v.x, v.y, v.z];

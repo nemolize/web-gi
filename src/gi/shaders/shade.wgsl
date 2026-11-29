@@ -26,6 +26,20 @@ fn unreusedGlassIllumination(x: vec3f, n: vec3f) -> vec3f {
   );
 }
 
+/**
+ * ReSTIR GI never reuses a first bounce that escapes (its reservoir keeps
+ * `M = 1`, weight 0), so the sky seen there is added here instead: one
+ * cosine-sampled ray, and cos/pdf cancel in the demodulated form.
+ */
+fn unreusedSkyIllumination(x: vec3f, n: vec3f) -> vec3f {
+  if ((uni.flags & FLAG_GI_ENABLED) == 0u || !skyIsLit()) {
+    return vec3f(0.0);
+  }
+  let dir = cosineSampleHemisphere(n, rand(), rand());
+  let hit = traceScene(x + n * SURFACE_EPS, dir);
+  return select(skyRadiance(dir), vec3f(0.0), hit.hit);
+}
+
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let pixel = gid.xy;
@@ -82,8 +96,13 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     illumination += giContribution(x, n, vec3f(1.0), gi) * giWeight;
   }
 
+  if ((uni.flags & FLAG_DI_ENABLED) != 0u) {
+    illumination += sunDiffuse(x, n, vec3f(1.0));
+  }
+
   rngInit(pixel, uni.frame, 12u);
   illumination += unreusedGlassIllumination(x, n);
+  illumination += unreusedSkyIllumination(x, n);
 
   illumination = min(illumination, vec3f(MAX_ILLUMINATION));
   textureStore(outIllumination, pixel, vec4f(illumination, 1.0));

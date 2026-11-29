@@ -36,6 +36,66 @@ export type GlassBox = GlassMaterial & {
 
 export type GlassShape = GlassSphere | GlassBox;
 
+export type DiffuseSphere = {
+  readonly center: Vec3;
+  readonly radius: number;
+  readonly albedo: Vec3;
+};
+
+export type Sky = {
+  readonly horizon: Vec3;
+  readonly zenith: Vec3;
+};
+
+/**
+ * Delta directional light. `irradiance` is measured on a surface facing it;
+ * the direction comes from the settings' azimuth and elevation, which these
+ * angles only default.
+ */
+export type Sun = {
+  readonly irradiance: Vec3;
+  readonly azimuthDeg: number;
+  readonly elevationDeg: number;
+};
+
+export const BLACK_SKY: Sky = {
+  horizon: vec3(0, 0, 0),
+  zenith: vec3(0, 0, 0),
+};
+
+export const NO_SUN: Sun = {
+  irradiance: vec3(0, 0, 0),
+  azimuthDeg: 0,
+  elevationDeg: 45,
+};
+
+/**
+ * Mirrored by `skyRadiance` in `common.wgsl`: horizon colour at and below the
+ * horizon, blending to the zenith colour straight up.
+ */
+export const skyRadiance = (sky: Sky, dir: Vec3): Vec3 => {
+  const t = Math.max(dir.y, 0);
+  const mix = (a: number, b: number): number => a * (1 - t) + b * t;
+  return vec3(
+    mix(sky.horizon.x, sky.zenith.x),
+    mix(sky.horizon.y, sky.zenith.y),
+    mix(sky.horizon.z, sky.zenith.z),
+  );
+};
+
+export const sunDirection = (
+  azimuthDeg: number,
+  elevationDeg: number,
+): Vec3 => {
+  const azimuth = degToRad(azimuthDeg);
+  const elevation = degToRad(elevationDeg);
+  return vec3(
+    Math.cos(elevation) * Math.sin(azimuth),
+    Math.sin(elevation),
+    Math.cos(elevation) * Math.cos(azimuth),
+  );
+};
+
 /**
  * Parallelogram primitive. Edges are required to be perpendicular so the
  * shader can invert `p = a*u + b*v` with two dot products instead of solving a
@@ -70,14 +130,22 @@ export type OccluderCluster = {
 };
 
 export type Scene = {
-  /** Occluders first, then the room walls; see `occluderCount`. */
+  /**
+   * Occluders first, then the room walls of a closed scene; see
+   * `occluderCount`. An open scene has no walls: every quad is an occluder.
+   */
   readonly quads: readonly Quad[];
   readonly glassShapes: readonly GlassShape[];
+  readonly diffuseSpheres: readonly DiffuseSphere[];
   readonly lights: readonly LightRef[];
+  readonly sky: Sky;
+  readonly sun: Sun;
+  readonly closed: boolean;
   /**
-   * Quads a shadow ray has to test. The room is convex and every shadow ray is
-   * a segment between two points on its interior surfaces, so no wall can lie
+   * Quads a shadow ray has to test. In a closed scene the room is convex and
+   * every surface-to-surface shadow ray lies inside it, so no wall can lie
    * across one — the walls sort last and `traceOccluded` stops before them.
+   * An open scene tests every quad.
    */
   readonly occluderCount: number;
   /** Covers every quad, one entry per group, occluder groups first. */
@@ -93,6 +161,7 @@ export const SCENE_VARIANTS = [
   "doorway",
   "cove",
   "pillars",
+  "windowRoom",
 ] as const;
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
@@ -103,7 +172,17 @@ export const SCENE_LABELS: Record<SceneVariant, string> = {
   doorway: "Two rooms",
   cove: "Cove light",
   pillars: "Pillars",
+  windowRoom: "Window room",
 };
+
+/**
+ * `centerKind.w` of a diffuse sphere; glass spheres are 0 and boxes 1. Negative
+ * so the box test `w > 0.5` still sends it down the sphere path.
+ */
+export const DIFFUSE_SPHERE_KIND = -1;
+
+export const shapeCount = (scene: Scene): number =>
+  scene.glassShapes.length + scene.diffuseSpheres.length;
 
 export const QUAD_STRIDE_BYTES = 96;
 export const GLASS_SHAPE_STRIDE_BYTES = 48;
@@ -184,9 +263,15 @@ type SceneDefinition = {
    * entry: a ray that misses the bound skips the whole run.
    */
   readonly occluderGroups: readonly (readonly Quad[])[];
-  /** Trail as a single group, which a closest-hit ray almost always reaches. */
-  readonly walls: readonly Quad[];
+  /**
+   * Present only on a closed scene: trails as a single group, which a
+   * closest-hit ray almost always reaches, and which a shadow ray skips.
+   */
+  readonly closedWalls?: readonly Quad[];
   readonly glassShapes?: readonly GlassShape[];
+  readonly diffuseSpheres?: readonly DiffuseSphere[];
+  readonly sky?: Sky;
+  readonly sun?: Sun;
 };
 
 type WallMaterials = {
@@ -227,6 +312,16 @@ const room = (walls: Partial<WallMaterials> = {}): Quad[] => {
 /** One group per box, so each keeps its own bound in `clusters`. */
 const blocks = (): Quad[][] => [
   makeBox(vec3(0.33, 0.33, 0.34), vec3(0.145, 0.33, 0.145), 17, WHITE),
+  makeBox(vec3(0.66, 0.165, 0.66), vec3(0.15, 0.165, 0.15), -17, WHITE),
+];
+
+/**
+ * The classic blocks, with the tall one 0.06 nearer the back wall: at its
+ * classic place it stands across the line from the room centre to the window
+ * centre, so the window would show a block, not the sky.
+ */
+const windowBlocks = (): Quad[][] => [
+  makeBox(vec3(0.33, 0.33, 0.28), vec3(0.145, 0.33, 0.145), 17, WHITE),
   makeBox(vec3(0.66, 0.165, 0.66), vec3(0.15, 0.165, 0.15), -17, WHITE),
 ];
 
@@ -296,7 +391,7 @@ const doorway = (): SceneDefinition => ({
   ],
   // Only the lit half sees the amber wall, so the colour reaching the dark half
   // has bounced at least twice.
-  walls: room({ back: AMBER }),
+  closedWalls: room({ back: AMBER }),
 });
 
 /**
@@ -324,7 +419,7 @@ const cove = (): SceneDefinition => ({
       ),
     ],
   ],
-  walls: room({ front: AMBER, floor: SLATE }),
+  closedWalls: room({ front: AMBER, floor: SLATE }),
 });
 
 const PILLAR_HEIGHTS = [0.42, 0.22, 0.34, 0.18, 0.5, 0.26, 0.3, 0.44, 0.2];
@@ -349,7 +444,7 @@ const pillars = (): SceneDefinition => ({
     ),
     [ceilingLight([0.2, 0.8], [0.2, 0.8], vec3(5, 4.6, 3.9))],
   ],
-  walls: room({ floor: SLATE, back: TEAL }),
+  closedWalls: room({ floor: SLATE, back: TEAL }),
 });
 
 const glassScene = (): SceneDefinition => ({
@@ -382,7 +477,46 @@ const glassScene = (): SceneDefinition => ({
       ior: 1.52,
     },
   ],
-  walls: room({ floor: SLATE, left: RED, right: GREEN }),
+  closedWalls: room({ floor: SLATE, left: RED, right: GREEN }),
+});
+
+const WINDOW_Y: readonly [number, number] = [0.3, 0.8];
+const WINDOW_Z: readonly [number, number] = [0.25, 0.75];
+
+/**
+ * The classic shell with its left wall cut around `WINDOW_Y` x `WINDOW_Z`: four
+ * quads around the opening, so the sky and sun enter there and nowhere else.
+ */
+const windowShell = (): Quad[] => {
+  const [y0, y1] = WINDOW_Y;
+  const [z0, z1] = WINDOW_Z;
+  const strip = (ya: number, yb: number, za: number, zb: number): Quad =>
+    makeQuad(vec3(0, ya, za), vec3(0, yb - ya, 0), vec3(0, 0, zb - za), RED);
+  return [
+    ...room({ left: RED, right: GREEN }).filter((_, index) => index !== 4),
+    strip(0, y0, 0, 1),
+    strip(y1, 1, 0, 1),
+    strip(y0, y1, 0, z0),
+    strip(y0, y1, z1, 1),
+  ];
+};
+
+/**
+ * Indoor light (the ceiling emitter), indirect light and outdoor light in one
+ * frame. The window makes it an open scene; the sun's default direction puts
+ * a lit patch on the floor and the nearer block.
+ */
+const windowRoom = (): SceneDefinition => ({
+  occluderGroups: [...windowBlocks(), classicLight(), windowShell()],
+  sky: {
+    horizon: vec3(1.1, 1.15, 1.2),
+    zenith: vec3(0.35, 0.6, 1.2),
+  },
+  sun: {
+    irradiance: vec3(14, 12.5, 10),
+    azimuthDeg: -100,
+    elevationDeg: 42,
+  },
 });
 
 const LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
@@ -427,25 +561,31 @@ const clusterOf = (group: readonly Quad[], start: number): OccluderCluster => {
 const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
   classic: () => ({
     occluderGroups: [...blocks(), classicLight()],
-    walls: room({ left: RED, right: GREEN }),
+    closedWalls: room({ left: RED, right: GREEN }),
   }),
   glassShapes: glassScene,
   manyLights: () => ({
     occluderGroups: [...blocks(), manyLights()],
-    walls: room({ left: RED, right: GREEN }),
+    closedWalls: room({ left: RED, right: GREEN }),
   }),
   doorway,
   cove,
   pillars,
+  windowRoom,
 };
 
-export const buildScene = (variant: SceneVariant): Scene => {
-  const {
-    occluderGroups,
-    walls,
-    glassShapes = [],
-  } = SCENE_DEFINITIONS[variant]();
-  const groups = [...occluderGroups, walls];
+const assembleScene = ({
+  occluderGroups,
+  closedWalls,
+  glassShapes = [],
+  diffuseSpheres = [],
+  sky = BLACK_SKY,
+  sun = NO_SUN,
+}: SceneDefinition): Scene => {
+  const groups =
+    closedWalls === undefined
+      ? occluderGroups
+      : [...occluderGroups, closedWalls];
   const quads = groups.flat();
 
   let start = 0;
@@ -458,18 +598,51 @@ export const buildScene = (variant: SceneVariant): Scene => {
   return {
     quads,
     glassShapes,
+    diffuseSpheres,
     lights: collectLights(quads),
+    sky,
+    sun,
+    closed: closedWalls !== undefined,
     occluderCount: occluderGroups.flat().length,
     clusters,
     occluderClusterCount: occluderGroups.length,
   };
 };
 
+/**
+ * One albedo-`albedo` diffuse sphere and nothing else, under a uniform sky and
+ * no sun: every ray leaving the sphere escapes, so a correct renderer returns
+ * `albedo * sky` inside its silhouette and `sky` outside.
+ */
+export const FURNACE_SPHERE = {
+  center: vec3(0.5, 0.5, 0.5),
+  radius: 0.3,
+} as const;
+
+export const buildFurnaceScene = (albedo: Vec3, skyColor: Vec3): Scene =>
+  assembleScene({
+    occluderGroups: [],
+    diffuseSpheres: [{ ...FURNACE_SPHERE, albedo }],
+    sky: { horizon: skyColor, zenith: skyColor },
+  });
+
+export const buildScene = (variant: SceneVariant): Scene =>
+  assembleScene(SCENE_DEFINITIONS[variant]());
+
 export const packGlassShapes = (scene: Scene): ArrayBuffer => {
-  const buffer = new ArrayBuffer(
-    Math.max(scene.glassShapes.length, 1) * GLASS_SHAPE_STRIDE_BYTES,
-  );
+  const count = scene.glassShapes.length + scene.diffuseSpheres.length;
+  const buffer = new ArrayBuffer(Math.max(count, 1) * GLASS_SHAPE_STRIDE_BYTES);
   const f32 = new Float32Array(buffer);
+  scene.diffuseSpheres.forEach((sphere, index) => {
+    const base =
+      ((scene.glassShapes.length + index) * GLASS_SHAPE_STRIDE_BYTES) / 4;
+    f32.set(
+      [sphere.center.x, sphere.center.y, sphere.center.z, DIFFUSE_SPHERE_KIND],
+      base,
+    );
+    f32.set([0, 0, 0, sphere.radius], base + 4);
+    f32.set([sphere.albedo.x, sphere.albedo.y, sphere.albedo.z, 0], base + 8);
+  });
   scene.glassShapes.forEach((shape, index) => {
     const base = (index * GLASS_SHAPE_STRIDE_BYTES) / 4;
     f32.set(

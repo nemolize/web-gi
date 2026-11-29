@@ -6,7 +6,12 @@ import type { Vec3 } from "@/gi/math";
 import { add, normalize, scale, sub, vec3 } from "@/gi/math";
 import { intersectQuad, RAY_EPS } from "@/gi/ray-quad.test-helper";
 import type { Quad } from "@/gi/scene";
-import { buildScene, SCENE_VARIANTS, sceneBounds } from "@/gi/scene";
+import {
+  buildScene,
+  SCENE_VARIANTS,
+  sceneBounds,
+  sunDirection,
+} from "@/gi/scene";
 
 const SURFACE_EPS = 1e-3;
 const SEGMENTS = 200_000;
@@ -47,8 +52,14 @@ const lcg = (state: number) => () => {
   return state / 0x7fffffff;
 };
 
+const CLOSED_VARIANTS = SCENE_VARIANTS.filter(
+  (variant) => buildScene(variant).closed,
+);
+
 describe("clustered traversal", () => {
-  it.each([...SCENE_VARIANTS])(
+  // Only a closed scene declares walls a shadow ray may skip; an open scene
+  // tests every quad, so there is nothing to prove for it here.
+  it.each([...CLOSED_VARIANTS])(
     "never lets a wall block a surface-to-surface segment (%s)",
     (variant) => {
       const { quads, occluderCount } = buildScene(variant);
@@ -232,4 +243,54 @@ describe("clustered traversal", () => {
       }
     },
   );
+});
+
+/** Mirrors `traceSunOccluded`: every quad, no closed-room shortcut. */
+const sunOccluded = (quads: readonly Quad[], origin: Vec3, toSun: Vec3) =>
+  quads.some((quad) => intersectQuad(quad, origin, toSun, T_FAR) > 0);
+
+/** What `traceOccluded` tests: the occluders only, the walls dropped. */
+const occludedByOccluders = (
+  scene: ReturnType<typeof buildScene>,
+  origin: Vec3,
+  direction: Vec3,
+) =>
+  scene.quads
+    .slice(0, scene.occluderCount)
+    .some((quad) => intersectQuad(quad, origin, direction, T_FAR) > 0);
+
+describe("sun shadow ray", () => {
+  const up = vec3(0, 1, 0);
+
+  it("is blocked by the ceiling of a closed room, which the wall shortcut would skip", () => {
+    const classic = buildScene("classic");
+    const origin = vec3(0.2, 0.5, 0.8);
+    expect(sunOccluded(classic.quads, origin, up)).toBe(true);
+    expect(occludedByOccluders(classic, origin, up)).toBe(false);
+  });
+
+  it("is not blocked through the window of windowRoom", () => {
+    const { quads } = buildScene("windowRoom");
+    const origin = vec3(0.5, 0.55, 0.5);
+    const toWindow = normalize(sub(vec3(0, 0.55, 0.5), origin));
+    expect(sunOccluded(quads, origin, toWindow)).toBe(false);
+  });
+
+  it("is blocked by the window-side wall away from the opening", () => {
+    const { quads } = buildScene("windowRoom");
+    const origin = vec3(0.5, 0.55, 0.5);
+    const towardWall = normalize(sub(vec3(0, 0.1, 0.5), origin));
+    expect(sunOccluded(quads, origin, towardWall)).toBe(true);
+    const oblique = normalize(sub(vec3(0, 0.55, 0.05), origin));
+    expect(sunOccluded(quads, origin, oblique)).toBe(true);
+  });
+
+  it("reaches the floor only through the window at the default sun", () => {
+    const scene = buildScene("windowRoom");
+    const toSun = sunDirection(scene.sun.azimuthDeg, scene.sun.elevationDeg);
+    const lit = vec3(0.4, 1e-3, 0.68);
+    expect(sunOccluded(scene.quads, lit, toSun)).toBe(false);
+    const behindWall = vec3(0.95, 1e-3, 0.1);
+    expect(sunOccluded(scene.quads, behindWall, toSun)).toBe(true);
+  });
 });

@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 
+import { checksum } from "@/gi/checksum.test-helper";
 import type { Vec3 } from "@/gi/math";
-import { add, dot, length, scale, sub, vec3 } from "@/gi/math";
+import { add, dot, length, normalize, scale, sub, vec3 } from "@/gi/math";
 import { intersectQuad } from "@/gi/ray-quad.test-helper";
-import type { Quad } from "@/gi/scene";
+import type { Quad, Scene } from "@/gi/scene";
 import {
+  BLACK_SKY,
+  buildFurnaceScene,
   buildScene,
   CLUSTER_STRIDE_BYTES,
+  DIFFUSE_SPHERE_KIND,
+  FURNACE_SPHERE,
   GLASS_SHAPE_STRIDE_BYTES,
   isInsideRoom,
   LIGHT_STRIDE_BYTES,
@@ -18,7 +23,11 @@ import {
   packQuads,
   QUAD_STRIDE_BYTES,
   quadCorners,
+  SCENE_LABELS,
   SCENE_VARIANTS,
+  shapeCount,
+  skyRadiance,
+  sunDirection,
 } from "@/gi/scene";
 
 const NO_EMISSION = { albedo: vec3(1, 1, 1), emission: vec3(0, 0, 0) };
@@ -79,23 +88,50 @@ describe("makeBox", () => {
   });
 });
 
+const CLOSED_VARIANTS = SCENE_VARIANTS.filter(
+  (variant) => buildScene(variant).closed,
+);
+const OPEN_VARIANTS = SCENE_VARIANTS.filter(
+  (variant) => !buildScene(variant).closed,
+);
+
+const firstQuadHit = (scene: Scene, origin: Vec3, direction: Vec3) => {
+  let bestT = 1e20;
+  let best: Quad | null = null;
+  for (const quad of scene.quads) {
+    const t = intersectQuad(quad, origin, direction, bestT);
+    if (t > 0) {
+      bestT = t;
+      best = quad;
+    }
+  }
+  return best;
+};
+
 describe("buildScene", () => {
-  it("closes the room with inward-facing walls", () => {
-    const { quads, occluderCount } = buildScene("classic");
-    const walls = quads.slice(occluderCount);
-    expect(walls).toHaveLength(6);
-    const interior = vec3(0.5, 0.5, 0.5);
-    for (const wall of walls) {
-      expect(dot(wall.normal, sub(interior, centreOf(wall)))).toBeGreaterThan(
-        0,
-      );
+  it("covers every closed variant and the open ones separately", () => {
+    expect(CLOSED_VARIANTS).toHaveLength(6);
+    expect(OPEN_VARIANTS).toEqual(["windowRoom"]);
+  });
+
+  it("closes the room with inward-facing walls in every closed variant", () => {
+    for (const variant of CLOSED_VARIANTS) {
+      const { quads, occluderCount } = buildScene(variant);
+      const walls = quads.slice(occluderCount);
+      expect(walls).toHaveLength(6);
+      const interior = vec3(0.5, 0.5, 0.5);
+      for (const wall of walls) {
+        expect(dot(wall.normal, sub(interior, centreOf(wall)))).toBeGreaterThan(
+          0,
+        );
+      }
     }
   });
 
   // `traceOccluded` stops at `occluderCount`, so anything a shadow ray must be
   // able to hit has to sort before the walls.
-  it("sorts every occluder before the walls in every variant", () => {
-    for (const variant of SCENE_VARIANTS) {
+  it("sorts every occluder before the walls in every closed variant", () => {
+    for (const variant of CLOSED_VARIANTS) {
       const { quads, occluderCount, lights } = buildScene(variant);
       expect(occluderCount).toBe(quads.length - 6);
       for (const light of lights) {
@@ -113,10 +149,54 @@ describe("buildScene", () => {
     }
   });
 
-  it("lights every variant", () => {
-    for (const variant of SCENE_VARIANTS) {
-      expect(buildScene(variant).lights.length).toBeGreaterThan(0);
+  it("has no closed shell in an open scene: every quad is an occluder", () => {
+    for (const variant of OPEN_VARIANTS) {
+      const scene = buildScene(variant);
+      expect(scene.occluderCount).toBe(scene.quads.length);
+      expect(scene.occluderClusterCount).toBe(scene.clusters.length);
     }
+  });
+
+  it("lights every variant with an emissive quad, a sun or a sky", () => {
+    for (const variant of SCENE_VARIANTS) {
+      const scene = buildScene(variant);
+      const sunLit = Math.max(...Object.values(scene.sun.irradiance)) > 0;
+      const skyLit =
+        Math.max(
+          ...Object.values(scene.sky.horizon),
+          ...Object.values(scene.sky.zenith),
+        ) > 0;
+      expect(scene.lights.length > 0 || sunLit || skyLit).toBe(true);
+    }
+  });
+
+  it("keeps the sky black and the sun off in the existing variants", () => {
+    for (const variant of CLOSED_VARIANTS) {
+      const { sky, sun } = buildScene(variant);
+      expect(sky).toEqual(BLACK_SKY);
+      expect(sun.irradiance).toEqual(vec3(0, 0, 0));
+    }
+  });
+
+  // Recorded from the build before the sky and sun existed; a changed byte here
+  // means an existing scene's image can change.
+  it.each([
+    ["classic", "182c6b1f7e706"],
+    ["glassShapes", "17872557c1d8f6"],
+    ["manyLights", "1bbd4dbd73b84a"],
+    ["doorway", "148b45f9f2c979"],
+    ["cove", "14854daf2c6ae9"],
+    ["pillars", "125caad747fb68"],
+  ] as const)("packs %s to byte-identical buffers", (variant, expected) => {
+    const scene = buildScene(variant);
+    expect(
+      checksum([
+        packQuads(scene),
+        packClusters(scene),
+        packLights(scene),
+        packGlassShapes(scene),
+      ]),
+    ).toBe(expected);
   });
 
   it("stages clear dielectric sphere and boxes inside the glass scene", () => {
@@ -348,5 +428,144 @@ describe("GPU packing", () => {
     const view = new DataView(packLights(scene));
     expect(view.getUint32(0, true)).toBe(requireAt(scene.lights, 0).quadIndex);
     expect(view.getFloat32(4, true)).toBeCloseTo(1);
+  });
+});
+
+describe("sky and sun", () => {
+  const sky = {
+    horizon: vec3(1, 0.5, 0.25),
+    zenith: vec3(0.1, 0.2, 0.9),
+  };
+
+  it("is the horizon colour at and below the horizon", () => {
+    expect(skyRadiance(sky, vec3(1, 0, 0))).toEqual(sky.horizon);
+    expect(skyRadiance(sky, normalize(vec3(0.3, -0.6, 0.2)))).toEqual(
+      sky.horizon,
+    );
+    expect(skyRadiance(sky, vec3(0, -1, 0))).toEqual(sky.horizon);
+  });
+
+  it("is the zenith colour straight up", () => {
+    expect(skyRadiance(sky, vec3(0, 1, 0))).toEqual(sky.zenith);
+  });
+
+  it("mixes linearly in between", () => {
+    const mid = skyRadiance(sky, vec3(0, 0.5, 0));
+    expect(mid.x).toBeCloseTo(0.55);
+    expect(mid.y).toBeCloseTo(0.35);
+    expect(mid.z).toBeCloseTo(0.575);
+  });
+
+  it("is uniform when the horizon and zenith colours match", () => {
+    const flat = { horizon: vec3(0.25, 0.5, 1), zenith: vec3(0.25, 0.5, 1) };
+    for (const direction of [vec3(0, 1, 0), vec3(0, -1, 0), vec3(1, 0, 0)]) {
+      expect(skyRadiance(flat, direction)).toEqual(flat.horizon);
+    }
+  });
+
+  it("points the sun at the given azimuth and elevation", () => {
+    expect(length(sunDirection(37, 52))).toBeCloseTo(1);
+    expect(sunDirection(0, 90).y).toBeCloseTo(1);
+    expect(sunDirection(0, 0)).toEqual(vec3(0, 0, 1));
+    expect(sunDirection(90, 0).x).toBeCloseTo(1);
+  });
+});
+
+describe("windowRoom", () => {
+  const scene = buildScene("windowRoom");
+
+  it("is a labelled variant of its own", () => {
+    expect(SCENE_VARIANTS).toHaveLength(7);
+    expect(SCENE_VARIANTS).toContain("windowRoom");
+    expect(SCENE_LABELS.windowRoom).not.toBe("");
+  });
+
+  it("has one emissive quad, a sun and a sky", () => {
+    expect(
+      scene.quads.filter((q) => dot(q.material.emission, vec3(1, 1, 1)) > 0),
+    ).toHaveLength(1);
+    expect(scene.lights).toHaveLength(1);
+    expect(Math.max(...Object.values(scene.sun.irradiance))).toBeGreaterThan(0);
+    expect(Math.max(...Object.values(scene.sky.zenith))).toBeGreaterThan(0);
+    expect(scene.closed).toBe(false);
+  });
+
+  it("lets a ray from the room centre through the window centre escape", () => {
+    const origin = vec3(0.5, 0.55, 0.5);
+    const direction = normalize(sub(vec3(0, 0.55, 0.5), origin));
+    expect(firstQuadHit(scene, origin, direction)).toBeNull();
+  });
+
+  it("blocks the same ray where the wall is solid", () => {
+    const origin = vec3(0.5, 0.55, 0.5);
+    for (const through of [
+      vec3(0, 0.1, 0.5),
+      vec3(0, 0.9, 0.5),
+      vec3(0, 0.55, 0.1),
+    ]) {
+      expect(
+        firstQuadHit(scene, origin, normalize(sub(through, origin))),
+      ).not.toBeNull();
+    }
+  });
+
+  it("puts a sunlit patch on the floor through the window", () => {
+    const toSun = sunDirection(scene.sun.azimuthDeg, scene.sun.elevationDeg);
+    let lit = 0;
+    let shadowed = 0;
+    for (let ix = 0; ix < 20; ix++) {
+      for (let iz = 0; iz < 20; iz++) {
+        const point = vec3((ix + 0.5) / 20, 1e-3, (iz + 0.5) / 20);
+        if (firstQuadHit(scene, point, toSun) === null) lit++;
+        else shadowed++;
+      }
+    }
+    expect(lit).toBeGreaterThan(10);
+    expect(shadowed).toBeGreaterThan(lit);
+  });
+});
+
+describe("furnace fixture", () => {
+  const albedo = vec3(1, 1, 1);
+  const flatSky = vec3(0.25, 0.5, 1);
+  const scene = buildFurnaceScene(albedo, flatSky);
+
+  it("is one diffuse sphere and no quad", () => {
+    expect(scene.quads).toHaveLength(0);
+    expect(scene.glassShapes).toHaveLength(0);
+    expect(scene.diffuseSpheres).toEqual([{ ...FURNACE_SPHERE, albedo }]);
+    expect(scene.lights).toHaveLength(0);
+  });
+
+  it("has a uniform sky and no sun", () => {
+    expect(scene.sky.horizon).toEqual(flatSky);
+    expect(scene.sky.zenith).toEqual(flatSky);
+    expect(scene.sun.irradiance).toEqual(vec3(0, 0, 0));
+  });
+
+  it("packs the sphere after the glass shapes with its own kind", () => {
+    const view = new DataView(packGlassShapes(scene));
+    expect(view.getFloat32(12, true)).toBe(DIFFUSE_SPHERE_KIND);
+    expect(view.getFloat32(28, true)).toBeCloseTo(FURNACE_SPHERE.radius);
+    expect(view.getFloat32(32, true)).toBe(1);
+  });
+
+  it("counts the glass shapes and the spheres together for the shaders", () => {
+    expect(shapeCount(scene)).toBe(1);
+    expect(shapeCount(buildScene("glassShapes"))).toBe(3);
+    expect(shapeCount(buildScene("classic"))).toBe(0);
+  });
+
+  it("keeps a diffuse sphere clear of the glass shapes' slots", () => {
+    const mixed: Scene = {
+      ...buildScene("glassShapes"),
+      diffuseSpheres: scene.diffuseSpheres,
+    };
+    const glass = mixed.glassShapes.length;
+    const view = new DataView(packGlassShapes(mixed));
+    expect(view.byteLength).toBe((glass + 1) * GLASS_SHAPE_STRIDE_BYTES);
+    expect(view.getFloat32(glass * GLASS_SHAPE_STRIDE_BYTES + 12, true)).toBe(
+      DIFFUSE_SPHERE_KIND,
+    );
   });
 });

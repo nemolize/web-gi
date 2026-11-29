@@ -1,4 +1,5 @@
 import type { SceneVariant } from "@/gi/scene";
+import { NO_SUN } from "@/gi/scene";
 
 export const RENDER_MODES = ["restir", "path-traced", "reference"] as const;
 export type RenderMode = (typeof RENDER_MODES)[number];
@@ -37,6 +38,9 @@ export type RenderSettings = {
   readonly resolutionScale: number;
   readonly smoothMotion: boolean;
   readonly exposure: number;
+  readonly sunAzimuthDeg: number;
+  /** Sun elevation above the horizon, in degrees. */
+  readonly sunElevationDeg: number;
 };
 
 export const DEFAULT_SETTINGS: RenderSettings = {
@@ -59,6 +63,8 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   resolutionScale: 0.75,
   smoothMotion: true,
   exposure: 1,
+  sunAzimuthDeg: NO_SUN.azimuthDeg,
+  sunElevationDeg: NO_SUN.elevationDeg,
 };
 
 const HEAVY_SETTINGS: Partial<RenderSettings> = {
@@ -318,6 +324,8 @@ const ACCUMULATION_KEYS = [
   "spatialRadius",
   "maxBounces",
   "resolutionScale",
+  "sunAzimuthDeg",
+  "sunElevationDeg",
 ] as const satisfies readonly (keyof RenderSettings)[];
 
 export const requiresAccumulationReset = (

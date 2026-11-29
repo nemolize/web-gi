@@ -576,6 +576,21 @@ describe("requiresAccumulationReset", () => {
     ).toBe(true);
   });
 
+  it.each(["sunAzimuthDeg", "sunElevationDeg"] as const)(
+    "resets when %s changes, because the lighting changed",
+    (key) => {
+      expect(
+        requiresAccumulationReset(DEFAULT_SETTINGS, {
+          ...DEFAULT_SETTINGS,
+          [key]: DEFAULT_SETTINGS[key] + 5,
+        }),
+      ).toBe(true);
+      expect(
+        requiresAccumulationReset(DEFAULT_SETTINGS, DEFAULT_SETTINGS),
+      ).toBe(false);
+    },
+  );
+
   // These only affect how the accumulated estimate is displayed or how far it
   // is allowed to run, so throwing away converged samples would be wasteful.
   it.each(["denoise", "exposure", "maxHistory"] as const)(
