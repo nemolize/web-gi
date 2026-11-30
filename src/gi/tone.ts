@@ -62,18 +62,21 @@ export const meterWeight = (v: number): number =>
 
 export type MeterSample = { readonly luminance: number; readonly v: number };
 
-export const targetExposure = (samples: readonly MeterSample[]): number => {
+export const targetExposure = (
+  samples: readonly MeterSample[],
+): number | null => {
   let sum = 0;
   let weight = 0;
   for (const { luminance, v } of samples) {
     const finite =
       Number.isFinite(luminance) && luminance < 1e30 ? luminance : 0;
+    if (finite < METER_LUMINANCE_MIN) continue;
     const w = meterWeight(v);
-    sum +=
-      w * Math.log(clamp(finite, METER_LUMINANCE_MIN, METER_LUMINANCE_MAX));
+    sum += w * Math.log(Math.min(finite, METER_LUMINANCE_MAX));
     weight += w;
   }
-  const average = sum / Math.max(weight, 1e-6);
+  if (weight === 0) return null;
+  const average = sum / weight;
   return clamp(
     AUTO_EXPOSURE_KEY / Math.exp(average),
     AUTO_EXPOSURE_MIN,
@@ -82,14 +85,20 @@ export const targetExposure = (samples: readonly MeterSample[]): number => {
 };
 
 /** One metered frame: the first snaps to the target, later ones blend in log space. */
-export const smoothExposure = (
+export function smoothExposure(previous: number | null, target: number): number;
+export function smoothExposure(
   previous: number | null,
-  target: number,
-): number =>
-  previous === null || !(previous > 0)
-    ? target
-    : Math.exp(
-        Math.log(Math.max(previous, AUTO_EXPOSURE_MIN)) *
-          (1 - AUTO_EXPOSURE_BLEND) +
-          Math.log(target) * AUTO_EXPOSURE_BLEND,
-      );
+  target: number | null,
+): number | null;
+export function smoothExposure(
+  previous: number | null,
+  target: number | null,
+): number | null {
+  if (target === null) return previous;
+  if (previous === null || !(previous > 0)) return target;
+  return Math.exp(
+    Math.log(Math.max(previous, AUTO_EXPOSURE_MIN)) *
+      (1 - AUTO_EXPOSURE_BLEND) +
+      Math.log(target) * AUTO_EXPOSURE_BLEND,
+  );
+}

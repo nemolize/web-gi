@@ -238,7 +238,8 @@ describe("automatic exposure on the outdoor scene", () => {
       (total, luminance) => total + displayedLuminance(luminance, exposure),
       0,
     ) / frame.ground.length;
-  const metered = (frame: Frame): number => targetExposure(frame.all);
+  const metered = (frame: Frame): number =>
+    targetExposure(frame.all) ?? Number.NaN;
 
   it("premise: one exposure cannot serve both times of day", () => {
     const ratio = meanGround(noon, 1) / meanGround(dusk, 1);
@@ -310,19 +311,36 @@ describe("exposure smoothing and guards", () => {
           [0.05, 0.1, 0.2].map((luminance, i) => ({ luminance, v: i / 2 })),
         ),
       );
-      history.push(exposure);
+      history.push(exposure ?? Number.NaN);
     }
     expect(Math.max(...history) - Math.min(...history)).toBeLessThan(1e-9);
   });
 
-  it("keeps the exposure finite on black and non-finite frames", () => {
-    for (const luminances of [[0, 0, 0], [Number.NaN, Infinity, 0], []]) {
-      const exposure = targetExposure(
+  it("leaves pixels with no signal out of the meter, so a black patch does not over-expose the lit rest", () => {
+    const lit = [0.1, 0.2, 0.15].map((luminance, i) => ({
+      luminance,
+      v: 0.5 + i * 0.1,
+    }));
+    const withBlackFloor = [
+      ...lit,
+      ...[0, 0, 0, 0].map((luminance) => ({ luminance, v: 0.95 })),
+    ];
+    expect(targetExposure(withBlackFloor)).toBe(targetExposure(lit));
+  });
+
+  it("holds the previous exposure on frames with no signal", () => {
+    for (const luminances of [
+      [0, 0, 0],
+      [Number.NaN, Infinity, 0],
+      [METER_LUMINANCE_MIN * 0.99],
+      [],
+    ]) {
+      const target = targetExposure(
         luminances.map((luminance) => ({ luminance, v: 0.5 })),
       );
-      expect(Number.isFinite(exposure)).toBe(true);
-      expect(exposure).toBeGreaterThanOrEqual(AUTO_EXPOSURE_MIN);
-      expect(exposure).toBeLessThanOrEqual(AUTO_EXPOSURE_MAX);
+      expect(target).toBeNull();
+      expect(smoothExposure(2.5, target)).toBe(2.5);
+      expect(smoothExposure(null, target)).toBeNull();
     }
   });
 });
