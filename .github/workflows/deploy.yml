@@ -1,35 +1,31 @@
 name: Deploy
 
+# Deliberately not gated on CI: shipping while CI is red has to stay possible.
 on:
   push:
     branches: [main]
   workflow_dispatch:
   pull_request:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # Queue production deploys so a rapid second push cannot cancel an
-  # in-flight `wrangler deploy`; preview uploads are safe to supersede.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Queueing production keeps a second push from cancelling a live deploy.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  Deploy:
+  Build:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    # `pull-requests: write` is needed only by the PR-description steps, which
-    # are themselves gated on `github.event_name == 'pull_request'`.
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write
     # Dependabot security updates are enabled here, unlike in the upstream
     # template, and a Dependabot-triggered run cannot read this workflow's secret.
     if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
-    environment:
-      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
-      url: ${{ steps.deploy.outputs.deployment-url }}
+
     steps:
       - if: ${{ github.event_name == 'pull_request' }}
         name: Show wip message in the PR description
@@ -40,24 +36,208 @@ jobs:
 
       - uses: actions/checkout@v7.0.1
         with:
+          # Keeps GITHUB_TOKEN out of .git/config, where build code could read it.
           persist-credentials: false
       - uses: nemolize/actions/setup@v1.5.0
 
       - run: pnpm run build
 
-      - id: deploy
-        name: Deploy
-        uses: cloudflare/wrangler-action@v4.1.3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          command: ${{ github.ref == 'refs/heads/main' && 'deploy' || 'versions upload' }}
+      - name: Assert the build still emits its asset exclusions
+        run: |
+          test -f dist/.assetsignore
+          grep -Fxq '.dev.vars' dist/.assetsignore
 
-      - if: ${{ github.event_name == 'pull_request' }}
-        name: Show preview URL in the PR description
+      - name: Upload the build output
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: worker-dist
+          # Deploy runs off the tracked wrangler.json, so dropping the generated
+          # one costs nothing and beats trusting .assetsignore, whose gitignore
+          # syntax could re-include it through a later negation.
+          path: |
+            dist/
+            !dist/wrangler.json
+            !dist/.dev.vars
+          # Hidden files are excluded by default, which would drop .assetsignore.
+          include-hidden-files: true
+          if-no-files-found: error
+          # Artifacts are immutable, so a re-run would otherwise fail on the name.
+          overwrite: true
+          # Match GitHub's 30-day window for retrying Deploy without rebuilding.
+          retention-days: 30
+
+      - if: ${{ failure() && github.event_name == 'pull_request' }}
+        name: Show build error in the PR description
         uses: nemolize/actions/upsert@v1.5.0
         with:
           marker: preview-url
-          body: "Version Preview URL: ${{ steps.deploy.outputs.deployment-url }}"
+          body: "Version Preview URL: ❌deployment failed during build."
+
+  # A job of its own: Build runs the project's build code, which must not be
+  # able to change what Deploy may reach.
+  ArtifactHosts:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
+    outputs:
+      hosts: ${{ steps.hosts.outputs.hosts }}
+
+    steps:
+      - id: hosts
+        name: List the artifact storage hosts GitHub publishes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          all="$(gh api meta --jq '.domains.actions[]')"
+          hosts="$(printf '%s\n' "${all}" | awk '/^productionresultssa[0-9]+\.blob\.core\.windows\.net$/')"
+          if [ -z "${hosts}" ]; then
+            echo "::error::gh api meta lists no productionresultssa host"
+            exit 1
+          fi
+          {
+            echo 'hosts<<HOSTS_END'
+            echo "${hosts}"
+            echo 'HOSTS_END'
+          } >> "${GITHUB_OUTPUT}"
+
+  # Deploy is skipped when ArtifactHosts fails, so its own failure message never runs.
+  ArtifactHostsFailure:
+    needs: ArtifactHosts
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    if: ${{ failure() && github.event_name == 'pull_request' }}
+
+    steps:
+      - uses: nemolize/actions/upsert@v1.5.0
+        with:
+          marker: preview-url
+          body: "Version Preview URL: ❌deployment failed: the artifact storage hosts could not be read from GitHub."
+
+  Deploy:
+    needs: [Build, ArtifactHosts]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+      url: ${{ steps.preview.outputs.url || steps.deploy.outputs.deployment-url }}
+
+    steps:
+      # First, so no later step reaches a host outside this list.
+      - uses: bullfrogsec/bullfrog@v0.11.1
+        with:
+          egress-policy: block
+          # Raw-IP packets bypass the filter, and sudo is what can send them.
+          enable-sudo: false
+          # *.blob.core.windows.net would admit any Azure storage account.
+          # release-assets.githubusercontent.com: where setup-node's Node download redirects.
+          allowed-domains: |
+            github.com
+            api.github.com
+            *.actions.githubusercontent.com
+            ${{ needs.ArtifactHosts.outputs.hosts }}
+            registry.npmjs.org
+            api.cloudflare.com
+            release-assets.githubusercontent.com
+
+      # Deploying from the build's own dist/wrangler.json would let it pick what
+      # runs here, since a wrangler config can carry an executable build.command.
+      - uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: |
+            wrangler.json
+            mise.toml
+            pnpm-workspace.yaml
+            pnpm-lock.yaml
+            deploy/package.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Download the build output
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: worker-dist
+          path: dist
+
+      - name: Assert nothing publishable slipped into the restored output
+        run: |
+          test ! -e dist/wrangler.json
+          test ! -e dist/.dev.vars
+          test -f dist/.assetsignore
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: mise.toml
+          package-manager-cache: false
+
+      # From the npm registry, so the egress allowlist gains no host.
+      - name: Install the pnpm that mise.toml pins
+        run:
+          | # zizmor: ignore[adhoc-packages] pnpm itself, at the exact mise.toml pin
+          want_pnpm="$(sed -nE "s/^pnpm *= *[\"']([0-9]+\.[0-9]+\.[0-9]+)[\"'].*/\1/p" mise.toml)"
+          if [ -z "${want_pnpm}" ]; then
+            echo "::error::mise.toml must pin pnpm as an exact x.y.z string, e.g. pnpm = \"12.16.1\""
+            exit 1
+          fi
+          npm install --global --ignore-scripts "pnpm@${want_pnpm}"
+
+      # wrangler-action would otherwise install it itself, after setting the token.
+      # Without the root package.json, only deploy/'s dependencies are installed.
+      - name: Install wrangler before the token is in scope
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter deploy
+
+      - name: Check the Node version against its pin
+        run: |
+          want_node="$(sed -nE "s/^node *= *[\"']([0-9]+\.[0-9]+\.[0-9]+)[\"'].*/\1/p" mise.toml)"
+          if [ -z "${want_node}" ]; then
+            echo "::error::mise.toml must pin node as an exact x.y.z string, e.g. node = \"24.22.2\""
+            exit 1
+          fi
+          got_node="$(node --version)"
+          echo "node ${got_node} (mise.toml pins ${want_node})"
+          test "${got_node}" = "v${want_node}"
+
+      - name: Log the wrangler version
+        run: node -p '"wrangler " + require("./deploy/node_modules/wrangler/package.json").version'
+
+      - id: deploy
+        name: Deploy
+        uses: cloudflare/wrangler-action@v4.1.3
+        env:
+          # Its telemetry host is not allowlisted, and the blocked call stalls exit.
+          WRANGLER_SEND_METRICS: "false"
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          packageManager: pnpm
+          # With no wranglerVersion, the action uses the wrangler it finds from here.
+          workingDirectory: deploy
+          # `--env=` names the top-level environment; with env.preview defined,
+          # a bare `deploy` warns that no environment was selected.
+          command: ${{ github.ref == 'refs/heads/main' && 'deploy -c ../wrangler.json --env=' || format('versions upload -c ../wrangler.json --env preview{0}', github.event_name == 'pull_request' && format(' --preview-alias pr-{0}', github.event.pull_request.number) || '') }}
+
+      # wrangler-action has no output for the alias URL; wrangler prints it on stdout.
+      - if: ${{ github.event_name == 'pull_request' }}
+        id: preview
+        name: Read the stable preview URL
+        env:
+          WRANGLER_OUTPUT: ${{ steps.deploy.outputs.command-output }}
+        run: |
+          url="$(printf '%s\n' "${WRANGLER_OUTPUT}" | sed -n 's/^Version Preview Alias URL: //p')"
+          echo "url=${url}" >> "${GITHUB_OUTPUT}"
+
+      - if: ${{ github.event_name == 'pull_request' }}
+        name: Show version preview URL in the PR description
+        uses: nemolize/actions/upsert@v1.5.0
+        with:
+          marker: preview-url
+          body: "Version Preview URL: ${{ steps.preview.outputs.url || '⚠️ no URL returned — is the workers.dev subdomain enabled?' }}"
 
       - if: ${{ failure() && github.event_name == 'pull_request' }}
         name: Show error message in the PR description
