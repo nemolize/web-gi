@@ -37,6 +37,8 @@ export type RenderSettings = {
   readonly maxHistory: number;
   readonly resolutionScale: number;
   readonly smoothMotion: boolean;
+  /** Meter the exposure from the frame; `exposure` applies only when off. */
+  readonly autoExposure: boolean;
   readonly exposure: number;
   readonly sunAzimuthDeg: number;
   readonly sunElevationDeg: number;
@@ -112,6 +114,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   maxHistory: 512,
   resolutionScale: 0.75,
   smoothMotion: true,
+  autoExposure: true,
   exposure: 1,
   sunAzimuthDeg: DEFAULT_SUN.azimuthDeg,
   sunElevationDeg: DEFAULT_SUN.elevationDeg,
@@ -351,6 +354,7 @@ export const FLAG_PT_FALLBACK = 1 << 7;
 export const FLAG_BDPT = 1 << 8;
 /** Set from the scene, not the settings: it has glass shapes. */
 export const FLAG_HAS_GLASS = 1 << 9;
+export const FLAG_REFERENCE = 1 << 10;
 
 export const packFlags = (settings: RenderSettings): number =>
   (settings.diEnabled ? FLAG_DI_ENABLED : 0) |
@@ -363,7 +367,8 @@ export const packFlags = (settings: RenderSettings): number =>
   (settings.restirMethod === "pt-fallback" ? FLAG_PT_FALLBACK : 0) |
   (settings.mode === "restir" && settings.restirMethod === "bdpt"
     ? FLAG_BDPT
-    : 0);
+    : 0) |
+  (settings.mode === "reference" ? FLAG_REFERENCE : 0);
 
 const ACCUMULATION_KEYS = [
   "scene",

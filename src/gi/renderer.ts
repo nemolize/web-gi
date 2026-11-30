@@ -69,6 +69,7 @@ import atrousCommonWgsl from "@/gi/shaders/denoise-atrous-common.wgsl?raw";
 import atrousFallbackWgsl from "@/gi/shaders/denoise-atrous-fallback.wgsl?raw";
 import temporalWgsl from "@/gi/shaders/denoise-temporal.wgsl?raw";
 import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
+import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import pathTraceWgsl from "@/gi/shaders/path-trace.wgsl?raw";
 import presentWgsl from "@/gi/shaders/present.wgsl?raw";
 import referenceWgsl from "@/gi/shaders/reference.wgsl?raw";
@@ -218,6 +219,10 @@ type Binding =
   | { readonly kind: "storageTexture"; readonly format: GPUTextureFormat };
 
 const uniformBinding: Binding = { kind: "uniform" };
+const EXPOSURE_UNIFORM_OFFSET = 176;
+/** x = applied exposure, y = 1 once metered. */
+const EXPOSURE_STATE_BYTES = 16;
+
 const readOnlyStorage: Binding = { kind: "readOnlyStorage" };
 const storageBinding: Binding = { kind: "storage" };
 const floatTexture: Binding = { kind: "texture", sampleType: "float" };
@@ -290,10 +295,12 @@ type Layouts = {
   readonly presentRestir: GPUBindGroupLayout;
   readonly presentReference: GPUBindGroupLayout;
   readonly capture: GPUBindGroupLayout;
+  readonly meter: GPUBindGroupLayout;
 };
 
 type RendererPipelines<TCompute extends object, TRender extends object> = {
   readonly snapshot: TCompute;
+  readonly meter: TCompute;
   readonly gbuffer: TCompute;
   readonly di: TCompute;
   readonly getDiSpatialPipeline: (samples: number) => TCompute;
@@ -313,6 +320,8 @@ type Pipelines = RendererPipelines<GPUComputePipeline, GPURenderPipeline>;
 /** Everything whose size depends on the render resolution. */
 type Targets = {
   readonly snapshot: GPUBindGroup;
+  readonly meterRestir: GPUBindGroup;
+  readonly meterReference: readonly GPUBindGroup[];
   readonly width: number;
   readonly height: number;
   readonly textures: readonly GPUTexture[];
@@ -365,6 +374,7 @@ const at = <T>(items: readonly T[], index: number): T => {
 
 type PipelineAssemblyLayouts<TLayout extends object> = {
   readonly capture: TLayout;
+  readonly meter: TLayout;
   readonly gbuffer: TLayout;
   readonly resample: TLayout;
   readonly spatial: TLayout;
@@ -416,6 +426,7 @@ export const assembleRendererPipelines = <
   let pathTracePipeline: TCompute | null = null;
   return {
     snapshot: compute("snapshot", snapshotWgsl, layouts.capture),
+    meter: compute("meter", meterWgsl, layouts.meter),
     gbuffer: compute("gbuffer", gbufferWgsl, layouts.gbuffer),
     di: compute("restir-di", diWgsl, layouts.resample),
     getDiSpatialPipeline: spatialPipeline("restir-di-spatial", diSpatialWgsl),
@@ -515,6 +526,8 @@ export class GiRenderer {
   private readonly atrousVariant: AtrousVariant;
   private readonly atrousWorkgroupSize: number;
   private readonly uniformBuffer: GPUBuffer;
+  private readonly exposureBuffer: GPUBuffer;
+  private exposureArmed = false;
   private readonly presentUniformBindGroup: GPUBindGroup;
   private readonly atrousBuffers: readonly GPUBuffer[];
   private readonly uniformData = createUniformData();
@@ -619,6 +632,14 @@ export class GiRenderer {
       label: "uniforms",
       size: UNIFORM_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    this.exposureBuffer = device.createBuffer({
+      label: "exposure",
+      size: EXPOSURE_STATE_BYTES,
+      usage:
+        GPUBufferUsage.STORAGE |
+        GPUBufferUsage.COPY_SRC |
+        GPUBufferUsage.COPY_DST,
     });
     this.presentUniformBindGroup = createBindGroup(
       device,
@@ -855,6 +876,12 @@ export class GiRenderer {
         rawTexture,
         rawTexture,
         storageTexture("rgba32float"),
+      ]),
+      meter: createLayout(device, "meter", compute, [
+        rawTexture,
+        rawTexture,
+        rawTexture,
+        storageBinding,
       ]),
     };
   }
@@ -1462,6 +1489,20 @@ export class GiRenderer {
           view(at(reference, p)),
         ]),
       ),
+      meterRestir: createBindGroup(device, this.layouts.meter, [
+        view(at(atrous, 0)),
+        view(at(albedo, 0)),
+        view(at(emission, 0)),
+        { buffer: this.exposureBuffer },
+      ]),
+      meterReference: parities.map((p) =>
+        createBindGroup(device, this.layouts.meter, [
+          view(at(reference, p)),
+          view(at(albedo, 0)),
+          view(at(emission, 0)),
+          { buffer: this.exposureBuffer },
+        ]),
+      ),
       illuminationView: view(at(illumination, 0)),
       atrousView: view(at(atrous, 0)),
       albedoView: view(at(albedo, 0)),
@@ -1603,6 +1644,32 @@ export class GiRenderer {
     if (transition?.blend === 0) this.presentationTransition = null;
   }
 
+  private syncAutoExposure(encoder: GPUCommandEncoder): void {
+    if (!this.settings.autoExposure) {
+      this.exposureArmed = false;
+      return;
+    }
+    if (!this.exposureArmed) {
+      this.device.queue.writeBuffer(
+        this.exposureBuffer,
+        0,
+        new Float32Array([this.settings.exposure, 0, 0, 0]),
+      );
+      this.exposureArmed = true;
+    }
+    this.copyExposureToUniforms(encoder);
+  }
+
+  private copyExposureToUniforms(encoder: GPUCommandEncoder): void {
+    encoder.copyBufferToBuffer(
+      this.exposureBuffer,
+      0,
+      this.uniformBuffer,
+      EXPOSURE_UNIFORM_OFFSET,
+      4,
+    );
+  }
+
   private writeUniforms(basis: CameraBasis, targets: Targets): void {
     const view = new DataView(this.uniformData);
     writeCamera(view, 0, basis);
@@ -1623,7 +1690,7 @@ export class GiRenderer {
       true,
     );
     view.setFloat32(172, this.settings.spatialRadius, true);
-    view.setFloat32(176, this.settings.exposure, true);
+    view.setFloat32(EXPOSURE_UNIFORM_OFFSET, this.settings.exposure, true);
     view.setUint32(180, this.scene.clusters.length, true);
     view.setUint32(184, this.scene.occluderClusterCount, true);
     view.setUint32(188, shapeCount(this.scene), true);
@@ -1698,6 +1765,7 @@ export class GiRenderer {
 
     const parity = this.parity;
     let encoder = this.device.createCommandEncoder();
+    this.syncAutoExposure(encoder);
     const tiled = this.usesTiledBdpt();
     const commands: BdptFrameSubmission[] = [];
     const probe = this.passProbe;
@@ -1832,6 +1900,20 @@ export class GiRenderer {
 
     const recordPresentation = () => {
       if (output === "present") {
+        if (this.settings.autoExposure) {
+          const pass = encoder.beginComputePass(timestampWrites("meter"));
+          pass.setPipeline(this.pipelines.meter);
+          pass.setBindGroup(0, this.sceneBindGroup);
+          pass.setBindGroup(
+            1,
+            reference
+              ? at(targets.meterReference, parity)
+              : targets.meterRestir,
+          );
+          pass.dispatchWorkgroups(1);
+          pass.end();
+          this.copyExposureToUniforms(encoder);
+        }
         // Timed too: without it the per-pass total is not the frame's GPU time.
         const presentTimestamps = timestampWrites("present");
         const renderPass = encoder.beginRenderPass({
@@ -2565,6 +2647,7 @@ export class GiRenderer {
     this.clusterBuffer.destroy();
     this.glassShapeBuffer.destroy();
     this.uniformBuffer.destroy();
+    this.exposureBuffer.destroy();
     for (const buffer of this.atrousBuffers) buffer.destroy();
     if (this.passProbe !== null) {
       this.passProbe.querySet.destroy();

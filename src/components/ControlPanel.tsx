@@ -480,6 +480,17 @@ const SettingsSections = memo(
               updateSettings({ resolutionScale });
             }}
           />
+          <Toggle
+            label="Automatic brightness"
+            checked={settings.autoExposure}
+            disabled={false}
+            onChange={(autoExposure) => {
+              updateSettings({ autoExposure });
+            }}
+          />
+          <p className="text-xs text-neutral-400">
+            The exposure slider applies when automatic brightness is off.
+          </p>
           <Slider
             label="Exposure"
             value={settings.exposure}

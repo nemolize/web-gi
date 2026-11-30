@@ -17,6 +17,7 @@ import {
   FLAG_GI_SPATIAL,
   FLAG_GI_TEMPORAL,
   FLAG_PT_FALLBACK,
+  FLAG_REFERENCE,
   MATRIX_ATROUS_TANGENT_SIGMAS,
   MATRIX_RESOLUTION_SCALES,
   MATRIX_SPATIAL_RADII,
@@ -687,6 +688,20 @@ describe("requiresAccumulationReset", () => {
       expect(requiresAccumulationReset(DEFAULT_SETTINGS, changed)).toBe(false);
     },
   );
+});
+
+it("meters the exposure by default, applies the slider only when it is off, and keeps history either way", () => {
+  expect(DEFAULT_SETTINGS.autoExposure).toBe(true);
+  expect(
+    requiresAccumulationReset(DEFAULT_SETTINGS, {
+      ...DEFAULT_SETTINGS,
+      autoExposure: false,
+    }),
+  ).toBe(false);
+  expect(
+    packFlags({ ...DEFAULT_SETTINGS, mode: "reference" }) & FLAG_REFERENCE,
+  ).toBe(FLAG_REFERENCE);
+  expect(packFlags(DEFAULT_SETTINGS) & FLAG_REFERENCE).toBe(0);
 });
 
 it("retains only valid BDPT execution overrides in shared measurement URLs", () => {
