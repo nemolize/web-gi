@@ -1101,7 +1101,7 @@ export class GiRenderer {
       this.bdptDeferredCameraReset = true;
     }
     this.presentationTransition = null;
-    this.motionUntil = performance.now() + 200;
+    this.motionUntil = performance.now() + this.settings.motionRestoreDelayMs;
     this.comparisonGeneration += 1;
     this.abortComparison("The camera moved during the comparison.");
     if (this.usesBdpt()) {
@@ -1599,7 +1599,9 @@ export class GiRenderer {
     const current = this.targets;
     const size = resolveInteractionSize(
       capacity,
-      this.reducesDuringMotion() && performance.now() < this.motionUntil,
+      this.reducesDuringMotion() && performance.now() < this.motionUntil
+        ? this.settings.motionResolutionScale
+        : 1,
     );
     if (
       current !== null &&

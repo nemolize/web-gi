@@ -24,11 +24,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const renderPanel = () => {
+const renderPanel = (settings = DEFAULT_SETTINGS) => {
   const updateSettings = vi.fn();
   render(
     <ControlPanel
-      settings={DEFAULT_SETTINGS}
+      settings={settings}
       updateSettings={updateSettings}
       resetView={vi.fn()}
     />,
@@ -71,5 +71,44 @@ describe("sun controls", () => {
     expect(updateSettings).toHaveBeenLastCalledWith(
       sceneChangePatch("windowRoom", DEFAULT_SETTINGS),
     );
+  });
+});
+
+describe("smooth motion controls", () => {
+  it("edits the moving resolution and the wait before restoring", () => {
+    const updateSettings = renderPanel({
+      ...DEFAULT_SETTINGS,
+      smoothMotion: true,
+    });
+    fireEvent.change(screen.getByLabelText(/Resolution while moving/), {
+      target: { value: "0.3" },
+    });
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      motionResolutionScale: 0.3,
+    });
+    fireEvent.change(screen.getByLabelText(/Wait before restoring/), {
+      target: { value: "500" },
+    });
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      motionRestoreDelayMs: 500,
+    });
+  });
+
+  it("keeps both ranges clear of the values that switch the reduction off", () => {
+    renderPanel({ ...DEFAULT_SETTINGS, smoothMotion: true });
+    expect(screen.getByLabelText(/Resolution while moving/)).toHaveAttribute(
+      "max",
+      "0.95",
+    );
+    expect(screen.getByLabelText(/Wait before restoring/)).toHaveAttribute(
+      "min",
+      "50",
+    );
+  });
+
+  it("disables both sliders while smooth motion is off", () => {
+    renderPanel();
+    expect(screen.getByLabelText(/Resolution while moving/)).toBeDisabled();
+    expect(screen.getByLabelText(/Wait before restoring/)).toBeDisabled();
   });
 });
