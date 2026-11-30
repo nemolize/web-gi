@@ -25,6 +25,7 @@ const renderApp = (status: RendererStatus): void => {
       accumFrames: 7,
       frameMs: 16,
       atrousVariant: "tiled-16",
+      meteredExposure: 1,
     },
     status,
     activity: null,

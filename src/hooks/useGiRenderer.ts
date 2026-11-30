@@ -91,6 +91,7 @@ const EMPTY_STATS: RendererStats = {
   accumFrames: 0,
   frameMs: 0,
   atrousVariant: null,
+  meteredExposure: 1,
 };
 
 type ActiveMeasurement = {

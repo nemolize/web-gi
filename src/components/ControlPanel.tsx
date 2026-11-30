@@ -6,10 +6,12 @@ import {
   useState,
 } from "react";
 
+import { clamp } from "@/gi/math";
 import type { SceneVariant } from "@/gi/scene";
 import { SCENE_LABELS, SCENE_VARIANTS } from "@/gi/scene";
 import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
 import {
+  EXPOSURE_RANGE,
   LATITUDE_RANGE,
   LONGITUDE_RANGE,
   sceneChangePatch,
@@ -79,6 +81,7 @@ type SliderProps = {
   readonly format: (value: number) => string;
   readonly onChange: (value: number) => void;
   readonly disabled?: boolean;
+  readonly shown?: number;
 };
 
 const Slider = ({
@@ -90,6 +93,7 @@ const Slider = ({
   format,
   onChange,
   disabled,
+  shown = value,
 }: SliderProps) => (
   <label
     className={`block text-sm ${
@@ -98,7 +102,7 @@ const Slider = ({
   >
     <span className="flex justify-between">
       <span>{label}</span>
-      <span className="font-mono text-neutral-400">{format(value)}</span>
+      <span className="font-mono text-neutral-400">{format(shown)}</span>
     </span>
     <input
       type="range"
@@ -216,15 +220,21 @@ export type ControlPanelProps = {
   readonly settings: RenderSettings;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly resetView: () => void;
+  readonly meteredExposure: number;
 };
 
 type SettingsSectionsProps = Pick<
   ControlPanelProps,
-  "settings" | "updateSettings" | "resetView"
+  "settings" | "updateSettings" | "resetView" | "meteredExposure"
 >;
 
 const SettingsSections = memo(
-  ({ settings, updateSettings, resetView }: SettingsSectionsProps) => {
+  ({
+    settings,
+    updateSettings,
+    resetView,
+    meteredExposure,
+  }: SettingsSectionsProps) => {
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
@@ -519,17 +529,35 @@ const SettingsSections = memo(
             checked={settings.autoExposure}
             disabled={false}
             onChange={(autoExposure) => {
-              updateSettings({ autoExposure });
+              updateSettings(
+                autoExposure
+                  ? { autoExposure }
+                  : {
+                      autoExposure,
+                      exposure: clamp(
+                        meteredExposure,
+                        EXPOSURE_RANGE.min,
+                        EXPOSURE_RANGE.max,
+                      ),
+                    },
+              );
             }}
           />
           <p className="text-xs text-neutral-400">
-            The exposure slider applies when automatic brightness is off.
+            The exposure slider shows the automatic value while automatic
+            brightness is on.
           </p>
           <Slider
             label="Exposure"
-            value={settings.exposure}
-            min={0.1}
-            max={4}
+            value={
+              settings.autoExposure
+                ? clamp(meteredExposure, EXPOSURE_RANGE.min, EXPOSURE_RANGE.max)
+                : settings.exposure
+            }
+            shown={settings.autoExposure ? meteredExposure : settings.exposure}
+            disabled={settings.autoExposure}
+            min={EXPOSURE_RANGE.min}
+            max={EXPOSURE_RANGE.max}
             step={0.05}
             format={(value) => value.toFixed(2)}
             onChange={(exposure) => {
@@ -573,6 +601,7 @@ export const ControlPanel = ({
   settings,
   updateSettings,
   resetView,
+  meteredExposure,
 }: ControlPanelProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const openButtonRef = useRef<HTMLButtonElement>(null);
@@ -739,6 +768,7 @@ export const ControlPanel = ({
           settings={settings}
           updateSettings={updateSettings}
           resetView={resetView}
+          meteredExposure={meteredExposure}
         />
         <a
           href="/?diagnostics=core"

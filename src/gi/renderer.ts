@@ -34,6 +34,7 @@ import type {
 } from "@/gi/comparison-session";
 import { createComparisonSession } from "@/gi/comparison-session";
 import { installDevHooks } from "@/gi/dev-hooks";
+import { createExposureReadback } from "@/gi/exposure-readback";
 import {
   createGlareLayouts,
   createGlarePipelines,
@@ -119,6 +120,7 @@ export type RendererStats = {
   readonly accumFrames: number;
   readonly frameMs: number;
   readonly atrousVariant: AtrousVariant | null;
+  readonly meteredExposure: number;
 };
 
 export type DeviceLossInfo = Pick<GPUDeviceLostInfo, "message" | "reason">;
@@ -555,6 +557,7 @@ export class GiRenderer {
   private readonly uniformBuffer: GPUBuffer;
   private readonly exposureBuffer: GPUBuffer;
   private exposureArmed = false;
+  private readonly exposureReadback: ReturnType<typeof createExposureReadback>;
   private readonly presentUniformBindGroup: GPUBindGroup;
   private readonly atrousBuffers: readonly GPUBuffer[];
   private readonly uniformData = createUniformData();
@@ -674,6 +677,7 @@ export class GiRenderer {
         GPUBufferUsage.COPY_SRC |
         GPUBufferUsage.COPY_DST,
     });
+    this.exposureReadback = createExposureReadback(device, settings.exposure);
     this.presentUniformBindGroup = createBindGroup(
       device,
       this.layouts.presentUniform,
@@ -1154,6 +1158,7 @@ export class GiRenderer {
       accumFrames: this.accumFrames,
       frameMs: this.lastFrameMs,
       atrousVariant: this.atrousVariant,
+      meteredExposure: this.exposureReadback.latest,
     };
   }
 
@@ -1707,6 +1712,7 @@ export class GiRenderer {
   private syncAutoExposure(encoder: GPUCommandEncoder): void {
     if (!this.settings.autoExposure) {
       this.exposureArmed = false;
+      this.exposureReadback.reset(this.settings.exposure);
       return;
     }
     if (!this.exposureArmed) {
@@ -1716,6 +1722,7 @@ export class GiRenderer {
         new Float32Array([this.settings.exposure, 0, 0, 0]),
       );
       this.exposureArmed = true;
+      this.exposureReadback.reset(this.settings.exposure);
     }
     this.copyExposureToUniforms(encoder);
   }
@@ -1978,6 +1985,7 @@ export class GiRenderer {
           pass.dispatchWorkgroups(1);
           pass.end();
           this.copyExposureToUniforms(encoder);
+          this.exposureReadback.record(encoder, this.exposureBuffer);
         }
         if (this.settings.glare || this.settings.lensFlare) {
           const pass = encoder.beginComputePass(timestampWrites("glare"));
@@ -2036,6 +2044,7 @@ export class GiRenderer {
       this.frame += 1;
       this.accumFrames += 1;
       this.historyFrames += 1;
+      this.exposureReadback.flush();
     };
     if (tiled && this.bdpt !== null) {
       commands.push({
@@ -2727,6 +2736,7 @@ export class GiRenderer {
     this.glassShapeBuffer.destroy();
     this.uniformBuffer.destroy();
     this.exposureBuffer.destroy();
+    this.exposureReadback.destroy();
     for (const buffer of this.atrousBuffers) buffer.destroy();
     if (this.passProbe !== null) {
       this.passProbe.querySet.destroy();
