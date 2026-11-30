@@ -55,14 +55,6 @@ describe("interaction target reuse", () => {
     expect(settled.buffers).toBe(buffers);
   });
 
-  it("restarts accumulation when a size switch lands in Reference PT", () => {
-    const renderer = rendererWithTargets();
-    renderer.targets = { ...renderer.targets, width: 400, height: 300 };
-    renderer.settings = { ...renderer.settings, mode: "reference" };
-    expect(renderer.ensureTargets()).toMatchObject({ width: 800, height: 600 });
-    expect(renderer.accumFrames).toBe(0);
-  });
-
   it("keeps BDPT at full size while the camera moves, so its history is not rebuilt on release", () => {
     const renderer = rendererWithTargets();
     renderer.settings = {

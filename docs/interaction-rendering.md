@@ -12,8 +12,10 @@ dispatches and shader bounds use those dimensions. Reservoirs keep the
 allocation width as their row stride, so a size switch moves no data: the
 temporal reuse passes look the previous frame up at its own dimensions, accept
 only taps on the same surface, and the `accumFrames` counter continues. Temporal
-illumination is retained likewise. Reference PT and BDPT restart instead (BDPT
-never shrinks). The temporal pass uses the
+illumination is retained likewise. History that crosses a size switch is
+capped by the pixel-count ratio, so a restored full-size pixel does not trust a
+shared reduced-size reservoir as much as one from its own frame. The temporal
+pass uses the
 previous dimensions to interpolate the last filtered image, accepting only taps
 on the same surface. Reused confidence is capped at 16 frames so interpolated
 detail can be replaced by new samples. Scene and transport changes, explicit

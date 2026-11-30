@@ -21,6 +21,7 @@ import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import {
   createUniformData,
+  RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
   SKY_LANES_OFFSET,
   UNIFORM_BYTES,
@@ -55,21 +56,29 @@ const WGSL_SIZES: Record<string, { size: number; align: number }> = {
   Camera: { size: 64, align: 16 },
 };
 
-/** Byte size of `Uniforms` by WGSL's own layout rules. */
-const uniformStructBytes = (): number => {
+const uniformLayout = (): {
+  offsets: Record<string, number>;
+  bytes: number;
+} => {
   const body = /struct Uniforms \{([^}]*)\}/.exec(commonWgsl)?.[1] ?? "";
+  const offsets: Record<string, number> = {};
   let offset = 0;
   let largest = 1;
   for (const line of body.replace(/\/\/[^\n]*/g, "").split(",")) {
-    const type = /:\s*(\w+)/.exec(line)?.[1];
-    if (type === undefined) continue;
+    const match = /(\w+)\s*:\s*(\w+)/.exec(line);
+    if (match === null) continue;
+    const [, name = "", type = ""] = match;
     const layout = WGSL_SIZES[type];
     if (layout === undefined) throw new Error(`unknown WGSL type ${type}`);
-    offset = Math.ceil(offset / layout.align) * layout.align + layout.size;
+    offset = Math.ceil(offset / layout.align) * layout.align;
+    offsets[name] = offset;
+    offset += layout.size;
     largest = Math.max(largest, layout.align);
   }
-  return Math.ceil(offset / largest) * largest;
+  return { offsets, bytes: Math.ceil(offset / largest) * largest };
 };
+
+const uniformStructBytes = (): number => uniformLayout().bytes;
 
 const definitions = (source: string, name: string): number =>
   [...source.matchAll(new RegExp(`fn ${name}\\(`, "g"))].length;
@@ -78,6 +87,12 @@ describe("Uniforms buffer", () => {
   it("is exactly as large as the WGSL struct", () => {
     expect(UNIFORM_BYTES).toBe(uniformStructBytes());
     expect(createUniformData().byteLength).toBe(UNIFORM_BYTES);
+  });
+
+  it("writes the reservoir stride where the WGSL struct declares it", () => {
+    expect(uniformLayout().offsets["reservoirStride"]).toBe(
+      RESERVOIR_STRIDE_OFFSET,
+    );
   });
 
   it("puts the sky and sun lanes after the first 224 bytes", () => {

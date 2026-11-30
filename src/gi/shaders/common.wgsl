@@ -267,7 +267,11 @@ fn primaryRayDir(cam: Camera, ndc: vec2f) -> vec3f {
 
 /** Centre of `pixel` in y-up normalised device coordinates. */
 fn pixelNdc(pixel: vec2u) -> vec2f {
-  let uv = (vec2f(pixel) + 0.5) / vec2f(uni.resolution);
+  return pixelNdcAt(pixel, uni.resolution);
+}
+
+fn pixelNdcAt(pixel: vec2u, resolution: vec2u) -> vec2f {
+  let uv = (vec2f(pixel) + 0.5) / vec2f(resolution);
   return vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
 }
 
@@ -285,19 +289,19 @@ fn surfacePosition(cam: Camera, pixel: vec2u, depth: f32) -> vec3f {
   return cam.pos.xyz + viewRay(cam, pixelNdc(pixel)) * depth;
 }
 
-/**
- * Reservoirs are laid out with the allocation width as the row stride, so the
- * active region keeps its addresses when the render size switches during
- * camera motion.
- */
 fn reservoirIndex(pixel: vec2u) -> u32 {
   return pixel.y * uni.reservoirStride + pixel.x;
 }
 
-/** Like `surfacePosition`, for a frame rendered at `resolution` (the previous one). */
 fn surfacePositionAt(cam: Camera, pixel: vec2u, depth: f32, resolution: vec2u) -> vec3f {
-  let uv = (vec2f(pixel) + 0.5) / vec2f(resolution);
-  return cam.pos.xyz + viewRay(cam, vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0)) * depth;
+  return cam.pos.xyz + viewRay(cam, pixelNdcAt(pixel, resolution)) * depth;
+}
+
+/** Pixel-count ratio of the previous frame to this one, at most 1: smaller-frame history is shared. */
+fn historyConfidenceScale() -> f32 {
+  let previous = f32(uni.previousResolution.x) * f32(uni.previousResolution.y);
+  let current = f32(uni.resolution.x) * f32(uni.resolution.y);
+  return min(1.0, previous / current);
 }
 
 /** Zero means the primary ray escaped; every real hit is in front of the eye. */

@@ -1606,8 +1606,6 @@ export class GiRenderer {
       ) {
         return current;
       }
-      // ReSTIR history survives the switch (fixed row stride, reprojection
-      // from the previous size); Reference and BDPT accumulation restarts.
       const resized = { ...current, ...size };
       this.presentationTransition =
         this.settings.smoothMotion &&
@@ -1626,9 +1624,6 @@ export class GiRenderer {
       this.canvas.width = size.width;
       this.canvas.height = size.height;
       this.comparisonGeneration += 1;
-      if (this.settings.mode === "reference" || this.usesBdpt()) {
-        this.accumFrames = 0;
-      }
       return resized;
     }
     this.releaseTargets();

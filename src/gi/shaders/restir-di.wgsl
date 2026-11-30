@@ -62,7 +62,6 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (temporal && uni.accumFrames > 0u) {
     let uv = projectToUv(uni.prevCam, x);
     if (uv.z > 0.5) {
-      // History may come from a frame rendered at another size.
       let prevPixel = min(
         vec2u(uv.xy * vec2f(uni.previousResolution)),
         uni.previousResolution - vec2u(1u, 1u),
@@ -74,7 +73,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       if (surfaceHit(prevDepth) && samePlane && dot(prevNormal, n) > NORMAL_TOLERANCE) {
         let prev = diReservoirCapM(
           prevReservoirs[reservoirIndex(prevPixel)],
-          TEMPORAL_M_CAP * f32(candidates),
+          TEMPORAL_M_CAP * f32(candidates) * historyConfidenceScale(),
         );
         // Re-evaluate the history sample against this pixel's shading point.
         let targetPdf = diTargetPdf(x, n, albedo, prev.lightPos.xyz, prev.lightQuad);
