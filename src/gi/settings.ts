@@ -117,7 +117,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   maxBounces: 3,
   maxHistory: 512,
   resolutionScale: 0.75,
-  smoothMotion: false,
+  smoothMotion: true,
   motionResolutionScale: 0.5,
   motionRestoreDelayMs: 200,
   autoExposure: true,

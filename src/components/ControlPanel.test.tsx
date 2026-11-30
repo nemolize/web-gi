@@ -107,7 +107,7 @@ describe("smooth motion controls", () => {
   });
 
   it("disables both sliders while smooth motion is off", () => {
-    renderPanel();
+    renderPanel({ ...DEFAULT_SETTINGS, smoothMotion: false });
     expect(screen.getByLabelText(/Resolution while moving/)).toBeDisabled();
     expect(screen.getByLabelText(/Wait before restoring/)).toBeDisabled();
   });

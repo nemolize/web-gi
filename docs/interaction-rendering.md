@@ -1,7 +1,8 @@
 # Interaction rendering
 
 **Smooth camera motion** trades temporary spatial detail for faster orbit and
-dolly updates in ReSTIR and Denoised PT. It is an opt-in option in Output.
+dolly updates in ReSTIR and Denoised PT. It is enabled by default and can be
+disabled in Output.
 Each dimension is scaled by **Resolution while moving** (default 50%, which
 leaves a quarter of the pixels) after the normal resolution and memory limits
 have been applied. The selected resolution returns after **Wait before

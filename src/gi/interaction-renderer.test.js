@@ -94,10 +94,10 @@ describe("interaction target reuse", () => {
     expect(renderer.accumFrames).toBe(50);
   });
 
-  it("does not reduce the render size while the camera moves by default", () => {
+  it("reduces the render size while the camera moves by default", () => {
     const renderer = rendererWithTargets();
     renderer.settings = DEFAULT_SETTINGS;
-    expect(renderer.ensureTargets()).toMatchObject({ width: 800, height: 600 });
+    expect(renderer.ensureTargets()).toMatchObject({ width: 400, height: 300 });
     expect(renderer.accumFrames).toBe(50);
   });
 

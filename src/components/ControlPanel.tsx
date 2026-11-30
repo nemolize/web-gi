@@ -477,8 +477,7 @@ const SettingsSections = memo(
           />
           <p className="text-xs text-neutral-400">
             Render at a reduced resolution while moving, then restore full
-            detail. Restoring the size restarts the accumulated render. Not used
-            by Reference PT or BDPT.
+            detail. Not used by Reference PT or BDPT.
           </p>
           <Slider
             label="Resolution while moving"
