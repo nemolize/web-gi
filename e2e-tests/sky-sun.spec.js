@@ -25,8 +25,6 @@ const TECHNIQUES = [
     name: "ReSTIR BDPT",
     patch: { mode: "restir", restirMethod: "bdpt" },
     directOnly: { maxBounces: 0 },
-    // The first BDPT frames sum a few percent low with emitter and sun both on.
-    frames: 12,
   },
 ];
 
