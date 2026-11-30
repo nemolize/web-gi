@@ -1,6 +1,4 @@
-// Lens flare input: where the sun is on screen and how much of its disc is seen.
-// No ray is traced: the disc's pixels in the linear image are the test, so
-// anything standing between the camera and the sun takes the flare with it.
+// No ray is traced: the disc's pixels in the linear image are the test, so anything in front of the sun takes the flare with it.
 
 @group(1) @binding(0) var texColor: texture_2d<f32>;
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
@@ -8,8 +6,6 @@
 // xy = the sun's screen UV, z = flare strength in 0..1.
 @group(1) @binding(3) var<storage, read_write> flareState: array<vec4f, 1>;
 
-/** tan of the sun's angular radius (0.265 degrees). */
-const SUN_TAN_RADIUS: f32 = 0.004625;
 /** The flare is full strength while the sun is this far inside the frame (NDC), and gone at the edge. */
 const FLARE_FADE_START: f32 = 0.7;
 
@@ -31,13 +27,14 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   let lit = maxComponent(uni.sunIrradiance.xyz) > 0.0;
   let ndc = max(abs(projected.x - 0.5), abs(projected.y - 0.5)) * 2.0;
   let resolution = vec2f(uni.resolution);
-  let radiusPixels = max(SUN_TAN_RADIUS / camTanHalfFov(uni.cam) * resolution.y * 0.5, 1.5);
+  let sunTanRadius = sqrt(1.0 - SUN_COS_RADIUS * SUN_COS_RADIUS) / SUN_COS_RADIUS;
+  let radiusPixels = max(sunTanRadius / camTanHalfFov(uni.cam) * resolution.y * 0.5, 1.5);
   let offset = ((vec2f(lid.xy) + 0.5) / 4.0 - vec2f(1.0)) * radiusPixels;
   let inside = projected.z > 0.5 && lit && length(offset) <= radiusPixels;
   var hit = 0.0;
   if (inside) {
     let pixel = vec2u(clamp(projected.xy * resolution + offset, vec2f(0.0), resolution - vec2f(1.0)));
-    hit = select(0.0, 1.0, exposedLuminance(exposedRadiance(pixel)) > GLARE_THRESHOLD);
+    hit = select(0.0, 1.0, luminance(exposedRadiance(pixel)) > GLARE_THRESHOLD);
   }
   seen[slot] = hit;
   counted[slot] = select(0.0, 1.0, inside);

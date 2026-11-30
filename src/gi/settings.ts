@@ -40,7 +40,6 @@ export type RenderSettings = {
   /** Meter the exposure from the frame; `exposure` applies only when off. */
   readonly autoExposure: boolean;
   readonly exposure: number;
-  /** Display-only: neither restarts accumulation. */
   readonly glare: boolean;
   readonly lensFlare: boolean;
   readonly sunAzimuthDeg: number;
@@ -412,6 +411,33 @@ export const sunOnlyChange = (
   const sunKeys: readonly string[] = SUN_KEYS;
   return Object.keys(next).every(
     (key) =>
+      sunKeys.includes(key) ||
+      Reflect.get(previous, key) === Reflect.get(next, key),
+  );
+};
+
+const DISPLAY_KEYS: readonly string[] = ["glare", "lensFlare"];
+
+export const displayOnlyChange = (
+  previous: RenderSettings,
+  next: RenderSettings,
+): boolean =>
+  Object.keys(next).every(
+    (key) =>
+      DISPLAY_KEYS.includes(key) ||
+      Reflect.get(previous, key) === Reflect.get(next, key),
+  );
+
+/** Every changed key is display-only, or a sun key while the sun lights nothing. */
+export const harmlessChange = (
+  previous: RenderSettings,
+  next: RenderSettings,
+  sunMatters: boolean,
+): boolean => {
+  const sunKeys: readonly string[] = sunMatters ? [] : SUN_KEYS;
+  return Object.keys(next).every(
+    (key) =>
+      DISPLAY_KEYS.includes(key) ||
       sunKeys.includes(key) ||
       Reflect.get(previous, key) === Reflect.get(next, key),
   );

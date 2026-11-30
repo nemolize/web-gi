@@ -1,7 +1,3 @@
-// Glare bright pass: the exposed colour above `GLARE_THRESHOLD`, averaged over
-// 4x4 pixels into the near-halo texture. Reads the linear image only; the capture
-// and the reference accumulation never see this pass.
-
 @group(1) @binding(0) var texColor: texture_2d<f32>;
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
 @group(1) @binding(2) var texEmission: texture_2d<f32>;
@@ -19,8 +15,8 @@ fn exposedRadiance(pixel: vec2u) -> vec3f {
 
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
-  let size = textureDimensions(outNear);
-  if (gid.x >= size.x || gid.y >= size.y) {
+  let extent = (uni.resolution + vec2u(GLARE_STRIDE - 1u)) / vec2u(GLARE_STRIDE);
+  if (gid.x >= extent.x || gid.y >= extent.y) {
     return;
   }
   var sum = vec3f(0.0);

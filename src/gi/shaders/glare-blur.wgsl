@@ -9,12 +9,14 @@ const GLARE_MAX_RADIUS: i32 = 48;
 
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
-  let size = vec2i(textureDimensions(dst));
+  let pixels = u32(GLARE_TEXEL_PIXELS);
+  let extent = vec2i((uni.resolution + vec2u(pixels - 1u)) / vec2u(pixels));
   let texel = vec2i(gid.xy);
-  if (texel.x >= size.x || texel.y >= size.y) {
+  if (texel.x >= extent.x || texel.y >= extent.y) {
     return;
   }
-  let limit = vec2i(textureDimensions(src)) - vec2i(1);
+  let sourceExtent = select(extent, vec2i((uni.resolution + vec2u(3u)) / vec2u(4u)), GLARE_MODE == 2u);
+  let limit = sourceExtent - vec2i(1);
   var sum = vec3f(0.0);
   if (GLARE_MODE == 2u) {
     for (var j = 0; j < 4; j++) {

@@ -7,7 +7,7 @@
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
 @group(1) @binding(2) var texEmission: texture_2d<f32>;
 @group(1) @binding(3) var texSnapshot: texture_2d<f32>;
-// Glare halos (render resolution / 4 and / 16) and the flare state; see `glare.ts`.
+// Glare halos and the flare state; see `glare.ts`.
 @group(2) @binding(0) var glareNear: texture_2d<f32>;
 @group(2) @binding(1) var glareWide: texture_2d<f32>;
 @group(2) @binding(2) var<storage, read> flareState: array<vec4f, 1>;
@@ -22,12 +22,12 @@ fn display(radiance: vec3f) -> vec4f {
   return displayEncode(radiance, uni.exposure);
 }
 
-fn bilinear(tex: texture_2d<f32>, uv: vec2f) -> vec3f {
-  let size = vec2f(textureDimensions(tex));
-  let texel = uv * size - vec2f(0.5);
+/** `pixel` is the render pixel, `scale` the render pixels per texel; the halo covers only the current render size, not the allocation. */
+fn bilinear(tex: texture_2d<f32>, pixel: vec2f, scale: u32) -> vec3f {
+  let texel = pixel / f32(scale) - vec2f(0.5);
   let base = vec2i(floor(texel));
   let fraction = fract(texel);
-  let limit = vec2i(size) - vec2i(1);
+  let limit = vec2i((uni.resolution + vec2u(scale - 1u)) / vec2u(scale)) - vec2i(1);
   let a = textureLoad(tex, clamp(base, vec2i(0), limit), 0).xyz;
   let b = textureLoad(tex, clamp(base + vec2i(1, 0), vec2i(0), limit), 0).xyz;
   let c = textureLoad(tex, clamp(base + vec2i(0, 1), vec2i(0), limit), 0).xyz;
@@ -69,11 +69,9 @@ fn flareLight(pixel: vec2f) -> vec3f {
 }
 
 fn glareLight(pixel: vec2f) -> vec3f {
-  let uv = pixel / vec2f(uni.resolution);
-  return GLARE_NEAR_GAIN * bilinear(glareNear, uv) + GLARE_WIDE_GAIN * bilinear(glareWide, uv);
+  return GLARE_NEAR_GAIN * bilinear(glareNear, pixel, 4u) + GLARE_WIDE_GAIN * bilinear(glareWide, pixel, 16u);
 }
 
-/** `display` plus the glare and flare; the plain path when neither adds light. */
 fn displayWithEffects(radiance: vec3f, pixel: vec2f) -> vec4f {
   var effect = vec3f(0.0);
   if ((uni.flags & FLAG_GLARE) != 0u) {

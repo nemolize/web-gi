@@ -67,9 +67,10 @@ import {
 } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 import {
+  displayOnlyChange,
+  harmlessChange,
   packFlags,
   requiresAccumulationReset,
-  sunOnlyChange,
 } from "@/gi/settings";
 import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
@@ -1027,8 +1028,11 @@ export class GiRenderer {
         JSON.stringify(this.bdptDeferredSettings ?? this.settings) !==
         JSON.stringify(next)
       ) {
-        const harmless =
-          sunOnlyChange(this.settings, next) && !sunMatters(this.scene);
+        const harmless = harmlessChange(
+          this.settings,
+          next,
+          sunMatters(this.scene),
+        );
         this.bdptDeferredSettings = next;
         if (!harmless) {
           this.bdptFrameInvalidated = true;
@@ -1041,7 +1045,10 @@ export class GiRenderer {
       return;
     }
     const previous = this.settings;
-    if (JSON.stringify(previous) !== JSON.stringify(next)) {
+    if (
+      JSON.stringify(previous) !== JSON.stringify(next) &&
+      !displayOnlyChange(previous, next)
+    ) {
       this.presentationTransition = null;
       this.comparisonGeneration += 1;
       this.abortComparison("Render settings changed during the comparison.");
@@ -1971,6 +1978,7 @@ export class GiRenderer {
             targets.glare,
             this.settings,
             reference ? 1 + parity : 0,
+            targets,
           );
           pass.end();
         }

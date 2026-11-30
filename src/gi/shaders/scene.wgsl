@@ -361,7 +361,7 @@ fn atmosphereRadiance(dir: vec3f) -> vec3f {
   ), vec3f(0.0));
 }
 
-/** The sun as a camera sees it, at its true 0.53 degrees across; the glare makes it easy to find. Never added to a scattered ray: `sunDiffuse` lights the scene. */
+/** The sun as a camera sees it, at its true 0.53 degrees across. Never added to a scattered ray: `sunDiffuse` lights the scene. */
 const SUN_COS_RADIUS: f32 = 0.9999893;
 const SUN_SOLID_ANGLE: f32 = 6.72e-5;
 const SUN_DISC_MAX: f32 = 30000.0;

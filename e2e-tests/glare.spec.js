@@ -146,6 +146,66 @@ test.describe("glare and lens flare", () => {
     expect(lift(controlX)).toBeLessThan(1.02);
   });
 
+  test("the halo stays on the sun while the camera moves and the render is reduced", async ({
+    page,
+  }) => {
+    const sway = (glare) =>
+      page.evaluate(
+        async ({ view, glare }) => {
+          const { DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
+          const hooks = globalThis.__gi;
+          hooks.configure({ glare, lensFlare: false });
+          let flip = 0;
+          globalThis.__swayTimer = setInterval(() => {
+            flip = 1 - flip;
+            hooks.setCamera({
+              ...DEFAULT_CAMERA,
+              ...view,
+              yaw: 0.02 * flip,
+            });
+          }, 30);
+        },
+        { view: SUN_VIEW, glare },
+      );
+    const stopSway = () =>
+      page.evaluate(() => clearInterval(globalThis.__swayTimer));
+    await stage(page, {
+      scene: "outdoor",
+      camera: SUN_VIEW,
+      settings: { sunAzimuthDeg: 180, sunElevationDeg: 25, lensFlare: false },
+    });
+    const liftWhileMoving = async (glare) => {
+      await sway(glare);
+      await page.waitForTimeout(1_500);
+      const image = await shoot(page);
+      await stopSway();
+      let best = 0;
+      let bx = 0;
+      let by = 0;
+      for (let y = 0; y < image.height; y += 2) {
+        for (let x = 0; x < image.width; x += 2) {
+          const value = luminanceAt(image, x, y);
+          if (value > best) {
+            best = value;
+            bx = x;
+            by = y;
+          }
+        }
+      }
+      const r =
+        (Math.tan((SUN_RADIUS_DEG * Math.PI) / 180) /
+          Math.tan((FOV_Y_DEG * Math.PI) / 360)) *
+        (image.height / 2);
+      return (
+        ringMean(image, bx, by, 2 * r, 4 * r) /
+        ringMean(image, bx, by, 14 * r, 18 * r)
+      );
+    };
+    const off = await liftWhileMoving(false);
+    const on = await liftWhileMoving(true);
+    expect(on / off).toBeGreaterThanOrEqual(1.1);
+  });
+
   test("the flare draws a ghost chain along the line through the centre and fades out with the sun", async ({
     page,
   }) => {

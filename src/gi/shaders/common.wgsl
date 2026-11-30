@@ -477,24 +477,16 @@ fn displayEncode(radiance: vec3f, exposure: f32) -> vec4f {
   return vec4f(linearToSrgb(toneCurve(radiance * exposure)), 1.0);
 }
 
-/**
- * Glare: pixels whose exposed luminance (radiance x exposure) is above the threshold
- * feed a blur that is added back before the tone curve. Mirrored by `tone.ts`.
- */
+/** Exposed luminance (radiance x exposure) above which a pixel feeds the glare. Mirrored by `tone.ts`. */
 const GLARE_THRESHOLD: f32 = 1.0;
-/** Share of the bright excess the near and the wide halo add back. */
 const GLARE_NEAR_GAIN: f32 = 0.05;
 const GLARE_WIDE_GAIN: f32 = 0.04;
 /** Half-float ceiling for one texel of the bright pass. */
 const GLARE_TEXEL_MAX: f32 = 60000.0;
 
-fn exposedLuminance(exposed: vec3f) -> f32 {
-  return dot(exposed, vec3f(0.2126, 0.7152, 0.0722));
-}
-
-/** The part of an exposed colour above the threshold; zero for NaN and infinity. */
+/** Zero for NaN and infinity. */
 fn brightExcess(exposed: vec3f) -> vec3f {
-  let y = exposedLuminance(exposed);
+  let y = luminance(exposed);
   if (!(y > GLARE_THRESHOLD) || y > 3e38) {
     return vec3f(0.0);
   }

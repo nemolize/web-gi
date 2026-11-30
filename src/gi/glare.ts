@@ -1,12 +1,12 @@
-// Glare and lens flare: display-only passes recorded between the meter and the
-// present pass. They read the linear image and write their own textures, so
-// the capture and the reference accumulation never see them.
+// Display-only passes: they read the linear image and write only their own textures.
 
 import blurWgsl from "@/gi/shaders/glare-blur.wgsl?raw";
 import extractWgsl from "@/gi/shaders/glare-extract.wgsl?raw";
 import flareWgsl from "@/gi/shaders/glare-flare.wgsl?raw";
-import { GLARE_NEAR_SIGMA, GLARE_WIDE_SIGMA } from "@/gi/tone";
 
+/** Blur widths as a fraction of the render height, injected into `glare-blur.wgsl`. */
+const GLARE_NEAR_SIGMA = 0.02;
+const GLARE_WIDE_SIGMA = 0.1;
 const NEAR_PIXELS = 4;
 const WIDE_PIXELS = 16;
 const HALO_FORMAT: GPUTextureFormat = "rgba16float";
@@ -81,6 +81,14 @@ export const createGlareLayouts = (device: GPUDevice): GlareLayouts => {
   };
 };
 
+const haloSize = (
+  size: { readonly width: number; readonly height: number },
+  pixels: number,
+) => ({
+  width: Math.ceil(size.width / pixels),
+  height: Math.ceil(size.height / pixels),
+});
+
 export type GlareSettings = {
   readonly glare: boolean;
   readonly lensFlare: boolean;
@@ -153,8 +161,6 @@ export type GlareTargets = {
   readonly downsample: GPUBindGroup;
   readonly wideHorizontal: GPUBindGroup;
   readonly wideVertical: GPUBindGroup;
-  readonly nearSize: { readonly width: number; readonly height: number };
-  readonly wideSize: { readonly width: number; readonly height: number };
 };
 
 export const createGlareTargets = (
@@ -236,8 +242,6 @@ export const createGlareTargets = (
     downsample: group(layouts.blur, [view(nearA), view(wideA)]),
     wideHorizontal: group(layouts.blur, [view(wideA), view(wideB)]),
     wideVertical: group(layouts.blur, [view(wideB), view(wideA)]),
-    nearSize,
-    wideSize,
   };
 };
 
@@ -247,6 +251,7 @@ export const recordGlare = (
   targets: GlareTargets,
   settings: GlareSettings,
   source: number,
+  renderSize: { readonly width: number; readonly height: number },
 ): void => {
   const groups = (size: { width: number; height: number }) =>
     [
@@ -263,12 +268,14 @@ export const recordGlare = (
     pass.dispatchWorkgroups(...groups(size));
   };
   if (settings.glare) {
-    run(pipelines.extract, targets.extract(source), targets.nearSize);
-    run(pipelines.nearHorizontal, targets.nearHorizontal, targets.nearSize);
-    run(pipelines.nearVertical, targets.nearVertical, targets.nearSize);
-    run(pipelines.downsample, targets.downsample, targets.wideSize);
-    run(pipelines.wideHorizontal, targets.wideHorizontal, targets.wideSize);
-    run(pipelines.wideVertical, targets.wideVertical, targets.wideSize);
+    const near = haloSize(renderSize, NEAR_PIXELS);
+    const wide = haloSize(renderSize, WIDE_PIXELS);
+    run(pipelines.extract, targets.extract(source), near);
+    run(pipelines.nearHorizontal, targets.nearHorizontal, near);
+    run(pipelines.nearVertical, targets.nearVertical, near);
+    run(pipelines.downsample, targets.downsample, wide);
+    run(pipelines.wideHorizontal, targets.wideHorizontal, wide);
+    run(pipelines.wideVertical, targets.wideVertical, wide);
   }
   if (settings.lensFlare) {
     pass.setPipeline(pipelines.flare);

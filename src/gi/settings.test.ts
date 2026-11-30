@@ -9,6 +9,7 @@ import {
   clampSunAzimuth,
   clampSunElevation,
   DEFAULT_SETTINGS,
+  displayOnlyChange,
   FLAG_DENOISE,
   FLAG_DI_ENABLED,
   FLAG_DI_SPATIAL,
@@ -725,6 +726,26 @@ it("keeps accumulation when glare or lens flare is toggled, and sends each to th
     lensFlare: false,
   });
   expect(bare & (FLAG_GLARE | FLAG_LENS_FLARE)).toBe(0);
+});
+
+it("treats only glare and lens flare changes as display-only", () => {
+  expect(
+    displayOnlyChange(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, glare: false }),
+  ).toBe(true);
+  expect(
+    displayOnlyChange(DEFAULT_SETTINGS, {
+      ...DEFAULT_SETTINGS,
+      lensFlare: false,
+      glare: false,
+    }),
+  ).toBe(true);
+  expect(
+    displayOnlyChange(DEFAULT_SETTINGS, {
+      ...DEFAULT_SETTINGS,
+      glare: false,
+      exposure: 2,
+    }),
+  ).toBe(false);
 });
 
 it("retains only valid BDPT execution overrides in shared measurement URLs", () => {
