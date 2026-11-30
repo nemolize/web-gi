@@ -1,8 +1,8 @@
 # Interaction rendering
 
 **Smooth camera motion** trades temporary spatial detail for faster orbit and
-dolly updates in ReSTIR and Denoised PT. It is enabled by default and can be
-disabled in Output. Each dimension is halved after the normal resolution and
+dolly updates in ReSTIR and Denoised PT. It is an opt-in option in Output.
+Each dimension is halved after the normal resolution and
 memory limits have been applied, leaving approximately one quarter of the pixels.
 The selected resolution returns after 200 ms without camera movement.
 
@@ -24,7 +24,9 @@ changes, and explicit resets cancel the blend. Measurements bypass it.
 The canvas backing size changes, and the browser scales its image to the same
 CSS rectangle. GPU memory use therefore stays at the full-resolution capacity.
 
-Reference PT stays at the selected resolution. Performance captures use that
+Reference PT and ReSTIR BDPT stay at the selected resolution; BDPT resources
+are sized to the render, so a size switch would rebuild them and discard their
+history. Performance captures use that
 resolution even without timestamp queries. An active image comparison freezes
 its dimensions until completion. Camera movement still cancels a comparison.
 

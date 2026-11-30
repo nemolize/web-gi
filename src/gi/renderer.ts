@@ -1583,16 +1583,22 @@ export class GiRenderer {
     for (const b of current.buffers) b.destroy();
   }
 
+  /** BDPT is exempt: its runtime is sized to the render, so a size switch rebuilds it. */
+  private reducesDuringMotion(): boolean {
+    return (
+      this.settings.smoothMotion &&
+      this.settings.mode !== "reference" &&
+      !this.usesBdpt() &&
+      !this.measuringPerformance
+    );
+  }
+
   private ensureTargets(): Targets {
     const capacity = this.resolveSize();
     const current = this.targets;
     const size = resolveInteractionSize(
       capacity,
-      this.settings.smoothMotion &&
-        this.settings.mode !== "reference" &&
-        !this.usesBdpt() &&
-        !this.measuringPerformance &&
-        performance.now() < this.motionUntil,
+      this.reducesDuringMotion() && performance.now() < this.motionUntil,
     );
     if (
       current !== null &&
@@ -1609,9 +1615,7 @@ export class GiRenderer {
       // separately using the previous frame's dimensions.
       const resized = { ...current, ...size };
       this.presentationTransition =
-        this.settings.smoothMotion &&
-        this.settings.mode !== "reference" &&
-        !this.measuringPerformance &&
+        this.reducesDuringMotion() &&
         this.historyFrames > 0 &&
         (size.width > current.width || size.height > current.height)
           ? {
