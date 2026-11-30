@@ -365,6 +365,7 @@ export const FLAG_HAS_GLASS = 1 << 9;
 export const FLAG_REFERENCE = 1 << 10;
 export const FLAG_GLARE = 1 << 11;
 export const FLAG_LENS_FLARE = 1 << 12;
+export const FLAG_HAS_MESH = 1 << 13;
 
 export const packFlags = (settings: RenderSettings): number =>
   (settings.diEnabled ? FLAG_DI_ENABLED : 0) |

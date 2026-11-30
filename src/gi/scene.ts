@@ -11,6 +11,13 @@ import {
   sub,
   vec3,
 } from "@/gi/math";
+import type { SceneMesh } from "@/gi/mesh";
+import {
+  icosphere,
+  makeSceneMesh,
+  meshLayout,
+  packMeshRegion,
+} from "@/gi/mesh";
 import { DEFAULT_TURBIDITY } from "@/gi/sky-model";
 
 export type Material = {
@@ -155,6 +162,7 @@ export type Scene = {
   readonly clusters: readonly OccluderCluster[];
   /** `clusters[0 .. occluderClusterCount)` are the ones a shadow ray tests. */
   readonly occluderClusterCount: number;
+  readonly mesh?: SceneMesh;
 };
 
 export const SCENE_VARIANTS = [
@@ -682,6 +690,19 @@ export const buildFurnaceScene = (albedo: Vec3, skyColor: Vec3): Scene =>
     sky: { horizon: skyColor, zenith: skyColor },
   });
 
+export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene => ({
+  ...assembleScene({
+    occluderGroups: [],
+    sky: { horizon: skyColor, zenith: skyColor },
+  }),
+  mesh: makeSceneMesh(
+    icosphere(FURNACE_SPHERE.center, FURNACE_SPHERE.radius, 4, {
+      albedo,
+      emission: vec3(0, 0, 0),
+    }),
+  ),
+});
+
 export const buildScene = (variant: SceneVariant): Scene =>
   assembleScene(SCENE_DEFINITIONS[variant]());
 
@@ -745,9 +766,11 @@ export const packQuads = (scene: Scene): ArrayBuffer => {
 };
 
 export const packClusters = (scene: Scene): ArrayBuffer => {
-  const buffer = new ArrayBuffer(
-    Math.max(scene.clusters.length, 1) * CLUSTER_STRIDE_BYTES,
-  );
+  const clusterRecords = scene.clusters.length;
+  const records = scene.mesh
+    ? meshLayout(scene.mesh, clusterRecords).end
+    : clusterRecords;
+  const buffer = new ArrayBuffer(Math.max(records, 1) * CLUSTER_STRIDE_BYTES);
   const f32 = new Float32Array(buffer);
   scene.clusters.forEach((cluster, i) => {
     const base = (i * CLUSTER_STRIDE_BYTES) / 4;
@@ -759,6 +782,12 @@ export const packClusters = (scene: Scene): ArrayBuffer => {
       base + 4,
     );
   });
+  if (scene.mesh) {
+    f32.set(
+      packMeshRegion(scene.mesh, clusterRecords),
+      (clusterRecords * CLUSTER_STRIDE_BYTES) / 4,
+    );
+  }
   return buffer;
 };
 
