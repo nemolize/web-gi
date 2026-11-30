@@ -31,7 +31,7 @@ const moveCameraAndSettle = async (page, smooth) => {
           frames: globalThis.__gi.accumFrames(),
         });
       }
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      while (canvas.width !== full[0]) await frame();
       const afterRelease = [];
       let early = null;
       for (let i = 0; i < settleFrames; i++) {
