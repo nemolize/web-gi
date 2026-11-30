@@ -187,6 +187,7 @@ const FLAG_DENOISE: u32 = 64u;
 const FLAG_PT_FALLBACK: u32 = 128u;
 const FLAG_BDPT: u32 = 256u;
 const FLAG_HAS_GLASS: u32 = 512u;
+const FLAG_REFERENCE: u32 = 1024u;
 
 // ---------------------------------------------------------------- RNG
 
@@ -453,4 +454,23 @@ fn linearToSrgb(c: vec3f) -> vec3f {
   let lo = c * 12.92;
   let hi = 1.055 * pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.4)) - 0.055;
   return select(hi, lo, c <= vec3f(0.0031308));
+}
+
+// Display curve, mirrored by `toneCurve` in `tone.ts` (constants pinned by
+// `tone.test.ts`). The shoulder never reaches TONE_PEAK, so the sun keeps a gradient.
+const TONE_KNEE_IN: f32 = 0.982353;
+const TONE_KNEE_OUT: f32 = 0.8;
+const TONE_KNEE_SLOPE: f32 = 0.2148;
+const TONE_PEAK: f32 = 0.98;
+
+fn toneCurve(x: vec3f) -> vec3f {
+  let v = max(x, vec3f(0.0));
+  let shoulder = TONE_PEAK - TONE_KNEE_OUT;
+  let rise = log(max(v, vec3f(TONE_KNEE_IN)) / TONE_KNEE_IN) * (TONE_KNEE_SLOPE / shoulder);
+  let above = vec3f(TONE_KNEE_OUT) + shoulder * (rise / (vec3f(1.0) + rise));
+  return select(acesFilmic(v), above, v > vec3f(TONE_KNEE_IN));
+}
+
+fn displayEncode(radiance: vec3f, exposure: f32) -> vec4f {
+  return vec4f(linearToSrgb(toneCurve(radiance * exposure)), 1.0);
 }

@@ -13,6 +13,5 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     * textureLoad(texAlbedo, pixel, 0).xyz
     + textureLoad(texEmission, pixel, 0).xyz;
   if ((uni.flags & FLAG_BDPT) != 0u) { radiance = textureLoad(texColor, pixel, 0).xyz; }
-  textureStore(outSnapshot, pixel,
-    vec4f(linearToSrgb(acesFilmic(radiance * uni.exposure)), 1.0));
+  textureStore(outSnapshot, pixel, displayEncode(radiance, uni.exposure));
 }

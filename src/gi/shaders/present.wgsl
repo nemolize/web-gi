@@ -15,7 +15,7 @@ fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
 }
 
 fn display(radiance: vec3f) -> vec4f {
-  return vec4f(linearToSrgb(acesFilmic(radiance * uni.exposure)), 1.0);
+  return displayEncode(radiance, uni.exposure);
 }
 
 fn transitionColor(pixel: vec2f) -> vec4f {

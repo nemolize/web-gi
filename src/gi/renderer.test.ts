@@ -6,6 +6,7 @@ describe("optional renderer pipelines", () => {
   it("defers the path-trace pipeline until its getter is requested", () => {
     const layouts = {
       capture: { label: "capture" },
+      meter: { label: "meter" },
       gbuffer: { label: "gbuffer" },
       resample: { label: "resample" },
       spatial: { label: "spatial" },

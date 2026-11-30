@@ -365,11 +365,16 @@ fn atmosphereRadiance(dir: vec3f) -> vec3f {
 const SUN_COS_RADIUS: f32 = 0.99984769;
 const SUN_SOLID_ANGLE: f32 = 9.57e-4;
 const SUN_DISC_MAX: f32 = 30000.0;
+/** Radial falloff (1 - (r/R)^2)^P: the disc fades into the sky instead of ending on a hard edge. Mirrored by `sunDiscProfile` in `tone.ts`. */
+const SUN_DISC_PROFILE_POWER: f32 = 6.0;
 
 fn primarySkyRadiance(dir: vec3f) -> vec3f {
   var radiance = skyRadiance(dir);
-  if (dot(dir, uni.sunDirection.xyz) > SUN_COS_RADIUS) {
-    radiance += min(uni.sunIrradiance.xyz / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX));
+  let cosine = dot(dir, uni.sunDirection.xyz);
+  if (cosine > SUN_COS_RADIUS) {
+    let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
+    let profile = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
+    radiance += min(uni.sunIrradiance.xyz / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * profile;
   }
   return radiance;
 }

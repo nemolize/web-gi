@@ -8,6 +8,7 @@ it.each(["getDiSpatialPipeline", "getGiSpatialPipeline"])(
   (getter) => {
     const layouts = Object.fromEntries(
       [
+        "meter",
         "gbuffer",
         "resample",
         "spatial",

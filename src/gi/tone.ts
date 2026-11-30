@@ -1,0 +1,90 @@
+// CPU mirrors of the display shaders: `toneCurve` and `displayEncode` in
+// `common.wgsl`, the disc profile in `scene.wgsl`, and `meter.wgsl`. The tests
+// pin each constant to its WGSL twin.
+
+export const TONE_KNEE_IN = 0.982353;
+export const TONE_KNEE_OUT = 0.8;
+export const TONE_KNEE_SLOPE = 0.2148;
+export const TONE_PEAK = 0.98;
+
+export const AUTO_EXPOSURE_KEY = 0.18;
+export const AUTO_EXPOSURE_MIN = 0.01;
+export const AUTO_EXPOSURE_MAX = 1000;
+export const AUTO_EXPOSURE_BLEND = 0.08;
+export const METER_LUMINANCE_MIN = 1e-4;
+export const METER_LUMINANCE_MAX = 1e3;
+export const METER_WEIGHT_FLOOR = 0.01;
+export const METER_WEIGHT_POWER = 4;
+
+export const SUN_DISC_PROFILE_POWER = 6;
+export const SUN_SOLID_ANGLE = 9.57e-4;
+export const SUN_DISC_MAX = 30000;
+
+const acesFilmic = (x: number): number => {
+  const mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+  return Math.min(1, Math.max(0, mapped));
+};
+
+export const toneCurve = (x: number): number => {
+  const value = Math.max(x, 0);
+  if (value <= TONE_KNEE_IN) return acesFilmic(value);
+  const shoulder = TONE_PEAK - TONE_KNEE_OUT;
+  const rise = Math.log(value / TONE_KNEE_IN) * (TONE_KNEE_SLOPE / shoulder);
+  return TONE_KNEE_OUT + shoulder * (rise / (1 + rise));
+};
+
+export const linearToSrgb = (c: number): number =>
+  c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
+
+export const srgbToLinear = (c: number): number =>
+  c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+
+export const displayCode = (radiance: number, exposure: number): number =>
+  Math.round(linearToSrgb(toneCurve(radiance * exposure)) * 255);
+
+export const sunDiscProfile = (radius: number): number =>
+  (1 - Math.min(radius, 1) ** 2) ** SUN_DISC_PROFILE_POWER;
+
+export const luminanceOf = (r: number, g: number, b: number): number =>
+  0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+const clamp = (value: number, low: number, high: number): number =>
+  Math.min(high, Math.max(low, value));
+
+/** Lower rows count more: the ground sets the exposure, the sky does not. `v` runs 0 (top) to 1 (bottom). */
+export const meterWeight = (v: number): number =>
+  METER_WEIGHT_FLOOR + (1 - METER_WEIGHT_FLOOR) * v ** METER_WEIGHT_POWER;
+
+export type MeterSample = { readonly luminance: number; readonly v: number };
+
+export const targetExposure = (samples: readonly MeterSample[]): number => {
+  let sum = 0;
+  let weight = 0;
+  for (const { luminance, v } of samples) {
+    const finite =
+      Number.isFinite(luminance) && luminance < 1e30 ? luminance : 0;
+    const w = meterWeight(v);
+    sum +=
+      w * Math.log(clamp(finite, METER_LUMINANCE_MIN, METER_LUMINANCE_MAX));
+    weight += w;
+  }
+  const average = sum / Math.max(weight, 1e-6);
+  return clamp(
+    AUTO_EXPOSURE_KEY / Math.exp(average),
+    AUTO_EXPOSURE_MIN,
+    AUTO_EXPOSURE_MAX,
+  );
+};
+
+/** One metered frame: the first snaps to the target, later ones blend in log space. */
+export const smoothExposure = (
+  previous: number | null,
+  target: number,
+): number =>
+  previous === null || !(previous > 0)
+    ? target
+    : Math.exp(
+        Math.log(Math.max(previous, AUTO_EXPOSURE_MIN)) *
+          (1 - AUTO_EXPOSURE_BLEND) +
+          Math.log(target) * AUTO_EXPOSURE_BLEND,
+      );
