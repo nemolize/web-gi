@@ -48,8 +48,7 @@ test("camera motion reuses targets and restores full-resolution output", async (
   }
 
   const smoothMotion = page.getByLabel("Smooth camera motion");
-  await expect(smoothMotion).not.toBeChecked();
-  await smoothMotion.check();
+  await expect(smoothMotion).toBeChecked();
 
   for (const mode of ["ReSTIR", "Denoised PT", "Reference PT"]) {
     await page.getByRole("radio", { name: mode, exact: true }).click();
