@@ -18,10 +18,6 @@ fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
   return vec4f(corners[index], 0.0, 1.0);
 }
 
-fn display(radiance: vec3f) -> vec4f {
-  return displayEncode(radiance, uni.exposure);
-}
-
 /** `pixel` is the render pixel, `scale` the render pixels per texel; the halo covers only the current render size, not the allocation. */
 fn bilinear(tex: texture_2d<f32>, pixel: vec2f, scale: u32) -> vec3f {
   let texel = pixel / f32(scale) - vec2f(0.5);
@@ -73,17 +69,14 @@ fn glareLight(pixel: vec2f) -> vec3f {
 }
 
 fn displayWithEffects(radiance: vec3f, pixel: vec2f) -> vec4f {
-  var effect = vec3f(0.0);
+  var exposed = radiance * uni.exposure;
   if ((uni.flags & FLAG_GLARE) != 0u) {
-    effect += glareLight(pixel);
+    exposed = exposed * (1.0 - GLARE_NEAR_GAIN - GLARE_WIDE_GAIN) + glareLight(pixel);
   }
   if ((uni.flags & FLAG_LENS_FLARE) != 0u) {
-    effect += flareLight(pixel);
+    exposed += flareLight(pixel);
   }
-  if (all(effect == vec3f(0.0))) {
-    return display(radiance);
-  }
-  return vec4f(linearToSrgb(toneCurve(radiance * uni.exposure + effect)), 1.0);
+  return vec4f(linearToSrgb(toneCurve(exposed)), 1.0);
 }
 
 fn transitionColor(pixel: vec2f) -> vec4f {

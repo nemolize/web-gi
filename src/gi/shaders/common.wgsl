@@ -499,13 +499,13 @@ fn displayEncode(radiance: vec3f, exposure: f32) -> vec4f {
 
 /** Exposed luminance (radiance x exposure) above which a pixel counts as the lit sun disc for the flare. Mirrored by `tone.ts`. */
 const GLARE_THRESHOLD: f32 = 1.0;
-/** Share of every pixel's exposed light the lens scatters into each halo; the halo is a point spread, not a bright-pass. Mirrored by `tone.ts`. */
+/** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */
 const GLARE_NEAR_GAIN: f32 = 0.01;
 const GLARE_WIDE_GAIN: f32 = 0.01;
-/** Half-float ceiling for one texel of the bright pass. */
+/** Half-float ceiling for one glare texel. */
 const GLARE_TEXEL_MAX: f32 = 60000.0;
 
-/** Zero for NaN and infinity. */
+/** Zero for negative, NaN or infinite luminance. */
 fn glareSource(exposed: vec3f) -> vec3f {
   let y = luminance(exposed);
   if (!(y >= 0.0) || y > 3e38) {
