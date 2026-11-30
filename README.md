@@ -164,14 +164,18 @@ lockfile already lists; `gh actions-lock --verify` above catches that one.
 
 ## Deployment
 
-`main` deploys to Cloudflare Workers; pull requests upload a preview version and
-write its URL into the PR description. The conditions live in
-`.github/workflows/deploy.yml`.
+`main` deploys to the `web-gi` Worker; each pull request uploads a version to the
+separate `web-gi-preview` Worker (`env.preview` in `wrangler.json`) and writes its
+stable `pr-<number>` alias URL into the PR description. The conditions live in
+`.github/workflows/deploy.yml`, which deploys with the `wrangler` pinned in
+`deploy/package.json`.
 
 The repository secret `CLOUDFLARE_API_TOKEN` is an account-owned Cloudflare token
-with the `Individual Workers Editor` permission scoped to the `web-gi` Worker only
-(**Specified Workers**, **Editor** role). A Worker-scoped token cannot create a
-Worker or other resources, so create anything new once with a broader token.
+with the `Individual Workers Editor` permission scoped to the `web-gi` and
+`web-gi-preview` Workers only (**Specified Workers**, **Editor** role). A
+Worker-scoped token cannot create a Worker or other resources, so create anything
+new once with a broader token: `web-gi-preview` has to exist before the first
+preview upload (`wrangler deploy --env preview`, once).
 `wrangler` must stay at 4.156 or newer: older versions fail after the upload,
 reading the account-level `workers.dev` subdomain with this token.
 
