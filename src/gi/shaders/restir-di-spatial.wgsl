@@ -16,7 +16,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
     return;
   }
-  let index = pixel.y * uni.resolution.x + pixel.x;
+  let index = reservoirIndex(pixel);
 
   let depth = textureLoad(texDepth, pixel, 0).x;
   let enabled = (uni.flags & FLAG_DI_ENABLED) != 0u;
@@ -81,7 +81,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       continue;
     }
 
-    let other = srcReservoirs[neighbor.y * uni.resolution.x + neighbor.x];
+    let other = srcReservoirs[reservoirIndex(neighbor)];
     if (other.m <= 0.0) {
       continue;
     }
@@ -120,7 +120,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       reservoir.lightPos.xyz,
       reservoir.lightQuad,
     )) {
-      z += srcReservoirs[coord.y * uni.resolution.x + coord.x].m;
+      z += srcReservoirs[reservoirIndex(vec2u(coord))].m;
     }
   }
   reservoir.m = z;

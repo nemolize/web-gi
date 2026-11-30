@@ -15,7 +15,9 @@ import {
 } from "@/gi/sky-model";
 
 /** Bytes of the `Uniforms` struct in `common.wgsl`. */
-export const UNIFORM_BYTES = 384;
+export const UNIFORM_BYTES = 400;
+
+export const RESERVOIR_STRIDE_OFFSET = 384;
 
 export const SKY_LANES_OFFSET = 224;
 

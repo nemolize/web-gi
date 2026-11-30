@@ -66,6 +66,7 @@ struct Uniforms {
   perezE: vec4f,         // E of luminance, x, y
   zenithXyY: vec4f,      // zenith x, y and luminance
   zenithNorms: vec4f,    // distributions at the zenith: luminance, x, y
+  reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
 }
 
 /** vec4f throughout for the same reason as `Camera`; layout is unchanged. */
@@ -282,6 +283,21 @@ fn surfaceDepth(cam: Camera, pos: vec3f) -> f32 {
 
 fn surfacePosition(cam: Camera, pixel: vec2u, depth: f32) -> vec3f {
   return cam.pos.xyz + viewRay(cam, pixelNdc(pixel)) * depth;
+}
+
+/**
+ * Reservoirs are laid out with the allocation width as the row stride, so the
+ * active region keeps its addresses when the render size switches during
+ * camera motion.
+ */
+fn reservoirIndex(pixel: vec2u) -> u32 {
+  return pixel.y * uni.reservoirStride + pixel.x;
+}
+
+/** Like `surfacePosition`, for a frame rendered at `resolution` (the previous one). */
+fn surfacePositionAt(cam: Camera, pixel: vec2u, depth: f32, resolution: vec2u) -> vec3f {
+  let uv = (vec2f(pixel) + 0.5) / vec2f(resolution);
+  return cam.pos.xyz + viewRay(cam, vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0)) * depth;
 }
 
 /** Zero means the primary ray escaped; every real hit is in front of the eye. */

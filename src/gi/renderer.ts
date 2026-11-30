@@ -92,6 +92,7 @@ import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
 import {
   createUniformData,
+  RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
   UNIFORM_BYTES,
   writeSkyAndSun,
@@ -1605,8 +1606,8 @@ export class GiRenderer {
       ) {
         return current;
       }
-      // Reservoir row strides change; illumination history is reprojected
-      // separately using the previous frame's dimensions.
+      // ReSTIR history survives the switch (fixed row stride, reprojection
+      // from the previous size); Reference and BDPT accumulation restarts.
       const resized = { ...current, ...size };
       this.presentationTransition =
         this.settings.smoothMotion &&
@@ -1625,7 +1626,9 @@ export class GiRenderer {
       this.canvas.width = size.width;
       this.canvas.height = size.height;
       this.comparisonGeneration += 1;
-      this.accumFrames = 0;
+      if (this.settings.mode === "reference" || this.usesBdpt()) {
+        this.accumFrames = 0;
+      }
       return resized;
     }
     this.releaseTargets();
@@ -1764,6 +1767,11 @@ export class GiRenderer {
     view.setFloat32(212, transition?.size.height ?? 1, true);
     view.setFloat32(216, blend, true);
     writeSkyAndSun(view, this.scene, this.settings);
+    view.setUint32(
+      RESERVOIR_STRIDE_OFFSET,
+      this.targetCapacity?.width ?? targets.width,
+      true,
+    );
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
   }
 

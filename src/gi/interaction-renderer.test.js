@@ -36,12 +36,12 @@ describe("interaction target reuse", () => {
     expect(renderer.ensureTargets()).toMatchObject({ width: 400, height: 300 });
   });
 
-  it("restarts reservoirs but retains illumination history across resolution transitions", () => {
+  it("keeps reservoir and illumination history across resolution transitions", () => {
     const renderer = rendererWithTargets();
     const { textures, buffers } = renderer.targets;
     const moving = renderer.ensureTargets();
     expect(moving).toMatchObject({ width: 400, height: 300 });
-    expect(renderer.accumFrames).toBe(0);
+    expect(renderer.accumFrames).toBe(50);
     expect(renderer.historyFrames).toBe(50);
     expect(moving.textures).toBe(textures);
     expect(moving.buffers).toBe(buffers);
@@ -49,10 +49,18 @@ describe("interaction target reuse", () => {
     renderer.motionUntil = 0;
     const settled = renderer.ensureTargets();
     expect(settled).toMatchObject({ width: 800, height: 600 });
-    expect(renderer.accumFrames).toBe(0);
+    expect(renderer.accumFrames).toBe(20);
     expect(renderer.historyFrames).toBe(50);
     expect(settled.textures).toBe(textures);
     expect(settled.buffers).toBe(buffers);
+  });
+
+  it("restarts accumulation when a size switch lands in Reference PT", () => {
+    const renderer = rendererWithTargets();
+    renderer.targets = { ...renderer.targets, width: 400, height: 300 };
+    renderer.settings = { ...renderer.settings, mode: "reference" };
+    expect(renderer.ensureTargets()).toMatchObject({ width: 800, height: 600 });
+    expect(renderer.accumFrames).toBe(0);
   });
 
   it("keeps BDPT at full size while the camera moves, so its history is not rebuilt on release", () => {
