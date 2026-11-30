@@ -19,7 +19,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
     return;
   }
-  let index = pixel.y * uni.resolution.x + pixel.x;
+  let index = reservoirIndex(pixel);
 
   let depth = textureLoad(texDepth, pixel, 0).x;
   let enabled = (uni.flags & FLAG_GI_ENABLED) != 0u;
@@ -86,7 +86,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       continue;
     }
 
-    let other = srcReservoirs[neighbor.y * uni.resolution.x + neighbor.x];
+    let other = srcReservoirs[reservoirIndex(neighbor)];
     if (giM(other) <= 0.0 || giTarget(other) <= 0.0) {
       continue;
     }
@@ -164,7 +164,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       contributorAlbedo,
       reservoir,
     )) {
-      z += giM(srcReservoirs[coord.y * uni.resolution.x + coord.x]);
+      z += giM(srcReservoirs[reservoirIndex(vec2u(coord))]);
     }
   }
   giSetM(&reservoir, z);

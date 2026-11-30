@@ -8,9 +8,14 @@ The selected resolution returns after 200 ms without camera movement.
 
 `src/gi/renderer.ts` separates active dimensions from allocation capacity. The
 existing textures and reservoirs hold the smaller image in their active region;
-dispatches and shader bounds use those dimensions. Switching sizes resets
-ReSTIR reservoirs but retains temporal illumination. The temporal pass uses the
-previous dimensions to interpolate the last filtered image, accepting only taps
+dispatches and shader bounds use those dimensions. Reservoirs keep the
+allocation width as their row stride, so a size switch moves no data: the
+temporal reuse passes look the previous frame up at its own dimensions, accept
+only taps on the same surface, and the `accumFrames` counter continues. Temporal
+illumination is retained likewise. History that crosses a size switch is
+capped by the pixel-count ratio, so a restored full-size pixel does not trust a
+shared reduced-size reservoir as much as one from its own frame. The temporal
+pass uses the previous dimensions to interpolate the last filtered image, accepting only taps
 on the same surface. Reused confidence is capped at 16 frames so interpolated
 detail can be replaced by new samples. Scene and transport changes, explicit
 resets, and view-dependent glass motion still discard illumination history.

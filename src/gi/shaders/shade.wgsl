@@ -46,7 +46,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
     return;
   }
-  let index = pixel.y * uni.resolution.x + pixel.x;
+  let index = reservoirIndex(pixel);
 
   let depth = textureLoad(texDepth, pixel, 0).x;
   if (!surfaceHit(depth)) {

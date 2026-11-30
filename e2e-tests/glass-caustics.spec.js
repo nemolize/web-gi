@@ -44,6 +44,7 @@ test("ReSTIR resolves glass-first diffuse paths without direct-light reservoirs"
       integers[42] = 8 | 128 | 512;
       integers[45] = 1;
       integers[47] = 1;
+      integers[96] = size;
       const uniform = buffer(uniforms, GPUBufferUsage.UNIFORM);
       // Only specular light hits contribute: the emitter is deliberately absent
       // from the NEE light list, and both ReSTIR reservoirs are empty.

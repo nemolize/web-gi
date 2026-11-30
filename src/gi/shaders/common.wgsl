@@ -66,6 +66,7 @@ struct Uniforms {
   perezE: vec4f,         // E of luminance, x, y
   zenithXyY: vec4f,      // zenith x, y and luminance
   zenithNorms: vec4f,    // distributions at the zenith: luminance, x, y
+  reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
 }
 
 /** vec4f throughout for the same reason as `Camera`; layout is unchanged. */
@@ -266,7 +267,11 @@ fn primaryRayDir(cam: Camera, ndc: vec2f) -> vec3f {
 
 /** Centre of `pixel` in y-up normalised device coordinates. */
 fn pixelNdc(pixel: vec2u) -> vec2f {
-  let uv = (vec2f(pixel) + 0.5) / vec2f(uni.resolution);
+  return pixelNdcAt(pixel, uni.resolution);
+}
+
+fn pixelNdcAt(pixel: vec2u, resolution: vec2u) -> vec2f {
+  let uv = (vec2f(pixel) + 0.5) / vec2f(resolution);
   return vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
 }
 
@@ -282,6 +287,21 @@ fn surfaceDepth(cam: Camera, pos: vec3f) -> f32 {
 
 fn surfacePosition(cam: Camera, pixel: vec2u, depth: f32) -> vec3f {
   return cam.pos.xyz + viewRay(cam, pixelNdc(pixel)) * depth;
+}
+
+fn reservoirIndex(pixel: vec2u) -> u32 {
+  return pixel.y * uni.reservoirStride + pixel.x;
+}
+
+fn surfacePositionAt(cam: Camera, pixel: vec2u, depth: f32, resolution: vec2u) -> vec3f {
+  return cam.pos.xyz + viewRay(cam, pixelNdcAt(pixel, resolution)) * depth;
+}
+
+/** Pixel-count ratio of the previous frame to this one, at most 1: smaller-frame history is shared. */
+fn historyConfidenceScale() -> f32 {
+  let previous = f32(uni.previousResolution.x) * f32(uni.previousResolution.y);
+  let current = f32(uni.resolution.x) * f32(uni.resolution.y);
+  return min(1.0, previous / current);
 }
 
 /** Zero means the primary ray escaped; every real hit is in front of the eye. */

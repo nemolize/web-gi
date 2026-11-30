@@ -20,7 +20,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
     return;
   }
-  let index = pixel.y * uni.resolution.x + pixel.x;
+  let index = reservoirIndex(pixel);
 
   let depth = textureLoad(texDepth, pixel, 0).x;
   let enabled = (uni.flags & FLAG_DI_ENABLED) != 0u;
@@ -63,17 +63,17 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let uv = projectToUv(uni.prevCam, x);
     if (uv.z > 0.5) {
       let prevPixel = min(
-        vec2u(uv.xy * vec2f(uni.resolution)),
-        uni.resolution - vec2u(1u, 1u),
+        vec2u(uv.xy * vec2f(uni.previousResolution)),
+        uni.previousResolution - vec2u(1u, 1u),
       );
       let prevDepth = textureLoad(texPrevDepth, prevPixel, 0).x;
       let prevNormal = textureLoad(texPrevNormal, prevPixel, 0).xyz;
-      let prevPosition = surfacePosition(uni.prevCam, prevPixel, prevDepth);
+      let prevPosition = surfacePositionAt(uni.prevCam, prevPixel, prevDepth, uni.previousResolution);
       let samePlane = abs(dot(prevPosition - x, n)) < PLANE_TOLERANCE;
       if (surfaceHit(prevDepth) && samePlane && dot(prevNormal, n) > NORMAL_TOLERANCE) {
         let prev = diReservoirCapM(
-          prevReservoirs[prevPixel.y * uni.resolution.x + prevPixel.x],
-          TEMPORAL_M_CAP * f32(candidates),
+          prevReservoirs[reservoirIndex(prevPixel)],
+          TEMPORAL_M_CAP * f32(candidates) * historyConfidenceScale(),
         );
         // Re-evaluate the history sample against this pixel's shading point.
         let targetPdf = diTargetPdf(x, n, albedo, prev.lightPos.xyz, prev.lightQuad);
