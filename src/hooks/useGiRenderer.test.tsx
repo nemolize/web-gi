@@ -74,7 +74,6 @@ const createFakeRenderer = (): FakeRenderer => {
     notifyCameraChanged: vi.fn(),
     supportsGpuTiming: false,
     setGpuTimingEnabled: vi.fn(),
-    saveComparisonReference: vi.fn().mockResolvedValue(true),
     saveComparisonReferenceAfterFrames: vi.fn().mockResolvedValue(true),
     compareReferenceAfter,
     releaseComparisonResources: vi.fn(),

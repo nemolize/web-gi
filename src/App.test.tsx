@@ -32,8 +32,6 @@ const renderApp = (status: RendererStatus): void => {
     errorReport:
       status === "error" ? "Renderer failure report v1\nERROR boom" : null,
     measurePerformance: vi.fn(),
-    saveComparisonReference: vi.fn(),
-    compareReferenceAfter: vi.fn(),
     runAutomaticComparison: vi.fn(),
     runAutomaticComparisonMatrix: vi.fn(),
     resetView: vi.fn(),

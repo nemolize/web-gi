@@ -7,6 +7,7 @@ import {
   formatComparisonMatrixSummary,
   summarizeComparisonMatrix,
 } from "@/gi/comparison-summary";
+import type { MeasurementHooks } from "@/gi/measurement-hooks";
 import type { Scene } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 
@@ -17,29 +18,34 @@ export type RendererTestControls = {
   readonly setCamera: (camera: OrbitCamera) => void;
 };
 
-export type DevHooks = RendererTestControls & {
-  readonly capture: () => Promise<LinearImage | null>;
-  readonly compare: typeof compareLinear;
-  readonly saveReference: ComparisonSession["saveReference"];
-  readonly compareReference: ComparisonSession["compareReference"];
-  readonly compareReferenceAfter: ComparisonSession["compareReferenceAfter"];
-  readonly summarizeMatrix: typeof summarizeComparisonMatrix;
-  readonly formatMatrixSummary: typeof formatComparisonMatrixSummary;
-};
+export type DevHooks = RendererTestControls &
+  Partial<MeasurementHooks> & {
+    readonly capture: () => Promise<LinearImage | null>;
+    readonly compare: typeof compareLinear;
+    readonly saveReference: ComparisonSession["saveReference"];
+    readonly compareReference: ComparisonSession["compareReference"];
+    readonly compareReferenceAfter: ComparisonSession["compareReferenceAfter"];
+    readonly summarizeMatrix: typeof summarizeComparisonMatrix;
+    readonly formatMatrixSummary: typeof formatComparisonMatrixSummary;
+  };
 
 declare global {
   var __gi: DevHooks | undefined;
 }
+
+const hooksEnabled = (): boolean =>
+  import.meta.env.DEV || import.meta.env["VITE_E2E_CAPTURE"] === "1";
+
+let measurementHooks: MeasurementHooks | null = null;
 
 export const installDevHooks = (
   capture: () => Promise<LinearImage | null>,
   comparison: ComparisonSession,
   controls: RendererTestControls,
 ): void => {
-  if (!import.meta.env.DEV && import.meta.env["VITE_E2E_CAPTURE"] !== "1") {
-    return;
-  }
+  if (!hooksEnabled()) return;
   globalThis.__gi = {
+    ...measurementHooks,
     ...controls,
     capture,
     compare: compareLinear,
@@ -48,5 +54,24 @@ export const installDevHooks = (
     compareReferenceAfter: comparison.compareReferenceAfter,
     summarizeMatrix: summarizeComparisonMatrix,
     formatMatrixSummary: formatComparisonMatrixSummary,
+  };
+};
+
+export const installMeasurementHooks = (
+  hooks: MeasurementHooks,
+): (() => void) => {
+  if (!hooksEnabled()) return () => undefined;
+  measurementHooks = hooks;
+  if (globalThis.__gi !== undefined) {
+    globalThis.__gi = { ...globalThis.__gi, ...hooks };
+  }
+  return () => {
+    if (measurementHooks !== hooks) return;
+    measurementHooks = null;
+    if (globalThis.__gi === undefined) return;
+    const remaining = { ...globalThis.__gi };
+    delete remaining.measurePerformance;
+    delete remaining.autoRun;
+    globalThis.__gi = remaining;
   };
 };

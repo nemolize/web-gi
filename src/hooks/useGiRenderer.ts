@@ -42,11 +42,6 @@ export type UseGiRenderer = {
   readonly measurePerformance: (
     onProgress?: (progress: PerformanceProgress) => void,
   ) => Promise<PerformanceMeasurement>;
-  readonly saveComparisonReference: () => Promise<boolean>;
-  readonly compareReferenceAfter: (
-    label: string,
-    durationMs: number,
-  ) => Promise<LinearComparisonReport | null>;
   readonly runAutomaticComparison: (
     mode: ComparisonMode,
     referenceFrames: number,
@@ -74,7 +69,6 @@ export type RendererHandle = Pick<
   | "stats"
   | "supportsGpuTiming"
   | "setGpuTimingEnabled"
-  | "saveComparisonReference"
   | "saveComparisonReferenceAfterFrames"
   | "compareReferenceAfter"
   | "releaseComparisonResources"
@@ -586,26 +580,6 @@ export const useGiRenderer = (
     [cancelMeasurement, keepingScreenAwake],
   );
 
-  const saveComparisonReference = useCallback((): Promise<boolean> => {
-    const renderer = rendererRef.current;
-    return renderer === null
-      ? Promise.reject(new Error("The renderer is not running."))
-      : renderer.saveComparisonReference();
-  }, []);
-
-  const compareReferenceAfter = useCallback(
-    (
-      label: string,
-      durationMs: number,
-    ): Promise<LinearComparisonReport | null> => {
-      const renderer = rendererRef.current;
-      return renderer === null
-        ? Promise.reject(new Error("The renderer is not running."))
-        : renderer.compareReferenceAfter(label, durationMs);
-    },
-    [],
-  );
-
   const runAutomaticComparison = useCallback(
     async (
       mode: ComparisonMode,
@@ -750,8 +724,6 @@ export const useGiRenderer = (
     errorMessage,
     errorReport,
     measurePerformance,
-    saveComparisonReference,
-    compareReferenceAfter,
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
     resetView,

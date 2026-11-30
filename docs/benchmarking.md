@@ -1,8 +1,9 @@
 # Benchmark methodology
 
 How `web-gi` measures ReSTIR against a denoised path tracer, and how a verdict
-is decided. All of it runs in the browser from a query string — no build step
-and no local checkout required.
+is decided. All of it runs in the browser from a query string, and the results
+are read through `window.__gi` (see below), which exists in the dev server and in
+builds made with `VITE_E2E_CAPTURE=1`.
 
 Equal-time figures quoted in these docs come from `preset=matrix`.
 
@@ -26,8 +27,15 @@ full 30 frames. The UI shows warmup frames beside the elapsed budget, and
 `sampling.warmupFrames` reports the count actually discarded next to the
 `warmupBudgetMs` it ran under. The five seconds excludes warmup, and capture
 deadlines adapt to observed frame duration during warmup.
-The completed report remains available through `Copy result` and records the
-exact settings it ran at.
+The completed report records the exact settings it ran at.
+
+Nothing is shown on the page. Poll `window.__gi.autoRun()` from a Playwright
+script: it returns `{ status: "idle" }` until a run starts, `{ status:
+"running", progress }` while it runs (`progress` is the matrix position, or
+`null`), then `{ status: "done", report }` with the JSON report as a string, or
+`{ status: "error", message }`. To run the standard capture without a URL, call
+`await window.__gi.measurePerformance()`; it resolves to `{ capture, report }`.
+An optional callback receives warmup and sampling progress.
 
 Equal-time linear-radiance comparisons use similarly short URLs:
 
@@ -51,9 +59,9 @@ times by default — with repeats outermost, so a case's measurements are spread
 across the session rather than taken back to back in one thermal state. The
 individual URLs run the same process for one renderer at the default view.
 Reports include the camera basis, settings, a-trous variant, frame counts, actual
-durations, and linear-radiance error metrics, and remain available through
-`Copy result`. Keep the page visible and unchanged while the several-minute
-matrix is running.
+durations, and linear-radiance error metrics, and are read from
+`window.__gi.autoRun()` once its status is `done`. Keep the page visible and
+unchanged while the several-minute matrix is running.
 
 `repeats=4`, `8`, or `12` changes the number of full sweeps for `preset=matrix`.
 With other budget settings fixed, eight repeats take roughly
@@ -244,9 +252,10 @@ report is the place to read its figures rather than this page.
 
 ## Manual comparison in development builds
 
-Development builds add `Save ref` and `Compare 5 s` to the stats overlay. Save
-a converged `Reference PT`, switch renderers, then compare: the accumulator is
-reset, each submitted frame is allowed to finish, and the result is captured
-after at least five seconds of completed rendering work. The linear-radiance
-error is shown without copying the full float image out of the page. The
-underlying `window.__gi` hooks remain available for scripted experiments.
+Scripted experiments drive `window.__gi` directly. `await
+window.__gi.saveReference()` stores a converged `Reference PT`; switch renderers,
+then `await window.__gi.compareReferenceAfter(label, durationMs)`: the
+accumulator is reset, each submitted frame is allowed to finish, and the result
+is captured after at least that long of completed rendering work. The
+linear-radiance error is returned without copying the full float image out of the
+page.

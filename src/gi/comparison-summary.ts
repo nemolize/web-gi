@@ -22,8 +22,7 @@ export type ComparisonMetric = (typeof COMPARISON_METRICS)[number];
  * whichever of the five came out favourably; the rest describe how the images
  * differ and can disagree with it.
  */
-export const PRIMARY_COMPARISON_METRIC =
-  "relativeL2" satisfies ComparisonMetric;
+const PRIMARY_COMPARISON_METRIC = "relativeL2" satisfies ComparisonMetric;
 
 /**
  * Provisional tie tolerance, not a calibrated perceptual bound. Primary metric
@@ -292,12 +291,12 @@ export const summarizeComparisonMatrix = (
   };
 };
 
-export const MODE_LABELS: Readonly<Record<ComparisonMode, string>> = {
+const MODE_LABELS: Readonly<Record<ComparisonMode, string>> = {
   restir: "ReSTIR",
   "path-traced": "Denoised PT",
 };
 
-export const METRIC_LABELS: Readonly<Record<ComparisonMetric, string>> = {
+const METRIC_LABELS: Readonly<Record<ComparisonMetric, string>> = {
   relativeL2: "relative L2",
   meanAbsolute: "mean absolute",
   maxAbsolute: "max absolute",

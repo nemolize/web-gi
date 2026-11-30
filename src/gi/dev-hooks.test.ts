@@ -6,7 +6,8 @@ import type {
   CompletionWindowCapture,
 } from "@/gi/comparison-session";
 import { createComparisonSession } from "@/gi/comparison-session";
-import { installDevHooks } from "@/gi/dev-hooks";
+import { installDevHooks, installMeasurementHooks } from "@/gi/dev-hooks";
+import type { MeasurementHooks } from "@/gi/measurement-hooks";
 import { DEFAULT_SETTINGS, type RenderMode } from "@/gi/settings";
 
 afterEach(() => {
@@ -191,5 +192,58 @@ describe("development comparison hooks", () => {
     await expect(
       globalThis.__gi?.compareReferenceAfter("path-traced", 5_000),
     ).rejects.toThrow("Render settings changed");
+  });
+
+  describe("measurement hooks", () => {
+    const measurementHooks = (): MeasurementHooks => ({
+      measurePerformance: vi.fn(),
+      autoRun: () => ({ status: "idle" }),
+    });
+    const installBase = (): void =>
+      installComparisonHooks(
+        vi.fn().mockResolvedValue(null),
+        vi.fn(),
+        () => null,
+      );
+
+    it("adds the hooks beside the renderer controls and removes only them", () => {
+      installBase();
+      const hooks = measurementHooks();
+
+      const uninstall = installMeasurementHooks(hooks);
+
+      expect(globalThis.__gi?.measurePerformance).toBe(
+        hooks.measurePerformance,
+      );
+      expect(globalThis.__gi?.autoRun).toBe(hooks.autoRun);
+      uninstall();
+      expect(globalThis.__gi?.measurePerformance).toBeUndefined();
+      expect(globalThis.__gi?.autoRun).toBeUndefined();
+      expect(globalThis.__gi?.capture).toBeTypeOf("function");
+    });
+
+    it("survives the renderer installing its own hooks afterwards", () => {
+      const hooks = measurementHooks();
+      installMeasurementHooks(hooks);
+
+      installBase();
+
+      expect(globalThis.__gi?.measurePerformance).toBe(
+        hooks.measurePerformance,
+      );
+    });
+
+    it("leaves a newer installation in place when an older one is removed", () => {
+      installBase();
+      const older = installMeasurementHooks(measurementHooks());
+      const newer = measurementHooks();
+      installMeasurementHooks(newer);
+
+      older();
+
+      expect(globalThis.__gi?.measurePerformance).toBe(
+        newer.measurePerformance,
+      );
+    });
   });
 });

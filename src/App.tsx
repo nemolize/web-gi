@@ -1,3 +1,4 @@
+import { AutomaticRuns } from "@/components/AutomaticRuns";
 import { ControlPanel } from "@/components/ControlPanel";
 import { FailureReport } from "@/components/FailureReport";
 import { RendererProgress } from "@/components/RendererProgress";
@@ -52,8 +53,6 @@ export const App = () => {
     errorMessage,
     errorReport,
     measurePerformance,
-    saveComparisonReference,
-    compareReferenceAfter,
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
     resetView,
@@ -69,17 +68,18 @@ export const App = () => {
           className="block size-full cursor-grab touch-none active:cursor-grabbing"
         />
         {status === "running" && (
-          <StatsOverlay
-            stats={stats}
-            settings={settings}
-            measurePerformance={measurePerformance}
-            saveComparisonReference={saveComparisonReference}
-            compareReferenceAfter={compareReferenceAfter}
-            runAutomaticComparison={runAutomaticComparison}
-            runAutomaticComparisonMatrix={runAutomaticComparisonMatrix}
-            autoMeasure={shouldAutoMeasure(window.location.search)}
-            autoCompareMode={autoComparisonMode(window.location.search)}
-          />
+          <>
+            <StatsOverlay stats={stats} />
+            <AutomaticRuns
+              accumFrames={stats.accumFrames}
+              settings={settings}
+              measurePerformance={measurePerformance}
+              runAutomaticComparison={runAutomaticComparison}
+              runAutomaticComparisonMatrix={runAutomaticComparisonMatrix}
+              autoMeasure={shouldAutoMeasure(window.location.search)}
+              autoCompareMode={autoComparisonMode(window.location.search)}
+            />
+          </>
         )}
         {status === "initializing" && <RendererProgress />}
         {status === "running" && activity !== null && (
