@@ -111,7 +111,7 @@ export const App = () => {
         settings={settings}
         updateSettings={updateSettings}
         resetView={resetView}
-        appliedExposure={stats.exposure}
+        meteredExposure={stats.meteredExposure}
       />
     </div>
   );

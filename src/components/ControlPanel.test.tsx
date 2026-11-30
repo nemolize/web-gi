@@ -31,7 +31,7 @@ const renderPanel = (settings = DEFAULT_SETTINGS) => {
       settings={settings}
       updateSettings={updateSettings}
       resetView={vi.fn()}
-      appliedExposure={1}
+      meteredExposure={1}
     />,
   );
   return updateSettings;
@@ -121,13 +121,66 @@ describe("exposure control", () => {
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true, exposure: 1 }}
         updateSettings={vi.fn()}
         resetView={vi.fn()}
-        appliedExposure={2.5}
+        meteredExposure={2.5}
       />,
     );
     const slider = screen.getByLabelText(/Exposure/);
     expect(slider).toBeDisabled();
     expect(slider).toHaveValue("2.5");
   });
+
+  it("prints the metered value even when it is beyond the slider range", () => {
+    render(
+      <ControlPanel
+        settings={{ ...DEFAULT_SETTINGS, autoExposure: true }}
+        updateSettings={vi.fn()}
+        resetView={vi.fn()}
+        meteredExposure={12.5}
+      />,
+    );
+    expect(screen.getByText("12.50")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Exposure/)).toHaveValue("4");
+  });
+
+  it("hands the metered value to the manual slider when automatic brightness is switched off", () => {
+    const updateSettings = vi.fn();
+    render(
+      <ControlPanel
+        settings={{ ...DEFAULT_SETTINGS, autoExposure: true, exposure: 1 }}
+        updateSettings={updateSettings}
+        resetView={vi.fn()}
+        meteredExposure={2.5}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText(/Automatic brightness/));
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      autoExposure: false,
+      exposure: 2.5,
+    });
+  });
+
+  it.each([
+    [12.5, 4],
+    [0.02, 0.1],
+  ])(
+    "keeps the hand-off inside the slider range (%s -> %s)",
+    (metered, handed) => {
+      const updateSettings = vi.fn();
+      render(
+        <ControlPanel
+          settings={{ ...DEFAULT_SETTINGS, autoExposure: true }}
+          updateSettings={updateSettings}
+          resetView={vi.fn()}
+          meteredExposure={metered}
+        />,
+      );
+      fireEvent.click(screen.getByLabelText(/Automatic brightness/));
+      expect(updateSettings).toHaveBeenLastCalledWith({
+        autoExposure: false,
+        exposure: handed,
+      });
+    },
+  );
 
   it("lets the slider drive the exposure when automatic brightness is off", () => {
     const updateSettings = renderPanel({
