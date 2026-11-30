@@ -1,6 +1,5 @@
-// CPU mirrors of the display shaders: `toneCurve` and `displayEncode` in
-// `common.wgsl`, the disc profile in `scene.wgsl`, and `meter.wgsl`. The tests
-// pin each constant to its WGSL twin.
+// CPU mirrors of the display-shader constants and functions; `tone.test.ts`
+// pins each constant to its WGSL twin.
 
 export const TONE_KNEE_IN = 0.982353;
 export const TONE_KNEE_OUT = 0.8;
@@ -17,8 +16,14 @@ export const METER_WEIGHT_FLOOR = 0.01;
 export const METER_WEIGHT_POWER = 4;
 
 export const SUN_DISC_PROFILE_POWER = 6;
-export const SUN_SOLID_ANGLE = 9.57e-4;
+export const SUN_COS_RADIUS = 0.9999893;
+export const SUN_SOLID_ANGLE = 6.72e-5;
 export const SUN_DISC_MAX = 30000;
+
+export const GLARE_THRESHOLD = 1;
+export const GLARE_NEAR_GAIN = 0.05;
+export const GLARE_WIDE_GAIN = 0.04;
+export const GLARE_TEXEL_MAX = 60000;
 
 const acesFilmic = (x: number): number => {
   const mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);

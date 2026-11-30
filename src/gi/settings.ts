@@ -40,6 +40,8 @@ export type RenderSettings = {
   /** Meter the exposure from the frame; `exposure` applies only when off. */
   readonly autoExposure: boolean;
   readonly exposure: number;
+  readonly glare: boolean;
+  readonly lensFlare: boolean;
   readonly sunAzimuthDeg: number;
   readonly sunElevationDeg: number;
   readonly sunDayOfYear: number;
@@ -116,6 +118,8 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   smoothMotion: true,
   autoExposure: true,
   exposure: 1,
+  glare: true,
+  lensFlare: true,
   sunAzimuthDeg: DEFAULT_SUN.azimuthDeg,
   sunElevationDeg: DEFAULT_SUN.elevationDeg,
   sunDayOfYear: 172,
@@ -355,6 +359,8 @@ export const FLAG_BDPT = 1 << 8;
 /** Set from the scene, not the settings: it has glass shapes. */
 export const FLAG_HAS_GLASS = 1 << 9;
 export const FLAG_REFERENCE = 1 << 10;
+export const FLAG_GLARE = 1 << 11;
+export const FLAG_LENS_FLARE = 1 << 12;
 
 export const packFlags = (settings: RenderSettings): number =>
   (settings.diEnabled ? FLAG_DI_ENABLED : 0) |
@@ -368,7 +374,9 @@ export const packFlags = (settings: RenderSettings): number =>
   (settings.mode === "restir" && settings.restirMethod === "bdpt"
     ? FLAG_BDPT
     : 0) |
-  (settings.mode === "reference" ? FLAG_REFERENCE : 0);
+  (settings.mode === "reference" ? FLAG_REFERENCE : 0) |
+  (settings.glare ? FLAG_GLARE : 0) |
+  (settings.lensFlare ? FLAG_LENS_FLARE : 0);
 
 const ACCUMULATION_KEYS = [
   "scene",
@@ -403,6 +411,33 @@ export const sunOnlyChange = (
   const sunKeys: readonly string[] = SUN_KEYS;
   return Object.keys(next).every(
     (key) =>
+      sunKeys.includes(key) ||
+      Reflect.get(previous, key) === Reflect.get(next, key),
+  );
+};
+
+const DISPLAY_KEYS: readonly string[] = ["glare", "lensFlare"];
+
+export const displayOnlyChange = (
+  previous: RenderSettings,
+  next: RenderSettings,
+): boolean =>
+  Object.keys(next).every(
+    (key) =>
+      DISPLAY_KEYS.includes(key) ||
+      Reflect.get(previous, key) === Reflect.get(next, key),
+  );
+
+/** Every changed key is display-only, or a sun key while the sun lights nothing. */
+export const harmlessChange = (
+  previous: RenderSettings,
+  next: RenderSettings,
+  sunMatters: boolean,
+): boolean => {
+  const sunKeys: readonly string[] = sunMatters ? [] : SUN_KEYS;
+  return Object.keys(next).every(
+    (key) =>
+      DISPLAY_KEYS.includes(key) ||
       sunKeys.includes(key) ||
       Reflect.get(previous, key) === Reflect.get(next, key),
   );

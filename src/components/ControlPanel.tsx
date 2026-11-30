@@ -312,9 +312,9 @@ const SettingsSections = memo(
           />
           <p className="text-xs text-neutral-400">
             Only scenes with a sun respond. The clock is that of the time zone
-            nearest the longitude. The sun is drawn about four times wider than
-            in life so it reads on screen. Sunlight through glass casts no
-            caustics.
+            nearest the longitude. The sun is drawn at its true size, about half
+            a degree across; the glare makes it easy to find. Sunlight through
+            glass casts no caustics.
           </p>
         </Section>
 
@@ -502,6 +502,26 @@ const SettingsSections = memo(
               updateSettings({ exposure });
             }}
           />
+          <Toggle
+            label="Glare"
+            checked={settings.glare}
+            disabled={false}
+            onChange={(glare) => {
+              updateSettings({ glare });
+            }}
+          />
+          <Toggle
+            label="Lens flare"
+            checked={settings.lensFlare}
+            disabled={false}
+            onChange={(lensFlare) => {
+              updateSettings({ lensFlare });
+            }}
+          />
+          <p className="text-xs text-neutral-400">
+            Glare and lens flare change only how the image is shown, not the
+            light that is computed.
+          </p>
           <button
             type="button"
             onClick={resetView}

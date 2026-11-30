@@ -151,7 +151,12 @@ test.describe("automatic exposure", () => {
   }) => {
     await stage(page, {
       hour: undefined,
-      sun: { sunAzimuthDeg: 180, sunElevationDeg: 25 },
+      sun: {
+        sunAzimuthDeg: 180,
+        sunElevationDeg: 25,
+        glare: false,
+        lensFlare: false,
+      },
       camera: {
         target: { x: 0.5, y: 2, z: 0.5 },
         pitch: (-25 * Math.PI) / 180,
@@ -168,7 +173,7 @@ test.describe("automatic exposure", () => {
     const cx = Math.floor(width / 2);
     const cy = Math.floor(height / 2);
     const radius =
-      (Math.tan((1 * Math.PI) / 180) / Math.tan((29 * Math.PI) / 360)) *
+      (Math.tan((0.265 * Math.PI) / 180) / Math.tan((29 * Math.PI) / 360)) *
       (height / 2);
     const at = (r) => codeLuma(data, (cy * width + Math.round(cx + r)) * 4);
     const centre = (cy * width + cx) * 4;

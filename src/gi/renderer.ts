@@ -34,6 +34,15 @@ import type {
 } from "@/gi/comparison-session";
 import { createComparisonSession } from "@/gi/comparison-session";
 import { installDevHooks } from "@/gi/dev-hooks";
+import {
+  createGlareLayouts,
+  createGlarePipelines,
+  createGlareTargets,
+  type GlareLayouts,
+  type GlarePipelines,
+  type GlareTargets,
+  recordGlare,
+} from "@/gi/glare";
 import type { GpuFrameSample } from "@/gi/performance";
 import type { RenderSize } from "@/gi/render-size";
 import {
@@ -58,9 +67,10 @@ import {
 } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 import {
+  displayOnlyChange,
+  harmlessChange,
   packFlags,
   requiresAccumulationReset,
-  sunOnlyChange,
 } from "@/gi/settings";
 import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
@@ -282,6 +292,7 @@ const createBindGroup = (
   });
 
 type Layouts = {
+  readonly glare: GlareLayouts;
   readonly scene: GPUBindGroupLayout;
   readonly gbuffer: GPUBindGroupLayout;
   readonly resample: GPUBindGroupLayout;
@@ -319,6 +330,7 @@ type Pipelines = RendererPipelines<GPUComputePipeline, GPURenderPipeline>;
 
 /** Everything whose size depends on the render resolution. */
 type Targets = {
+  readonly glare: GlareTargets;
   readonly snapshot: GPUBindGroup;
   readonly meterRestir: GPUBindGroup;
   readonly meterReference: readonly GPUBindGroup[];
@@ -506,6 +518,19 @@ const writeCamera = (
   view.setFloat32(offset + 56, basis.forward.z, true);
 };
 
+const createTracedModule = (
+  device: GPUDevice,
+  label: string,
+  body: string,
+): GPUShaderModule => {
+  const module = device.createShaderModule({
+    label,
+    code: `${commonWgsl}\n${sceneWgsl}\n${body}`,
+  });
+  reportShaderDiagnostics(module, label);
+  return module;
+};
+
 export class GiRenderer {
   /**
    * Shared across instances: a device that cannot allocate at a given budget
@@ -523,6 +548,7 @@ export class GiRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly layouts: Layouts;
   private readonly pipelines: Pipelines;
+  private readonly glarePipelines: GlarePipelines;
   private readonly atrousVariant: AtrousVariant;
   private readonly atrousWorkgroupSize: number;
   private readonly uniformBuffer: GPUBuffer;
@@ -624,6 +650,12 @@ export class GiRenderer {
       this.layouts,
       format,
       tiledAtrous,
+    );
+    this.glarePipelines = createGlarePipelines(
+      device,
+      this.layouts.scene,
+      this.layouts.glare,
+      (label, body) => createTracedModule(device, label, body),
     );
     this.atrousWorkgroupSize = tiledAtrous
       ? TILED_ATROUS_WORKGROUP_SIZE
@@ -797,6 +829,7 @@ export class GiRenderer {
     const compute = GPUShaderStage.COMPUTE;
     const fragment = GPUShaderStage.FRAGMENT;
     return {
+      glare: createGlareLayouts(device),
       scene: createLayout(device, "scene", compute, [
         uniformBinding,
         readOnlyStorage,
@@ -892,14 +925,8 @@ export class GiRenderer {
     format: GPUTextureFormat,
     tiledAtrous: boolean,
   ): Pipelines {
-    const traced = (label: string, body: string): GPUShaderModule => {
-      const module = device.createShaderModule({
-        label,
-        code: `${commonWgsl}\n${sceneWgsl}\n${body}`,
-      });
-      reportShaderDiagnostics(module, label);
-      return module;
-    };
+    const traced = (label: string, body: string): GPUShaderModule =>
+      createTracedModule(device, label, body);
     const compute = (
       label: string,
       body: string,
@@ -926,7 +953,11 @@ export class GiRenderer {
       device.createRenderPipeline({
         label,
         layout: device.createPipelineLayout({
-          bindGroupLayouts: [layouts.presentUniform, passLayout],
+          bindGroupLayouts: [
+            layouts.presentUniform,
+            passLayout,
+            layouts.glare.present,
+          ],
         }),
         vertex: { module: presentModule, entryPoint: "vs" },
         fragment: {
@@ -997,8 +1028,11 @@ export class GiRenderer {
         JSON.stringify(this.bdptDeferredSettings ?? this.settings) !==
         JSON.stringify(next)
       ) {
-        const harmless =
-          sunOnlyChange(this.settings, next) && !sunMatters(this.scene);
+        const harmless = harmlessChange(
+          this.settings,
+          next,
+          sunMatters(this.scene),
+        );
         this.bdptDeferredSettings = next;
         if (!harmless) {
           this.bdptFrameInvalidated = true;
@@ -1011,7 +1045,10 @@ export class GiRenderer {
       return;
     }
     const previous = this.settings;
-    if (JSON.stringify(previous) !== JSON.stringify(next)) {
+    if (
+      JSON.stringify(previous) !== JSON.stringify(next) &&
+      !displayOnlyChange(previous, next)
+    ) {
       this.presentationTransition = null;
       this.comparisonGeneration += 1;
       this.abortComparison("Render settings changed during the comparison.");
@@ -1356,7 +1393,24 @@ export class GiRenderer {
     const view = (t: GPUTexture): GPUTextureView => t.createView();
     const parities = [0, 1];
 
+    const sourceViews = (color: GPUTexture) => ({
+      color: view(color),
+      albedo: view(at(albedo, 0)),
+      emission: view(at(emission, 0)),
+    });
+    const glare = createGlareTargets(
+      device,
+      this.layouts.glare,
+      width,
+      height,
+      [
+        sourceViews(at(atrous, 0)),
+        ...parities.map((p) => sourceViews(at(reference, p))),
+      ],
+    );
+
     return {
+      glare,
       width,
       height,
       // Denoised modes leave reference targets idle, so a transition needs no
@@ -1376,8 +1430,9 @@ export class GiRenderer {
         ...history,
         ...atrous,
         ...reference,
+        ...glare.textures,
       ],
-      buffers: [diScratch, ...diFinal, giScratch, ...giFinal],
+      buffers: [diScratch, ...diFinal, giScratch, ...giFinal, ...glare.buffers],
       gbuffer: parities.map((p) =>
         createBindGroup(device, this.layouts.gbuffer, [
           view(at(depth, p)),
@@ -1914,6 +1969,19 @@ export class GiRenderer {
           pass.end();
           this.copyExposureToUniforms(encoder);
         }
+        if (this.settings.glare || this.settings.lensFlare) {
+          const pass = encoder.beginComputePass(timestampWrites("glare"));
+          pass.setBindGroup(0, this.sceneBindGroup);
+          recordGlare(
+            pass,
+            this.glarePipelines,
+            targets.glare,
+            this.settings,
+            reference ? 1 + parity : 0,
+            targets,
+          );
+          pass.end();
+        }
         // Timed too: without it the per-pass total is not the frame's GPU time.
         const presentTimestamps = timestampWrites("present");
         const renderPass = encoder.beginRenderPass({
@@ -1935,6 +2003,7 @@ export class GiRenderer {
             : this.pipelines.presentRestir,
         );
         renderPass.setBindGroup(0, this.presentUniformBindGroup);
+        renderPass.setBindGroup(2, targets.glare.present);
         renderPass.setBindGroup(
           1,
           reference

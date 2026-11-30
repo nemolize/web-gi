@@ -135,6 +135,26 @@ describe("interaction target reuse", () => {
     expect(renderer.accumFrames).toBe(50);
   });
 
+  it("keeps the tiled BDPT frame when a sun move in an unlit scene and a display toggle arrive together", () => {
+    const renderer = rendererWithTargets();
+    renderer.scene = {
+      glassShapes: [],
+      sky: { horizon: { x: 0, y: 0, z: 0 }, zenith: { x: 0, y: 0, z: 0 } },
+      sun: { irradiance: { x: 0, y: 0, z: 0 } },
+    };
+    renderer.bdptFrameActive = true;
+    renderer.bdptFrameInvalidated = false;
+    const sun = {
+      ...DEFAULT_SETTINGS,
+      sunAzimuthDeg: DEFAULT_SETTINGS.sunAzimuthDeg + 10,
+    };
+    renderer.setSettings(sun);
+    renderer.setSettings({ ...sun, glare: false });
+    expect(renderer.bdptFrameInvalidated).toBe(false);
+    renderer.setSettings({ ...sun, glare: false, exposure: 2 });
+    expect(renderer.bdptFrameInvalidated).toBe(true);
+  });
+
   it("keeps accumulation when the sun moves in a scene it does not light", () => {
     const renderer = rendererWithTargets();
     renderer.scene = {

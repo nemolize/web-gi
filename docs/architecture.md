@@ -41,7 +41,10 @@ Every pass above is a compute shader under `src/gi/shaders/` with
 `common.wgsl` and `scene.wgsl` prepended, so group 0 is identical across them
 and one explicit bind group layout is reused. The exception is the resolve,
 which is a **render** pass (`present.wgsl`, `common.wgsl` only) with its own
-group 0 — it tone-maps the filtered illumination into the swap-chain.
+group 0 — it tone-maps the filtered illumination into the swap-chain. Just before it,
+one compute pass (`glare.ts`) builds the glare halos and the flare's sun position from the
+linear image; the present pass adds them before the tone curve, so the capture and the
+reference accumulation never see them.
 
 ## Accumulation and camera motion
 
@@ -81,8 +84,8 @@ daylight model (`atmosphereRadiance` in `scene.wgsl`, mirrored by
 fading out below the horizon; the other scenes use a horizon-to-zenith gradient
 (`skyRadiance`, mirrored in `scene.ts`). The sun's position comes from latitude,
 longitude, date and clock time (`solarAngles`); its colour and strength from
-the atmosphere's transmittance. The camera also sees the sun as a disc, drawn
-wider than life and only for camera rays. The sun is a delta
+the atmosphere's transmittance. The camera also sees the sun as a disc at its true
+size (0.53 degrees across) and only for camera rays; the glare makes it easy to find. The sun is a delta
 directional light, not an entry in the light list: one deterministic shadow ray
 per diffuse vertex through every cluster (a shadow ray to infinity is not
 between two interior surfaces), with no reservoir and no MIS weight, since

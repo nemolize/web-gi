@@ -9,6 +9,7 @@ import {
   clampSunAzimuth,
   clampSunElevation,
   DEFAULT_SETTINGS,
+  displayOnlyChange,
   FLAG_DENOISE,
   FLAG_DI_ENABLED,
   FLAG_DI_SPATIAL,
@@ -16,6 +17,8 @@ import {
   FLAG_GI_ENABLED,
   FLAG_GI_SPATIAL,
   FLAG_GI_TEMPORAL,
+  FLAG_GLARE,
+  FLAG_LENS_FLARE,
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
   MATRIX_ATROUS_TANGENT_SIGMAS,
@@ -564,7 +567,9 @@ describe("packFlags", () => {
         FLAG_GI_TEMPORAL |
         FLAG_GI_SPATIAL |
         FLAG_DENOISE |
-        FLAG_PT_FALLBACK,
+        FLAG_PT_FALLBACK |
+        FLAG_GLARE |
+        FLAG_LENS_FLARE,
     );
   });
 
@@ -702,6 +707,45 @@ it("meters the exposure by default, applies the slider only when it is off, and 
     packFlags({ ...DEFAULT_SETTINGS, mode: "reference" }) & FLAG_REFERENCE,
   ).toBe(FLAG_REFERENCE);
   expect(packFlags(DEFAULT_SETTINGS) & FLAG_REFERENCE).toBe(0);
+});
+
+it("keeps accumulation when glare or lens flare is toggled, and sends each to the display flags", () => {
+  expect(DEFAULT_SETTINGS.glare).toBe(true);
+  expect(DEFAULT_SETTINGS.lensFlare).toBe(true);
+  for (const key of ["glare", "lensFlare"] as const) {
+    expect(
+      requiresAccumulationReset(DEFAULT_SETTINGS, {
+        ...DEFAULT_SETTINGS,
+        [key]: false,
+      }),
+    ).toBe(false);
+  }
+  const bare = packFlags({
+    ...DEFAULT_SETTINGS,
+    glare: false,
+    lensFlare: false,
+  });
+  expect(bare & (FLAG_GLARE | FLAG_LENS_FLARE)).toBe(0);
+});
+
+it("treats only glare and lens flare changes as display-only", () => {
+  expect(
+    displayOnlyChange(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, glare: false }),
+  ).toBe(true);
+  expect(
+    displayOnlyChange(DEFAULT_SETTINGS, {
+      ...DEFAULT_SETTINGS,
+      lensFlare: false,
+      glare: false,
+    }),
+  ).toBe(true);
+  expect(
+    displayOnlyChange(DEFAULT_SETTINGS, {
+      ...DEFAULT_SETTINGS,
+      glare: false,
+      exposure: 2,
+    }),
+  ).toBe(false);
 });
 
 it("retains only valid BDPT execution overrides in shared measurement URLs", () => {

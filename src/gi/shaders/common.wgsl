@@ -188,6 +188,8 @@ const FLAG_PT_FALLBACK: u32 = 128u;
 const FLAG_BDPT: u32 = 256u;
 const FLAG_HAS_GLASS: u32 = 512u;
 const FLAG_REFERENCE: u32 = 1024u;
+const FLAG_GLARE: u32 = 2048u;
+const FLAG_LENS_FLARE: u32 = 4096u;
 
 // ---------------------------------------------------------------- RNG
 
@@ -473,4 +475,20 @@ fn toneCurve(x: vec3f) -> vec3f {
 
 fn displayEncode(radiance: vec3f, exposure: f32) -> vec4f {
   return vec4f(linearToSrgb(toneCurve(radiance * exposure)), 1.0);
+}
+
+/** Exposed luminance (radiance x exposure) above which a pixel feeds the glare. Mirrored by `tone.ts`. */
+const GLARE_THRESHOLD: f32 = 1.0;
+const GLARE_NEAR_GAIN: f32 = 0.05;
+const GLARE_WIDE_GAIN: f32 = 0.04;
+/** Half-float ceiling for one texel of the bright pass. */
+const GLARE_TEXEL_MAX: f32 = 60000.0;
+
+/** Zero for NaN and infinity. */
+fn brightExcess(exposed: vec3f) -> vec3f {
+  let y = luminance(exposed);
+  if (!(y > GLARE_THRESHOLD) || y > 3e38) {
+    return vec3f(0.0);
+  }
+  return exposed * ((y - GLARE_THRESHOLD) / y);
 }
