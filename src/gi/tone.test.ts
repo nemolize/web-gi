@@ -315,6 +315,18 @@ describe("exposure smoothing and guards", () => {
     expect(Math.max(...history) - Math.min(...history)).toBeLessThan(1e-9);
   });
 
+  it("leaves pixels with no signal out of the meter, so a black patch does not over-expose the lit rest", () => {
+    const lit = [0.1, 0.2, 0.15].map((luminance, i) => ({
+      luminance,
+      v: 0.5 + i * 0.1,
+    }));
+    const withBlackFloor = [
+      ...lit,
+      ...[0, 0, 0, 0].map((luminance) => ({ luminance, v: 0.95 })),
+    ];
+    expect(targetExposure(withBlackFloor)).toBeCloseTo(targetExposure(lit), 9);
+  });
+
   it("keeps the exposure finite on black and non-finite frames", () => {
     for (const luminances of [[0, 0, 0], [Number.NaN, Infinity, 0], []]) {
       const exposure = targetExposure(

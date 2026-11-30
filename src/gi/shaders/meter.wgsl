@@ -44,8 +44,11 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
       );
       let radiance = meteredRadiance(pixel);
       let sampleLuminance = luminance(radiance);
-      // A non-finite sample counts as black rather than poisoning the mean.
       let finite = select(0.0, sampleLuminance, sampleLuminance == sampleLuminance && sampleLuminance < 1e30);
+      // No signal (a miss, a culled back face, a non-finite sample) is not metered: it would drag the mean to black and over-expose the rest.
+      if (finite < METER_LUMINANCE_MIN) {
+        continue;
+      }
       // Lower rows count more: the ground sets the exposure, the sky does not.
       let v = (cell.y + 0.5) / METER_GRID;
       let w = METER_WEIGHT_FLOOR + (1.0 - METER_WEIGHT_FLOOR) * pow(v, METER_WEIGHT_POWER);
@@ -64,7 +67,7 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     workgroupBarrier();
   }
   if (slot == 0u) {
-    let logAverage = sums[0] / weights[0];
+    let logAverage = sums[0] / max(weights[0], 1e-6);
     let desired = clamp(AUTO_EXPOSURE_KEY / exp(logAverage), AUTO_EXPOSURE_MIN, AUTO_EXPOSURE_MAX);
     let previous = exposureState[0];
     let metered = exposureState[1] > 0.5 && previous > 0.0;

@@ -68,9 +68,9 @@ export const targetExposure = (samples: readonly MeterSample[]): number => {
   for (const { luminance, v } of samples) {
     const finite =
       Number.isFinite(luminance) && luminance < 1e30 ? luminance : 0;
+    if (finite < METER_LUMINANCE_MIN) continue;
     const w = meterWeight(v);
-    sum +=
-      w * Math.log(clamp(finite, METER_LUMINANCE_MIN, METER_LUMINANCE_MAX));
+    sum += w * Math.log(Math.min(finite, METER_LUMINANCE_MAX));
     weight += w;
   }
   const average = sum / Math.max(weight, 1e-6);
