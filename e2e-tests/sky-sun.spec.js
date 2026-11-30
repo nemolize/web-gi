@@ -281,6 +281,11 @@ const render = async (page, { technique, lights, directOnly, sunAngles }) =>
 
 const prepare = async (page) => {
   await page.goto("/");
+  const source = await page.request.get("/src/gi/scene.ts");
+  test.skip(
+    !source.headers()["content-type"]?.includes("javascript"),
+    "Development modules unavailable",
+  );
   const accumulated = page.getByTestId("stat-accumulated");
   const notice = page.getByRole("alert");
   await expect

@@ -50,6 +50,11 @@ for (const technique of TECHNIQUES) {
   }) => {
     test.setTimeout(120_000);
     await page.goto("/");
+    const source = await page.request.get("/src/gi/scene.ts");
+    test.skip(
+      !source.headers()["content-type"]?.includes("javascript"),
+      "Development modules unavailable",
+    );
     const accumulated = page.getByTestId("stat-accumulated");
     const notice = page.getByRole("alert");
     await expect

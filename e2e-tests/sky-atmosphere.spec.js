@@ -12,6 +12,11 @@ for (const { name, azimuthDeg, elevationDeg } of CASES) {
   test(`reference sky matches the model at ${name}`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto("/");
+    const source = await page.request.get("/src/gi/scene.ts");
+    test.skip(
+      !source.headers()["content-type"]?.includes("javascript"),
+      "Development modules unavailable",
+    );
     const notice = page.getByRole("alert");
     await expect
       .poll(
@@ -121,6 +126,11 @@ test("the sun disc shows when the camera looks at the sun, and only there", asyn
 }) => {
   test.setTimeout(120_000);
   await page.goto("/");
+  const source = await page.request.get("/src/gi/scene.ts");
+  test.skip(
+    !source.headers()["content-type"]?.includes("javascript"),
+    "Development modules unavailable",
+  );
   await expect
     .poll(
       async () =>
