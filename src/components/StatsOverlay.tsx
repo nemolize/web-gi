@@ -27,6 +27,26 @@ export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
         <dd className="text-right text-neutral-200">
           {stats.atrousVariant ?? "—"}
         </dd>
+        {stats.meshTriangles > 0 && (
+          <>
+            <dt>triangles</dt>
+            <dd
+              data-testid="stat-triangles"
+              className="text-right text-neutral-200"
+            >
+              {stats.meshTriangles.toLocaleString("en-US")}
+            </dd>
+            <dt>BVH build</dt>
+            <dd
+              data-testid="stat-bvh-build"
+              className="text-right text-neutral-200"
+            >
+              {stats.meshBuildMs === null
+                ? "—"
+                : `${stats.meshBuildMs.toFixed(0)} ms`}
+            </dd>
+          </>
+        )}
         <dt>accumulated</dt>
         <dd
           data-testid="stat-accumulated"
@@ -35,6 +55,11 @@ export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
           {stats.accumFrames}
         </dd>
       </dl>
+      {stats.sceneLoadError !== null && (
+        <p role="alert" className="mt-1 max-w-xs text-xs text-red-300">
+          {stats.sceneLoadError} The previous scene is still shown.
+        </p>
+      )}
     </section>
   );
 };

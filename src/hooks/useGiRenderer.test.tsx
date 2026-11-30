@@ -59,6 +59,9 @@ const createFakeRenderer = (): FakeRenderer => {
     accumFrames: 1,
     frameMs: 16,
     atrousVariant: "fallback",
+    meshTriangles: 0,
+    meshBuildMs: null,
+    sceneLoadError: null,
   };
   let statsReads = 0;
   const compareReferenceAfter = vi

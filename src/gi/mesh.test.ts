@@ -4,6 +4,7 @@ import { normalize, vec3 } from "@/gi/math";
 import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
 import {
   buildBvh,
+  icosphere,
   makeSceneMesh,
   MAX_LEAF_TRIANGLES,
   MESH_NODE_FLOATS,
@@ -189,6 +190,30 @@ describe("the CPU mirror against a brute-force sweep", () => {
     expect(
       traceMeshClosest(single, vec3(1, 1, 4), vec3(0, 0, -1))?.t,
     ).toBeCloseTo(2);
+  });
+});
+
+describe("a closed mesh", () => {
+  it("lets no ray aimed inside it through a shared edge", () => {
+    const sphere = makeSceneMesh(icosphere(vec3(0, 0, 0), 1, 4, GREY));
+    const random = makeRandom(3);
+    for (let i = 0; i < 300000; i++) {
+      const from = normalize(
+        vec3(random() - 0.5, random() - 0.5, random() - 0.5),
+      );
+      const aim = vec3(
+        (random() - 0.5) * 1.2,
+        (random() - 0.5) * 1.2,
+        (random() - 0.5) * 1.2,
+      );
+      const origin = vec3(from.x * 4, from.y * 4, from.z * 4);
+      const toAim = normalize(
+        vec3(aim.x - origin.x, aim.y - origin.y, aim.z - origin.z),
+      );
+      const passesThrough = Math.hypot(aim.x, aim.y, aim.z) < 0.9;
+      if (!passesThrough) continue;
+      expect(traceMeshClosest(sphere, origin, toAim)).toBeDefined();
+    }
   });
 });
 

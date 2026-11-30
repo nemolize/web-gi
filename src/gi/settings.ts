@@ -1,4 +1,4 @@
-import type { SceneVariant } from "@/gi/scene";
+import type { SelectableScene } from "@/gi/scene";
 import { solarAngles, TOKYO } from "@/gi/sky-model";
 
 export const RENDER_MODES = ["restir", "path-traced", "reference"] as const;
@@ -12,7 +12,7 @@ export type MatrixPreset = (typeof MATRIX_PRESETS)[number];
 export type AutoComparisonMode = ComparisonMode | MatrixPreset;
 
 export type RenderSettings = {
-  readonly scene: SceneVariant;
+  readonly scene: SelectableScene;
   readonly mode: RenderMode;
   readonly restirMethod: RestirMethod;
   readonly diEnabled: boolean;
@@ -93,7 +93,7 @@ export const sunTimePatch = (
 };
 
 export const sceneChangePatch = (
-  scene: SceneVariant,
+  scene: SelectableScene,
   current: SunTime,
 ): Partial<RenderSettings> => ({ scene, ...sunTimePatch(current, {}) });
 

@@ -91,6 +91,9 @@ const EMPTY_STATS: RendererStats = {
   accumFrames: 0,
   frameMs: 0,
   atrousVariant: null,
+  meshTriangles: 0,
+  meshBuildMs: null,
+  sceneLoadError: null,
 };
 
 type ActiveMeasurement = {

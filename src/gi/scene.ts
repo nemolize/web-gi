@@ -177,7 +177,17 @@ export const SCENE_VARIANTS = [
 ] as const;
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
-export const SCENE_LABELS: Record<SceneVariant, string> = {
+export const MESH_SCENE_VARIANTS = ["bistro"] as const;
+export type MeshSceneVariant = (typeof MESH_SCENE_VARIANTS)[number];
+export type SelectableScene = SceneVariant | MeshSceneVariant;
+
+export const isMeshScene = (
+  scene: SelectableScene,
+): scene is MeshSceneVariant =>
+  MESH_SCENE_VARIANTS.some((variant) => variant === scene);
+
+export const SCENE_LABELS: Record<SelectableScene, string> = {
+  bistro: "Bistro",
   classic: "Cornell box",
   glassShapes: "Glass sphere & cuboids",
   manyLights: "30 lights",
@@ -702,6 +712,14 @@ export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene => ({
     }),
   ),
 });
+
+export const buildMeshScene = (mesh: SceneMesh): Scene => {
+  const { sky = BLACK_SKY, sun = NO_SUN } = SCENE_DEFINITIONS.outdoor();
+  return {
+    ...assembleScene({ occluderGroups: [], sky, sun }),
+    mesh,
+  };
+};
 
 export const buildScene = (variant: SceneVariant): Scene =>
   assembleScene(SCENE_DEFINITIONS[variant]());

@@ -9,22 +9,31 @@ import reservoir from "@/gi/shaders/bdpt-reservoir.wgsl?raw";
 import subpath from "@/gi/shaders/bdpt-subpath.wgsl?raw";
 import transport from "@/gi/shaders/bdpt-transport.wgsl?raw";
 import common from "@/gi/shaders/common.wgsl?raw";
-import scene from "@/gi/shaders/scene.wgsl?raw";
+import { composeScene } from "@/gi/shaders/scene-source";
 
-export const bdptShaderPrefix = [
-  common,
-  scene,
-  resampling,
-  transport,
-  subpath,
-  camera,
-  mis,
-  candidate,
-  replay,
-  reservoir,
-  initial,
-  motion,
-].join("\n");
+const shaderPrefix = (withMesh: boolean): string =>
+  [
+    common,
+    composeScene(withMesh),
+    resampling,
+    transport,
+    subpath,
+    camera,
+    mis,
+    candidate,
+    replay,
+    reservoir,
+    initial,
+    motion,
+  ].join("\n");
+
+export const bdptShaderPrefix = shaderPrefix(false);
+
+const meshSceneLayouts = new WeakSet<GPUBindGroupLayout>();
+
+export const markMeshSceneLayout = (layout: GPUBindGroupLayout): void => {
+  meshSceneLayouts.add(layout);
+};
 
 const workgroupLimits = new WeakMap<GPUDevice, number>();
 
@@ -356,7 +365,7 @@ const compileBdptPipeline = async (
     throw new RangeError(
       "BDPT vertex capacity must be an integer from 2 to 32.",
     );
-  const prefix = bdptShaderPrefix.replace(
+  const prefix = shaderPrefix(meshSceneLayouts.has(sceneLayout)).replace(
     "const BDPT_MAX_VERTICES: u32 = 32u;",
     `const BDPT_MAX_VERTICES: u32 = ${String(maxVertices)}u;`,
   );

@@ -32,6 +32,7 @@ export type MeshBvh = {
 export type SceneMesh = {
   readonly mesh: TriangleMesh;
   readonly bvh: MeshBvh;
+  readonly buildMs?: number;
 };
 
 export const triangleCount = (mesh: TriangleMesh): number =>
@@ -264,10 +265,11 @@ export const buildBvh = (mesh: TriangleMesh): MeshBvh => {
   };
 };
 
-export const makeSceneMesh = (mesh: TriangleMesh): SceneMesh => ({
-  mesh,
-  bvh: buildBvh(mesh),
-});
+export const makeSceneMesh = (mesh: TriangleMesh): SceneMesh => {
+  const started = performance.now();
+  const bvh = buildBvh(mesh);
+  return { mesh, bvh, buildMs: performance.now() - started };
+};
 
 // ------------------------------------------------------------ CPU mirror
 
@@ -275,6 +277,9 @@ export type MeshHit = {
   readonly triangle: number;
   readonly t: number;
 };
+
+/** Mirrors `MESH_EDGE_SLACK` in `scene-mesh.wgsl`. */
+const EDGE_SLACK = 1e-5;
 
 const triangleT = (
   p: Float32Array,
@@ -300,12 +305,12 @@ const triangleT = (
   const sy = ro.y - (p[base + 1] ?? 0);
   const sz = ro.z - (p[base + 2] ?? 0);
   const u = (sx * px + sy * py + sz * pz) * inv;
-  if (u < 0 || u > 1) return -1;
+  if (u < -EDGE_SLACK || u > 1 + EDGE_SLACK) return -1;
   const qx = sy * e1z - sz * e1y;
   const qy = sz * e1x - sx * e1z;
   const qz = sx * e1y - sy * e1x;
   const v = (rd.x * qx + rd.y * qy + rd.z * qz) * inv;
-  if (v < 0 || u + v > 1) return -1;
+  if (v < -EDGE_SLACK || u + v > 1 + EDGE_SLACK) return -1;
   const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
   return t > tMin && t < tMax ? t : -1;
 };
@@ -343,6 +348,23 @@ export const orderedPositions = (sceneMesh: SceneMesh): Float32Array => {
   return out;
 };
 
+const mirrorCache = new WeakMap<
+  SceneMesh,
+  { nodes: Float32Array; p: Float32Array }
+>();
+
+const mirrorArrays = (sceneMesh: SceneMesh) => {
+  let cached = mirrorCache.get(sceneMesh);
+  if (cached === undefined) {
+    cached = {
+      nodes: new Float32Array(sceneMesh.bvh.nodes),
+      p: orderedPositions(sceneMesh),
+    };
+    mirrorCache.set(sceneMesh, cached);
+  }
+  return cached;
+};
+
 const walk = (
   sceneMesh: SceneMesh,
   ro: Vec3,
@@ -351,8 +373,7 @@ const walk = (
   tMaxStart: number,
   anyHit: boolean,
 ): MeshHit | undefined => {
-  const nodes = new Float32Array(sceneMesh.bvh.nodes);
-  const p = orderedPositions(sceneMesh);
+  const { nodes, p } = mirrorArrays(sceneMesh);
   const inv = vec3(safeInverse(rd.x), safeInverse(rd.y), safeInverse(rd.z));
   let best: MeshHit | undefined;
   let tMax = tMaxStart;
