@@ -6,8 +6,14 @@ import {
   useState,
 } from "react";
 
+import { MESH_SCENE_CREDITS } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
-import { MESH_SCENE_VARIANTS, SCENE_LABELS, SCENE_VARIANTS } from "@/gi/scene";
+import {
+  isMeshScene,
+  MESH_SCENE_VARIANTS,
+  SCENE_LABELS,
+  SCENE_VARIANTS,
+} from "@/gi/scene";
 import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
 import {
   LATITUDE_RANGE,
@@ -270,6 +276,11 @@ const SettingsSections = memo(
               updateSettings(sceneChangePatch(scene, settings));
             }}
           />
+          {isMeshScene(settings.scene) && (
+            <p className="text-xs text-neutral-400" data-testid="scene-credit">
+              {MESH_SCENE_CREDITS[settings.scene]}
+            </p>
+          )}
         </Section>
 
         <Section title="Sun">

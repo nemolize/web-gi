@@ -112,3 +112,14 @@ describe("smooth motion controls", () => {
     expect(screen.getByLabelText(/Wait before restoring/)).toBeDisabled();
   });
 });
+
+describe("the Bistro scene", () => {
+  it("is offered, and shows its CC BY credit only while selected", () => {
+    renderPanel();
+    expect(screen.getByRole("option", { name: "Bistro" })).toBeInTheDocument();
+    expect(screen.queryByTestId("scene-credit")).toBeNull();
+    cleanup();
+    renderPanel({ ...DEFAULT_SETTINGS, scene: "bistro" });
+    expect(screen.getByTestId("scene-credit")).toHaveTextContent(/CC BY 4\.0/);
+  });
+});
