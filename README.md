@@ -103,8 +103,8 @@ Two things the script names do not tell you:
 - `E2E_PREVIEW=1 pnpm run test:e2e` builds first and runs against `vite preview`
   instead of the dev server. That is what CI does, and the only way to exercise
   Worker asset serving and the hashed production bundle locally.
-- Development builds add an in-page renderer comparison to the stats overlay and
-  expose `window.__gi` for scripted experiments — see
+- Development builds expose `window.__gi` for scripted measurements and
+  renderer comparisons — see
   [manual comparison](docs/benchmarking.md#manual-comparison-in-development-builds).
   WGSL compile errors reach the console with the shader name and `line:column`;
   without that they surface only as invalid-pipeline warnings at dispatch time.

@@ -106,8 +106,9 @@ user observations, not matched performance measurements.
 
 ## Measuring the normal tiled renderer
 
-Open the normal BDPT preview and use **Measure**, then **Copy result**. The
-three captures each discard warmup frames before a five-second sampling window.
+Open the normal BDPT preview in the dev server or a `VITE_E2E_CAPTURE=1` build
+and run `await window.__gi.measurePerformance()` from a script; its `report`
+is the JSON described here. The three captures each discard warmup frames before a five-second sampling window.
 Warm-up ends at 30 frames or 6 seconds, whichever comes first, with a two-frame
 minimum, so a 2200 ms/frame device discards 3 frames rather than 30. The budget
 scales down with the reported frame time, leaving a fast device at its full 30
@@ -118,7 +119,7 @@ timeout and interruption threshold allow slow BDPT frames.
 the `warmupBudgetMs` they ran under, so a truncated warm-up is visible in the
 report rather than inferred from frame duration.
 
-The copied `runs[].measurement.passMs` aggregates GPU timestamps for camera
+The report's `runs[].measurement.passMs` aggregates GPU timestamps for camera
 paths, light paths, gathering, caustic reprojection, temporal reuse, spatial
 reuse, resolve, and each denoising / presentation pass. All tiles retain normal
 submission ordering and completion waits. Timestamp queries are resolved before
