@@ -119,6 +119,7 @@ export type RendererStats = {
   readonly accumFrames: number;
   readonly frameMs: number;
   readonly atrousVariant: AtrousVariant | null;
+  readonly exposure: number;
 };
 
 export type DeviceLossInfo = Pick<GPUDeviceLostInfo, "message" | "reason">;
@@ -555,6 +556,9 @@ export class GiRenderer {
   private readonly uniformBuffer: GPUBuffer;
   private readonly exposureBuffer: GPUBuffer;
   private exposureArmed = false;
+  private readonly exposureReadback: GPUBuffer;
+  private exposureReadbackState: "idle" | "copied" | "mapping" = "idle";
+  private appliedExposure: number;
   private readonly presentUniformBindGroup: GPUBindGroup;
   private readonly atrousBuffers: readonly GPUBuffer[];
   private readonly uniformData = createUniformData();
@@ -674,6 +678,12 @@ export class GiRenderer {
         GPUBufferUsage.COPY_SRC |
         GPUBufferUsage.COPY_DST,
     });
+    this.exposureReadback = device.createBuffer({
+      label: "exposure-readback",
+      size: 4,
+      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    });
+    this.appliedExposure = settings.exposure;
     this.presentUniformBindGroup = createBindGroup(
       device,
       this.layouts.presentUniform,
@@ -1154,6 +1164,9 @@ export class GiRenderer {
       accumFrames: this.accumFrames,
       frameMs: this.lastFrameMs,
       atrousVariant: this.atrousVariant,
+      exposure: this.settings.autoExposure
+        ? this.appliedExposure
+        : this.settings.exposure,
     };
   }
 
@@ -1720,6 +1733,37 @@ export class GiRenderer {
     this.copyExposureToUniforms(encoder);
   }
 
+  private recordExposureReadback(encoder: GPUCommandEncoder): void {
+    if (this.exposureReadbackState !== "idle") return;
+    encoder.copyBufferToBuffer(
+      this.exposureBuffer,
+      0,
+      this.exposureReadback,
+      0,
+      4,
+    );
+    this.exposureReadbackState = "copied";
+  }
+
+  private flushExposureReadback(): void {
+    if (this.exposureReadbackState !== "copied") return;
+    this.exposureReadbackState = "mapping";
+    this.exposureReadback
+      .mapAsync(GPUMapMode.READ)
+      .then(() => {
+        const value = new Float32Array(
+          this.exposureReadback.getMappedRange().slice(0),
+        )[0];
+        this.exposureReadback.unmap();
+        if (value !== undefined && Number.isFinite(value) && value > 0)
+          this.appliedExposure = value;
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.exposureReadbackState = "idle";
+      });
+  }
+
   private copyExposureToUniforms(encoder: GPUCommandEncoder): void {
     encoder.copyBufferToBuffer(
       this.exposureBuffer,
@@ -1978,6 +2022,7 @@ export class GiRenderer {
           pass.dispatchWorkgroups(1);
           pass.end();
           this.copyExposureToUniforms(encoder);
+          this.recordExposureReadback(encoder);
         }
         if (this.settings.glare || this.settings.lensFlare) {
           const pass = encoder.beginComputePass(timestampWrites("glare"));
@@ -2036,6 +2081,7 @@ export class GiRenderer {
       this.frame += 1;
       this.accumFrames += 1;
       this.historyFrames += 1;
+      this.flushExposureReadback();
     };
     if (tiled && this.bdpt !== null) {
       commands.push({
@@ -2073,6 +2119,7 @@ export class GiRenderer {
     }
 
     this.device.queue.submit([encoder.finish()]);
+    this.flushExposureReadback();
     if (output === "present" && this.usesBdpt()) {
       const sequence = ++this.bdptSubmittedFrames;
       const submittedAt = performance.now();
@@ -2727,6 +2774,7 @@ export class GiRenderer {
     this.glassShapeBuffer.destroy();
     this.uniformBuffer.destroy();
     this.exposureBuffer.destroy();
+    this.exposureReadback.destroy();
     for (const buffer of this.atrousBuffers) buffer.destroy();
     if (this.passProbe !== null) {
       this.passProbe.querySet.destroy();

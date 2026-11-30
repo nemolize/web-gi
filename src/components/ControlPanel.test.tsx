@@ -31,6 +31,7 @@ const renderPanel = (settings = DEFAULT_SETTINGS) => {
       settings={settings}
       updateSettings={updateSettings}
       resetView={vi.fn()}
+      appliedExposure={1}
     />,
   );
   return updateSettings;
@@ -110,5 +111,33 @@ describe("smooth motion controls", () => {
     renderPanel({ ...DEFAULT_SETTINGS, smoothMotion: false });
     expect(screen.getByLabelText(/Resolution while moving/)).toBeDisabled();
     expect(screen.getByLabelText(/Wait before restoring/)).toBeDisabled();
+  });
+});
+
+describe("exposure control", () => {
+  it("disables the slider and shows the metered value while automatic brightness is on", () => {
+    render(
+      <ControlPanel
+        settings={{ ...DEFAULT_SETTINGS, autoExposure: true, exposure: 1 }}
+        updateSettings={vi.fn()}
+        resetView={vi.fn()}
+        appliedExposure={2.5}
+      />,
+    );
+    const slider = screen.getByLabelText(/Exposure/);
+    expect(slider).toBeDisabled();
+    expect(slider).toHaveValue("2.5");
+  });
+
+  it("lets the slider drive the exposure when automatic brightness is off", () => {
+    const updateSettings = renderPanel({
+      ...DEFAULT_SETTINGS,
+      autoExposure: false,
+      exposure: 1,
+    });
+    const slider = screen.getByLabelText(/Exposure/);
+    expect(slider).toBeEnabled();
+    fireEvent.change(slider, { target: { value: "2" } });
+    expect(updateSettings).toHaveBeenLastCalledWith({ exposure: 2 });
   });
 });

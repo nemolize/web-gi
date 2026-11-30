@@ -461,9 +461,9 @@ test.describe("mobile controls", () => {
     await expect(page.locator("#render-controls")).not.toBeVisible();
 
     await controlsButton.click();
-    const exposure = page.getByLabel("Exposure");
-    await exposure.focus();
+    const resolutionScale = page.getByLabel("Resolution scale");
+    await resolutionScale.focus();
     await page.setViewportSize({ width: 1024, height: 844 });
-    await expect(exposure).toBeFocused();
+    await expect(resolutionScale).toBeFocused();
   });
 });

@@ -59,6 +59,7 @@ const createFakeRenderer = (): FakeRenderer => {
     accumFrames: 1,
     frameMs: 16,
     atrousVariant: "fallback",
+    exposure: 1,
   };
   let statsReads = 0;
   const compareReferenceAfter = vi

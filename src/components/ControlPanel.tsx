@@ -216,15 +216,21 @@ export type ControlPanelProps = {
   readonly settings: RenderSettings;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly resetView: () => void;
+  readonly appliedExposure: number;
 };
 
 type SettingsSectionsProps = Pick<
   ControlPanelProps,
-  "settings" | "updateSettings" | "resetView"
+  "settings" | "updateSettings" | "resetView" | "appliedExposure"
 >;
 
 const SettingsSections = memo(
-  ({ settings, updateSettings, resetView }: SettingsSectionsProps) => {
+  ({
+    settings,
+    updateSettings,
+    resetView,
+    appliedExposure,
+  }: SettingsSectionsProps) => {
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
@@ -523,11 +529,17 @@ const SettingsSections = memo(
             }}
           />
           <p className="text-xs text-neutral-400">
-            The exposure slider applies when automatic brightness is off.
+            The exposure slider shows the automatic value while automatic
+            brightness is on.
           </p>
           <Slider
             label="Exposure"
-            value={settings.exposure}
+            value={
+              settings.autoExposure
+                ? Math.min(4, Math.max(0.1, appliedExposure))
+                : settings.exposure
+            }
+            disabled={settings.autoExposure}
             min={0.1}
             max={4}
             step={0.05}
@@ -573,6 +585,7 @@ export const ControlPanel = ({
   settings,
   updateSettings,
   resetView,
+  appliedExposure,
 }: ControlPanelProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const openButtonRef = useRef<HTMLButtonElement>(null);
@@ -739,6 +752,7 @@ export const ControlPanel = ({
           settings={settings}
           updateSettings={updateSettings}
           resetView={resetView}
+          appliedExposure={appliedExposure}
         />
         <a
           href="/?diagnostics=core"
