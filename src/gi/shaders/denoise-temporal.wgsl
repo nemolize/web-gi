@@ -145,12 +145,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // a-trous pass cannot rescue it: its own edge-stopping weights reject the taps
   // across the edge, so an outlier survives as a firefly that tracks the
   // geometry. Bound it by the surface's own neighbours until history is deep
-  // enough to have averaged it away on its own.
+  // enough to have averaged it away on its own. With the denoiser off nothing
+  // downstream needs the bound, and it would darken the early mean.
   // The threshold has to follow `maxHistory` too: `historyLength` saturates
   // there, so a window shorter than FIREFLY_HISTORY would leave the clamp on
   // for good and bias the steady state dark.
   var sample = current;
-  if (historyLength < min(FIREFLY_HISTORY, f32(max(uni.maxHistory, 1u)))) {
+  if ((uni.flags & FLAG_DENOISE) != 0u
+    && historyLength < min(FIREFLY_HISTORY, f32(max(uni.maxHistory, 1u)))) {
     let ceiling = neighbourhoodCeiling(pixel, x, n);
     let sampleLuminance = luminance(sample);
     if (sampleLuminance > ceiling) {
