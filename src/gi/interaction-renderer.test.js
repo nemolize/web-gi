@@ -7,7 +7,7 @@ describe("interaction target reuse", () => {
   const rendererWithTargets = () => {
     const renderer = Object.create(GiRenderer.prototype);
     Object.assign(renderer, {
-      settings: DEFAULT_SETTINGS,
+      settings: { ...DEFAULT_SETTINGS, smoothMotion: true },
       scene: {
         glassShapes: [],
         sky: { atmosphere: { turbidity: 2.5 } },
@@ -53,6 +53,25 @@ describe("interaction target reuse", () => {
     expect(renderer.historyFrames).toBe(50);
     expect(settled.textures).toBe(textures);
     expect(settled.buffers).toBe(buffers);
+  });
+
+  it("keeps BDPT at full size while the camera moves, so its history is not rebuilt on release", () => {
+    const renderer = rendererWithTargets();
+    renderer.settings = {
+      ...DEFAULT_SETTINGS,
+      smoothMotion: true,
+      mode: "restir",
+      restirMethod: "bdpt",
+    };
+    expect(renderer.ensureTargets()).toMatchObject({ width: 800, height: 600 });
+    expect(renderer.accumFrames).toBe(50);
+  });
+
+  it("does not reduce the render size while the camera moves by default", () => {
+    const renderer = rendererWithTargets();
+    renderer.settings = DEFAULT_SETTINGS;
+    expect(renderer.ensureTargets()).toMatchObject({ width: 800, height: 600 });
+    expect(renderer.accumFrames).toBe(50);
   });
 
   it("discards illumination history on an explicit accumulation reset", () => {
@@ -145,7 +164,7 @@ describe("interaction target reuse", () => {
     renderer.bdptFrameActive = true;
     renderer.bdptFrameInvalidated = false;
     const sun = {
-      ...DEFAULT_SETTINGS,
+      ...renderer.settings,
       sunAzimuthDeg: DEFAULT_SETTINGS.sunAzimuthDeg + 10,
     };
     renderer.setSettings(sun);
