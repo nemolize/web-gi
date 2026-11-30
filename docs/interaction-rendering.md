@@ -2,9 +2,10 @@
 
 **Smooth camera motion** trades temporary spatial detail for faster orbit and
 dolly updates in ReSTIR and Denoised PT. It is an opt-in option in Output.
-Each dimension is halved after the normal resolution and
-memory limits have been applied, leaving approximately one quarter of the pixels.
-The selected resolution returns after 200 ms without camera movement.
+Each dimension is scaled by **Resolution while moving** (default 50%, which
+leaves a quarter of the pixels) after the normal resolution and memory limits
+have been applied. The selected resolution returns after **Wait before
+restoring** (default 200 ms) without camera movement.
 
 `src/gi/renderer.ts` separates active dimensions from allocation capacity. The
 existing textures and reservoirs hold the smaller image in their active region;

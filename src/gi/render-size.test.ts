@@ -18,7 +18,7 @@ describe("interaction resolution", () => {
       devicePixelRatio: 3,
       maxDimension: MAX_RENDER_DIMENSION,
     });
-    const moving = resolveInteractionSize(full, true);
+    const moving = resolveInteractionSize(full, 0.5);
     expect(moving.width * moving.height).toBeLessThanOrEqual(
       MAX_RENDER_PIXELS / 4,
     );
@@ -26,11 +26,29 @@ describe("interaction resolution", () => {
       full.width / full.height,
       2,
     );
-    expect(resolveInteractionSize(full, false)).toEqual(full);
+    expect(resolveInteractionSize(full, 1)).toEqual(full);
+  });
+
+  it("applies the requested scale per axis and ignores a scale of 1 or more", () => {
+    const full = { width: 800, height: 600 };
+    expect(resolveInteractionSize(full, 0.25)).toEqual({
+      width: 200,
+      height: 150,
+    });
+    expect(resolveInteractionSize(full, 0.7)).toEqual({
+      width: 560,
+      height: 420,
+    });
+    expect(resolveInteractionSize(full, 1)).toEqual(full);
+    expect(resolveInteractionSize(full, Number.NaN)).toEqual(full);
+    expect(resolveInteractionSize(full, 0)).toEqual({
+      width: 1,
+      height: 1,
+    });
   });
 
   it("keeps a one-pixel extent usable", () => {
-    expect(resolveInteractionSize({ width: 1, height: 3 }, true)).toEqual({
+    expect(resolveInteractionSize({ width: 1, height: 3 }, 0.5)).toEqual({
       width: 1,
       height: 1,
     });
