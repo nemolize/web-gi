@@ -55,6 +55,17 @@ describe("interaction target reuse", () => {
     expect(settled.buffers).toBe(buffers);
   });
 
+  it("keeps BDPT at full size while the camera moves, so its history is not rebuilt on release", () => {
+    const renderer = rendererWithTargets();
+    renderer.settings = {
+      ...DEFAULT_SETTINGS,
+      mode: "restir",
+      restirMethod: "bdpt",
+    };
+    expect(renderer.ensureTargets()).toMatchObject({ width: 800, height: 600 });
+    expect(renderer.accumFrames).toBe(50);
+  });
+
   it("discards illumination history on an explicit accumulation reset", () => {
     const renderer = rendererWithTargets();
     renderer.resetAccumulation();

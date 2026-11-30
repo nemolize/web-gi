@@ -1590,6 +1590,7 @@ export class GiRenderer {
       capacity,
       this.settings.smoothMotion &&
         this.settings.mode !== "reference" &&
+        !this.usesBdpt() &&
         !this.measuringPerformance &&
         performance.now() < this.motionUntil,
     );
