@@ -461,14 +461,15 @@ const SettingsSections = memo(
           <Toggle
             label="Smooth camera motion"
             checked={settings.smoothMotion}
-            disabled={!denoised}
+            disabled={!denoised || bdpt}
             onChange={(smoothMotion) => {
               updateSettings({ smoothMotion });
             }}
           />
           <p className="text-xs text-neutral-400">
             Render at half resolution while moving, then restore full detail.
-            Off by default: restoring the size restarts the accumulated render.
+            Restoring the size restarts the accumulated render. Not used by
+            Reference PT or BDPT.
           </p>
           <Slider
             label="Resolution scale"

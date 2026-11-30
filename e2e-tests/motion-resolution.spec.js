@@ -47,6 +47,10 @@ test("camera motion reuses targets and restores full-resolution output", async (
     test.skip(true, "requires a WebGPU adapter");
   }
 
+  const smoothMotion = page.getByLabel("Smooth camera motion");
+  await expect(smoothMotion).not.toBeChecked();
+  await smoothMotion.check();
+
   for (const mode of ["ReSTIR", "Denoised PT", "Reference PT"]) {
     await page.getByRole("radio", { name: mode, exact: true }).click();
     await expect
