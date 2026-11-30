@@ -25,9 +25,7 @@ const TECHNIQUES = [
     name: "ReSTIR BDPT",
     patch: { mode: "restir", restirMethod: "bdpt" },
     directOnly: { maxBounces: 0 },
-    // The image-wide sums of the first few BDPT frames sit a few percent under
-    // the later ones when the emitter and sun are both on; the additivity
-    // check needs the settled value.
+    // The first BDPT frames sum a few percent low with emitter and sun both on.
     frames: 12,
   },
 ];
@@ -71,6 +69,7 @@ const render = async (page, { technique, lights, directOnly, sunAngles }) =>
       // are all in view.
       const camera = { ...DEFAULT_CAMERA, pitch: 0.75 };
       hooks.setCamera(camera);
+      const before = hooks.accumFrames();
       hooks.configure({
         ...base,
         ...extra,
@@ -82,14 +81,18 @@ const render = async (page, { technique, lights, directOnly, sunAngles }) =>
 
       let image = null;
       const deadline = performance.now() + 120_000;
-      let enoughFrames = false;
-      while (!enoughFrames && performance.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 100));
-        const stat = Number(
-          document.querySelector('[data-testid="stat-accumulated"]')
-            ?.textContent ?? "0",
-        );
-        enoughFrames = stat >= frames;
+      // A BDPT frame in flight defers the reset, so wait for the old count to
+      // drop before waiting for the new one to climb.
+      const resetBy = performance.now() + 5_000;
+      while (
+        before > 0 &&
+        hooks.accumFrames() >= before &&
+        performance.now() < resetBy
+      ) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      while (hooks.accumFrames() < frames && performance.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 20));
       }
       while (image === null && performance.now() < deadline) {
         image = await hooks.capture();
@@ -411,3 +414,38 @@ for (const technique of TECHNIQUES) {
     });
   });
 }
+
+test.describe("ReSTIR BDPT toggles", () => {
+  const bdpt = TECHNIQUES[3];
+
+  test.beforeEach(async ({ page }) => {
+    test.setTimeout(240_000);
+    await prepare(page);
+  });
+
+  test("direct light off drops the sun at the visible vertex", async ({
+    page,
+  }) => {
+    const run = await render(page, {
+      technique: { ...bdpt, directOnly: { diEnabled: false } },
+      lights: { sun: true },
+      directOnly: true,
+    });
+    const lit = run.classes.floorSunLit;
+    expect(lit.count).toBeGreaterThan(20);
+    expect(lit.mean[0]).toBeLessThan(0.5 * lit.expectedSun[0]);
+  });
+
+  test("indirect light off keeps only the sun at the visible vertex", async ({
+    page,
+  }) => {
+    const run = await render(page, {
+      technique: { ...bdpt, directOnly: { giEnabled: false } },
+      lights: { sun: true },
+      directOnly: true,
+    });
+    const { floorSunLit: lit, floorSunShadowed: shadowed } = run.classes;
+    expect(close(lit.mean, lit.expectedSun, 0.02, 1e-3)).toBe(true);
+    expect(shadowed.mean.every((v) => Math.abs(v) < 1e-4)).toBe(true);
+  });
+});

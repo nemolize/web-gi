@@ -221,7 +221,7 @@ describe("clustered traversal", () => {
     },
   );
 
-  it.each([...SCENE_VARIANTS])(
+  it.each([...CLOSED_VARIANTS])(
     "keeps every quad inside the room, which is what makes it convex (%s)",
     (variant) => {
       for (const quad of buildScene(variant).quads) {

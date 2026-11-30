@@ -17,7 +17,7 @@ import {
   createBdptFrameTiming,
 } from "@/gi/bdpt/frame-timing";
 import {
-  bdptVertexLimit,
+  bdptVertexLimitForScene,
   configureBdptWorkgroups,
   reportBdptCompileDeviceLoss,
 } from "@/gi/bdpt/pipeline";
@@ -54,9 +54,14 @@ import {
   packQuads,
   QUAD_STRIDE_BYTES,
   shapeCount,
+  sunMatters,
 } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
-import { packFlags, requiresAccumulationReset } from "@/gi/settings";
+import {
+  packFlags,
+  requiresAccumulationReset,
+  sunOnlyChange,
+} from "@/gi/settings";
 import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import atrousWgsl from "@/gi/shaders/denoise-atrous.wgsl?raw";
@@ -76,6 +81,7 @@ import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
 import {
   createUniformData,
+  sceneFlags,
   UNIFORM_BYTES,
   writeSkyAndSun,
 } from "@/gi/uniforms";
@@ -672,6 +678,7 @@ export class GiRenderer {
       configure: (patch) => {
         this.configureForTest(patch);
       },
+      accumFrames: () => this.accumFrames,
       setCamera: (camera) => {
         this.testCamera = camera;
       },
@@ -963,10 +970,16 @@ export class GiRenderer {
         JSON.stringify(this.bdptDeferredSettings ?? this.settings) !==
         JSON.stringify(next)
       ) {
+        const harmless =
+          sunOnlyChange(this.settings, next) && !sunMatters(this.scene);
         this.bdptDeferredSettings = next;
-        this.bdptFrameInvalidated = true;
-        this.comparisonGeneration++;
-        this.abortComparison("Render settings changed during the comparison.");
+        if (!harmless) {
+          this.bdptFrameInvalidated = true;
+          this.comparisonGeneration++;
+          this.abortComparison(
+            "Render settings changed during the comparison.",
+          );
+        }
       }
       return;
     }
@@ -986,7 +999,7 @@ export class GiRenderer {
     if (previous.scene !== next.scene) {
       this.replaceScene(buildScene(next.scene));
     }
-    if (requiresAccumulationReset(previous, next)) {
+    if (requiresAccumulationReset(previous, next, sunMatters(this.scene))) {
       this.resetAccumulation();
     }
   }
@@ -1012,7 +1025,10 @@ export class GiRenderer {
   }
 
   private configureForTest(patch: Partial<RenderSettings>): void {
-    this.setSettings({ ...this.settings, ...patch });
+    this.setSettings({
+      ...(this.bdptDeferredSettings ?? this.settings),
+      ...patch,
+    });
   }
 
   notifyCameraChanged(): void {
@@ -1154,9 +1170,9 @@ export class GiRenderer {
       if (this.bdpt || this.bdptPending) this.releaseBdpt();
       return true;
     }
-    const maxVertices = bdptVertexLimit(
+    const maxVertices = bdptVertexLimitForScene(
       this.settings.maxBounces,
-      shapeCount(this.scene),
+      this.scene,
     );
     if (
       this.bdpt?.width === targets.width &&
@@ -1601,7 +1617,11 @@ export class GiRenderer {
     view.setUint32(156, this.settings.spatialSamples, true);
     view.setUint32(160, this.settings.maxBounces, true);
     view.setUint32(164, this.settings.maxHistory, true);
-    view.setUint32(168, packFlags(this.settings), true);
+    view.setUint32(
+      168,
+      packFlags(this.settings) | sceneFlags(this.scene),
+      true,
+    );
     view.setFloat32(172, this.settings.spatialRadius, true);
     view.setFloat32(176, this.settings.exposure, true);
     view.setUint32(180, this.scene.clusters.length, true);

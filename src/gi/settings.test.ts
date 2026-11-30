@@ -6,6 +6,8 @@ import {
 } from "@/gi/comparison-matrix";
 import {
   autoComparisonMode,
+  clampSunAzimuth,
+  clampSunElevation,
   DEFAULT_SETTINGS,
   FLAG_DENOISE,
   FLAG_DI_ENABLED,
@@ -22,9 +24,15 @@ import {
   packFlags,
   requiresAccumulationReset,
   sanitizedRenderQueryParams,
+  sceneChangePatch,
   settingsFromSearch,
   shouldAutoMeasure,
+  SUN_AZIMUTH_RANGE,
+  SUN_ELEVATION_RANGE,
+  sunOnlyChange,
+  sunTimePatch,
 } from "@/gi/settings";
+import { solarAngles } from "@/gi/sky-model";
 
 describe("render query", () => {
   it.each(["5", "10", "20"])(
@@ -566,6 +574,71 @@ describe("packFlags", () => {
   });
 });
 
+describe("sunTimePatch", () => {
+  const noon = { ...DEFAULT_SETTINGS, sunDayOfYear: 80, sunHour: 12 };
+
+  it("makes the sun angles follow a new day and hour", () => {
+    const expected = solarAngles(80, 12);
+    const patch = sunTimePatch(noon, {});
+    expect(patch.sunElevationDeg).toBeCloseTo(expected.elevationDeg, 5);
+    expect(sunTimePatch(noon, { sunHour: 7 })).toMatchObject({ sunHour: 7 });
+  });
+
+  it("moves the sun when the place changes", () => {
+    const tokyo = sunTimePatch(noon, {});
+    const sydney = sunTimePatch(noon, {
+      latitudeDeg: -33.87,
+      longitudeDeg: 151.2,
+    });
+    expect(sydney).toMatchObject({ latitudeDeg: -33.87, longitudeDeg: 151.2 });
+    expect(Math.abs(sydney.sunAzimuthDeg ?? 0)).toBeGreaterThan(90);
+    expect(sydney.sunAzimuthDeg).not.toBeCloseTo(tokyo.sunAzimuthDeg ?? 0, 0);
+  });
+
+  it("keeps a sun below the horizon, so the night is not lit from above", () => {
+    expect(sunTimePatch(noon, { sunHour: 0 }).sunElevationDeg).toBeLessThan(0);
+  });
+});
+
+describe("sceneChangePatch", () => {
+  it("keeps the sun the place, date and time show", () => {
+    const patch = sceneChangePatch("windowRoom", {
+      ...DEFAULT_SETTINGS,
+      sunHour: 9,
+    });
+    expect(patch.scene).toBe("windowRoom");
+    expect(patch).toMatchObject(
+      sunTimePatch({ ...DEFAULT_SETTINGS, sunHour: 9 }, {}),
+    );
+  });
+
+  it("starts from the sun that the default date, time and place give", () => {
+    const expected = solarAngles(172, 15);
+    expect(DEFAULT_SETTINGS.sunAzimuthDeg).toBeCloseTo(expected.azimuthDeg, 5);
+    expect(DEFAULT_SETTINGS.sunElevationDeg).toBeCloseTo(
+      expected.elevationDeg,
+      5,
+    );
+  });
+
+  it("clamps the sun angles to their ranges", () => {
+    expect(clampSunAzimuth(-400)).toBe(SUN_AZIMUTH_RANGE.min);
+    expect(clampSunAzimuth(400)).toBe(SUN_AZIMUTH_RANGE.max);
+    expect(clampSunElevation(-50)).toBe(SUN_ELEVATION_RANGE.min);
+    expect(clampSunElevation(120)).toBe(SUN_ELEVATION_RANGE.max);
+  });
+});
+
+describe("sunOnlyChange", () => {
+  it("is true only when nothing but the sun, place and time differ", () => {
+    const moved = { ...DEFAULT_SETTINGS, sunHour: 9, latitudeDeg: 10 };
+    expect(sunOnlyChange(DEFAULT_SETTINGS, moved)).toBe(true);
+    expect(sunOnlyChange(DEFAULT_SETTINGS, { ...moved, exposure: 2 })).toBe(
+      false,
+    );
+  });
+});
+
 describe("requiresAccumulationReset", () => {
   it("resets when a sampling stage changes", () => {
     expect(
@@ -574,6 +647,16 @@ describe("requiresAccumulationReset", () => {
         diCandidates: 16,
       }),
     ).toBe(true);
+  });
+
+  it("ignores the sun keys for a scene the sun does not light", () => {
+    expect(
+      requiresAccumulationReset(
+        DEFAULT_SETTINGS,
+        { ...DEFAULT_SETTINGS, sunHour: DEFAULT_SETTINGS.sunHour + 1 },
+        false,
+      ),
+    ).toBe(false);
   });
 
   it.each(["sunAzimuthDeg", "sunElevationDeg"] as const)(

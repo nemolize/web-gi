@@ -8,7 +8,6 @@ import {
   packGlassShapes,
   packLights,
   packQuads,
-  shapeCount,
 } from "@/gi/scene";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 import { createUniformData, writeSkyAndSun } from "@/gi/uniforms";
@@ -69,7 +68,11 @@ const run = async (
     u[42] = 256 | 9 | 48;
     f[43] = staged ? 0.04 : 0.15;
     u.set(
-      [scene.clusters.length, scene.occluderClusterCount, shapeCount(scene)],
+      [
+        scene.clusters.length,
+        scene.occluderClusterCount,
+        scene.glassShapes.length,
+      ],
       45,
     );
     u[50] = width;

@@ -41,7 +41,7 @@ test("ReSTIR resolves glass-first diffuse paths without direct-light reservoirs"
       floats.set([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0]);
       integers.set([size, size, 0, 0, 1, 0], 32);
       integers[40] = 1;
-      integers[42] = 8 | 128;
+      integers[42] = 8 | 128 | 512;
       integers[45] = 1;
       integers[47] = 1;
       const uniform = buffer(uniforms, GPUBufferUsage.UNIFORM);
@@ -173,11 +173,11 @@ test("ReSTIR resolves glass-first diffuse paths without direct-light reservoirs"
         return { finite, rgb: rgb.map((value) => value / (size * size)) };
       };
       const enabled = await run();
-      integers[42] = 8;
+      integers[42] = 8 | 512;
       const plainRestir = await run();
-      integers[42] = 128;
+      integers[42] = 128 | 512;
       const disabled = await run();
-      integers[42] = 8 | 128;
+      integers[42] = 8 | 128 | 512;
       integers[47] = 0;
       const noGlass = await run();
       const validation = await device.popErrorScope();

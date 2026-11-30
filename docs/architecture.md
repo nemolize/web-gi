@@ -60,7 +60,7 @@ accumulation on motion because their radiance is view-dependent. See
 ## Scene representation
 
 The scene is a small set of parallelograms with perpendicular edges plus
-optional analytic glass spheres and boxes, and diffuse spheres (a test fixture).
+optional analytic glass spheres and boxes, and diffuse spheres.
 Quad intersections invert the barycentric solve with two dot products and skip
 the need for any acceleration structure. A closed room provides another
 shortcut: it is the convex hull of everything in it, so a shadow ray — a segment
@@ -75,8 +75,14 @@ packing offsets that have to agree with the WGSL layout by hand.
 
 ## Sky and sun
 
-An escaped ray returns the sky: a gradient from a horizon colour to a zenith
-colour (`skyRadiance`, mirrored on the CPU in `scene.ts`). The sun is a delta
+An escaped ray returns the sky. `windowRoom` and `outdoor` use the Preetham
+daylight model (`atmosphereRadiance` in `scene.wgsl`, mirrored by
+`atmosphereRadiance` in `sky-model.ts`), shaped by the sun's elevation and
+fading out below the horizon; the other scenes use a horizon-to-zenith gradient
+(`skyRadiance`, mirrored in `scene.ts`). The sun's position comes from latitude,
+longitude, date and clock time (`solarAngles`); its colour and strength from
+the atmosphere's transmittance. The camera also sees the sun as a disc, drawn
+wider than life and only for camera rays. The sun is a delta
 directional light, not an entry in the light list: one deterministic shadow ray
 per diffuse vertex through every cluster (a shadow ray to infinity is not
 between two interior surfaces), with no reservoir and no MIS weight, since
@@ -88,7 +94,7 @@ ReSTIR until then.
 Each technique adds them its own way: the path tracers inside `tracePath`,
 ReSTIR GI as an unreused first-bounce term in `shade.wgsl`, and BDPT as one
 unidirectional camera walk per pixel in `bdpt-resolve.wgsl`. The sky and sun
-lanes follow the first 224 bytes of `Uniforms`, so every hand-built uniform
+lanes follow the existing ones in `Uniforms` (`SKY_LANES_OFFSET`), so every hand-built uniform
 buffer takes its size from `uniforms.ts`.
 
 ## Known bias

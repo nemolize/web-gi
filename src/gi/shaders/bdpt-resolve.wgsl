@@ -5,25 +5,35 @@ fn bdptRadiance(reservoir: BdptReplayReservoir) -> vec3f {
   return reservoir.path.sample.contributionMis.xyz * reservoir.path.sample.contributionMis.w * reservoir.path.contributionWeight;
 }
 
-/**
- * What the sky and sun add on top of the reservoirs' light transport: neither
- * is in any BDPT technique's MIS set, so one unidirectional camera walk per
- * pixel, weight 1, covers both. The walk depth matches the camera subpath's
- * (`maxBounces + 1` diffuse vertices). The light subpath is untouched, and
- * this runs with no emissive quad too.
- */
+/** Weight 1: sky and sun are in no BDPT technique's MIS set. */
 fn bdptSkySunRadiance(pixel: vec2u) -> vec3f {
+  if (!skyIsLit() && maxComponent(uni.sunIrradiance.xyz) <= 0.0) {
+    return vec3f(0.0);
+  }
   rngInit(pixel, uni.frame, 37u);
   let film = vec2f(pixel) + vec2f(rand(), rand());
   let direction = primaryRayDir(uni.cam, bdptFilmNdc(film));
   let hit = traceScenePrimary(uni.cam.pos.xyz, direction);
   if (!hit.hit) {
-    return skyRadiance(direction);
+    return primarySkyRadiance(direction);
   }
-  return skySunRadiance(
-    hit.pos, hit.normal, hit.albedo, hit.materialIndex, hit.frontFace,
-    direction, uni.maxBounces + 1u,
-  );
+  let direct = (uni.flags & FLAG_DI_ENABLED) != 0u;
+  let indirect = (uni.flags & FLAG_GI_ENABLED) != 0u;
+  let diffuseStart = hit.materialIndex == 0u;
+  var radiance = vec3f(0.0);
+  if (indirect) {
+    radiance = skySunRadiance(
+      hit.pos, hit.normal, hit.albedo, hit.materialIndex, hit.frontFace,
+      direction, uni.maxBounces + 1u,
+    );
+  } else if (direct && diffuseStart) {
+    radiance = sunDiffuse(hit.pos, hit.normal, hit.albedo);
+  }
+  if (indirect && !direct && diffuseStart) {
+    // The sun at the visible vertex belongs to the direct-light toggle.
+    radiance -= sunDiffuse(hit.pos, hit.normal, hit.albedo);
+  }
+  return radiance;
 }
 
 @compute @workgroup_size(BDPT_WORKGROUP_SIZE, BDPT_WORKGROUP_SIZE)

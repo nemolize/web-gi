@@ -61,6 +61,7 @@ const installComparisonHooks = (
     useScene: vi.fn(),
     configure: vi.fn(),
     setCamera: vi.fn(),
+    accumFrames: vi.fn(),
   });
 };
 

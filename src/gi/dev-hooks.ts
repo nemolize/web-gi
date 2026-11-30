@@ -8,17 +8,16 @@ import {
   summarizeComparisonMatrix,
 } from "@/gi/comparison-summary";
 import type { Scene } from "@/gi/scene";
-import { buildFurnaceScene } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 
 export type RendererTestControls = {
   readonly useScene: (scene: Scene) => void;
   readonly configure: (patch: Partial<RenderSettings>) => void;
+  readonly accumFrames: () => number;
   readonly setCamera: (camera: OrbitCamera) => void;
 };
 
 export type DevHooks = RendererTestControls & {
-  readonly furnaceScene: typeof buildFurnaceScene;
   readonly capture: () => Promise<LinearImage | null>;
   readonly compare: typeof compareLinear;
   readonly saveReference: ComparisonSession["saveReference"];
@@ -42,7 +41,6 @@ export const installDevHooks = (
   }
   globalThis.__gi = {
     ...controls,
-    furnaceScene: buildFurnaceScene,
     capture,
     compare: compareLinear,
     saveReference: comparison.saveReference,

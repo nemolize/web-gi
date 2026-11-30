@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { BLACK_SKY, buildScene } from "@/gi/scene";
-import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { bdptVertexLimitForScene } from "@/gi/bdpt/pipeline";
+import { vec3 } from "@/gi/math";
+import { BLACK_SKY, buildFurnaceScene, buildScene } from "@/gi/scene";
+import {
+  clampSunAzimuth,
+  clampSunElevation,
+  DEFAULT_SETTINGS,
+  FLAG_HAS_GLASS,
+  SUN_AZIMUTH_RANGE,
+  SUN_ELEVATION_RANGE,
+} from "@/gi/settings";
 import bdptResolveWgsl from "@/gi/shaders/bdpt-resolve.wgsl?raw";
 import bdptSubpathWgsl from "@/gi/shaders/bdpt-subpath.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
@@ -11,12 +20,9 @@ import giWgsl from "@/gi/shaders/restir-gi.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import {
-  clampSunAzimuth,
-  clampSunElevation,
   createUniformData,
+  sceneFlags,
   SKY_LANES_OFFSET,
-  SUN_AZIMUTH_RANGE,
-  SUN_ELEVATION_RANGE,
   UNIFORM_BYTES,
   writeSkyAndSun,
 } from "@/gi/uniforms";
@@ -132,7 +138,7 @@ describe("Uniforms buffer", () => {
   it("clamps the sun angles to their ranges", () => {
     expect(clampSunAzimuth(-400)).toBe(SUN_AZIMUTH_RANGE.min);
     expect(clampSunAzimuth(400)).toBe(SUN_AZIMUTH_RANGE.max);
-    expect(clampSunElevation(-5)).toBe(SUN_ELEVATION_RANGE.min);
+    expect(clampSunElevation(-50)).toBe(SUN_ELEVATION_RANGE.min);
     expect(clampSunElevation(120)).toBe(SUN_ELEVATION_RANGE.max);
     expect(clampSunElevation(33)).toBe(33);
   });
@@ -194,12 +200,12 @@ describe("sky and sun in the shaders", () => {
   });
 
   it("shows the sky on an escaped primary ray in every technique", () => {
-    expect(gbufferWgsl).toContain("vec4f(skyRadiance(primaryDir), 1.0)");
+    expect(gbufferWgsl).toContain("vec4f(primarySkyRadiance(primaryDir), 1.0)");
     expect(referenceWgsl).toContain(
-      "var radiance = skyRadiance(primaryDirection);",
+      "var radiance = primarySkyRadiance(primaryDirection);",
     );
     expect(bdptResolveWgsl).toMatch(
-      /if \(!hit\.hit\) \{\s*return skyRadiance\(direction\);/,
+      /if \(!hit\.hit\) \{\s*return primarySkyRadiance\(direction\);/,
     );
   });
 
@@ -225,9 +231,8 @@ describe("sky and sun in the shaders", () => {
   });
 
   it("traces diffuse spheres through the glass loops and resolves them as diffuse hits", () => {
-    // Counted once in `glassShapeCount`, so no trace grows a loop of its own.
     expect(
-      [...sceneWgsl.matchAll(/i < uni\.glassShapeCount; i = i \+ 1u/g)].length,
+      [...sceneWgsl.matchAll(/i < uni\.shapeCount; i = i \+ 1u/g)].length,
     ).toBe(3);
     expect(sceneWgsl).toContain(
       "let diffuseSphere = shape.centerKind.w < -0.5;",
@@ -240,5 +245,43 @@ describe("sky and sun in the shaders", () => {
     );
     // Reading `quadCount` in the trace path stalls the BDPT spatial pass.
     expect(sceneWgsl).not.toMatch(/uni\.quadCount/);
+  });
+
+  it("gates BDPT's sky and sun walk on the direct and indirect toggles", () => {
+    expect(bdptResolveWgsl).toContain("FLAG_DI_ENABLED");
+    expect(bdptResolveWgsl).toContain("FLAG_GI_ENABLED");
+    expect(bdptResolveWgsl).toMatch(
+      /if \(!skyIsLit\(\) && maxComponent\(uni\.sunIrradiance\.xyz\) <= 0\.0\) \{\s*return vec3f\(0\.0\);/,
+    );
+  });
+
+  it("ends a path at an emitter seen through glass whether or not it samples lights", () => {
+    expect(sceneWgsl).toMatch(
+      /if \(deltaScatter && maxComponent\(hit\.emission\) > 0\.0\) \{\s*if \(lightSampling\) \{[\s\S]*?\}\s*break;/,
+    );
+  });
+
+  it("skips the glass first-bounce term unless the scene has glass", () => {
+    expect(shadeWgsl).toMatch(
+      /fn unreusedGlassIllumination[\s\S]*?\(uni\.flags & FLAG_HAS_GLASS\) == 0u/,
+    );
+    expect(shadeWgsl).not.toMatch(
+      /fn unreusedGlassIllumination[\s\S]*?uni\.shapeCount/,
+    );
+  });
+
+  it("sets the glass flag only for a scene with glass shapes", () => {
+    expect(sceneFlags(buildScene("glassShapes"))).toBe(FLAG_HAS_GLASS);
+    expect(sceneFlags(buildScene("outdoor"))).toBe(0);
+    expect(sceneFlags(buildFurnaceScene(vec3(1, 1, 1), vec3(1, 1, 1)))).toBe(0);
+  });
+
+  it("sizes BDPT vertex capacity from glass shapes alone", () => {
+    expect(bdptVertexLimitForScene(3, buildScene("outdoor"))).toBe(
+      bdptVertexLimitForScene(3, buildScene("classic")),
+    );
+    expect(
+      bdptVertexLimitForScene(3, buildScene("glassShapes")),
+    ).toBeGreaterThan(bdptVertexLimitForScene(3, buildScene("classic")));
   });
 });

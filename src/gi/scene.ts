@@ -11,6 +11,7 @@ import {
   sub,
   vec3,
 } from "@/gi/math";
+import { DEFAULT_TURBIDITY } from "@/gi/sky-model";
 
 export type Material = {
   readonly albedo: Vec3;
@@ -45,12 +46,18 @@ export type DiffuseSphere = {
 export type Sky = {
   readonly horizon: Vec3;
   readonly zenith: Vec3;
+  /**
+   * Present: the daylight model (`sky-model.ts`) replaces the gradient, which
+   * stays only as the fallback colours. The sun's elevation shapes the sky.
+   */
+  readonly atmosphere?: { readonly turbidity: number };
 };
 
 /**
- * Delta directional light. `irradiance` is measured on a surface facing it;
- * the direction comes from the settings' azimuth and elevation, which these
- * angles only default.
+ * Delta directional light. `irradiance` is measured on a surface facing it,
+ * or, with an atmosphere sky, with the sun overhead: the render scales it by
+ * the sun's transmittance. The angles are the scene's design default; the
+ * settings' angles are what renders.
  */
 export type Sun = {
   readonly irradiance: Vec3;
@@ -69,10 +76,6 @@ export const NO_SUN: Sun = {
   elevationDeg: 45,
 };
 
-/**
- * Mirrored by `skyRadiance` in `common.wgsl`: horizon colour at and below the
- * horizon, blending to the zenith colour straight up.
- */
 export const skyRadiance = (sky: Sky, dir: Vec3): Vec3 => {
   const t = Math.max(dir.y, 0);
   const mix = (a: number, b: number): number => a * (1 - t) + b * t;
@@ -162,6 +165,7 @@ export const SCENE_VARIANTS = [
   "cove",
   "pillars",
   "windowRoom",
+  "outdoor",
 ] as const;
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
@@ -173,6 +177,7 @@ export const SCENE_LABELS: Record<SceneVariant, string> = {
   cove: "Cove light",
   pillars: "Pillars",
   windowRoom: "Window room",
+  outdoor: "Outdoor",
 };
 
 /**
@@ -180,6 +185,14 @@ export const SCENE_LABELS: Record<SceneVariant, string> = {
  * so the box test `w > 0.5` still sends it down the sphere path.
  */
 export const DIFFUSE_SPHERE_KIND = -1;
+
+export const sunMatters = (scene: Scene): boolean =>
+  scene.sky.atmosphere !== undefined ||
+  Math.max(
+    scene.sun.irradiance.x,
+    scene.sun.irradiance.y,
+    scene.sun.irradiance.z,
+  ) > 0;
 
 export const shapeCount = (scene: Scene): number =>
   scene.glassShapes.length + scene.diffuseSpheres.length;
@@ -286,8 +299,8 @@ type WallMaterials = {
 
 /**
  * The six inward-facing faces of the unit cube every variant is staged in.
- * Keeping the shell identical is what lets `sceneBounds`, the camera clamp and
- * the shadow-ray shortcut hold for all of them.
+ * Keeping the shell identical is what lets `sceneBounds` and the camera clamp
+ * hold for all of them; only a closed scene also skips it in shadow rays.
  */
 const room = (walls: Partial<WallMaterials> = {}): Quad[] => {
   const m: WallMaterials = {
@@ -310,18 +323,8 @@ const room = (walls: Partial<WallMaterials> = {}): Quad[] => {
 };
 
 /** One group per box, so each keeps its own bound in `clusters`. */
-const blocks = (): Quad[][] => [
-  makeBox(vec3(0.33, 0.33, 0.34), vec3(0.145, 0.33, 0.145), 17, WHITE),
-  makeBox(vec3(0.66, 0.165, 0.66), vec3(0.15, 0.165, 0.15), -17, WHITE),
-];
-
-/**
- * The classic blocks, with the tall one 0.06 nearer the back wall: at its
- * classic place it stands across the line from the room centre to the window
- * centre, so the window would show a block, not the sky.
- */
-const windowBlocks = (): Quad[][] => [
-  makeBox(vec3(0.33, 0.33, 0.28), vec3(0.145, 0.33, 0.145), 17, WHITE),
+const blocks = (tallBlockZ = 0.34): Quad[][] => [
+  makeBox(vec3(0.33, 0.33, tallBlockZ), vec3(0.145, 0.33, 0.145), 17, WHITE),
   makeBox(vec3(0.66, 0.165, 0.66), vec3(0.15, 0.165, 0.15), -17, WHITE),
 ];
 
@@ -480,6 +483,12 @@ const glassScene = (): SceneDefinition => ({
   closedWalls: room({ floor: SLATE, left: RED, right: GREEN }),
 });
 
+/**
+ * 0.06 nearer the back wall than the classic block: at its classic place it
+ * stands on the line from the room centre to the window centre.
+ */
+const WINDOW_TALL_BLOCK_Z = 0.28;
+
 const WINDOW_Y: readonly [number, number] = [0.3, 0.8];
 const WINDOW_Z: readonly [number, number] = [0.25, 0.75];
 
@@ -507,15 +516,61 @@ const windowShell = (): Quad[] => {
  * a lit patch on the floor and the nearer block.
  */
 const windowRoom = (): SceneDefinition => ({
-  occluderGroups: [...windowBlocks(), classicLight(), windowShell()],
+  occluderGroups: [
+    ...blocks(WINDOW_TALL_BLOCK_Z),
+    classicLight(),
+    windowShell(),
+  ],
   sky: {
     horizon: vec3(1.1, 1.15, 1.2),
     zenith: vec3(0.35, 0.6, 1.2),
+    atmosphere: { turbidity: DEFAULT_TURBIDITY },
   },
   sun: {
     irradiance: vec3(14, 12.5, 10),
     azimuthDeg: -100,
     elevationDeg: 42,
+  },
+});
+
+const GRASS = diffuse(vec3(0.22, 0.38, 0.14));
+const STONE = diffuse(vec3(0.55, 0.53, 0.5));
+const CLAY = diffuse(vec3(0.62, 0.3, 0.2));
+
+/**
+ * Open ground under the sky and the sun, with no emitter and no room: sky
+ * light, one sun shadow per object and bounce light off the grass.
+ */
+const outdoor = (): SceneDefinition => ({
+  occluderGroups: [
+    boxBetween(vec3(0.12, 0, 0.55), vec3(0.34, 0.3, 0.8), STONE),
+    makeBox(vec3(0.62, 0.22, 0.3), vec3(0.09, 0.22, 0.09), 20, CLAY),
+    makeBox(vec3(0.82, 0.12, 0.62), vec3(0.08, 0.12, 0.08), -15, STONE),
+    boxBetween(vec3(0.2, 0, 0.1), vec3(0.8, 0.14, 0.16), STONE),
+    // The ground is a big quad, last so a closest-hit ray reaches it first.
+    [makeQuad(vec3(-4, 0, -4), vec3(0, 0, 9), vec3(9, 0, 0), GRASS)],
+  ],
+  diffuseSpheres: [
+    {
+      center: vec3(0.45, 0.14, 0.5),
+      radius: 0.14,
+      albedo: vec3(0.75, 0.72, 0.65),
+    },
+    {
+      center: vec3(0.68, 0.08, 0.78),
+      radius: 0.08,
+      albedo: vec3(0.7, 0.25, 0.2),
+    },
+  ],
+  sky: {
+    horizon: vec3(1.0, 1.1, 1.25),
+    zenith: vec3(0.28, 0.5, 1.1),
+    atmosphere: { turbidity: DEFAULT_TURBIDITY },
+  },
+  sun: {
+    irradiance: vec3(7, 6.3, 5),
+    azimuthDeg: -86,
+    elevationDeg: 49,
   },
 });
 
@@ -572,6 +627,7 @@ const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
   cove,
   pillars,
   windowRoom,
+  outdoor,
 };
 
 const assembleScene = ({
@@ -630,7 +686,7 @@ export const buildScene = (variant: SceneVariant): Scene =>
   assembleScene(SCENE_DEFINITIONS[variant]());
 
 export const packGlassShapes = (scene: Scene): ArrayBuffer => {
-  const count = scene.glassShapes.length + scene.diffuseSpheres.length;
+  const count = shapeCount(scene);
   const buffer = new ArrayBuffer(Math.max(count, 1) * GLASS_SHAPE_STRIDE_BYTES);
   const f32 = new Float32Array(buffer);
   scene.diffuseSpheres.forEach((sphere, index) => {

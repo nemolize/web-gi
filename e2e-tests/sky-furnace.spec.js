@@ -78,11 +78,9 @@ for (const technique of TECHNIQUES) {
           const hooks = globalThis.__gi;
           hooks.configure({ ...settings, ...patch });
           const [x, y, z] = sky;
+          const { buildFurnaceScene } = await import("/src/gi/scene.ts");
           hooks.useScene(
-            hooks.furnaceScene(
-              { x: albedo, y: albedo, z: albedo },
-              { x, y, z },
-            ),
+            buildFurnaceScene({ x: albedo, y: albedo, z: albedo }, { x, y, z }),
           );
         },
         { patch: technique.patch, settings: SETTINGS, sky: SKY, albedo },

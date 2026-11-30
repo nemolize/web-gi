@@ -132,9 +132,7 @@ fn resolveHitSurface(hit: HitInfo, ro: vec3f, rd: vec3f) -> HitInfo {
   resolved.normal = select(-outwardNormal, outwardNormal, resolved.frontFace);
   resolved.albedo = shape.tintIor.xyz;
   resolved.emission = vec3f(0.0);
-  // A diffuse sphere shares the glass loops and is a diffuse hit from here on,
-  // named by an index no quad can reach. A constant base, not `quadCount`:
-  // reading another uniform in this function stalls the BDPT spatial pass.
+  // Not `quadCount`: reading another uniform here stalls the BDPT spatial pass.
   let diffuseSphere = shape.centerKind.w < -0.5;
   resolved.quadIndex = select(
     resolved.quadIndex,
@@ -211,7 +209,7 @@ fn traceScene(ro: vec3f, rd: vec3f) -> HitInfo {
       }
     }
   }
-  for (var i = 0u; i < uni.glassShapeCount; i = i + 1u) {
+  for (var i = 0u; i < uni.shapeCount; i = i + 1u) {
     let t = intersectGlassShape(i, ro, rd, best.t);
     if (t > 0.0) {
       best.hit = true;
@@ -260,7 +258,7 @@ fn traceScenePrimary(ro: vec3f, rd: vec3f) -> HitInfo {
       }
     }
   }
-  for (var i = 0u; i < uni.glassShapeCount; i = i + 1u) {
+  for (var i = 0u; i < uni.shapeCount; i = i + 1u) {
     let t = intersectGlassShape(i, ro, rd, best.t);
     if (t > 0.0) {
       best.hit = true;
@@ -275,10 +273,6 @@ fn traceScenePrimary(ro: vec3f, rd: vec3f) -> HitInfo {
   return best;
 }
 
-/**
- * Whether anything among the first `clusterLimit` clusters, the glass shapes
- * or the diffuse spheres lies on the segment `[RAY_EPS, tMax]` along `rd`.
- */
 fn traceOccludedClusters(ro: vec3f, rd: vec3f, tMax: f32, clusterLimit: u32) -> bool {
   let invRd = vec3f(safeInverse(rd.x), safeInverse(rd.y), safeInverse(rd.z));
   for (var c = 0u; c < clusterLimit; c = c + 1u) {
@@ -294,7 +288,7 @@ fn traceOccludedClusters(ro: vec3f, rd: vec3f, tMax: f32, clusterLimit: u32) -> 
       }
     }
   }
-  for (var i = 0u; i < uni.glassShapeCount; i = i + 1u) {
+  for (var i = 0u; i < uni.shapeCount; i = i + 1u) {
     if (intersectGlassShape(i, ro, rd, tMax) > 0.0) {
       return true;
     }
@@ -336,23 +330,58 @@ fn mutuallyVisible(origin: vec3f, originNormal: vec3f, destination: vec3f) -> bo
 // ---------------------------------------------------------------- sky and sun
 
 /**
- * Radiance of an escaped ray: horizon colour at and below the horizon, the
- * zenith colour straight up. Mirrored by `skyRadiance` in `scene.ts`.
+ * Radiance of an escaped ray. `skyHorizon.w` selects the model: 0 blends the
+ * horizon colour to the zenith colour; 1 is the Preetham daylight model.
+ * Mirrored by `skyRadiance` / `atmosphereRadiance` in `scene.ts` / `sky-model.ts`.
  */
 fn skyRadiance(dir: vec3f) -> vec3f {
-  return mix(uni.skyHorizon.xyz, uni.skyZenith.xyz, max(dir.y, 0.0));
+  if (uni.skyHorizon.w < 0.5) {
+    return mix(uni.skyHorizon.xyz, uni.skyZenith.xyz, max(dir.y, 0.0));
+  }
+  return atmosphereRadiance(dir);
 }
 
-/** False for every scene without a sky, which then never spend a ray on one. */
+fn perez(coefficients: vec4f, e: f32, cosTheta: f32, gamma: f32) -> f32 {
+  return (1.0 + coefficients.x * exp(coefficients.y / cosTheta))
+    * (1.0 + coefficients.z * exp(coefficients.w * gamma) + e * cos(gamma) * cos(gamma));
+}
+
+fn atmosphereRadiance(dir: vec3f) -> vec3f {
+  let cosTheta = max(dir.y, 0.01);
+  let gamma = acos(clamp(dot(dir, uni.sunDirection.xyz), -1.0, 1.0));
+  let luminance = uni.zenithXyY.z * perez(uni.perezLuminance, uni.perezE.x, cosTheta, gamma) / uni.zenithNorms.x;
+  let x = uni.zenithXyY.x * perez(uni.perezX, uni.perezE.y, cosTheta, gamma) / uni.zenithNorms.y;
+  let y = max(uni.zenithXyY.y * perez(uni.perezY, uni.perezE.z, cosTheta, gamma) / uni.zenithNorms.z, 1e-4);
+  let bigX = x / y * luminance;
+  let bigZ = (1.0 - x - y) / y * luminance;
+  return max(vec3f(
+    3.2406 * bigX - 1.5372 * luminance - 0.4986 * bigZ,
+    -0.9689 * bigX + 1.8758 * luminance + 0.0415 * bigZ,
+    0.0557 * bigX - 0.2040 * luminance + 1.0570 * bigZ,
+  ), vec3f(0.0));
+}
+
+/** The sun as a camera sees it, drawn 2 degrees wide so it reads on screen. Never added to a scattered ray: `sunDiffuse` lights the scene. */
+const SUN_COS_RADIUS: f32 = 0.99984769;
+const SUN_SOLID_ANGLE: f32 = 9.57e-4;
+const SUN_DISC_MAX: f32 = 30000.0;
+
+fn primarySkyRadiance(dir: vec3f) -> vec3f {
+  var radiance = skyRadiance(dir);
+  if (dot(dir, uni.sunDirection.xyz) > SUN_COS_RADIUS) {
+    radiance += min(uni.sunIrradiance.xyz / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX));
+  }
+  return radiance;
+}
+
 fn skyIsLit() -> bool {
+  if (uni.skyHorizon.w > 0.5) {
+    return uni.zenithXyY.z > 0.0;
+  }
   return maxComponent(uni.skyHorizon.xyz) > 0.0 || maxComponent(uni.skyZenith.xyz) > 0.0;
 }
 
-/**
- * Light reflected towards the viewer from the sun at a diffuse vertex: one
- * deterministic shadow ray, no reservoir and no MIS weight (a delta light that
- * no BSDF sample can hit). Pass `albedo = vec3f(1)` for the demodulated form.
- */
+/** Pass `albedo = vec3f(1)` for the demodulated form. */
 fn sunDiffuse(pos: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
   let cosine = dot(n, uni.sunDirection.xyz);
   if (cosine <= 0.0 || maxComponent(uni.sunIrradiance.xyz) <= 0.0) {
@@ -550,15 +579,8 @@ fn glassScatterDirection(
 }
 
 /**
- * One path from a visible surface point. `lightSampling` selects what it
- * gathers: true = quad-light next-event estimation and emitters seen through
- * glass, plus the sun and sky; false = the sun and sky only (what BDPT adds on
- * top of its own light transport).
- *
- * Sun and sky sit in no technique's MIS set: the sun is a delta light and the
- * sky is only ever found by an escaping BSDF sample, so both weigh 1. The last
- * allowed diffuse vertex still sends one ray to see whether it escapes; a
- * finite-surface hit there ends the path, as it always did.
+ * The last allowed diffuse vertex still sends one ray to see whether it
+ * escapes; a finite-surface hit there ends the path.
  */
 fn tracePath(
   startPos: vec3f,
@@ -580,7 +602,7 @@ fn tracePath(
   var incoming = startIncoming;
   var diffuseBounces = 0u;
   var escapeOnly = false;
-  let maxSteps = maxBounces + max(4u, uni.glassShapeCount * 4u);
+  let maxSteps = maxBounces + max(4u, uni.shapeCount * 4u);
 
   for (var step = 0u; step < maxSteps; step = step + 1u) {
     var dir = vec3f(0.0);
@@ -629,8 +651,10 @@ fn tracePath(
     if (escapeOnly) {
       break;
     }
-    if (lightSampling && deltaScatter && maxComponent(hit.emission) > 0.0) {
-      radiance += throughput * hit.emission;
+    if (deltaScatter && maxComponent(hit.emission) > 0.0) {
+      if (lightSampling) {
+        radiance += throughput * hit.emission;
+      }
       break;
     }
     pos = hit.pos;
@@ -658,7 +682,6 @@ fn pathRadiance(
   );
 }
 
-/** What a path adds from the sun and sky alone; see `tracePath`. */
 fn skySunRadiance(
   startPos: vec3f,
   startNormal: vec3f,

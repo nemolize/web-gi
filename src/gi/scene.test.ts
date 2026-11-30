@@ -29,6 +29,7 @@ import {
   skyRadiance,
   sunDirection,
 } from "@/gi/scene";
+import { DEFAULT_SETTINGS } from "@/gi/settings";
 
 const NO_EMISSION = { albedo: vec3(1, 1, 1), emission: vec3(0, 0, 0) };
 
@@ -111,7 +112,7 @@ const firstQuadHit = (scene: Scene, origin: Vec3, direction: Vec3) => {
 describe("buildScene", () => {
   it("covers every closed variant and the open ones separately", () => {
     expect(CLOSED_VARIANTS).toHaveLength(6);
-    expect(OPEN_VARIANTS).toEqual(["windowRoom"]);
+    expect(OPEN_VARIANTS).toEqual(["windowRoom", "outdoor"]);
   });
 
   it("closes the room with inward-facing walls in every closed variant", () => {
@@ -475,7 +476,7 @@ describe("windowRoom", () => {
   const scene = buildScene("windowRoom");
 
   it("is a labelled variant of its own", () => {
-    expect(SCENE_VARIANTS).toHaveLength(7);
+    expect(SCENE_VARIANTS).toHaveLength(8);
     expect(SCENE_VARIANTS).toContain("windowRoom");
     expect(SCENE_LABELS.windowRoom).not.toBe("");
   });
@@ -510,7 +511,10 @@ describe("windowRoom", () => {
   });
 
   it("puts a sunlit patch on the floor through the window", () => {
-    const toSun = sunDirection(scene.sun.azimuthDeg, scene.sun.elevationDeg);
+    const toSun = sunDirection(
+      DEFAULT_SETTINGS.sunAzimuthDeg,
+      DEFAULT_SETTINGS.sunElevationDeg,
+    );
     let lit = 0;
     let shadowed = 0;
     for (let ix = 0; ix < 20; ix++) {
@@ -567,5 +571,39 @@ describe("furnace fixture", () => {
     expect(view.getFloat32(glass * GLASS_SHAPE_STRIDE_BYTES + 12, true)).toBe(
       DIFFUSE_SPHERE_KIND,
     );
+  });
+});
+
+describe("outdoor", () => {
+  const scene = buildScene("outdoor");
+
+  it("is open ground under a sun and a sky, with no emitter", () => {
+    expect(scene.closed).toBe(false);
+    expect(scene.lights).toHaveLength(0);
+    expect(Math.max(...Object.values(scene.sun.irradiance))).toBeGreaterThan(0);
+    expect(Math.max(...Object.values(scene.sky.zenith))).toBeGreaterThan(0);
+    expect(scene.diffuseSpheres.length).toBeGreaterThan(0);
+  });
+
+  it("lets a ray straight up from the middle of the ground escape", () => {
+    expect(firstQuadHit(scene, vec3(0.9, 0.5, 0.1), vec3(0, 1, 0))).toBeNull();
+    expect(
+      firstQuadHit(scene, vec3(0.9, 0.5, 0.1), vec3(0, -1, 0)),
+    ).not.toBeNull();
+  });
+
+  it("casts the sun's shadows on the ground", () => {
+    const toSun = sunDirection(scene.sun.azimuthDeg, scene.sun.elevationDeg);
+    let lit = 0;
+    let shadowed = 0;
+    for (let ix = 0; ix < 20; ix++) {
+      for (let iz = 0; iz < 20; iz++) {
+        const point = vec3((ix + 0.5) / 20, 1e-3, (iz + 0.5) / 20);
+        if (firstQuadHit(scene, point, toSun) === null) lit++;
+        else shadowed++;
+      }
+    }
+    expect(lit).toBeGreaterThan(shadowed);
+    expect(shadowed).toBeGreaterThan(10);
   });
 });

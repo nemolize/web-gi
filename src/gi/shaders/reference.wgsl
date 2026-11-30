@@ -23,7 +23,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let primaryDirection = primaryRayDir(uni.cam, ndc);
   let hit = traceScenePrimary(uni.cam.pos.xyz, primaryDirection);
 
-  var radiance = skyRadiance(primaryDirection);
+  var radiance = primarySkyRadiance(primaryDirection);
   if (hit.hit) {
     // One extra bounce so the path depth matches ReSTIR's
     // "one reconnection vertex + maxBounces" configuration.

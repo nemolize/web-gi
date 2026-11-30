@@ -2,9 +2,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ControlPanel } from "@/components/ControlPanel";
-import { buildScene } from "@/gi/scene";
-import { DEFAULT_SETTINGS } from "@/gi/settings";
-import { SUN_AZIMUTH_RANGE, SUN_ELEVATION_RANGE } from "@/gi/uniforms";
+import {
+  DEFAULT_SETTINGS,
+  LATITUDE_RANGE,
+  sceneChangePatch,
+} from "@/gi/settings";
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -35,38 +37,39 @@ const renderPanel = () => {
 };
 
 describe("sun controls", () => {
-  it("offers azimuth and elevation sliders over their ranges", () => {
+  it("offers place, date and time sliders, and no angle sliders", () => {
     renderPanel();
-    const azimuth = screen.getByLabelText(/Sun azimuth/);
-    const elevation = screen.getByLabelText(/Sun elevation/);
-    expect(azimuth).toHaveAttribute("min", String(SUN_AZIMUTH_RANGE.min));
-    expect(azimuth).toHaveAttribute("max", String(SUN_AZIMUTH_RANGE.max));
-    expect(elevation).toHaveAttribute("min", String(SUN_ELEVATION_RANGE.min));
-    expect(elevation).toHaveAttribute("max", String(SUN_ELEVATION_RANGE.max));
+    const latitude = screen.getByLabelText(/Latitude/);
+    expect(latitude).toHaveAttribute("min", String(LATITUDE_RANGE.min));
+    expect(latitude).toHaveAttribute("max", String(LATITUDE_RANGE.max));
+    expect(screen.getByLabelText(/Longitude/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Date/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Time of day/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Sun azimuth/)).toBeNull();
+    expect(screen.queryByLabelText(/Sun elevation/)).toBeNull();
   });
 
-  it("reports a moved slider as a settings patch", () => {
+  it("moves the sun along with a moved place slider", () => {
     const updateSettings = renderPanel();
-    fireEvent.change(screen.getByLabelText(/Sun azimuth/), {
-      target: { value: "30" },
+    fireEvent.change(screen.getByLabelText(/Latitude/), {
+      target: { value: "-30" },
     });
-    expect(updateSettings).toHaveBeenLastCalledWith({ sunAzimuthDeg: 30 });
-    fireEvent.change(screen.getByLabelText(/Sun elevation/), {
-      target: { value: "61" },
-    });
-    expect(updateSettings).toHaveBeenLastCalledWith({ sunElevationDeg: 61 });
+    expect(updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        latitudeDeg: -30,
+        sunAzimuthDeg: expect.any(Number),
+        sunElevationDeg: expect.any(Number),
+      }),
+    );
   });
 
-  it("starts a newly chosen scene from that scene's own sun", () => {
+  it("keeps the sun that the sliders show when a scene is chosen", () => {
     const updateSettings = renderPanel();
     fireEvent.change(screen.getByLabelText("Scene"), {
       target: { value: "windowRoom" },
     });
-    const { azimuthDeg, elevationDeg } = buildScene("windowRoom").sun;
-    expect(updateSettings).toHaveBeenLastCalledWith({
-      scene: "windowRoom",
-      sunAzimuthDeg: azimuthDeg,
-      sunElevationDeg: elevationDeg,
-    });
+    expect(updateSettings).toHaveBeenLastCalledWith(
+      sceneChangePatch("windowRoom", DEFAULT_SETTINGS),
+    );
   });
 });
