@@ -468,6 +468,7 @@ const SettingsSections = memo(
           />
           <p className="text-xs text-neutral-400">
             Render at half resolution while moving, then restore full detail.
+            Off by default: restoring the size restarts the accumulated render.
           </p>
           <Slider
             label="Resolution scale"

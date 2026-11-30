@@ -7,7 +7,7 @@ describe("interaction target reuse", () => {
   const rendererWithTargets = () => {
     const renderer = Object.create(GiRenderer.prototype);
     Object.assign(renderer, {
-      settings: DEFAULT_SETTINGS,
+      settings: { ...DEFAULT_SETTINGS, smoothMotion: true },
       scene: {
         glassShapes: [],
         sky: { atmosphere: { turbidity: 2.5 } },
@@ -59,9 +59,17 @@ describe("interaction target reuse", () => {
     const renderer = rendererWithTargets();
     renderer.settings = {
       ...DEFAULT_SETTINGS,
+      smoothMotion: true,
       mode: "restir",
       restirMethod: "bdpt",
     };
+    expect(renderer.ensureTargets()).toMatchObject({ width: 800, height: 600 });
+    expect(renderer.accumFrames).toBe(50);
+  });
+
+  it("does not reduce the render size while the camera moves by default", () => {
+    const renderer = rendererWithTargets();
+    renderer.settings = DEFAULT_SETTINGS;
     expect(renderer.ensureTargets()).toMatchObject({ width: 800, height: 600 });
     expect(renderer.accumFrames).toBe(50);
   });
@@ -156,7 +164,7 @@ describe("interaction target reuse", () => {
     renderer.bdptFrameActive = true;
     renderer.bdptFrameInvalidated = false;
     const sun = {
-      ...DEFAULT_SETTINGS,
+      ...renderer.settings,
       sunAzimuthDeg: DEFAULT_SETTINGS.sunAzimuthDeg + 10,
     };
     renderer.setSettings(sun);
