@@ -37,6 +37,7 @@ export const runBdptRenderProbe = async (
         packGlassShapes,
       } = await import("/src/gi/scene.ts");
       const { cameraBasis, DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
+      const { createUniformData } = await import("/src/gi/uniforms.ts");
       const createPasses = reuse
         ? (await import("/src/gi/bdpt/passes.ts")).createBdptPasses
         : createBdptInitialPasses;
@@ -48,7 +49,7 @@ export const runBdptRenderProbe = async (
         const pixels = width * height;
         const scene = buildScene("glassShapes");
         const camera = cameraBasis(DEFAULT_CAMERA, width / height);
-        const data = new ArrayBuffer(224);
+        const data = createUniformData();
         const floats = new Float32Array(data);
         const integers = new Uint32Array(data);
         const vector = (v) => [v.x, v.y, v.z];

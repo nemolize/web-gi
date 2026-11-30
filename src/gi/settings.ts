@@ -1,4 +1,5 @@
 import type { SceneVariant } from "@/gi/scene";
+import { solarAngles, TOKYO } from "@/gi/sky-model";
 
 export const RENDER_MODES = ["restir", "path-traced", "reference"] as const;
 export type RenderMode = (typeof RENDER_MODES)[number];
@@ -37,7 +38,60 @@ export type RenderSettings = {
   readonly resolutionScale: number;
   readonly smoothMotion: boolean;
   readonly exposure: number;
+  readonly sunAzimuthDeg: number;
+  readonly sunElevationDeg: number;
+  readonly sunDayOfYear: number;
+  readonly sunHour: number;
+  readonly latitudeDeg: number;
+  readonly longitudeDeg: number;
 };
+
+export const SUN_AZIMUTH_RANGE = { min: -180, max: 180 } as const;
+export const SUN_ELEVATION_RANGE = { min: -20, max: 90 } as const;
+
+const clampTo = (range: { min: number; max: number }, value: number): number =>
+  Math.min(range.max, Math.max(range.min, value));
+
+export const clampSunAzimuth = (degrees: number): number =>
+  clampTo(SUN_AZIMUTH_RANGE, degrees);
+
+export const clampSunElevation = (degrees: number): number =>
+  clampTo(SUN_ELEVATION_RANGE, degrees);
+
+export const SUN_DAY_RANGE = { min: 1, max: 365 } as const;
+export const SUN_HOUR_RANGE = { min: 0, max: 24 } as const;
+
+export const LATITUDE_RANGE = { min: -90, max: 90 } as const;
+export const LONGITUDE_RANGE = { min: -180, max: 180 } as const;
+
+type SunTime = Pick<
+  RenderSettings,
+  "sunDayOfYear" | "sunHour" | "latitudeDeg" | "longitudeDeg"
+>;
+
+export const sunTimePatch = (
+  current: SunTime,
+  change: Partial<SunTime>,
+): Partial<RenderSettings> => {
+  const next = { ...current, ...change };
+  const { azimuthDeg, elevationDeg } = solarAngles(
+    next.sunDayOfYear,
+    next.sunHour,
+    next,
+  );
+  return {
+    ...change,
+    sunAzimuthDeg: clampSunAzimuth(azimuthDeg),
+    sunElevationDeg: clampSunElevation(elevationDeg),
+  };
+};
+
+export const sceneChangePatch = (
+  scene: SceneVariant,
+  current: SunTime,
+): Partial<RenderSettings> => ({ scene, ...sunTimePatch(current, {}) });
+
+const DEFAULT_SUN = solarAngles(172, 15);
 
 export const DEFAULT_SETTINGS: RenderSettings = {
   scene: "classic",
@@ -59,6 +113,12 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   resolutionScale: 0.75,
   smoothMotion: true,
   exposure: 1,
+  sunAzimuthDeg: DEFAULT_SUN.azimuthDeg,
+  sunElevationDeg: DEFAULT_SUN.elevationDeg,
+  sunDayOfYear: 172,
+  sunHour: 15,
+  latitudeDeg: TOKYO.latitudeDeg,
+  longitudeDeg: TOKYO.longitudeDeg,
 };
 
 const HEAVY_SETTINGS: Partial<RenderSettings> = {
@@ -289,6 +349,8 @@ export const FLAG_GI_SPATIAL = 1 << 5;
 export const FLAG_DENOISE = 1 << 6;
 export const FLAG_PT_FALLBACK = 1 << 7;
 export const FLAG_BDPT = 1 << 8;
+/** Set from the scene, not the settings: it has glass shapes. */
+export const FLAG_HAS_GLASS = 1 << 9;
 
 export const packFlags = (settings: RenderSettings): number =>
   (settings.diEnabled ? FLAG_DI_ENABLED : 0) |
@@ -320,7 +382,32 @@ const ACCUMULATION_KEYS = [
   "resolutionScale",
 ] as const satisfies readonly (keyof RenderSettings)[];
 
+const SUN_KEYS = [
+  "sunAzimuthDeg",
+  "sunElevationDeg",
+  "sunDayOfYear",
+  "sunHour",
+  "latitudeDeg",
+  "longitudeDeg",
+] as const satisfies readonly (keyof RenderSettings)[];
+
+export const sunOnlyChange = (
+  previous: RenderSettings,
+  next: RenderSettings,
+): boolean => {
+  const sunKeys: readonly string[] = SUN_KEYS;
+  return Object.keys(next).every(
+    (key) =>
+      sunKeys.includes(key) ||
+      Reflect.get(previous, key) === Reflect.get(next, key),
+  );
+};
+
 export const requiresAccumulationReset = (
   previous: RenderSettings,
   next: RenderSettings,
-): boolean => ACCUMULATION_KEYS.some((key) => previous[key] !== next[key]);
+  sunMatters = true,
+): boolean =>
+  [...ACCUMULATION_KEYS, ...(sunMatters ? SUN_KEYS : [])].some(
+    (key) => previous[key] !== next[key],
+  );

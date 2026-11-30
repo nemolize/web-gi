@@ -9,6 +9,8 @@ import {
   packLights,
   packQuads,
 } from "@/gi/scene";
+import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { createUniformData, writeSkyAndSun } from "@/gi/uniforms";
 
 const run = async (
   device: GPUDevice,
@@ -44,7 +46,7 @@ const run = async (
   try {
     const scene = buildScene(staged ? "classic" : "glassShapes");
     const camera = cameraBasis(DEFAULT_CAMERA, width / height);
-    const data = new ArrayBuffer(224);
+    const data = createUniformData();
     const f = new Float32Array(data);
     const u = new Uint32Array(data);
     const vector = (v: { x: number; y: number; z: number }) => [v.x, v.y, v.z];
@@ -75,6 +77,7 @@ const run = async (
     );
     u[50] = width;
     u[51] = height;
+    writeSkyAndSun(new DataView(data), scene, DEFAULT_SETTINGS);
     const resources = [
       data,
       packQuads(scene),

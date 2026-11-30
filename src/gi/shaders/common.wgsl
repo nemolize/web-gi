@@ -51,11 +51,21 @@ struct Uniforms {
   exposure: f32,
   clusterCount: u32,
   occluderClusterCount: u32,
-  glassShapeCount: u32,
+  shapeCount: u32, // glass shapes, then diffuse spheres: one loop covers both
   atrousTangentSigma: f32,
   historyFrames: u32,
   previousResolution: vec2u,
   transition: vec4f,
+  skyHorizon: vec4f,    // xyz = radiance at and below the horizon
+  skyZenith: vec4f,     // xyz = radiance straight up
+  sunDirection: vec4f,  // xyz = unit vector towards the sun
+  sunIrradiance: vec4f, // xyz = irradiance on a surface facing the sun
+  perezLuminance: vec4f, // A, B, C, D of the luminance distribution
+  perezX: vec4f,         // A, B, C, D of the x chromaticity distribution
+  perezY: vec4f,         // A, B, C, D of the y chromaticity distribution
+  perezE: vec4f,         // E of luminance, x, y
+  zenithXyY: vec4f,      // zenith x, y and luminance
+  zenithNorms: vec4f,    // distributions at the zenith: luminance, x, y
 }
 
 /** vec4f throughout for the same reason as `Camera`; layout is unchanged. */
@@ -176,6 +186,7 @@ const FLAG_GI_SPATIAL: u32 = 32u;
 const FLAG_DENOISE: u32 = 64u;
 const FLAG_PT_FALLBACK: u32 = 128u;
 const FLAG_BDPT: u32 = 256u;
+const FLAG_HAS_GLASS: u32 = 512u;
 
 // ---------------------------------------------------------------- RNG
 

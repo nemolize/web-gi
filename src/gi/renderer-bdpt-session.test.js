@@ -8,6 +8,10 @@ const pendingRenderer = () => {
   const renderer = Object.create(GiRenderer.prototype);
   Object.assign(renderer, {
     settings: { ...DEFAULT_SETTINGS, restirMethod: "bdpt" },
+    scene: {
+      sky: { atmosphere: { turbidity: 2.5 } },
+      sun: { irradiance: { x: 1, y: 1, z: 1 } },
+    },
     bdptFrameActive: true,
     bdptDeferredSettings: null,
     comparisonGeneration: 0,
@@ -149,3 +153,41 @@ test.each(["compareReferenceAfter", "saveComparisonReferenceAfterFrames"])(
     expect(renderer.comparisonAbortController).toBeNull();
   },
 );
+
+test("a sun-only change during a BDPT frame keeps the frame in a scene the sun does not light", () => {
+  const { renderer } = pendingRenderer();
+  renderer.scene = {
+    sky: { horizon: { x: 0, y: 0, z: 0 }, zenith: { x: 0, y: 0, z: 0 } },
+    sun: { irradiance: { x: 0, y: 0, z: 0 } },
+  };
+  renderer.bdptFrameInvalidated = false;
+  renderer.setSettings({
+    ...renderer.settings,
+    sunHour: renderer.settings.sunHour + 1,
+  });
+  expect(renderer.bdptFrameInvalidated).toBe(false);
+  expect(renderer.bdptDeferredSettings.sunHour).toBe(
+    renderer.settings.sunHour + 1,
+  );
+});
+
+test("any other change during a BDPT frame still invalidates it", () => {
+  const { renderer } = pendingRenderer();
+  renderer.scene = {
+    sky: { horizon: { x: 0, y: 0, z: 0 }, zenith: { x: 0, y: 0, z: 0 } },
+    sun: { irradiance: { x: 0, y: 0, z: 0 } },
+  };
+  renderer.bdptFrameInvalidated = false;
+  renderer.setSettings({ ...renderer.settings, maxBounces: 5 });
+  expect(renderer.bdptFrameInvalidated).toBe(true);
+});
+
+test("a sun-only change during a BDPT frame invalidates it in a scene the sun lights", () => {
+  const { renderer } = pendingRenderer();
+  renderer.bdptFrameInvalidated = false;
+  renderer.setSettings({
+    ...renderer.settings,
+    sunHour: renderer.settings.sunHour + 1,
+  });
+  expect(renderer.bdptFrameInvalidated).toBe(true);
+});

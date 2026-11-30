@@ -18,7 +18,8 @@ export const runBdptProbe = async (page, code, stride, includeWall = false) => {
           device.queue.writeBuffer(resource, 0, data);
           return resource;
         };
-        const uniforms = new ArrayBuffer(224);
+        const { createUniformData } = await import("/src/gi/uniforms.ts");
+        const uniforms = createUniformData();
         new Float32Array(uniforms).set([
           0, 1.9, 0, 0.5, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0,
         ]);

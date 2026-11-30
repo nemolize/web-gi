@@ -17,7 +17,7 @@ import {
   createBdptFrameTiming,
 } from "@/gi/bdpt/frame-timing";
 import {
-  bdptVertexLimit,
+  bdptVertexLimitForScene,
   configureBdptWorkgroups,
   reportBdptCompileDeviceLoss,
 } from "@/gi/bdpt/pipeline";
@@ -53,9 +53,15 @@ import {
   packLights,
   packQuads,
   QUAD_STRIDE_BYTES,
+  shapeCount,
+  sunMatters,
 } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
-import { packFlags, requiresAccumulationReset } from "@/gi/settings";
+import {
+  packFlags,
+  requiresAccumulationReset,
+  sunOnlyChange,
+} from "@/gi/settings";
 import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import atrousWgsl from "@/gi/shaders/denoise-atrous.wgsl?raw";
@@ -73,6 +79,12 @@ import giSpatialWgsl from "@/gi/shaders/restir-gi-spatial.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
+import {
+  createUniformData,
+  sceneFlags,
+  UNIFORM_BYTES,
+  writeSkyAndSun,
+} from "@/gi/uniforms";
 
 export class WebGpuUnsupportedError extends Error {
   constructor(message: string) {
@@ -119,7 +131,6 @@ const bdptPreparationStage = (
 };
 
 const WORKGROUP_SIZE = DEFAULT_WORKGROUP_SIZE;
-const UNIFORM_BYTES = 224;
 const DI_RESERVOIR_BYTES = 32;
 const GI_RESERVOIR_BYTES = 48;
 
@@ -506,7 +517,7 @@ export class GiRenderer {
   private readonly uniformBuffer: GPUBuffer;
   private readonly presentUniformBindGroup: GPUBindGroup;
   private readonly atrousBuffers: readonly GPUBuffer[];
-  private readonly uniformData = new ArrayBuffer(UNIFORM_BYTES);
+  private readonly uniformData = createUniformData();
 
   private readonly bdptPixelLimit = bdptPixelLimitFromSearch(
     window.location.search,
@@ -558,6 +569,7 @@ export class GiRenderer {
   private parity = 0;
   private previousBasis: CameraBasis | null = null;
   private lastCamera: OrbitCamera | null = null;
+  private testCamera: OrbitCamera | null = null;
   private comparisonInProgress = false;
   private comparisonAbortController: AbortController | null = null;
   private comparisonReadinessController: AbortController | null = null;
@@ -659,7 +671,18 @@ export class GiRenderer {
       (frames) => this.captureAfterCompletionFrames(frames),
       () => this.getComparisonContext(),
     );
-    installDevHooks(() => this.captureLinearImage(), this.comparisonSession);
+    installDevHooks(() => this.captureLinearImage(), this.comparisonSession, {
+      useScene: (scene) => {
+        this.useInjectedScene(scene);
+      },
+      configure: (patch) => {
+        this.configureForTest(patch);
+      },
+      accumFrames: () => this.accumFrames,
+      setCamera: (camera) => {
+        this.testCamera = camera;
+      },
+    });
     this.scene = buildScene(settings.scene);
     const uploaded = this.uploadScene(this.scene);
     this.quadBuffer = uploaded.quadBuffer;
@@ -947,10 +970,16 @@ export class GiRenderer {
         JSON.stringify(this.bdptDeferredSettings ?? this.settings) !==
         JSON.stringify(next)
       ) {
+        const harmless =
+          sunOnlyChange(this.settings, next) && !sunMatters(this.scene);
         this.bdptDeferredSettings = next;
-        this.bdptFrameInvalidated = true;
-        this.comparisonGeneration++;
-        this.abortComparison("Render settings changed during the comparison.");
+        if (!harmless) {
+          this.bdptFrameInvalidated = true;
+          this.comparisonGeneration++;
+          this.abortComparison(
+            "Render settings changed during the comparison.",
+          );
+        }
       }
       return;
     }
@@ -968,21 +997,38 @@ export class GiRenderer {
     )
       this.releaseBdpt();
     if (previous.scene !== next.scene) {
-      this.quadBuffer.destroy();
-      this.lightBuffer.destroy();
-      this.clusterBuffer.destroy();
-      this.glassShapeBuffer.destroy();
-      this.scene = buildScene(next.scene);
-      const uploaded = this.uploadScene(this.scene);
-      this.quadBuffer = uploaded.quadBuffer;
-      this.lightBuffer = uploaded.lightBuffer;
-      this.clusterBuffer = uploaded.clusterBuffer;
-      this.glassShapeBuffer = uploaded.glassShapeBuffer;
-      this.sceneBindGroup = uploaded.bindGroup;
+      this.replaceScene(buildScene(next.scene));
     }
-    if (requiresAccumulationReset(previous, next)) {
+    if (requiresAccumulationReset(previous, next, sunMatters(this.scene))) {
       this.resetAccumulation();
     }
+  }
+
+  private replaceScene(scene: Scene): void {
+    this.quadBuffer.destroy();
+    this.lightBuffer.destroy();
+    this.clusterBuffer.destroy();
+    this.glassShapeBuffer.destroy();
+    this.scene = scene;
+    const uploaded = this.uploadScene(this.scene);
+    this.quadBuffer = uploaded.quadBuffer;
+    this.lightBuffer = uploaded.lightBuffer;
+    this.clusterBuffer = uploaded.clusterBuffer;
+    this.glassShapeBuffer = uploaded.glassShapeBuffer;
+    this.sceneBindGroup = uploaded.bindGroup;
+  }
+
+  private useInjectedScene(scene: Scene): void {
+    if (this.bdpt || this.bdptPending) this.releaseBdpt();
+    this.replaceScene(scene);
+    this.resetAccumulation();
+  }
+
+  private configureForTest(patch: Partial<RenderSettings>): void {
+    this.setSettings({
+      ...(this.bdptDeferredSettings ?? this.settings),
+      ...patch,
+    });
   }
 
   notifyCameraChanged(): void {
@@ -1124,9 +1170,9 @@ export class GiRenderer {
       if (this.bdpt || this.bdptPending) this.releaseBdpt();
       return true;
     }
-    const maxVertices = bdptVertexLimit(
+    const maxVertices = bdptVertexLimitForScene(
       this.settings.maxBounces,
-      this.scene.glassShapes.length,
+      this.scene,
     );
     if (
       this.bdpt?.width === targets.width &&
@@ -1571,12 +1617,16 @@ export class GiRenderer {
     view.setUint32(156, this.settings.spatialSamples, true);
     view.setUint32(160, this.settings.maxBounces, true);
     view.setUint32(164, this.settings.maxHistory, true);
-    view.setUint32(168, packFlags(this.settings), true);
+    view.setUint32(
+      168,
+      packFlags(this.settings) | sceneFlags(this.scene),
+      true,
+    );
     view.setFloat32(172, this.settings.spatialRadius, true);
     view.setFloat32(176, this.settings.exposure, true);
     view.setUint32(180, this.scene.clusters.length, true);
     view.setUint32(184, this.scene.occluderClusterCount, true);
-    view.setUint32(188, this.scene.glassShapes.length, true);
+    view.setUint32(188, shapeCount(this.scene), true);
     view.setFloat32(192, this.settings.atrousTangentSigma, true);
     view.setUint32(196, this.historyFrames, true);
     view.setUint32(200, this.previousResolution?.width ?? targets.width, true);
@@ -1590,10 +1640,12 @@ export class GiRenderer {
     view.setFloat32(208, transition?.size.width ?? 1, true);
     view.setFloat32(212, transition?.size.height ?? 1, true);
     view.setFloat32(216, blend, true);
+    writeSkyAndSun(view, this.scene, this.settings);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
   }
 
-  renderFrame(camera: OrbitCamera): boolean {
+  renderFrame(requested: OrbitCamera): boolean {
+    const camera = this.testCamera ?? requested;
     if (this.lastCamera !== null && !camerasEqual(this.lastCamera, camera)) {
       this.notifyCameraChanged();
     }

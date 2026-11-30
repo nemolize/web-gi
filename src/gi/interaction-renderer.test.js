@@ -8,7 +8,11 @@ describe("interaction target reuse", () => {
     const renderer = Object.create(GiRenderer.prototype);
     Object.assign(renderer, {
       settings: DEFAULT_SETTINGS,
-      scene: { glassShapes: [] },
+      scene: {
+        glassShapes: [],
+        sky: { atmosphere: { turbidity: 2.5 } },
+        sun: { irradiance: { x: 1, y: 1, z: 1 } },
+      },
       targets: { width: 800, height: 600, textures: [], buffers: [] },
       targetCapacity: { width: 800, height: 600 },
       canvas: { width: 800, height: 600 },
@@ -111,4 +115,37 @@ describe("interaction target reuse", () => {
       expect(renderer.presentationTransition).toBeNull();
     },
   );
+
+  it.each(["sunAzimuthDeg", "sunElevationDeg"])(
+    "drops accumulation and reuse history when %s changes",
+    (key) => {
+      const renderer = rendererWithTargets();
+      renderer.setSettings({
+        ...DEFAULT_SETTINGS,
+        [key]: DEFAULT_SETTINGS[key] + 10,
+      });
+      expect(renderer.accumFrames).toBe(0);
+      expect(renderer.historyFrames).toBe(0);
+    },
+  );
+
+  it("keeps accumulation when the sun does not move", () => {
+    const renderer = rendererWithTargets();
+    renderer.setSettings({ ...DEFAULT_SETTINGS });
+    expect(renderer.accumFrames).toBe(50);
+  });
+
+  it("keeps accumulation when the sun moves in a scene it does not light", () => {
+    const renderer = rendererWithTargets();
+    renderer.scene = {
+      glassShapes: [],
+      sky: { horizon: { x: 0, y: 0, z: 0 }, zenith: { x: 0, y: 0, z: 0 } },
+      sun: { irradiance: { x: 0, y: 0, z: 0 } },
+    };
+    renderer.setSettings({
+      ...DEFAULT_SETTINGS,
+      sunAzimuthDeg: DEFAULT_SETTINGS.sunAzimuthDeg + 10,
+    });
+    expect(renderer.accumFrames).toBe(50);
+  });
 });

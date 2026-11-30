@@ -9,6 +9,14 @@ import {
 import type { SceneVariant } from "@/gi/scene";
 import { SCENE_LABELS, SCENE_VARIANTS } from "@/gi/scene";
 import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
+import {
+  LATITUDE_RANGE,
+  LONGITUDE_RANGE,
+  sceneChangePatch,
+  SUN_DAY_RANGE,
+  SUN_HOUR_RANGE,
+  sunTimePatch,
+} from "@/gi/settings";
 
 const SCENE_OPTIONS = SCENE_VARIANTS.map((value) => ({
   value,
@@ -44,6 +52,23 @@ const Toggle = ({ label, checked, disabled, onChange }: ToggleProps) => (
     {label}
   </label>
 );
+
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+const formatDayOfYear = (day: number): string => {
+  let remaining = day;
+  for (const [index, length] of MONTH_DAYS.entries()) {
+    if (remaining <= length) return `${String(index + 1)}/${String(remaining)}`;
+    remaining -= length;
+  }
+  return "12/31";
+};
+
+const formatHour = (hour: number): string => {
+  const minutes = Math.round(hour * 60);
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
+};
 
 type SliderProps = {
   readonly label: string;
@@ -231,9 +256,66 @@ const SettingsSections = memo(
             value={settings.scene}
             options={SCENE_OPTIONS}
             onChange={(scene) => {
-              updateSettings({ scene });
+              updateSettings(sceneChangePatch(scene, settings));
             }}
           />
+        </Section>
+
+        <Section title="Sun">
+          <Slider
+            label="Latitude"
+            value={settings.latitudeDeg}
+            min={LATITUDE_RANGE.min}
+            max={LATITUDE_RANGE.max}
+            step={0.1}
+            format={(value) =>
+              `${Math.abs(value).toFixed(1)}° ${value < 0 ? "S" : "N"}`
+            }
+            onChange={(latitudeDeg) => {
+              updateSettings(sunTimePatch(settings, { latitudeDeg }));
+            }}
+          />
+          <Slider
+            label="Longitude"
+            value={settings.longitudeDeg}
+            min={LONGITUDE_RANGE.min}
+            max={LONGITUDE_RANGE.max}
+            step={0.1}
+            format={(value) =>
+              `${Math.abs(value).toFixed(1)}° ${value < 0 ? "W" : "E"}`
+            }
+            onChange={(longitudeDeg) => {
+              updateSettings(sunTimePatch(settings, { longitudeDeg }));
+            }}
+          />
+          <Slider
+            label="Date"
+            value={settings.sunDayOfYear}
+            min={SUN_DAY_RANGE.min}
+            max={SUN_DAY_RANGE.max}
+            step={1}
+            format={formatDayOfYear}
+            onChange={(day) => {
+              updateSettings(sunTimePatch(settings, { sunDayOfYear: day }));
+            }}
+          />
+          <Slider
+            label="Time of day"
+            value={settings.sunHour}
+            min={SUN_HOUR_RANGE.min}
+            max={SUN_HOUR_RANGE.max}
+            step={0.25}
+            format={formatHour}
+            onChange={(hour) => {
+              updateSettings(sunTimePatch(settings, { sunHour: hour }));
+            }}
+          />
+          <p className="text-xs text-neutral-400">
+            Only scenes with a sun respond. The clock is that of the time zone
+            nearest the longitude. The sun is drawn about four times wider than
+            in life so it reads on screen. Sunlight through glass casts no
+            caustics.
+          </p>
         </Section>
 
         <Section title={bdpt ? "Direct light" : "Direct light (ReSTIR DI)"}>

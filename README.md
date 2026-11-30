@@ -55,13 +55,17 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
 - **Drag** to orbit, **scroll** to dolly.
 - The panel exposes RIS candidate count, spatial neighbour count and radius, GI
   bounce depth, accumulation window, resolution scale, and exposure.
-- The room is a closed box; primary rays cull back-facing surfaces, so the near
+- The **Sun** section places the sun by latitude, longitude, date and time of
+  day (the clock of the time zone nearest the longitude); scenes with a sun and
+  sky respond.
+- A closed room is a box; primary rays cull back-facing surfaces, so the near
   wall becomes a cutaway and the interior stays visible from any angle.
 
 ## Scenes
 
-Six scenes are staged in the same unit-cube room, all primarily Lambertian so
-diffuse interreflection stays the core of the image:
+Six scenes are staged in the same closed unit-cube room, all primarily
+Lambertian so diffuse interreflection stays the core of the image; two more are
+open scenes under a daylight sky and a sun:
 
 | Scene                      | What it is for                                                                                |
 | -------------------------- | --------------------------------------------------------------------------------------------- |
@@ -71,6 +75,8 @@ diffuse interreflection stays the core of the image:
 | **Two rooms**              | A partition with one doorway: the near half is lit only through the opening and by bounce     |
 | **Cove light**             | An upward-facing emitter behind a lip: the room below it is lit by the bounce off the ceiling |
 | **Pillars**                | Nine pillars under a broad emitter — overlapping penumbrae and contact regions                |
+| **Window room**            | The Cornell room with a window: indoor light, indirect light and a sunlit patch from the sun  |
+| **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                              |
 
 ## Running locally
 

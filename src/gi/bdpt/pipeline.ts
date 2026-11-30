@@ -51,6 +51,11 @@ export const bdptVertexLimit = (
   glassShapeCount: number,
 ): number => Math.min(32, maxBounces + 3 + Math.max(4, glassShapeCount * 4));
 
+export const bdptVertexLimitForScene = (
+  maxBounces: number,
+  scene: { readonly glassShapes: readonly unknown[] },
+): number => bdptVertexLimit(maxBounces, scene.glassShapes.length);
+
 export type BdptDispatchRegion = readonly [
   originX: number,
   originY: number,

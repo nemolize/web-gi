@@ -5,7 +5,7 @@ struct BdptCandidate {
 }
 
 fn bdptVertexLimit() -> u32 {
-  return min(BDPT_MAX_VERTICES, uni.maxBounces + 3u + max(4u, uni.glassShapeCount * 4u));
+  return min(BDPT_MAX_VERTICES, uni.maxBounces + 3u + max(4u, uni.shapeCount * 4u));
 }
 
 fn bdptPathWithinBudget(path: ptr<function, BdptMisPath>) -> bool {
