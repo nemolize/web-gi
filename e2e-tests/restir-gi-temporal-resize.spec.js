@@ -16,9 +16,9 @@ const RESERVOIR_FLOATS = 12;
 const FLAG_GI_ENABLED = 8;
 const FLAG_GI_TEMPORAL = 16;
 
-// Tilted so a position wrongly reconstructed in x or y leaves the plane; a
-// plane facing the camera would not notice.
-const NORMAL = [0.28, 0, 0.96];
+// Tilted on both axes so a position wrongly reconstructed in x or in y alone
+// leaves the plane; a plane facing the camera would not notice.
+const NORMAL = [0.2, 0.2, Math.sqrt(0.92)];
 const PLANE_OFFSET = -2.5;
 // Offset so no pixel centre projects onto a previous pixel boundary.
 const PREVIOUS_EYE = [0.05, 0.05, 0];
