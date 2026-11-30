@@ -10,14 +10,15 @@ const MIN_RENDER_SIZE: RenderSize = { width: 1, height: 1 };
 
 export const resolveInteractionSize = (
   size: RenderSize,
-  moving: boolean,
-): RenderSize =>
-  moving
-    ? {
-        width: Math.max(1, Math.floor(size.width / 2)),
-        height: Math.max(1, Math.floor(size.height / 2)),
-      }
-    : size;
+  scale: number,
+): RenderSize => {
+  if (!Number.isFinite(scale) || scale >= 1) return size;
+  const clamped = Math.max(scale, 0);
+  return {
+    width: Math.max(1, Math.floor(size.width * clamped)),
+    height: Math.max(1, Math.floor(size.height * clamped)),
+  };
+};
 
 export type RenderSizeRequest = {
   readonly cssWidth: number;

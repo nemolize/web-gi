@@ -50,8 +50,9 @@ reference accumulation never see them.
 
 At a fixed resolution, ReSTIR and the denoised path tracer preserve diffuse
 irradiance history across camera motion and reject it on disocclusion. The
-default **Smooth camera motion** option halves each render dimension during
-motion and restores it after 200 ms without movement. Both transitions keep
+default **Smooth camera motion** option scales each render dimension during
+motion (default half) and restores it after a settable wait (default 200 ms)
+without movement. Both transitions keep
 ReSTIR reservoirs: their row stride is the allocation width, and temporal reuse
 reprojects into the previous frame's dimensions. Temporal illumination likewise
 reprojects the previous filtered image with its original dimensions, rejecting

@@ -78,6 +78,7 @@ type SliderProps = {
   readonly step: number;
   readonly format: (value: number) => string;
   readonly onChange: (value: number) => void;
+  readonly disabled?: boolean;
 };
 
 const Slider = ({
@@ -88,8 +89,13 @@ const Slider = ({
   step,
   format,
   onChange,
+  disabled,
 }: SliderProps) => (
-  <label className="block text-sm text-neutral-200">
+  <label
+    className={`block text-sm ${
+      disabled === true ? "text-neutral-600" : "text-neutral-200"
+    }`}
+  >
     <span className="flex justify-between">
       <span>{label}</span>
       <span className="font-mono text-neutral-400">{format(value)}</span>
@@ -100,6 +106,7 @@ const Slider = ({
       max={max}
       step={step}
       value={value}
+      disabled={disabled}
       onChange={(event) => {
         onChange(Number(event.target.value));
       }}
@@ -221,6 +228,8 @@ const SettingsSections = memo(
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
+    const motionUnsupported = !denoised || bdpt;
+    const motionControlsOff = motionUnsupported || !settings.smoothMotion;
 
     return (
       <>
@@ -461,15 +470,39 @@ const SettingsSections = memo(
           <Toggle
             label="Smooth camera motion"
             checked={settings.smoothMotion}
-            disabled={!denoised || bdpt}
+            disabled={motionUnsupported}
             onChange={(smoothMotion) => {
               updateSettings({ smoothMotion });
             }}
           />
           <p className="text-xs text-neutral-400">
-            Render at half resolution while moving, then restore full detail.
-            Not used by Reference PT or BDPT.
+            Render at a reduced resolution while moving, then restore full
+            detail. Not used by Reference PT or BDPT.
           </p>
+          <Slider
+            label="Resolution while moving"
+            value={settings.motionResolutionScale}
+            min={0.25}
+            max={0.95}
+            step={0.05}
+            disabled={motionControlsOff}
+            format={(value) => `${String(Math.round(value * 100))}%`}
+            onChange={(motionResolutionScale) => {
+              updateSettings({ motionResolutionScale });
+            }}
+          />
+          <Slider
+            label="Wait before restoring"
+            value={settings.motionRestoreDelayMs}
+            min={50}
+            max={1000}
+            step={50}
+            disabled={motionControlsOff}
+            format={(value) => `${String(value)} ms`}
+            onChange={(motionRestoreDelayMs) => {
+              updateSettings({ motionRestoreDelayMs });
+            }}
+          />
           <Slider
             label="Resolution scale"
             value={settings.resolutionScale}

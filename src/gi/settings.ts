@@ -37,6 +37,8 @@ export type RenderSettings = {
   readonly maxHistory: number;
   readonly resolutionScale: number;
   readonly smoothMotion: boolean;
+  readonly motionResolutionScale: number;
+  readonly motionRestoreDelayMs: number;
   /** Meter the exposure from the frame; `exposure` applies only when off. */
   readonly autoExposure: boolean;
   readonly exposure: number;
@@ -116,6 +118,8 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   maxHistory: 512,
   resolutionScale: 0.75,
   smoothMotion: true,
+  motionResolutionScale: 0.5,
+  motionRestoreDelayMs: 200,
   autoExposure: true,
   exposure: 1,
   glare: true,

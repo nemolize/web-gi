@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { GiRenderer } from "@/gi/renderer";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
@@ -54,6 +54,33 @@ describe("interaction target reuse", () => {
     expect(settled.textures).toBe(textures);
     expect(settled.buffers).toBe(buffers);
   });
+
+  it.each([50, 600])(
+    "uses the configured moving scale for %i ms after the last camera input",
+    (delay) => {
+      const renderer = rendererWithTargets();
+      renderer.settings = {
+        ...DEFAULT_SETTINGS,
+        smoothMotion: true,
+        motionResolutionScale: 0.25,
+        motionRestoreDelayMs: delay,
+      };
+      const start = performance.now();
+      const clock = vi.spyOn(performance, "now").mockReturnValue(start);
+      renderer.notifyCameraChanged();
+      clock.mockReturnValue(start + delay - 1);
+      expect(renderer.ensureTargets()).toMatchObject({
+        width: 200,
+        height: 150,
+      });
+      clock.mockReturnValue(start + delay);
+      expect(renderer.ensureTargets()).toMatchObject({
+        width: 800,
+        height: 600,
+      });
+      clock.mockRestore();
+    },
+  );
 
   it("keeps BDPT at full size while the camera moves, so its history is not rebuilt on release", () => {
     const renderer = rendererWithTargets();
