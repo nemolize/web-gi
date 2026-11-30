@@ -67,7 +67,10 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     workgroupBarrier();
   }
   if (slot == 0u) {
-    let logAverage = sums[0] / max(weights[0], 1e-6);
+    if (weights[0] == 0.0) {
+      return;
+    }
+    let logAverage = sums[0] / weights[0];
     let desired = clamp(AUTO_EXPOSURE_KEY / exp(logAverage), AUTO_EXPOSURE_MIN, AUTO_EXPOSURE_MAX);
     let previous = exposureState[0];
     let metered = exposureState[1] > 0.5 && previous > 0.0;
