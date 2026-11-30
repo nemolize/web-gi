@@ -40,6 +40,9 @@ export type RenderSettings = {
   /** Meter the exposure from the frame; `exposure` applies only when off. */
   readonly autoExposure: boolean;
   readonly exposure: number;
+  /** Display-only: neither restarts accumulation. */
+  readonly glare: boolean;
+  readonly lensFlare: boolean;
   readonly sunAzimuthDeg: number;
   readonly sunElevationDeg: number;
   readonly sunDayOfYear: number;
@@ -116,6 +119,8 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   smoothMotion: true,
   autoExposure: true,
   exposure: 1,
+  glare: true,
+  lensFlare: true,
   sunAzimuthDeg: DEFAULT_SUN.azimuthDeg,
   sunElevationDeg: DEFAULT_SUN.elevationDeg,
   sunDayOfYear: 172,
@@ -355,6 +360,8 @@ export const FLAG_BDPT = 1 << 8;
 /** Set from the scene, not the settings: it has glass shapes. */
 export const FLAG_HAS_GLASS = 1 << 9;
 export const FLAG_REFERENCE = 1 << 10;
+export const FLAG_GLARE = 1 << 11;
+export const FLAG_LENS_FLARE = 1 << 12;
 
 export const packFlags = (settings: RenderSettings): number =>
   (settings.diEnabled ? FLAG_DI_ENABLED : 0) |
@@ -368,7 +375,9 @@ export const packFlags = (settings: RenderSettings): number =>
   (settings.mode === "restir" && settings.restirMethod === "bdpt"
     ? FLAG_BDPT
     : 0) |
-  (settings.mode === "reference" ? FLAG_REFERENCE : 0);
+  (settings.mode === "reference" ? FLAG_REFERENCE : 0) |
+  (settings.glare ? FLAG_GLARE : 0) |
+  (settings.lensFlare ? FLAG_LENS_FLARE : 0);
 
 const ACCUMULATION_KEYS = [
   "scene",

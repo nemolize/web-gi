@@ -1,0 +1,288 @@
+import { expect, test } from "@playwright/test";
+
+const FOV_Y_DEG = 29;
+const SUN_RADIUS_DEG = 0.265;
+const SUN_VIEW = {
+  target: { x: 0.5, y: 2, z: 0.5 },
+  pitch: (-25 * Math.PI) / 180,
+};
+
+const prepare = async (page) => {
+  await page.goto("/");
+  const source = await page.request.get("/src/gi/scene.ts");
+  test.skip(
+    !source.headers()["content-type"]?.includes("javascript"),
+    "Development modules unavailable",
+  );
+  const accumulated = page.getByTestId("stat-accumulated");
+  const notice = page.getByRole("alert");
+  await expect
+    .poll(
+      async () => {
+        const message = await notice.allTextContents();
+        if (message.some((text) => text.includes("WebGPU is not available")))
+          return "unsupported";
+        return Number((await accumulated.textContent()) ?? "0") > 0
+          ? "ready"
+          : "pending";
+      },
+      { timeout: 30_000 },
+    )
+    .not.toBe("pending");
+  test.skip(
+    (await notice.allTextContents()).some((text) =>
+      text.includes("WebGPU is not available"),
+    ),
+    "requires a WebGPU adapter",
+  );
+};
+
+const stage = (page, { scene, camera, settings }) =>
+  page.evaluate(
+    async ({ scene, camera, settings }) => {
+      const { buildScene } = await import("/src/gi/scene.ts");
+      const { DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
+      const hooks = globalThis.__gi;
+      hooks.setCamera({ ...DEFAULT_CAMERA, ...camera });
+      hooks.configure({ autoExposure: true, ...settings });
+      hooks.useScene(buildScene(scene));
+    },
+    { scene, camera, settings },
+  );
+
+const configure = (page, settings) =>
+  page.evaluate((patch) => globalThis.__gi.configure(patch), settings);
+
+const decode = (page, png) =>
+  page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes]));
+    const surface = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = surface.getContext("2d");
+    context.drawImage(bitmap, 0, 0);
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    return { width: bitmap.width, height: bitmap.height, data: [...data] };
+  }, png.toString("base64"));
+
+const decodeSrgb = (code) => {
+  const c = code / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+
+const luminanceAt = ({ width, data }, x, y) => {
+  const i = (y * width + x) * 4;
+  return (
+    0.2126 * decodeSrgb(data[i]) +
+    0.7152 * decodeSrgb(data[i + 1]) +
+    0.0722 * decodeSrgb(data[i + 2])
+  );
+};
+
+const shoot = async (page) =>
+  decode(page, await page.getByLabel("Render output").screenshot());
+
+const ringMean = (image, cx, cy, inner, outer) => {
+  let sum = 0;
+  let count = 0;
+  const reach = Math.ceil(outer);
+  for (
+    let y = Math.max(0, cy - reach);
+    y <= Math.min(image.height - 1, cy + reach);
+    y++
+  ) {
+    for (
+      let x = Math.max(0, cx - reach);
+      x <= Math.min(image.width - 1, cx + reach);
+      x++
+    ) {
+      const distance = Math.hypot(x - cx, y - cy);
+      if (distance < inner || distance > outer) continue;
+      sum += luminanceAt(image, x, y);
+      count++;
+    }
+  }
+  return sum / count;
+};
+
+const settle = (page) => page.waitForTimeout(6_000);
+
+test.describe("glare and lens flare", () => {
+  test.beforeEach(async ({ page }) => {
+    test.setTimeout(240_000);
+    await prepare(page);
+  });
+
+  test("a true-size sun stands out through its halo, not its size", async ({
+    page,
+  }) => {
+    await stage(page, {
+      scene: "outdoor",
+      camera: SUN_VIEW,
+      settings: {
+        sunAzimuthDeg: 180,
+        sunElevationDeg: 25,
+        glare: false,
+        lensFlare: false,
+      },
+    });
+    await settle(page);
+    const plain = await shoot(page);
+    await configure(page, { glare: true });
+    await settle(page);
+    const lit = await shoot(page);
+
+    const cx = Math.floor(plain.width / 2);
+    const cy = Math.floor(plain.height / 2);
+    const r =
+      (Math.tan((SUN_RADIUS_DEG * Math.PI) / 180) /
+        Math.tan((FOV_Y_DEG * Math.PI) / 360)) *
+      (plain.height / 2);
+    const controlX = Math.floor(plain.width * 0.85);
+    // The sky itself brightens towards the sun, so the ring is compared with and
+    // without glare, and the far control ring shows the glare leaves it alone.
+    const lift = (x) =>
+      ringMean(lit, x, cy, 2 * r, 4 * r) / ringMean(plain, x, cy, 2 * r, 4 * r);
+    expect(lift(cx)).toBeGreaterThanOrEqual(1.2);
+    expect(lift(controlX)).toBeLessThan(1.02);
+  });
+
+  test("the flare draws a ghost chain along the line through the centre and fades out with the sun", async ({
+    page,
+  }) => {
+    const sun = {
+      sunAzimuthDeg: 180,
+      sunElevationDeg: 25,
+      glare: false,
+    };
+    const view = { ...SUN_VIEW, yaw: 0.12 };
+    await stage(page, {
+      scene: "outdoor",
+      camera: view,
+      settings: { ...sun, lensFlare: false },
+    });
+    await settle(page);
+    const without = await shoot(page);
+    await configure(page, { lensFlare: true });
+    await settle(page);
+    const withFlare = await shoot(page);
+
+    // Block means, so a firefly in an unconverged frame cannot pass for flare.
+    const largestGain = (a, b) => {
+      const block = 16;
+      let largest = 0;
+      for (let by = 0; by + block <= a.height; by += block) {
+        for (let bx = 0; bx + block <= a.width; bx += block) {
+          let gain = 0;
+          for (let y = by; y < by + block; y++) {
+            for (let x = bx; x < bx + block; x++) {
+              gain += luminanceAt(b, x, y) - luminanceAt(a, x, y);
+            }
+          }
+          largest = Math.max(largest, gain / (block * block));
+        }
+      }
+      return largest;
+    };
+    expect(largestGain(without, withFlare)).toBeGreaterThan(0.15);
+
+    await stage(page, {
+      scene: "outdoor",
+      camera: { ...view, yaw: Math.PI },
+      settings: { ...sun, lensFlare: true },
+    });
+    await settle(page);
+    const away = await shoot(page);
+    await configure(page, { lensFlare: false });
+    await settle(page);
+    const awayWithout = await shoot(page);
+    expect(largestGain(awayWithout, away)).toBeLessThan(0.08);
+  });
+
+  test("the effects reach only the display: the captured linear image keeps its noise floor", async ({
+    page,
+  }) => {
+    await stage(page, {
+      scene: "outdoor",
+      camera: SUN_VIEW,
+      settings: {
+        sunAzimuthDeg: 180,
+        sunElevationDeg: 25,
+        glare: false,
+        lensFlare: false,
+      },
+    });
+    await expect
+      .poll(() => page.evaluate(() => globalThis.__gi.accumFrames()))
+      .toBeGreaterThan(60);
+    const capture = () =>
+      page.evaluate(async () => {
+        const image = await globalThis.__gi.capture();
+        return {
+          frames: globalThis.__gi.accumFrames(),
+          data: image === null ? null : Array.from(image.data),
+        };
+      });
+    const distance = (a, b) => {
+      let sum = 0;
+      for (let i = 0; i < a.length; i++) {
+        sum += Math.abs(a[i] - b[i]) / (1 + Math.abs(a[i]));
+      }
+      return sum / a.length;
+    };
+    const first = await capture();
+    const second = await capture();
+    await configure(page, { glare: true, lensFlare: true });
+    const lit = await capture();
+    expect(lit.frames).toBeGreaterThanOrEqual(first.frames);
+    const floor = distance(first.data, second.data);
+    expect(distance(first.data, lit.data)).toBeLessThanOrEqual(
+      Math.max(floor * 2, 1e-4),
+    );
+  });
+
+  test("a closed room with no bright pixel looks the same with the effects on", async ({
+    page,
+  }) => {
+    await stage(page, {
+      scene: "classic",
+      camera: {},
+      settings: { glare: false, lensFlare: false },
+    });
+    await settle(page);
+    const first = await shoot(page);
+    await settle(page);
+    const second = await shoot(page);
+    await configure(page, { glare: true, lensFlare: true });
+    await settle(page);
+    const lit = await shoot(page);
+    const difference = (a, b) => {
+      let sum = 0;
+      for (let i = 0; i < a.data.length; i++)
+        sum += Math.abs(a.data[i] - b.data[i]);
+      return sum / a.data.length;
+    };
+    const floor = difference(first, second);
+    expect(difference(first, lit)).toBeLessThanOrEqual(
+      Math.max(floor * 2, 0.5),
+    );
+  });
+
+  test("toggling either effect keeps the accumulation going", async ({
+    page,
+  }) => {
+    await stage(page, {
+      scene: "outdoor",
+      camera: SUN_VIEW,
+      settings: { sunAzimuthDeg: 180, sunElevationDeg: 25 },
+    });
+    await expect
+      .poll(() => page.evaluate(() => globalThis.__gi.accumFrames()))
+      .toBeGreaterThan(10);
+    const before = await page.evaluate(() => globalThis.__gi.accumFrames());
+    await configure(page, { glare: false });
+    await configure(page, { lensFlare: false });
+    await configure(page, { glare: true, lensFlare: true });
+    const after = await page.evaluate(() => globalThis.__gi.accumFrames());
+    expect(after).toBeGreaterThanOrEqual(before);
+  });
+});

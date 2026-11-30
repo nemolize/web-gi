@@ -55,7 +55,7 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
 - **Drag** to orbit, **scroll** to dolly.
 - The panel exposes RIS candidate count, spatial neighbour count and radius, GI
   bounce depth, accumulation window, resolution scale, and exposure. Automatic
-  brightness meters the exposure from the frame; the exposure slider applies
+  brightness meters the exposure from the frame; glare and lens flare (each can be turned off) only change how the image is shown; the exposure slider applies
   when it is off.
 - The **Sun** section places the sun by latitude, longitude, date and time of
   day (the clock of the time zone nearest the longitude); scenes with a sun and
