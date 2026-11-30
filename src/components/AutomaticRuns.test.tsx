@@ -12,6 +12,7 @@ import {
 import type { LinearComparisonReport } from "@/gi/comparison-session";
 import { createComparisonSession } from "@/gi/comparison-session";
 import { installDevHooks } from "@/gi/dev-hooks";
+import { setAutoRun } from "@/gi/measurement-hooks";
 import type { PerformanceMeasurement } from "@/gi/performance";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 
@@ -98,7 +99,7 @@ const inertProps = () => ({
   }),
 });
 
-const autoRun = () => globalThis.__gi?.autoRun?.();
+const autoRun = () => globalThis.__gi?.autoRun();
 
 const publishedReport = async () => {
   await waitFor(() => expect(autoRun()?.status).toBe("done"));
@@ -123,6 +124,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.history.replaceState({}, "", "/");
+  setAutoRun({ status: "idle" });
   globalThis.__gi = undefined;
   vi.restoreAllMocks();
 });
@@ -148,6 +150,44 @@ describe("AutomaticRuns", () => {
     });
   });
 
+  it("forwards the progress callback of a scripted capture", async () => {
+    const progress = { phase: "sampling", elapsedMs: 1, durationMs: 5_000 };
+    const measurePerformance = vi
+      .fn()
+      .mockImplementation(async (onProgress) => {
+        onProgress?.(progress);
+        return measurement;
+      });
+    render(
+      <AutomaticRuns
+        {...inertProps()}
+        measurePerformance={measurePerformance}
+      />,
+    );
+    const onProgress = vi.fn();
+
+    await globalThis.__gi?.measurePerformance?.(onProgress);
+
+    expect(onProgress).toHaveBeenCalledTimes(3);
+    expect(onProgress).toHaveBeenCalledWith(progress);
+  });
+
+  it("refuses a scripted capture while an automatic run is in progress", async () => {
+    const measurePerformance = vi.fn();
+    setAutoRun({ status: "running", progress: null });
+    render(
+      <AutomaticRuns
+        {...inertProps()}
+        measurePerformance={measurePerformance}
+      />,
+    );
+
+    await expect(globalThis.__gi?.measurePerformance?.()).rejects.toThrow(
+      "An automatic run is in progress.",
+    );
+    expect(measurePerformance).not.toHaveBeenCalled();
+  });
+
   it("removes its hooks when it unmounts", () => {
     const { unmount } = render(<AutomaticRuns {...inertProps()} />);
     expect(globalThis.__gi?.measurePerformance).toBeTypeOf("function");
@@ -155,7 +195,7 @@ describe("AutomaticRuns", () => {
     unmount();
 
     expect(globalThis.__gi?.measurePerformance).toBeUndefined();
-    expect(globalThis.__gi?.autoRun).toBeUndefined();
+    expect(globalThis.__gi?.autoRun).toBeTypeOf("function");
   });
 
   it("starts one three-run capture when automatic measurement is requested", async () => {
@@ -190,6 +230,21 @@ describe("AutomaticRuns", () => {
     await waitFor(() =>
       expect(autoRun()).toEqual({ status: "error", message: "stopped" }),
     );
+  });
+
+  it("keeps a failed run readable after the component unmounts", async () => {
+    const { unmount } = render(
+      <AutomaticRuns
+        {...inertProps()}
+        measurePerformance={vi.fn().mockRejectedValue(new Error("lost"))}
+        autoMeasure
+      />,
+    );
+    await waitFor(() => expect(autoRun()?.status).toBe("error"));
+
+    unmount();
+
+    expect(autoRun()).toEqual({ status: "error", message: "lost" });
   });
 
   it("runs nothing when no automatic run is requested", async () => {

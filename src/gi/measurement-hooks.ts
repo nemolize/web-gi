@@ -29,7 +29,14 @@ export type MeasurementHooks = {
   readonly measurePerformance: (
     onProgress?: (progress: PerformanceProgress) => void,
   ) => Promise<PerformanceCaptureResult>;
-  readonly autoRun: () => AutoRunState;
+};
+
+let autoRunState: AutoRunState = { status: "idle" };
+
+export const getAutoRun = (): AutoRunState => autoRunState;
+
+export const setAutoRun = (state: AutoRunState): void => {
+  autoRunState = state;
 };
 
 export type EnvironmentReportContext = Omit<

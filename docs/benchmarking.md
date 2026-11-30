@@ -23,19 +23,22 @@ frame. Warmup ends at 30 frames or 6 seconds, whichever comes first, with a
 two-frame minimum, so its wall-clock cost no longer scales with frame duration:
 a renderer spending seconds per frame discards a few frames rather than 30. The
 budget scales down with the reported frame time, leaving a fast renderer at its
-full 30 frames. The UI shows warmup frames beside the elapsed budget, and
-`sampling.warmupFrames` reports the count actually discarded next to the
+full 30 frames. `sampling.warmupFrames` reports the count actually discarded next to the
 `warmupBudgetMs` it ran under. The five seconds excludes warmup, and capture
 deadlines adapt to observed frame duration during warmup.
-The completed report records the exact settings it ran at.
+The completed report records the settings of the controls and the URL; changing
+them through `window.__gi.configure` is not reflected, so set them through the
+controls or the query string.
 
 Nothing is shown on the page. Poll `window.__gi.autoRun()` from a Playwright
 script: it returns `{ status: "idle" }` until a run starts, `{ status:
 "running", progress }` while it runs (`progress` is the matrix position, or
 `null`), then `{ status: "done", report }` with the JSON report as a string, or
 `{ status: "error", message }`. To run the standard capture without a URL, call
-`await window.__gi.measurePerformance()`; it resolves to `{ capture, report }`.
-An optional callback receives warmup and sampling progress.
+`await window.__gi.measurePerformance()`; it resolves to `{ capture, report }`
+and rejects while an automatic run is in progress. An optional callback receives
+warmup and sampling progress. `autoRun()` stays readable if the renderer fails
+mid-run, so the error state can still be read.
 
 Equal-time linear-radiance comparisons use similarly short URLs:
 

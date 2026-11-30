@@ -7,7 +7,11 @@ import {
   formatComparisonMatrixSummary,
   summarizeComparisonMatrix,
 } from "@/gi/comparison-summary";
-import type { MeasurementHooks } from "@/gi/measurement-hooks";
+import {
+  type AutoRunState,
+  getAutoRun,
+  type MeasurementHooks,
+} from "@/gi/measurement-hooks";
 import type { Scene } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 
@@ -27,6 +31,7 @@ export type DevHooks = RendererTestControls &
     readonly compareReferenceAfter: ComparisonSession["compareReferenceAfter"];
     readonly summarizeMatrix: typeof summarizeComparisonMatrix;
     readonly formatMatrixSummary: typeof formatComparisonMatrixSummary;
+    readonly autoRun: () => AutoRunState;
   };
 
 declare global {
@@ -54,6 +59,7 @@ export const installDevHooks = (
     compareReferenceAfter: comparison.compareReferenceAfter,
     summarizeMatrix: summarizeComparisonMatrix,
     formatMatrixSummary: formatComparisonMatrixSummary,
+    autoRun: getAutoRun,
   };
 };
 
@@ -71,7 +77,6 @@ export const installMeasurementHooks = (
     if (globalThis.__gi === undefined) return;
     const remaining = { ...globalThis.__gi };
     delete remaining.measurePerformance;
-    delete remaining.autoRun;
     globalThis.__gi = remaining;
   };
 };

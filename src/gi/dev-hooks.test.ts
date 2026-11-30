@@ -197,7 +197,6 @@ describe("development comparison hooks", () => {
   describe("measurement hooks", () => {
     const measurementHooks = (): MeasurementHooks => ({
       measurePerformance: vi.fn(),
-      autoRun: () => ({ status: "idle" }),
     });
     const installBase = (): void =>
       installComparisonHooks(
@@ -215,10 +214,9 @@ describe("development comparison hooks", () => {
       expect(globalThis.__gi?.measurePerformance).toBe(
         hooks.measurePerformance,
       );
-      expect(globalThis.__gi?.autoRun).toBe(hooks.autoRun);
       uninstall();
       expect(globalThis.__gi?.measurePerformance).toBeUndefined();
-      expect(globalThis.__gi?.autoRun).toBeUndefined();
+      expect(globalThis.__gi?.autoRun?.()).toEqual({ status: "idle" });
       expect(globalThis.__gi?.capture).toBeTypeOf("function");
     });
 

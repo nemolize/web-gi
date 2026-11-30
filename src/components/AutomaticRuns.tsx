@@ -10,9 +10,10 @@ import type { LinearComparisonReport } from "@/gi/comparison-session";
 import { summarizeComparisonMatrix } from "@/gi/comparison-summary";
 import { installMeasurementHooks } from "@/gi/dev-hooks";
 import {
-  type AutoRunState,
   createEnvironmentReportContext,
+  getAutoRun,
   runPerformanceCapture,
+  setAutoRun,
 } from "@/gi/measurement-hooks";
 import type {
   PerformanceMeasurement,
@@ -74,7 +75,6 @@ export const AutomaticRuns = ({
   autoMeasure = false,
   autoCompareMode = null,
 }: AutomaticRunsProps) => {
-  const autoRunRef = useRef<AutoRunState>({ status: "idle" });
   const autoMeasureStateRef = useRef<"idle" | "scheduled" | "started">("idle");
   const autoComparisonStateRef = useRef<"idle" | "scheduled" | "started">(
     "idle",
@@ -84,25 +84,26 @@ export const AutomaticRuns = ({
     () =>
       installMeasurementHooks({
         measurePerformance: (onProgress) =>
-          runPerformanceCapture(measurePerformance, settings, onProgress),
-        autoRun: () => autoRunRef.current,
+          getAutoRun().status === "running"
+            ? Promise.reject(new Error("An automatic run is in progress."))
+            : runPerformanceCapture(measurePerformance, settings, onProgress),
       }),
     [measurePerformance, settings],
   );
 
   const startCapture = useCallback(async (): Promise<void> => {
-    autoRunRef.current = { status: "running", progress: null };
+    setAutoRun({ status: "running", progress: null });
     try {
       const { report } = await runPerformanceCapture(
         measurePerformance,
         settings,
       );
-      autoRunRef.current = { status: "done", report };
+      setAutoRun({ status: "done", report });
     } catch (error) {
-      autoRunRef.current = {
+      setAutoRun({
         status: "error",
         message: error instanceof Error ? error.message : String(error),
-      };
+      });
     }
   }, [measurePerformance, settings]);
 
@@ -133,7 +134,7 @@ export const AutomaticRuns = ({
     autoComparisonStateRef.current = "scheduled";
     const timeoutId = window.setTimeout(() => {
       autoComparisonStateRef.current = "started";
-      autoRunRef.current = { status: "running", progress: null };
+      setAutoRun({ status: "running", progress: null });
       const presetBudget =
         autoCompareMode === "probe"
           ? COMPARISON_MATRIX_PROBE_BUDGET
@@ -164,7 +165,7 @@ export const AutomaticRuns = ({
               budget.durationMs,
               budget.repeats,
               (progress) => {
-                autoRunRef.current = { status: "running", progress };
+                setAutoRun({ status: "running", progress });
               },
             )
           : runAutomaticComparison(
@@ -177,16 +178,16 @@ export const AutomaticRuns = ({
           if (comparison === null) {
             throw new Error("The comparison did not produce a capture.");
           }
-          autoRunRef.current = {
+          setAutoRun({
             status: "done",
             report: formatLinearComparisonReport(comparison),
-          };
+          });
         })
         .catch((error: unknown) => {
-          autoRunRef.current = {
+          setAutoRun({
             status: "error",
             message: error instanceof Error ? error.message : String(error),
-          };
+          });
         });
     }, 0);
     return () => {
