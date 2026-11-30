@@ -23,7 +23,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   for (var j = 0u; j < GLARE_STRIDE; j++) {
     for (var i = 0u; i < GLARE_STRIDE; i++) {
       let pixel = min(gid.xy * GLARE_STRIDE + vec2u(i, j), uni.resolution - vec2u(1u));
-      sum += brightExcess(exposedRadiance(pixel));
+      sum += glareSource(exposedRadiance(pixel));
     }
   }
   let mean = sum / f32(GLARE_STRIDE * GLARE_STRIDE);

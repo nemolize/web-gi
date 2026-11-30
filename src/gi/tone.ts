@@ -21,8 +21,8 @@ export const SUN_SOLID_ANGLE = 6.72e-5;
 export const SUN_DISC_MAX = 30000;
 
 export const GLARE_THRESHOLD = 1;
-export const GLARE_NEAR_GAIN = 0.05;
-export const GLARE_WIDE_GAIN = 0.04;
+export const GLARE_NEAR_GAIN = 0.01;
+export const GLARE_WIDE_GAIN = 0.01;
 export const GLARE_TEXEL_MAX = 60000;
 
 const acesFilmic = (x: number): number => {
