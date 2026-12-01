@@ -22,10 +22,12 @@ on the same surface. Reused confidence is capped at 16 frames so interpolated
 detail can be replaced by new samples. Scene and transport changes, explicit
 resets, and view-dependent glass motion still discard illumination history.
 The transition does not rebuild GPU buffers, textures, or bind groups.
-On restoration, a snapshot pass saves the last displayed colors into an idle
-reference texture before the G-buffer is overwritten. Presentation blends this
-snapshot into the new full-resolution image over 120 ms, with a maximum blend
-step of 25% per frame on slower devices, smoothing the change
+On restoration, a snapshot pass saves the last exposed linear radiance into an
+idle reference texture before the G-buffer is overwritten. Presentation blends
+this snapshot into the new full-resolution image over 120 ms, with a maximum
+blend step of 25% per frame on slower devices. Glare and lens flare are added
+from the live frame after the blend, so they do not fade out and back in with
+it. The blend smooths the change
 in silhouette coverage as well as illumination. New camera input, settings
 changes, and explicit resets cancel the blend. Measurements bypass it.
 The canvas backing size changes, and the browser scales its image to the same
