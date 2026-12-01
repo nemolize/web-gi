@@ -1,13 +1,8 @@
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { CameraDirection, OrbitCamera } from "@/gi/camera";
-import {
-  DEFAULT_CAMERA,
-  dollyCamera,
-  orbitCamera,
-  translateCamera,
-} from "@/gi/camera";
+import type { OrbitCamera } from "@/gi/camera";
+import { DEFAULT_CAMERA, dollyCamera, orbitCamera } from "@/gi/camera";
 import {
   COMPARISON_MATRIX_CASES,
   type ComparisonMatrixProgress,
@@ -62,7 +57,6 @@ export type UseGiRenderer = {
     repeats: number,
     onProgress: (progress: ComparisonMatrixProgress) => void,
   ) => Promise<LinearComparisonMatrixReport>;
-  readonly moveView: (direction: CameraDirection, distance: number) => void;
   readonly resetView: () => void;
   readonly retryRenderer: () => void;
 };
@@ -468,30 +462,48 @@ export const useGiRenderer = (
     const canvas = canvasRef.current;
     if (canvas === null) return;
 
-    let activePointerId: number | null = null;
-    let lastX = 0;
-    let lastY = 0;
+    const pointers = new Map<number, PointerEvent>();
 
     const onPointerDown = (event: PointerEvent): void => {
-      if (activePointerId !== null) return;
-      activePointerId = event.pointerId;
-      lastX = event.clientX;
-      lastY = event.clientY;
+      const [first] = pointers.values();
+      if (
+        pointers.size >= 2 ||
+        (first &&
+          (first.pointerType !== "touch" || event.pointerType !== "touch"))
+      ) {
+        return;
+      }
+      pointers.set(event.pointerId, event);
       canvas.setPointerCapture(event.pointerId);
     };
     const onPointerMove = (event: PointerEvent): void => {
-      if (event.pointerId !== activePointerId) return;
-      const dx = event.clientX - lastX;
-      const dy = event.clientY - lastY;
-      lastX = event.clientX;
-      lastY = event.clientY;
+      const previous = pointers.get(event.pointerId);
+      if (previous === undefined) return;
+      const [first, second] = pointers.values();
+      pointers.set(event.pointerId, event);
+      if (first !== undefined && second !== undefined) {
+        const other = first === previous ? second : first;
+        const before = Math.hypot(
+          previous.clientX - other.clientX,
+          previous.clientY - other.clientY,
+        );
+        const after = Math.hypot(
+          event.clientX - other.clientX,
+          event.clientY - other.clientY,
+        );
+        if (before > 0 && after > 0 && before !== after) {
+          setCamera(dollyCamera(cameraRef.current, before / after));
+        }
+        return;
+      }
+      const dx = event.clientX - previous.clientX;
+      const dy = event.clientY - previous.clientY;
       setCamera(
         orbitCamera(cameraRef.current, -dx * ORBIT_SPEED, dy * ORBIT_SPEED),
       );
     };
     const onPointerUp = (event: PointerEvent): void => {
-      if (event.pointerId !== activePointerId) return;
-      activePointerId = null;
+      if (!pointers.delete(event.pointerId)) return;
       if (canvas.hasPointerCapture(event.pointerId)) {
         canvas.releasePointerCapture(event.pointerId);
       }
@@ -536,13 +548,6 @@ export const useGiRenderer = (
       }
     },
     [status],
-  );
-
-  const moveView = useCallback(
-    (direction: CameraDirection, distance: number): void => {
-      setCamera(translateCamera(cameraRef.current, direction, distance));
-    },
-    [setCamera],
   );
 
   const resetView = useCallback((): void => {
@@ -761,7 +766,6 @@ export const useGiRenderer = (
     measurePerformance,
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
-    moveView,
     resetView,
     retryRenderer,
   };

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -40,7 +40,6 @@ const renderApp = (status: RendererStatus): void => {
     measurePerformance: vi.fn(),
     runAutomaticComparison: vi.fn(),
     runAutomaticComparisonMatrix: vi.fn(),
-    moveView: vi.fn(),
     resetView: vi.fn(),
     retryRenderer: vi.fn(),
   });
@@ -74,26 +73,4 @@ describe("stats HUD", () => {
       ).toBeInTheDocument();
     },
   );
-});
-
-describe("camera navigation", () => {
-  it("opens on demand and limits single-character shortcuts to camera controls", () => {
-    renderApp("running");
-    const moveView = useGiRendererMock.mock.results.at(-1)?.value.moveView;
-    const launcher = screen.getByRole("button", { name: "Move" });
-    expect(launcher).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("group", { name: "Move camera" })).toBeNull();
-    fireEvent.keyDown(document.body, { key: "w" });
-    expect(moveView).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(screen.getByLabelText("Render output"), { key: "w" });
-    expect(moveView).toHaveBeenLastCalledWith("forward", expect.any(Number));
-    fireEvent.click(launcher);
-    const up = screen.getByRole("button", { name: "Move up" });
-    fireEvent.click(up);
-    expect(moveView).toHaveBeenLastCalledWith("up", expect.any(Number));
-    fireEvent.keyDown(up, { key: "Escape" });
-    expect(screen.queryByRole("group", { name: "Move camera" })).toBeNull();
-    expect(launcher).toHaveFocus();
-  });
 });
