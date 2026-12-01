@@ -1,12 +1,19 @@
+import { buildSceneMeshInWorker } from "@/gi/mesh-build";
 import type { MeshModelManifest } from "@/gi/mesh-loader";
-import type { MeshSceneVariant } from "@/gi/scene";
+import type { MeshSceneVariant, Scene } from "@/gi/scene";
+import { buildMengerSpongeScene, makeMengerSpongeMesh } from "@/gi/scene";
 
-export const MESH_SCENE_CREDITS: Record<MeshSceneVariant, string> = {
+type DownloadableMeshScene = Exclude<MeshSceneVariant, "mengerSponge">;
+type MeshSceneSource =
+  | { readonly build: (signal: AbortSignal) => Promise<Scene> }
+  | { readonly manifest: MeshModelManifest };
+
+export const MESH_SCENE_CREDITS: Partial<Record<MeshSceneVariant, string>> = {
   bistro:
     "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, no textures, flat shading, approximate colours.",
 };
 
-const manifests = new Map<MeshSceneVariant, MeshModelManifest>([
+const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
   [
     "bistro",
     {
@@ -19,12 +26,23 @@ const manifests = new Map<MeshSceneVariant, MeshModelManifest>([
   ],
 ]);
 
-export const meshManifest = (
+const mengerSpongeSource: MeshSceneSource = {
+  build: async (signal) =>
+    buildMengerSpongeScene(
+      await buildSceneMeshInWorker(makeMengerSpongeMesh(), signal),
+    ),
+};
+
+export const meshSceneSource = (
   variant: MeshSceneVariant,
-): MeshModelManifest | undefined => manifests.get(variant);
+): MeshSceneSource | undefined => {
+  if (variant === "mengerSponge") return mengerSpongeSource;
+  const manifest = manifests.get(variant);
+  return manifest === undefined ? undefined : { manifest };
+};
 
 export const registerMeshManifest = (
-  variant: MeshSceneVariant,
+  variant: DownloadableMeshScene,
   manifest: MeshModelManifest,
 ): void => {
   manifests.set(variant, manifest);

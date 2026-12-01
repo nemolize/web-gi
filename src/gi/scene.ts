@@ -11,7 +11,8 @@ import {
   sub,
   vec3,
 } from "@/gi/math";
-import type { SceneMesh } from "@/gi/mesh";
+import { mengerSponge } from "@/gi/menger-sponge";
+import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh, MESH_RECORD_LIMIT } from "@/gi/mesh";
 import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
@@ -177,7 +178,7 @@ export const SCENE_VARIANTS = [
 ] as const;
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
-export const MESH_SCENE_VARIANTS = ["bistro"] as const;
+export const MESH_SCENE_VARIANTS = ["mengerSponge", "bistro"] as const;
 export type MeshSceneVariant = (typeof MESH_SCENE_VARIANTS)[number];
 export type SelectableScene = SceneVariant | MeshSceneVariant;
 
@@ -202,6 +203,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   sunThroughBlinds: "Sun through blinds",
   outdoor: "Outdoor",
   whiteFurnace: "White furnace",
+  mengerSponge: "Menger sponge",
 };
 
 /**
@@ -776,14 +778,42 @@ export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene => ({
   ),
 });
 
-export const buildMeshScene = (mesh: SceneMesh): Scene => {
+export const buildMeshScene = (
+  mesh: SceneMesh,
+  occluderGroups: SceneDefinition["occluderGroups"] = [],
+): Scene => {
   const { sky = BLACK_SKY, sun = NO_SUN } =
     SCENE_DEFINITIONS[MESH_SCENE_BACKDROP]();
   return {
-    ...assembleScene({ occluderGroups: [], sky, sun }),
+    ...assembleScene({ occluderGroups, sky, sun }),
     mesh,
   };
 };
+
+const MENGER_GROUND_Y = 0.22;
+
+export const makeMengerSpongeMesh = (): TriangleMesh => {
+  const size = 0.44;
+  return mengerSponge(
+    vec3(0.5, MENGER_GROUND_Y + size / 2, 0.5),
+    size,
+    3,
+    CLAY,
+    degToRad(25),
+  );
+};
+
+export const buildMengerSpongeScene = (mesh: SceneMesh): Scene =>
+  buildMeshScene(mesh, [
+    [
+      makeQuad(
+        vec3(-4, MENGER_GROUND_Y, -4),
+        vec3(0, 0, 9),
+        vec3(9, 0, 0),
+        STONE,
+      ),
+    ],
+  ]);
 
 export const meshSceneFitsDevice = (
   scene: Scene,

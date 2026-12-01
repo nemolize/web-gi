@@ -51,7 +51,7 @@ import {
   loadMeshModel,
   MeshLoadError,
 } from "@/gi/mesh-loader";
-import { meshManifest } from "@/gi/mesh-models";
+import { meshSceneSource } from "@/gi/mesh-models";
 import type { GpuFrameSample } from "@/gi/performance";
 import type { RenderSize } from "@/gi/render-size";
 import {
@@ -1133,8 +1133,8 @@ export class GiRenderer {
   }
 
   private async loadMeshScene(variant: MeshSceneVariant): Promise<void> {
-    const manifest = meshManifest(variant);
-    if (manifest === undefined) {
+    const source = meshSceneSource(variant);
+    if (source === undefined) {
       this.sceneLoadError = `${SCENE_LABELS[variant]} is not published yet, so it cannot be loaded.`;
       this.sceneLoadFailures += 1;
       return;
@@ -1149,24 +1149,37 @@ export class GiRenderer {
       startedAt: this.sceneLoad?.activity.startedAt ?? performance.now(),
       step,
     });
-    const load = { controller, activity: activity(describeMeshLoad(manifest)) };
+    const load = {
+      controller,
+      activity: activity(
+        "manifest" in source
+          ? describeMeshLoad(source.manifest)
+          : `Building ${SCENE_LABELS[variant]}`,
+      ),
+    };
     this.sceneLoad = load;
     try {
-      const mesh = await loadMeshModel(manifest, {
-        signal: controller.signal,
-        onProgress: (progress) => {
-          if (this.sceneLoad !== load) return;
-          load.activity = activity(
-            progress.stage === "fetching"
-              ? `${describeMeshLoad(manifest)} (${String(Math.floor((100 * progress.loaded) / progress.total))}%)`
-              : progress.stage === "verifying"
-                ? `Checking ${manifest.name}`
-                : `Preparing ${manifest.name}`,
-          );
-        },
-      });
+      let scene: Scene;
+      if ("build" in source) {
+        scene = await source.build(controller.signal);
+      } else {
+        const { manifest } = source;
+        const mesh = await loadMeshModel(manifest, {
+          signal: controller.signal,
+          onProgress: (progress) => {
+            if (this.sceneLoad !== load) return;
+            load.activity = activity(
+              progress.stage === "fetching"
+                ? `${describeMeshLoad(manifest)} (${String(Math.floor((100 * progress.loaded) / progress.total))}%)`
+                : progress.stage === "verifying"
+                  ? `Checking ${manifest.name}`
+                  : `Preparing ${manifest.name}`,
+            );
+          },
+        });
+        scene = buildMeshScene(mesh);
+      }
       if (this.sceneLoad !== load || this.destroyed) return;
-      const scene = buildMeshScene(mesh);
       const tooBig = meshSceneFitsDevice(scene, this.device.limits);
       if (tooBig !== null) throw new MeshLoadError(tooBig);
       this.sceneLoad = null;
