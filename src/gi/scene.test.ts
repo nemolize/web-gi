@@ -112,7 +112,12 @@ const firstQuadHit = (scene: Scene, origin: Vec3, direction: Vec3) => {
 describe("buildScene", () => {
   it("covers every closed variant and the open ones separately", () => {
     expect(CLOSED_VARIANTS).toHaveLength(7);
-    expect(OPEN_VARIANTS).toEqual(["windowRoom", "outdoor", "whiteFurnace"]);
+    expect(OPEN_VARIANTS).toEqual([
+      "windowRoom",
+      "sunThroughBlinds",
+      "outdoor",
+      "whiteFurnace",
+    ]);
   });
 
   it("closes the room with inward-facing walls in every closed variant", () => {
@@ -540,6 +545,49 @@ describe("windowRoom", () => {
     }
     expect(lit).toBeGreaterThan(10);
     expect(shadowed).toBeGreaterThan(lit);
+  });
+});
+
+describe("sunThroughBlinds", () => {
+  const scene = buildScene("sunThroughBlinds");
+
+  it("gives each horizontal slat its own shadow-tested cluster", () => {
+    const slats = scene.clusters.filter(
+      ({ min, max }) =>
+        max.x - min.x > 0.01 && max.x - min.x < 0.03 && max.z - min.z > 0.4,
+    );
+    expect(slats).toHaveLength(9);
+    for (const [index, slat] of slats.entries()) {
+      expect(slat.count).toBe(6);
+      expect(slat.max.y - slat.min.y).toBeLessThan(0.04);
+      expect(scene.clusters.indexOf(slat)).toBeLessThan(
+        scene.occluderClusterCount,
+      );
+      if (index > 0) {
+        expect(slat.min.y).toBeGreaterThan(requireAt(slats, index - 1).max.y);
+      }
+    }
+  });
+
+  it("alternates direct sun and shadow along the floor and opposite wall", () => {
+    const toSun = sunDirection(
+      DEFAULT_SETTINGS.sunAzimuthDeg,
+      DEFAULT_SETTINGS.sunElevationDeg,
+    );
+    const countBands = (start: Vec3, end: Vec3) => {
+      const lit = Array.from({ length: 80 }, (_, index) => {
+        const point = add(start, scale(sub(end, start), index / 79));
+        return firstQuadHit(scene, point, toSun) === null;
+      });
+      return lit.filter((visible, index) => visible && lit[index - 1] !== true)
+        .length;
+    };
+    expect(
+      countBands(vec3(0.3, 0.221, 0.5), vec3(0.7, 0.221, 0.5)),
+    ).toBeGreaterThanOrEqual(5);
+    expect(
+      countBands(vec3(0.719, 0.24, 0.5), vec3(0.719, 0.39, 0.5)),
+    ).toBeGreaterThanOrEqual(2);
   });
 });
 

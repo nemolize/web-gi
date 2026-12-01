@@ -78,6 +78,7 @@ white furnace for checking energy conservation.
 | **Cove light**             | An upward-facing emitter behind a lip: the room below it is lit by the bounce off the ceiling |
 | **Pillars**                | Nine pillars under a broad emitter — overlapping penumbrae and contact regions                |
 | **Window room**            | The Cornell room with a window: indoor light, indirect light and a sunlit patch from the sun  |
+| **Sun through blinds**     | Thin horizontal slats cast bands of sunlight across the floor and opposite wall               |
 | **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                              |
 | **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                       |
 

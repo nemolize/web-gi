@@ -171,6 +171,7 @@ export const SCENE_VARIANTS = [
   "cove",
   "pillars",
   "windowRoom",
+  "sunThroughBlinds",
   "outdoor",
   "whiteFurnace",
 ] as const;
@@ -198,6 +199,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   cove: "Cove light",
   pillars: "Pillars",
   windowRoom: "Window room",
+  sunThroughBlinds: "Sun through blinds",
   outdoor: "Outdoor",
   whiteFurnace: "White furnace",
 };
@@ -319,7 +321,11 @@ type WallMaterials = {
   readonly right: Material;
 };
 
-const room = (walls: Partial<WallMaterials> = {}, floorY = 0): Quad[] => {
+const room = (
+  walls: Partial<WallMaterials> = {},
+  floorY = 0,
+  [left, right]: readonly [number, number] = [0, 1],
+): Quad[] => {
   const m: WallMaterials = {
     floor: WHITE,
     ceiling: WHITE,
@@ -330,13 +336,15 @@ const room = (walls: Partial<WallMaterials> = {}, floorY = 0): Quad[] => {
     ...walls,
   };
   const up = vec3(0, 1 - floorY, 0);
+  const across = vec3(right - left, 0, 0);
+  const depth = vec3(0, 0, 1);
   return [
-    makeQuad(vec3(0, floorY, 0), vec3(0, 0, 1), vec3(1, 0, 0), m.floor),
-    makeQuad(vec3(0, 1, 0), vec3(1, 0, 0), vec3(0, 0, 1), m.ceiling),
-    makeQuad(vec3(0, floorY, 0), vec3(1, 0, 0), up, m.back),
-    makeQuad(vec3(0, floorY, 1), up, vec3(1, 0, 0), m.front),
-    makeQuad(vec3(0, floorY, 0), up, vec3(0, 0, 1), m.left),
-    makeQuad(vec3(1, floorY, 0), vec3(0, 0, 1), up, m.right),
+    makeQuad(vec3(left, floorY, 0), depth, across, m.floor),
+    makeQuad(vec3(left, 1, 0), across, depth, m.ceiling),
+    makeQuad(vec3(left, floorY, 0), across, up, m.back),
+    makeQuad(vec3(left, floorY, 1), up, across, m.front),
+    makeQuad(vec3(left, floorY, 0), up, depth, m.left),
+    makeQuad(vec3(right, floorY, 0), depth, up, m.right),
   ];
 };
 
@@ -537,38 +545,27 @@ const causticsStage = (): SceneDefinition => {
  */
 const WINDOW_TALL_BLOCK_Z = 0.28;
 
-const WINDOW_Y: readonly [number, number] = [0.3, 0.8];
 const WINDOW_Z: readonly [number, number] = [0.25, 0.75];
 
-/**
- * The classic shell with its left wall cut around `WINDOW_Y` x `WINDOW_Z`: four
- * quads around the opening, so the sky and sun enter there and nowhere else.
- */
-const windowShell = (): Quad[] => {
-  const [y0, y1] = WINDOW_Y;
+const windowShell = (
+  roomX: readonly [number, number],
+  floorY: number,
+  [y0, y1]: readonly [number, number],
+): Quad[] => {
+  const [left] = roomX;
   const [z0, z1] = WINDOW_Z;
   const strip = (ya: number, yb: number, za: number, zb: number): Quad =>
-    makeQuad(vec3(0, ya, za), vec3(0, yb - ya, 0), vec3(0, 0, zb - za), RED);
+    makeQuad(vec3(left, ya, za), vec3(0, yb - ya, 0), vec3(0, 0, zb - za), RED);
   return [
-    ...room({ left: RED, right: GREEN }).filter((_, index) => index !== 4),
-    strip(0, y0, 0, 1),
+    ...room({ right: GREEN }, floorY, roomX).filter((_, index) => index !== 4),
+    strip(floorY, y0, 0, 1),
     strip(y1, 1, 0, 1),
     strip(y0, y1, 0, z0),
     strip(y0, y1, z1, 1),
   ];
 };
 
-/**
- * Indoor light (the ceiling emitter), indirect light and outdoor light in one
- * frame. The window makes it an open scene; the sun's default direction puts
- * a lit patch on the floor and the nearer block.
- */
-const windowRoom = (): SceneDefinition => ({
-  occluderGroups: [
-    ...blocks(WINDOW_TALL_BLOCK_Z),
-    classicLight(),
-    windowShell(),
-  ],
+const windowRoomDaylight = {
   sky: {
     horizon: vec3(1.1, 1.15, 1.2),
     zenith: vec3(0.35, 0.6, 1.2),
@@ -579,7 +576,42 @@ const windowRoom = (): SceneDefinition => ({
     azimuthDeg: -100,
     elevationDeg: 42,
   },
+};
+
+const windowRoom = (): SceneDefinition => ({
+  ...windowRoomDaylight,
+  occluderGroups: [
+    ...blocks(WINDOW_TALL_BLOCK_Z),
+    classicLight(),
+    windowShell([0, 1], 0, [0.3, 0.8]),
+  ],
 });
+
+const sunThroughBlinds = (): SceneDefinition => {
+  // The raised floor fits the initial camera, and the narrower room catches
+  // the upper bands on the opposite wall at the initial sun angle.
+  const roomX = [0.22, 0.72] as const;
+  const floorY = 0.22;
+  const windowY = [0.28, 0.92] as const;
+  const slatCount = 9;
+  const pitch = (windowY[1] - windowY[0]) / slatCount;
+  const slats = Array.from({ length: slatCount }, (_, index) => {
+    const y = windowY[0] + (index + 0.5) * pitch;
+    return boxBetween(
+      vec3(roomX[0] - 0.008, y - 0.016, WINDOW_Z[0]),
+      vec3(roomX[0] + 0.008, y + 0.016, WINDOW_Z[1]),
+      WHITE,
+    );
+  });
+  return {
+    ...windowRoomDaylight,
+    occluderGroups: [
+      ...slats,
+      classicLight(),
+      windowShell(roomX, floorY, windowY),
+    ],
+  };
+};
 
 const GRASS = diffuse(vec3(0.22, 0.38, 0.14));
 const STONE = diffuse(vec3(0.55, 0.53, 0.5));
@@ -687,6 +719,7 @@ const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
   cove,
   pillars,
   windowRoom,
+  sunThroughBlinds,
   outdoor,
   whiteFurnace: () => furnaceDefinition(vec3(0.5, 0.5, 0.5), vec3(1, 1, 1)),
 };
