@@ -27,7 +27,9 @@ fails. The manifest table is in `src/gi/mesh-models.ts`.
 3. Publish `bistro.wgmb` where the app can fetch it cross-origin (an R2 bucket on
    a custom domain with CORS allowing the app's origin and long-lived caching),
    under a name that includes the hash.
-4. Add Bistro's entry (URL, `bytes`, `sha256`) to `manifests` in `src/gi/mesh-models.ts` and redeploy. The scene appears in the list only once that entry exists.
+4. Update Bistro's entry (URL, `bytes`, `sha256`) in `manifests` in `src/gi/mesh-models.ts` and redeploy. The scene appears in the list only while that entry exists.
+
+The current file is in the R2 bucket `web-gi-models` of the Bantex account, served from its `r2.dev` public URL with CORS open for GET; the object name carries the first eight hex digits of the hash. The `r2.dev` URL is rate limited, so move to a custom domain if traffic grows.
 
 ## File format
 

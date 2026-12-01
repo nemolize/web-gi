@@ -118,7 +118,7 @@ describe("smooth motion controls", () => {
 describe("the Bistro scene", () => {
   it("is offered once published, and shows its CC BY credit only while selected", () => {
     renderPanel();
-    expect(screen.queryByRole("option", { name: "Bistro" })).toBeNull();
+    expect(screen.getByRole("option", { name: "Bistro" })).toBeInTheDocument();
     registerMeshManifest("bistro", {
       name: "Bistro",
       url: "https://models.example.test/bistro.wgmb",
