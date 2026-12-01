@@ -52,7 +52,7 @@ inverted through the sphere.</sub>
 <sub>The overlay reports resolution, frame time and how many frames have
 accumulated; the panel holds the per-stage toggles and sliders.</sub>
 
-- **Drag** to orbit, **pinch** or **scroll** to zoom.
+- **Drag** to orbit, **drag with two fingers** to pan, and **pinch** or **scroll** to zoom.
 - The panel exposes RIS candidate count, spatial neighbour count and radius, GI
   bounce depth, accumulation window, resolution scale, and exposure. Automatic
   brightness meters the exposure from the frame; glare and lens flare (each can be turned off) only change how the image is shown; the exposure slider applies

@@ -109,7 +109,7 @@ export const App = () => {
             </span>
             <span className="hidden pointer-coarse:inline">
               {" "}
-              · pinch to zoom
+              · two-finger drag to pan · pinch to zoom
             </span>
           </p>
         )}
