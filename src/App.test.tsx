@@ -30,6 +30,7 @@ const renderApp = (status: RendererStatus): void => {
       meshBuildMs: null,
       sceneLoadError: null,
       sceneLoadFailures: 0,
+      meteredExposure: 1,
     },
     status,
     activity: null,

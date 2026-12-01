@@ -1,0 +1,102 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createExposureReadback } from "@/gi/exposure-readback";
+
+beforeEach(() => {
+  vi.stubGlobal("GPUBufferUsage", { MAP_READ: 1, COPY_DST: 2 });
+  vi.stubGlobal("GPUMapMode", { READ: 1 });
+});
+
+const setup = () => {
+  const value = { current: new Float32Array([0]) };
+  const mapping = { resolve: () => {}, reject: () => {} };
+  const staging = {
+    mapAsync: vi.fn(
+      () =>
+        new Promise((resolve, reject) => {
+          mapping.resolve = resolve;
+          mapping.reject = reject;
+        }),
+    ),
+    getMappedRange: () => value.current.buffer,
+    unmap: vi.fn(),
+    destroy: vi.fn(),
+  };
+  const device = { createBuffer: () => staging };
+  const encoder = { copyBufferToBuffer: vi.fn() };
+  const source = {};
+  const readback = createExposureReadback(device, 1);
+  const record = () => {
+    readback.record(encoder, source);
+  };
+  return { readback, record, staging, encoder, value, mapping };
+};
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("createExposureReadback", () => {
+  it("publishes the mapped value after a record and a flush", async () => {
+    const { readback, record, value, mapping } = setup();
+    value.current = new Float32Array([2.5]);
+    record();
+    readback.flush();
+    mapping.resolve();
+    await settle();
+    expect(readback.latest).toBe(2.5);
+  });
+
+  it("maps nothing when no copy was recorded", () => {
+    const { readback, staging } = setup();
+    readback.flush();
+    expect(staging.mapAsync).not.toHaveBeenCalled();
+  });
+
+  it("records one copy at a time until the map finishes", async () => {
+    const { readback, record, encoder, mapping } = setup();
+    record();
+    record();
+    expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(1);
+    readback.flush();
+    record();
+    expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(1);
+    mapping.resolve();
+    await settle();
+    record();
+    expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([Number.NaN, 0, -1, Number.POSITIVE_INFINITY])(
+    "ignores the unusable value %s",
+    async (bad) => {
+      const { readback, record, value, mapping } = setup();
+      value.current = new Float32Array([bad]);
+      record();
+      readback.flush();
+      mapping.resolve();
+      await settle();
+      expect(readback.latest).toBe(1);
+    },
+  );
+
+  it("returns to idle after a failed map and keeps the last value", async () => {
+    const { readback, record, encoder, mapping } = setup();
+    record();
+    readback.flush();
+    mapping.reject(new Error("lost"));
+    await settle();
+    expect(readback.latest).toBe(1);
+    record();
+    expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops a value that was already in flight when reset", async () => {
+    const { readback, record, value, mapping } = setup();
+    value.current = new Float32Array([3]);
+    record();
+    readback.flush();
+    readback.reset(0.5);
+    mapping.resolve();
+    await settle();
+    expect(readback.latest).toBe(0.5);
+  });
+});

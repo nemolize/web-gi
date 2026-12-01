@@ -23,10 +23,6 @@ export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
         </dd>
         <dt>fps</dt>
         <dd className="text-right text-neutral-200">{fps.toFixed(0)}</dd>
-        <dt>a-trous</dt>
-        <dd className="text-right text-neutral-200">
-          {stats.atrousVariant ?? "—"}
-        </dd>
         {stats.meshTriangles > 0 && (
           <>
             <dt>triangles</dt>
@@ -47,19 +43,15 @@ export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
             </dd>
           </>
         )}
-        <dt>accumulated</dt>
-        <dd
-          data-testid="stat-accumulated"
-          className="text-right text-neutral-200"
-        >
-          {stats.accumFrames}
-        </dd>
       </dl>
       {stats.sceneLoadError !== null && (
         <p role="alert" className="mt-1 max-w-xs text-xs text-red-300">
           {stats.sceneLoadError} The previous scene is still shown.
         </p>
       )}
+      <span hidden data-testid="stat-accumulated">
+        {stats.accumFrames}
+      </span>
     </section>
   );
 };

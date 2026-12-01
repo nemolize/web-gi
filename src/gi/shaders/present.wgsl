@@ -68,8 +68,8 @@ fn glareLight(pixel: vec2f) -> vec3f {
   return GLARE_NEAR_GAIN * bilinear(glareNear, pixel, 4u) + GLARE_WIDE_GAIN * bilinear(glareWide, pixel, 16u);
 }
 
-fn displayWithEffects(radiance: vec3f, pixel: vec2f) -> vec4f {
-  var exposed = radiance * uni.exposure;
+fn displayExposed(exposedIn: vec3f, pixel: vec2f) -> vec4f {
+  var exposed = exposedIn;
   if ((uni.flags & FLAG_GLARE) != 0u) {
     exposed = exposed * (1.0 - GLARE_NEAR_GAIN - GLARE_WIDE_GAIN) + glareLight(pixel);
   }
@@ -79,7 +79,8 @@ fn displayWithEffects(radiance: vec3f, pixel: vec2f) -> vec4f {
   return vec4f(linearToSrgb(toneCurve(exposed)), 1.0);
 }
 
-fn transitionColor(pixel: vec2f) -> vec4f {
+/** The previous frame's exposed linear radiance, resampled to the current size. */
+fn transitionExposed(pixel: vec2f) -> vec3f {
   let texel = pixel / vec2f(uni.resolution) * uni.transition.xy - vec2f(0.5);
   let base = vec2i(floor(texel));
   let fraction = fract(texel);
@@ -88,7 +89,7 @@ fn transitionColor(pixel: vec2f) -> vec4f {
   let b = textureLoad(texSnapshot, clamp(base + vec2i(1, 0), vec2i(0), limit), 0);
   let c = textureLoad(texSnapshot, clamp(base + vec2i(0, 1), vec2i(0), limit), 0);
   let d = textureLoad(texSnapshot, clamp(base + vec2i(1, 1), vec2i(0), limit), 0);
-  return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
+  return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y).xyz;
 }
 
 @fragment
@@ -97,14 +98,15 @@ fn fsRestir(@builtin(position) coord: vec4f) -> @location(0) vec4f {
   let illumination = textureLoad(texColor, pixel, 0).xyz;
   let albedo = textureLoad(texAlbedo, pixel, 0).xyz;
   let emission = textureLoad(texEmission, pixel, 0).xyz;
-  let color = displayWithEffects(select(illumination * albedo + emission, illumination, (uni.flags & FLAG_BDPT) != 0u), coord.xy);
+  let exposed = select(illumination * albedo + emission, illumination, (uni.flags & FLAG_BDPT) != 0u) * uni.exposure;
+  let color = displayExposed(exposed, coord.xy);
   if (uni.transition.z > 0.0) {
-    return mix(color, transitionColor(coord.xy), uni.transition.z);
+    return mix(color, displayExposed(transitionExposed(coord.xy), coord.xy), uni.transition.z);
   }
   return color;
 }
 
 @fragment
 fn fsReference(@builtin(position) coord: vec4f) -> @location(0) vec4f {
-  return displayWithEffects(textureLoad(texColor, vec2u(coord.xy), 0).xyz, coord.xy);
+  return displayExposed(textureLoad(texColor, vec2u(coord.xy), 0).xyz * uni.exposure, coord.xy);
 }

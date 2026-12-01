@@ -100,6 +100,7 @@ const EMPTY_STATS: RendererStats = {
   meshTriangles: 0,
   meshBuildMs: null,
   sceneLoadError: null,
+  meteredExposure: 1,
 };
 
 type ActiveMeasurement = {

@@ -188,4 +188,23 @@ test.describe("automatic exposure", () => {
       previous = value;
     }
   });
+  test("a Cornell box tilted up at its ceiling light keeps its wall colour", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { buildScene } = await import("/src/gi/scene.ts");
+      const { DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
+      const hooks = globalThis.__gi;
+      hooks.setCamera({ ...DEFAULT_CAMERA, pitch: (-40 * Math.PI) / 180 });
+      hooks.configure({ autoExposure: true });
+      hooks.useScene(buildScene("classic"));
+    });
+    const { image } = await settled(page, groundLuminance);
+    let chroma = 0;
+    for (let i = 0; i < image.data.length; i += 4) {
+      const [r, g, b] = [image.data[i], image.data[i + 1], image.data[i + 2]];
+      chroma += Math.max(r, g, b) - Math.min(r, g, b);
+    }
+    expect(chroma / (image.width * image.height)).toBeGreaterThan(65);
+  });
 });

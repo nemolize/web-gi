@@ -64,6 +64,7 @@ const createFakeRenderer = (): FakeRenderer => {
     meshBuildMs: null,
     sceneLoadError: null,
     sceneLoadFailures: 0,
+    meteredExposure: 1,
   };
   let statsReads = 0;
   const compareReferenceAfter = vi

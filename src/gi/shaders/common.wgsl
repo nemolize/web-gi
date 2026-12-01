@@ -494,10 +494,6 @@ fn toneCurve(x: vec3f) -> vec3f {
   return select(acesFilmic(v), above, v > vec3f(TONE_KNEE_IN));
 }
 
-fn displayEncode(radiance: vec3f, exposure: f32) -> vec4f {
-  return vec4f(linearToSrgb(toneCurve(radiance * exposure)), 1.0);
-}
-
 /** Exposed luminance (radiance x exposure) above which a pixel counts as the lit sun disc for the flare. Mirrored by `tone.ts`. */
 const GLARE_THRESHOLD: f32 = 1.0;
 /** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */

@@ -64,6 +64,7 @@ export const clampSunAzimuth = (degrees: number): number =>
 export const clampSunElevation = (degrees: number): number =>
   clampTo(SUN_ELEVATION_RANGE, degrees);
 
+export const EXPOSURE_RANGE = { min: 0.1, max: 4 } as const;
 export const SUN_DAY_RANGE = { min: 1, max: 365 } as const;
 export const SUN_HOUR_RANGE = { min: 0, max: 24 } as const;
 
