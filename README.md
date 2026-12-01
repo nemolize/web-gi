@@ -66,8 +66,8 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
 ## Scenes
 
 Six scenes are staged in the same closed unit-cube room, all primarily
-Lambertian so diffuse interreflection stays the core of the image; two more are
-open scenes under a daylight sky and a sun:
+Lambertian so diffuse interreflection stays the core of the image. The open
+scenes also include a white furnace for checking energy conservation.
 
 | Scene                      | What it is for                                                                                |
 | -------------------------- | --------------------------------------------------------------------------------------------- |
@@ -79,6 +79,7 @@ open scenes under a daylight sky and a sun:
 | **Pillars**                | Nine pillars under a broad emitter — overlapping penumbrae and contact regions                |
 | **Window room**            | The Cornell room with a window: indoor light, indirect light and a sunlit patch from the sun  |
 | **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                              |
+| **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                       |
 
 ## Running locally
 

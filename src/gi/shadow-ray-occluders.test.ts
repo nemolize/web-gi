@@ -55,6 +55,9 @@ const lcg = (state: number) => () => {
 const CLOSED_VARIANTS = SCENE_VARIANTS.filter(
   (variant) => buildScene(variant).closed,
 );
+const QUAD_VARIANTS = SCENE_VARIANTS.filter(
+  (variant) => buildScene(variant).quads.length > 0,
+);
 
 describe("clustered traversal", () => {
   // Only a closed scene declares walls a shadow ray may skip; an open scene
@@ -115,9 +118,7 @@ describe("clustered traversal", () => {
     },
   );
 
-  // Skipping a cluster is only sound if it never changes the answer, so the
-  // clustered form is compared against testing every occluder outright.
-  it.each([...SCENE_VARIANTS])(
+  it.each(QUAD_VARIANTS)(
     "answers exactly as an unclustered sweep would (%s)",
     (variant) => {
       const { quads, occluderCount, clusters, occluderClusterCount } =
@@ -166,7 +167,7 @@ describe("clustered traversal", () => {
 
   // Closest hit rejects a cluster against the running best `t`, not just the
   // ray line, so the comparison has to be against a flat nearest-hit sweep.
-  it.each([...SCENE_VARIANTS])(
+  it.each(QUAD_VARIANTS)(
     "finds the same nearest hit as an unclustered sweep would (%s)",
     (variant) => {
       const { quads, clusters } = buildScene(variant);

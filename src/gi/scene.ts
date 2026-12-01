@@ -171,6 +171,7 @@ export const SCENE_VARIANTS = [
   "pillars",
   "windowRoom",
   "outdoor",
+  "whiteFurnace",
 ] as const;
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
@@ -196,6 +197,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   pillars: "Pillars",
   windowRoom: "Window room",
   outdoor: "Outdoor",
+  whiteFurnace: "White furnace",
 };
 
 /**
@@ -631,6 +633,17 @@ const clusterOf = (group: readonly Quad[], start: number): OccluderCluster => {
   };
 };
 
+export const FURNACE_SPHERE = {
+  center: vec3(0.5, 0.5, 0.5),
+  radius: 0.3,
+} as const;
+
+const furnaceDefinition = (albedo: Vec3, skyColor: Vec3): SceneDefinition => ({
+  occluderGroups: [],
+  diffuseSpheres: [{ ...FURNACE_SPHERE, albedo }],
+  sky: { horizon: skyColor, zenith: skyColor },
+});
+
 const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
   classic: () => ({
     occluderGroups: [...blocks(), classicLight()],
@@ -646,6 +659,7 @@ const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
   pillars,
   windowRoom,
   outdoor,
+  whiteFurnace: () => furnaceDefinition(vec3(0.5, 0.5, 0.5), vec3(1, 1, 1)),
 };
 
 const assembleScene = ({
@@ -683,22 +697,9 @@ const assembleScene = ({
   };
 };
 
-/**
- * One albedo-`albedo` diffuse sphere and nothing else, under a uniform sky and
- * no sun: every ray leaving the sphere escapes, so a correct renderer returns
- * `albedo * sky` inside its silhouette and `sky` outside.
- */
-export const FURNACE_SPHERE = {
-  center: vec3(0.5, 0.5, 0.5),
-  radius: 0.3,
-} as const;
-
+/** One diffuse sphere under a uniform sky with the sun off. */
 export const buildFurnaceScene = (albedo: Vec3, skyColor: Vec3): Scene =>
-  assembleScene({
-    occluderGroups: [],
-    diffuseSpheres: [{ ...FURNACE_SPHERE, albedo }],
-    sky: { horizon: skyColor, zenith: skyColor },
-  });
+  assembleScene(furnaceDefinition(albedo, skyColor));
 
 export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene => ({
   ...assembleScene({

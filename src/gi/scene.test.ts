@@ -112,7 +112,7 @@ const firstQuadHit = (scene: Scene, origin: Vec3, direction: Vec3) => {
 describe("buildScene", () => {
   it("covers every closed variant and the open ones separately", () => {
     expect(CLOSED_VARIANTS).toHaveLength(6);
-    expect(OPEN_VARIANTS).toEqual(["windowRoom", "outdoor"]);
+    expect(OPEN_VARIANTS).toEqual(["windowRoom", "outdoor", "whiteFurnace"]);
   });
 
   it("closes the room with inward-facing walls in every closed variant", () => {
@@ -476,7 +476,6 @@ describe("windowRoom", () => {
   const scene = buildScene("windowRoom");
 
   it("is a labelled variant of its own", () => {
-    expect(SCENE_VARIANTS).toHaveLength(8);
     expect(SCENE_VARIANTS).toContain("windowRoom");
     expect(SCENE_LABELS.windowRoom).not.toBe("");
   });
@@ -526,6 +525,28 @@ describe("windowRoom", () => {
     }
     expect(lit).toBeGreaterThan(10);
     expect(shadowed).toBeGreaterThan(lit);
+  });
+});
+
+describe("whiteFurnace", () => {
+  it("registers a labelled analytic furnace with a visible sphere", () => {
+    expect(SCENE_VARIANTS).toContain("whiteFurnace");
+    expect(SCENE_LABELS.whiteFurnace).toBe("White furnace");
+
+    const scene = buildScene("whiteFurnace");
+    expect(scene).toEqual(
+      buildFurnaceScene(vec3(0.5, 0.5, 0.5), vec3(1, 1, 1)),
+    );
+    expect(scene.mesh).toBeUndefined();
+    const packed = new Float32Array(packGlassShapes(scene));
+    expect([...packed.slice(0, 4)]).toEqual([
+      0.5,
+      0.5,
+      0.5,
+      DIFFUSE_SPHERE_KIND,
+    ]);
+    expect(packed[7]).toBeCloseTo(0.3);
+    expect([...packed.slice(8)]).toEqual([0.5, 0.5, 0.5, 0]);
   });
 });
 
