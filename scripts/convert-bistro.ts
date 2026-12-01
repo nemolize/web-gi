@@ -20,12 +20,13 @@ the geometry, drops textures and gives each material an approximate colour.`;
 
 const MODEL_SPAN = 2;
 const GROUND_Y = 0;
+const MODEL_CENTRE_XZ = 0.5;
 
 type Rgb = readonly [number, number, number];
 
 /**
  * The OBJ's textures are not part of this conversion, so a material's colour is
- * a rough pick from its name; first matching keyword wins.
+ * a rough pick from its name;
  */
 const PALETTE: readonly (readonly [RegExp, Rgb])[] = [
   [/glass|window|mirror/i, [0.55, 0.62, 0.65]],
@@ -63,7 +64,7 @@ type Group = { readonly positions: number[]; readonly indices: number[] };
 const readObj = async (
   path: string,
   materialNames: readonly string[],
-): Promise<{ groups: Group[]; vertexCount: number }> => {
+): Promise<Group[]> => {
   const vertices: number[] = [];
   const groups = materialNames.map((): Group => ({
     positions: [],
@@ -99,7 +100,6 @@ const readObj = async (
       }
     }
   }
-  const total = vertices.length / 3;
   for (const group of groups) {
     const remap = new Map<number, number>();
     group.indices.forEach((index, i) => {
@@ -116,7 +116,7 @@ const readObj = async (
       group.indices[i] = local;
     });
   }
-  return { groups, vertexCount: total };
+  return groups;
 };
 
 export const main = async (args: readonly string[]): Promise<void> => {
@@ -128,7 +128,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
   const targetTriangles = Number(target);
   await MeshoptSimplifier.ready;
   const names = await readMaterialNames(mtlPath);
-  const { groups } = await readObj(objPath, names);
+  const groups = await readObj(objPath, names);
   const inputTriangles = groups.reduce((n, g) => n + g.indices.length / 3, 0);
   console.info(
     `read ${String(inputTriangles)} triangles, ${String(names.length)} materials`,
@@ -179,21 +179,20 @@ export const main = async (args: readonly string[]): Promise<void> => {
   for (let i = 0; i < positions.length; i++) {
     const axis = i % 3;
     const placed = ((positions[i] ?? 0) - (centre[axis] ?? 0)) * scale;
-    positions[i] = placed + (axis === 1 ? GROUND_Y : 0.5);
+    positions[i] = placed + (axis === 1 ? GROUND_Y : MODEL_CENTRE_XZ);
   }
 
   const materials = names.map((name) => {
     const [r, g, b] = colourFor(name);
     return { albedo: vec3(r, g, b), emission: vec3(0, 0, 0) };
   });
-  const started = performance.now();
   const sceneMesh = makeSceneMesh({
     positions,
     materialIds: Uint32Array.from(outMaterial),
     materials,
   });
   console.info(
-    `${String(outMaterial.length)} triangles, BVH ${String(sceneMesh.bvh.nodeCount)} nodes in ${(performance.now() - started).toFixed(0)} ms`,
+    `${String(outMaterial.length)} triangles, BVH ${String(sceneMesh.bvh.nodeCount)} nodes in ${(sceneMesh.buildMs ?? 0).toFixed(0)} ms`,
   );
 
   const bytes = new Uint8Array(encodeMesh(sceneMesh));

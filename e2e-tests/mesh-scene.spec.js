@@ -64,7 +64,8 @@ const framesAdvance = async (page) => {
 
 const serveModel = async (page, status = 200, body = "bytes") => {
   const bytes = await page.evaluate(async () => {
-    const { icosphere, makeSceneMesh } = await import("/src/gi/mesh.ts");
+    const { makeSceneMesh } = await import("/src/gi/mesh.ts");
+    const { icosphere } = await import("/src/gi/mesh-shapes.ts");
     const { encodeMesh } = await import("/src/gi/mesh-file.ts");
     const material = {
       albedo: { x: 0.6, y: 0.5, z: 0.4 },
@@ -106,7 +107,6 @@ const serveModel = async (page, status = 200, body = "bytes") => {
         url: "https://models.example.test/mesh.wgmb",
         bytes: bytes.data.length,
         sha256: bytes.sha256,
-        credit: "test",
       });
     },
     { bytes },
@@ -126,7 +126,7 @@ test.describe("a loaded mesh scene", () => {
       await expect(page.getByTestId("stat-triangles")).toHaveText("1,282", {
         timeout: 30_000,
       });
-      await expect(page.getByTestId("stat-bvh-build")).toContainText("ms");
+      await expect(page.getByTestId("stat-bvh-build")).toHaveText("—");
       await framesAdvance(page);
       const image = await page.evaluate(async () => {
         let image = null;
@@ -234,4 +234,109 @@ test.describe("the extreme mesh sizes", () => {
       expect(gpuErrors).toEqual([]);
     });
   }
+});
+
+test("a mesh casts a sun shadow that the camera can see", async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page);
+  const result = await page.evaluate(async () => {
+    const { makeSceneMesh } = await import("/src/gi/mesh.ts");
+    const { buildMeshScene } = await import("/src/gi/scene.ts");
+    const { cameraBasis } = await import("/src/gi/camera.ts");
+    const quad = (x0, z0, x1, z1, y) => [
+      x0,
+      y,
+      z0,
+      x1,
+      y,
+      z0,
+      x0,
+      y,
+      z1,
+      x1,
+      y,
+      z0,
+      x1,
+      y,
+      z1,
+      x0,
+      y,
+      z1,
+    ];
+    const positions = new Float32Array([
+      ...quad(-4, -4, 5, 5, 0),
+      ...quad(0.4, 0.4, 0.6, 0.6, 0.4),
+    ]);
+    const grey = {
+      albedo: { x: 0.7, y: 0.7, z: 0.7 },
+      emission: { x: 0, y: 0, z: 0 },
+    };
+    const camera = {
+      target: { x: 0.5, y: 0, z: 0.5 },
+      radius: 1.5,
+      yaw: 0,
+      pitch: 0.6,
+      fovY: (29 * Math.PI) / 180,
+    };
+    const gi = globalThis.__gi;
+    gi.configure({
+      mode: "reference",
+      restirMethod: "gi",
+      sunAzimuthDeg: 0,
+      sunElevationDeg: 60,
+    });
+    gi.useScene(
+      buildMeshScene(
+        makeSceneMesh({
+          positions,
+          materialIds: new Uint32Array(4),
+          materials: [grey],
+        }),
+      ),
+    );
+    gi.setCamera(camera);
+    let image = null;
+    const deadline = performance.now() + 90_000;
+    while (image === null && performance.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 300));
+      image = await gi.capture();
+    }
+    if (image === null) return null;
+    const basis = cameraBasis(camera, image.width / image.height);
+    const pixelOf = (p) => {
+      const d = {
+        x: p.x - basis.pos.x,
+        y: p.y - basis.pos.y,
+        z: p.z - basis.pos.z,
+      };
+      const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+      const depth = dot(d, basis.forward);
+      const ndcX =
+        dot(d, basis.right) / (depth * basis.tanHalfFov * basis.aspect);
+      const ndcY = dot(d, basis.up) / (depth * basis.tanHalfFov);
+      return {
+        x: Math.round(((ndcX + 1) / 2) * image.width),
+        y: Math.round(((1 - ndcY) / 2) * image.height),
+      };
+    };
+    const luminance = (p) => {
+      const c = pixelOf(p);
+      let sum = 0;
+      let n = 0;
+      for (let dy = -3; dy <= 3; dy++)
+        for (let dx = -3; dx <= 3; dx++) {
+          const i = ((c.y + dy) * image.width + c.x + dx) * 4;
+          sum += image.data[i] + image.data[i + 1] + image.data[i + 2];
+          n++;
+        }
+      return sum / n;
+    };
+    const shadowZ = 0.5 - (0.5 * 0.4) / Math.sin((60 * Math.PI) / 180);
+    return {
+      shadow: luminance({ x: 0.5, y: 0, z: shadowZ }),
+      lit: luminance({ x: 0.5, y: 0, z: 0.5 + (0.5 - shadowZ) }),
+    };
+  });
+  expect(result).not.toBeNull();
+  expect(result.lit).toBeGreaterThan(result.shadow * 1.3);
 });

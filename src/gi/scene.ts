@@ -12,12 +12,9 @@ import {
   vec3,
 } from "@/gi/math";
 import type { SceneMesh } from "@/gi/mesh";
-import {
-  icosphere,
-  makeSceneMesh,
-  meshLayout,
-  packMeshRegion,
-} from "@/gi/mesh";
+import { makeSceneMesh, MESH_RECORD_LIMIT } from "@/gi/mesh";
+import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
+import { icosphere } from "@/gi/mesh-shapes";
 import { DEFAULT_TURBIDITY } from "@/gi/sky-model";
 
 export type Material = {
@@ -180,6 +177,9 @@ export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 export const MESH_SCENE_VARIANTS = ["bistro"] as const;
 export type MeshSceneVariant = (typeof MESH_SCENE_VARIANTS)[number];
 export type SelectableScene = SceneVariant | MeshSceneVariant;
+
+/** What shows until a mesh scene has loaded, and the sky and sun it is lit by. */
+export const MESH_SCENE_BACKDROP: SceneVariant = "outdoor";
 
 export const isMeshScene = (
   scene: SelectableScene,
@@ -714,11 +714,32 @@ export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene => ({
 });
 
 export const buildMeshScene = (mesh: SceneMesh): Scene => {
-  const { sky = BLACK_SKY, sun = NO_SUN } = SCENE_DEFINITIONS.outdoor();
+  const { sky = BLACK_SKY, sun = NO_SUN } =
+    SCENE_DEFINITIONS[MESH_SCENE_BACKDROP]();
   return {
     ...assembleScene({ occluderGroups: [], sky, sun }),
     mesh,
   };
+};
+
+export const meshSceneFitsDevice = (
+  scene: Scene,
+  limits: { maxStorageBufferBindingSize: number; maxBufferSize: number },
+): string | null => {
+  if (scene.mesh === undefined) return null;
+  const records = meshLayout(scene.mesh, scene.clusters.length).end;
+  const bytes = records * CLUSTER_STRIDE_BYTES;
+  const limit = Math.min(
+    limits.maxStorageBufferBindingSize,
+    limits.maxBufferSize,
+  );
+  if (bytes > limit) {
+    return `The model needs ${(bytes / 1048576).toFixed(0)} MiB of GPU buffer; this device allows ${(limit / 1048576).toFixed(0)} MiB.`;
+  }
+  if (records >= MESH_RECORD_LIMIT) {
+    return "The model has more records than the shader can address.";
+  }
+  return null;
 };
 
 export const buildScene = (variant: SceneVariant): Scene =>

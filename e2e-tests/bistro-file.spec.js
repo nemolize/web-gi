@@ -39,7 +39,6 @@ for (const [name, patch] of MODES) {
           url: "https://models.example.test/bistro.wgmb",
           bytes,
           sha256,
-          credit: "x",
         });
         globalThis.__gi.configure({ ...patch, scene: "bistro" });
       },

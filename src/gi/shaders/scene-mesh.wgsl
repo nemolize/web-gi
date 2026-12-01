@@ -49,7 +49,6 @@ fn intersectMeshTriangle(record: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
   return select(-1.0, t, t > RAY_EPS && t < tMax);
 }
 
-/** Closest triangle nearer than `tMaxIn`; `tri == MESH_NO_HIT` when none is. */
 fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32) -> MeshHit {
   var best: MeshHit;
   best.t = tMaxIn;
@@ -89,7 +88,6 @@ fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32) -> MeshHit {
   return best;
 }
 
-/** True when any triangle blocks `(RAY_EPS, tMax)` along the ray. */
 fn traceMeshOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
   let header = clusters[uni.clusterCount].lo;
   let nodeBase = u32(header.x);

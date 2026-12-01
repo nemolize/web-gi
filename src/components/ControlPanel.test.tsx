@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ControlPanel } from "@/components/ControlPanel";
+import { registerMeshManifest } from "@/gi/mesh-models";
 import {
   DEFAULT_SETTINGS,
   LATITUDE_RANGE,
@@ -114,7 +115,16 @@ describe("smooth motion controls", () => {
 });
 
 describe("the Bistro scene", () => {
-  it("is offered, and shows its CC BY credit only while selected", () => {
+  it("is offered once published, and shows its CC BY credit only while selected", () => {
+    renderPanel();
+    expect(screen.queryByRole("option", { name: "Bistro" })).toBeNull();
+    registerMeshManifest("bistro", {
+      name: "Bistro",
+      url: "https://models.example.test/bistro.wgmb",
+      bytes: 1,
+      sha256: "0",
+    });
+    cleanup();
     renderPanel();
     expect(screen.getByRole("option", { name: "Bistro" })).toBeInTheDocument();
     expect(screen.queryByTestId("scene-credit")).toBeNull();

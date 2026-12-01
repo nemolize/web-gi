@@ -6,7 +6,6 @@ export type MeshModelManifest = {
   readonly url: string;
   readonly bytes: number;
   readonly sha256: string;
-  readonly credit: string;
 };
 
 export type MeshLoadProgress =

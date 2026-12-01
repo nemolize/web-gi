@@ -1,13 +1,7 @@
 import type { TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh } from "@/gi/mesh";
-import type { Material } from "@/gi/scene";
 
-export type MeshBuildRequest = {
-  readonly positions: Float32Array;
-  readonly normals?: Float32Array;
-  readonly materialIds: Uint32Array;
-  readonly materials: readonly Material[];
-};
+export type MeshBuildRequest = TriangleMesh;
 
 export type MeshBuildReply =
   | {
@@ -22,8 +16,7 @@ export type MeshBuildReply =
 
 self.addEventListener("message", (event: MessageEvent<MeshBuildRequest>) => {
   try {
-    const mesh: TriangleMesh = event.data;
-    const { bvh, buildMs } = makeSceneMesh(mesh);
+    const { bvh, buildMs } = makeSceneMesh(event.data);
     const reply: MeshBuildReply = {
       ok: true,
       nodes: bvh.nodes,

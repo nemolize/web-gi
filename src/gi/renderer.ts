@@ -44,7 +44,12 @@ import {
   type GlareTargets,
   recordGlare,
 } from "@/gi/glare";
-import { describeMeshLoad, loadMeshModel } from "@/gi/mesh-loader";
+import { triangleCount } from "@/gi/mesh";
+import {
+  describeMeshLoad,
+  loadMeshModel,
+  MeshLoadError,
+} from "@/gi/mesh-loader";
 import { meshManifest } from "@/gi/mesh-models";
 import type { GpuFrameSample } from "@/gi/performance";
 import type { RenderSize } from "@/gi/render-size";
@@ -62,6 +67,8 @@ import {
   GLASS_SHAPE_STRIDE_BYTES,
   isMeshScene,
   LIGHT_STRIDE_BYTES,
+  MESH_SCENE_BACKDROP,
+  meshSceneFitsDevice,
   packClusters,
   packGlassShapes,
   packLights,
@@ -125,9 +132,11 @@ export type RendererStats = {
   readonly accumFrames: number;
   readonly frameMs: number;
   readonly atrousVariant: AtrousVariant | null;
+  readonly shownScene: SelectableScene;
   readonly meshTriangles: number;
   readonly meshBuildMs: number | null;
   readonly sceneLoadError: string | null;
+  readonly sceneLoadFailures: number;
 };
 
 export type DeviceLossInfo = Pick<GPUDeviceLostInfo, "message" | "reason">;
@@ -648,6 +657,8 @@ export class GiRenderer {
     activity: RendererActivity;
   } | null = null;
   private sceneLoadError: string | null = null;
+  private sceneLoadFailures = 0;
+  private shownScene: SelectableScene = "classic";
 
   private constructor(
     device: GPUDevice,
@@ -755,7 +766,7 @@ export class GiRenderer {
     );
     installDevHooks(() => this.captureLinearImage(), this.comparisonSession, {
       useScene: (scene) => {
-        this.useInjectedScene(scene);
+        this.installScene(scene);
       },
       configure: (patch) => {
         this.configureForTest(patch);
@@ -765,9 +776,10 @@ export class GiRenderer {
         this.testCamera = camera;
       },
     });
-    this.scene = buildScene(
-      isMeshScene(settings.scene) ? "outdoor" : settings.scene,
-    );
+    this.shownScene = isMeshScene(settings.scene)
+      ? MESH_SCENE_BACKDROP
+      : settings.scene;
+    this.scene = buildScene(this.shownScene);
     const uploaded = this.uploadScene(this.scene);
     this.quadBuffer = uploaded.quadBuffer;
     this.lightBuffer = uploaded.lightBuffer;
@@ -1106,11 +1118,13 @@ export class GiRenderer {
   private selectScene(variant: SelectableScene): void {
     this.sceneLoad?.controller.abort();
     this.sceneLoad = null;
+    if (variant === this.shownScene) return;
     this.sceneLoadError = null;
     if (isMeshScene(variant)) {
       void this.loadMeshScene(variant);
       return;
     }
+    this.shownScene = variant;
     this.replaceScene(buildScene(variant));
   }
 
@@ -1118,6 +1132,7 @@ export class GiRenderer {
     const manifest = meshManifest(variant);
     if (manifest === undefined) {
       this.sceneLoadError = `${SCENE_LABELS[variant]} is not published yet, so it cannot be loaded.`;
+      this.sceneLoadFailures += 1;
       return;
     }
     const controller = new AbortController();
@@ -1132,7 +1147,6 @@ export class GiRenderer {
     });
     const load = { controller, activity: activity(describeMeshLoad(manifest)) };
     this.sceneLoad = load;
-    const started = performance.now();
     try {
       const mesh = await loadMeshModel(manifest, {
         signal: controller.signal,
@@ -1148,15 +1162,18 @@ export class GiRenderer {
         },
       });
       if (this.sceneLoad !== load || this.destroyed) return;
+      const scene = buildMeshScene(mesh);
+      const tooBig = meshSceneFitsDevice(scene, this.device.limits);
+      if (tooBig !== null) throw new MeshLoadError(tooBig);
       this.sceneLoad = null;
-      this.useInjectedScene(
-        buildMeshScene({ ...mesh, buildMs: performance.now() - started }),
-      );
+      this.shownScene = variant;
+      this.installScene(scene);
     } catch (error) {
-      if (this.sceneLoad !== load) return;
+      if (this.sceneLoad !== load || this.destroyed) return;
       this.sceneLoad = null;
       this.sceneLoadError =
         error instanceof Error ? error.message : String(error);
+      this.sceneLoadFailures += 1;
       this.report?.(`SCENE LOAD FAILED: ${this.sceneLoadError}`);
     }
   }
@@ -1180,7 +1197,9 @@ export class GiRenderer {
     this.sceneBindGroup = uploaded.bindGroup;
   }
 
-  private useInjectedScene(scene: Scene): void {
+  private installScene(scene: Scene): void {
+    this.comparisonGeneration += 1;
+    this.abortComparison("The scene changed during the comparison.");
     if (this.bdpt || this.bdptPending) this.releaseBdpt();
     this.replaceScene(scene);
     this.resetAccumulation();
@@ -1252,9 +1271,11 @@ export class GiRenderer {
       accumFrames: this.accumFrames,
       frameMs: this.lastFrameMs,
       atrousVariant: this.atrousVariant,
-      meshTriangles: this.scene.mesh?.mesh.materialIds.length ?? 0,
+      shownScene: this.shownScene,
+      meshTriangles: this.scene.mesh ? triangleCount(this.scene.mesh.mesh) : 0,
       meshBuildMs: this.scene.mesh?.buildMs ?? null,
       sceneLoadError: this.sceneLoadError,
+      sceneLoadFailures: this.sceneLoadFailures,
     };
   }
 
@@ -2606,7 +2627,7 @@ export class GiRenderer {
     const basis = cameraBasis(camera, targets.width / targets.height);
     const referenceDetails = {
       atrousVariant: this.atrousVariant,
-      scene: this.settings.scene,
+      scene: this.shownScene,
       maxBounces: this.settings.maxBounces,
       width: targets.width,
       height: targets.height,

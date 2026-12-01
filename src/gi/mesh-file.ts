@@ -1,12 +1,16 @@
 import { vec3 } from "@/gi/math";
 import type { MeshBvh, SceneMesh, TriangleMesh } from "@/gi/mesh";
-import { MESH_NODE_FLOATS, MESH_STACK_DEPTH } from "@/gi/mesh";
+import {
+  MESH_NODE_FLOATS,
+  MESH_RECORD_LIMIT,
+  MESH_STACK_DEPTH,
+} from "@/gi/mesh";
 
 const MAGIC = 0x424d4757;
 const VERSION = 1;
 const HEADER_WORDS = 8;
 const FLAG_NORMALS = 1;
-const MAX_COUNT = 1 << 24;
+const MAX_COUNT = MESH_RECORD_LIMIT;
 
 export class MeshFileError extends Error {}
 

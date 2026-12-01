@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 
-import { MESH_SCENE_CREDITS } from "@/gi/mesh-models";
+import { MESH_SCENE_CREDITS, meshManifest } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
 import {
   isMeshScene,
@@ -24,12 +24,13 @@ import {
   sunTimePatch,
 } from "@/gi/settings";
 
-const SCENE_OPTIONS = [...SCENE_VARIANTS, ...MESH_SCENE_VARIANTS].map(
-  (value) => ({
-    value,
-    label: SCENE_LABELS[value],
-  }),
-);
+const sceneOptions = () =>
+  [
+    ...SCENE_VARIANTS,
+    ...MESH_SCENE_VARIANTS.filter(
+      (variant) => meshManifest(variant) !== undefined,
+    ),
+  ].map((value) => ({ value, label: SCENE_LABELS[value] }));
 
 type ToggleProps = {
   readonly label: string;
@@ -271,7 +272,7 @@ const SettingsSections = memo(
           <Select<SelectableScene>
             label="Scene"
             value={settings.scene}
-            options={SCENE_OPTIONS}
+            options={sceneOptions()}
             onChange={(scene) => {
               updateSettings(sceneChangePatch(scene, settings));
             }}

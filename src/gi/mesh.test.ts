@@ -4,18 +4,18 @@ import { normalize, vec3 } from "@/gi/math";
 import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
 import {
   buildBvh,
-  icosphere,
   makeSceneMesh,
   MAX_LEAF_TRIANGLES,
   MESH_NODE_FLOATS,
   MESH_STACK_DEPTH,
-  meshLayout,
-  octEncode,
+} from "@/gi/mesh";
+import { meshLayout, octEncode, packMeshRegion } from "@/gi/mesh-pack";
+import { icosphere } from "@/gi/mesh-shapes";
+import {
   orderedPositions,
-  packMeshRegion,
   traceMeshClosest,
   traceMeshOccluded,
-} from "@/gi/mesh";
+} from "@/gi/mesh-trace";
 
 const GREY = { albedo: vec3(0.5, 0.5, 0.5), emission: vec3(0, 0, 0) };
 

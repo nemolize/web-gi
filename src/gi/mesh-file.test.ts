@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { vec3 } from "@/gi/math";
-import { icosphere, makeSceneMesh, traceMeshClosest } from "@/gi/mesh";
+import { makeSceneMesh } from "@/gi/mesh";
 import { decodeMesh, encodeMesh, MeshFileError } from "@/gi/mesh-file";
 import type { MeshModelManifest } from "@/gi/mesh-loader";
 import {
@@ -9,6 +9,8 @@ import {
   loadMeshModel,
   MeshLoadError,
 } from "@/gi/mesh-loader";
+import { icosphere } from "@/gi/mesh-shapes";
+import { traceMeshClosest } from "@/gi/mesh-trace";
 
 const MATERIAL = { albedo: vec3(0.2, 0.4, 0.6), emission: vec3(0, 0, 0) };
 const sceneMesh = makeSceneMesh(icosphere(vec3(0, 0, 0), 1, 2, MATERIAL, true));
@@ -27,7 +29,6 @@ const manifestFor = async (
   url: "https://models.example.com/test.wgmb",
   bytes: buffer.byteLength,
   sha256: await sha256(buffer),
-  credit: "test",
 });
 
 const respond =
