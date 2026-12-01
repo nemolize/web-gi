@@ -165,6 +165,7 @@ export type Scene = {
 export const SCENE_VARIANTS = [
   "classic",
   "glassShapes",
+  "causticsStage",
   "manyLights",
   "doorway",
   "cove",
@@ -191,6 +192,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   bistro: "Bistro",
   classic: "Cornell box",
   glassShapes: "Glass sphere & cuboids",
+  causticsStage: "Caustics stage",
   manyLights: "30 lights",
   doorway: "Two rooms",
   cove: "Cove light",
@@ -317,12 +319,7 @@ type WallMaterials = {
   readonly right: Material;
 };
 
-/**
- * The six inward-facing faces of the unit cube every variant is staged in.
- * Keeping the shell identical is what lets `sceneBounds` and the camera clamp
- * hold for all of them; only a closed scene also skips it in shadow rays.
- */
-const room = (walls: Partial<WallMaterials> = {}): Quad[] => {
+const room = (walls: Partial<WallMaterials> = {}, floorY = 0): Quad[] => {
   const m: WallMaterials = {
     floor: WHITE,
     ceiling: WHITE,
@@ -332,13 +329,14 @@ const room = (walls: Partial<WallMaterials> = {}): Quad[] => {
     right: WHITE,
     ...walls,
   };
+  const up = vec3(0, 1 - floorY, 0);
   return [
-    makeQuad(vec3(0, 0, 0), vec3(0, 0, 1), vec3(1, 0, 0), m.floor),
+    makeQuad(vec3(0, floorY, 0), vec3(0, 0, 1), vec3(1, 0, 0), m.floor),
     makeQuad(vec3(0, 1, 0), vec3(1, 0, 0), vec3(0, 0, 1), m.ceiling),
-    makeQuad(vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), m.back),
-    makeQuad(vec3(0, 0, 1), vec3(0, 1, 0), vec3(1, 0, 0), m.front),
-    makeQuad(vec3(0, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), m.left),
-    makeQuad(vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 1, 0), m.right),
+    makeQuad(vec3(0, floorY, 0), vec3(1, 0, 0), up, m.back),
+    makeQuad(vec3(0, floorY, 1), up, vec3(1, 0, 0), m.front),
+    makeQuad(vec3(0, floorY, 0), up, vec3(0, 0, 1), m.left),
+    makeQuad(vec3(1, floorY, 0), vec3(0, 0, 1), up, m.right),
   ];
 };
 
@@ -503,6 +501,36 @@ const glassScene = (): SceneDefinition => ({
   closedWalls: room({ floor: SLATE, left: RED, right: GREEN }),
 });
 
+const causticsStage = (): SceneDefinition => {
+  const x = 0.5;
+  const z = 0.48;
+  const radius = 0.14;
+  // Raise the floor so the patch is visible from the default camera.
+  const floorY = 0.2;
+  const lightHalfSize = 0.0375;
+  return {
+    occluderGroups: [
+      [
+        ceilingLight(
+          [x - lightHalfSize, x + lightHalfSize],
+          [z - lightHalfSize, z + lightHalfSize],
+          vec3(220, 220, 220),
+        ),
+      ],
+    ],
+    glassShapes: [
+      {
+        kind: "sphere",
+        center: vec3(x, floorY + radius, z),
+        radius,
+        tint: vec3(1, 1, 1),
+        ior: 1.52,
+      },
+    ],
+    closedWalls: room({ back: SLATE }, floorY),
+  };
+};
+
 /**
  * 0.06 nearer the back wall than the classic block: at its classic place it
  * stands on the line from the room centre to the window centre.
@@ -650,6 +678,7 @@ const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
     closedWalls: room({ left: RED, right: GREEN }),
   }),
   glassShapes: glassScene,
+  causticsStage,
   manyLights: () => ({
     occluderGroups: [...blocks(), manyLights()],
     closedWalls: room({ left: RED, right: GREEN }),

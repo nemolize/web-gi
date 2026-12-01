@@ -65,14 +65,14 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
 
 ## Scenes
 
-Six scenes are staged in the same closed unit-cube room, all primarily
-Lambertian so diffuse interreflection stays the core of the image. The open
-scenes also include a white furnace for checking energy conservation.
+The closed-room scenes use diffuse walls and floors. The open scenes include a
+white furnace for checking energy conservation.
 
 | Scene                      | What it is for                                                                                |
 | -------------------------- | --------------------------------------------------------------------------------------------- |
 | **Cornell box**            | The classic single ceiling emitter and two blocks                                             |
 | **Glass sphere & cuboids** | Three clear analytic dielectrics with reflected and refracted room detail                     |
+| **Caustics stage**         | One glass sphere under a small bright ceiling light, focusing light on the diffuse floor      |
 | **30 lights**              | A grid of tinted emitters, where DI resampling has more to work with                          |
 | **Two rooms**              | A partition with one doorway: the near half is lit only through the opening and by bounce     |
 | **Cove light**             | An upward-facing emitter behind a lip: the room below it is lit by the bounce off the ceiling |
@@ -80,6 +80,11 @@ scenes also include a white furnace for checking energy conservation.
 | **Window room**            | The Cornell room with a window: indoor light, indirect light and a sunlit patch from the sun  |
 | **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                              |
 | **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                       |
+
+In **Caustics stage**, **ReSTIR BDPT** shows a focused patch on the floor just
+beneath the sphere. **Reference PT** resolves the same patch as samples
+accumulate. With **ReSTIR** selected in the **ReSTIR method** menu, the floor
+shows the sphere's shadow without that focused patch.
 
 ## Running locally
 

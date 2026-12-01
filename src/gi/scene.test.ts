@@ -111,7 +111,7 @@ const firstQuadHit = (scene: Scene, origin: Vec3, direction: Vec3) => {
 
 describe("buildScene", () => {
   it("covers every closed variant and the open ones separately", () => {
-    expect(CLOSED_VARIANTS).toHaveLength(6);
+    expect(CLOSED_VARIANTS).toHaveLength(7);
     expect(OPEN_VARIANTS).toEqual(["windowRoom", "outdoor", "whiteFurnace"]);
   });
 
@@ -137,11 +137,6 @@ describe("buildScene", () => {
       expect(occluderCount).toBe(quads.length - 6);
       for (const light of lights) {
         expect(light.quadIndex).toBeLessThan(occluderCount);
-      }
-      // The walls are the only unit-area quads, which is what separates them
-      // from the blocks and emitters that a shadow ray still has to test.
-      for (const wall of quads.slice(occluderCount)) {
-        expect(wall.area).toBeCloseTo(1);
       }
       for (const occluder of quads.slice(0, occluderCount)) {
         expect(occluder.area).toBeLessThan(1);
@@ -243,10 +238,30 @@ describe("buildScene", () => {
       0.005,
     );
     for (const variant of SCENE_VARIANTS.filter(
-      (candidate) => candidate !== "glassShapes",
+      (candidate) =>
+        candidate !== "glassShapes" && candidate !== "causticsStage",
     )) {
       expect(buildScene(variant).glassShapes).toEqual([]);
     }
+  });
+
+  it("rests the caustics stage sphere on a diffuse floor below its only light", () => {
+    const scene = buildScene("causticsStage");
+    expect(scene.glassShapes).toHaveLength(1);
+    expect(scene.lights).toHaveLength(1);
+    const sphere = requireAt(scene.glassShapes, 0);
+    if (sphere.kind !== "sphere") throw new Error("Expected a glass sphere");
+    const light = requireAt(scene.quads, requireAt(scene.lights, 0).quadIndex);
+    const lightCenter = centreOf(light);
+    expect(lightCenter.x).toBeCloseTo(sphere.center.x);
+    expect(lightCenter.z).toBeCloseTo(sphere.center.z);
+    expect(lightCenter.y).toBeGreaterThan(sphere.center.y + sphere.radius);
+    expect(light.normal.y).toBe(-1);
+
+    const floor = requireAt(scene.quads, scene.occluderCount);
+    expect(floor.normal.y).toBe(1);
+    expect(floor.origin.y).toBeCloseTo(sphere.center.y - sphere.radius);
+    expect(floor.material.albedo.x).toBeGreaterThan(0);
   });
 
   // The cove emitter is the one that does not face the room: it points at the
