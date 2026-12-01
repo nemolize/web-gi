@@ -23,18 +23,10 @@ export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
         </dd>
         <dt>fps</dt>
         <dd className="text-right text-neutral-200">{fps.toFixed(0)}</dd>
-        <dt>a-trous</dt>
-        <dd className="text-right text-neutral-200">
-          {stats.atrousVariant ?? "—"}
-        </dd>
-        <dt>accumulated</dt>
-        <dd
-          data-testid="stat-accumulated"
-          className="text-right text-neutral-200"
-        >
-          {stats.accumFrames}
-        </dd>
       </dl>
+      <span hidden data-testid="stat-accumulated">
+        {stats.accumFrames}
+      </span>
     </section>
   );
 };
