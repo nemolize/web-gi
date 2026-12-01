@@ -2,6 +2,8 @@ import { Buffer } from "node:buffer";
 
 import { expect, test } from "@playwright/test";
 
+import { isPreviewTarget } from "./target";
+
 const MODEL_URL = "https://models.example.test/mesh.wgmb";
 
 const TECHNIQUES = [
@@ -18,18 +20,20 @@ const TECHNIQUES = [
   { name: "ReSTIR BDPT", patch: { mode: "restir", restirMethod: "bdpt" } },
 ];
 
-const open = async (page) => {
+const open = async (page, { needsDevModules = true } = {}) => {
   const gpuErrors = [];
   page.on("console", (message) => {
     if (/GPU ERROR|uncaptured WebGPU error/.test(message.text()))
       gpuErrors.push(message.text());
   });
   await page.goto("/");
-  const source = await page.request.get("/src/gi/mesh.ts");
-  test.skip(
-    !source.headers()["content-type"]?.includes("javascript"),
-    "Development modules unavailable",
-  );
+  if (needsDevModules) {
+    const source = await page.request.get("/src/gi/mesh.ts");
+    test.skip(
+      !source.headers()["content-type"]?.includes("javascript"),
+      "Development modules unavailable",
+    );
+  }
   const notice = page.getByRole("alert");
   await expect
     .poll(
@@ -61,6 +65,63 @@ const framesAdvance = async (page) => {
   const before = await read();
   await expect.poll(read, { timeout: 90_000 }).toBeGreaterThan(before);
 };
+
+test("renders the procedural Menger sponge without fetching a model", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1200, height: 680 });
+  const gpuErrors = await open(page, { needsDevModules: false });
+  const requests = [];
+  page.on("request", (request) => {
+    if (
+      /^https?:/.test(request.url()) &&
+      (isPreviewTarget || ["fetch", "xhr"].includes(request.resourceType()))
+    )
+      requests.push(request.url());
+  });
+  const picker = page.getByLabel("Scene");
+  await picker.selectOption({ label: "Menger sponge" });
+  await expect(picker).toHaveValue("mengerSponge");
+  await expect(page.getByTestId("stat-triangles")).toHaveText("36,096");
+  await expect(page.getByTestId("stat-bvh-build")).toHaveText(/^\d+ ms$/);
+  await expect
+    .poll(
+      async () =>
+        Number(await page.getByTestId("stat-accumulated").textContent()),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThanOrEqual(15);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const image = await globalThis.__gi.capture();
+          if (image === null || !image.data.every(Number.isFinite)) return 0;
+          const patchEnergy = (x) => {
+            const cx = Math.floor(x * image.width);
+            const cy = Math.floor(0.55 * image.height);
+            let energy = 0;
+            for (let dy = -3; dy <= 3; dy++) {
+              for (let dx = -3; dx <= 3; dx++) {
+                const i = ((cy + dy) * image.width + cx + dx) * 4;
+                energy += image.data[i] + image.data[i + 1] + image.data[i + 2];
+              }
+            }
+            return energy;
+          };
+          // The clay wall and large recess share this row in the default view.
+          return patchEnergy(0.49) / Math.max(patchEnergy(0.59), 0.001);
+        }),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(2);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(gpuErrors).toEqual([]);
+  expect(requests).toEqual([]);
+  await picker.selectOption("outdoor");
+  await expect(page.getByTestId("stat-triangles")).toHaveCount(0);
+});
 
 const serveModel = async (page, status = 200, body = "bytes") => {
   const bytes = await page.evaluate(async () => {

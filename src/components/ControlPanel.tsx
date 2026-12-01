@@ -7,7 +7,7 @@ import {
 } from "react";
 
 import { clamp } from "@/gi/math";
-import { MESH_SCENE_CREDITS, meshManifest } from "@/gi/mesh-models";
+import { MESH_SCENE_CREDITS, meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
 import {
   isMeshScene,
@@ -30,7 +30,7 @@ const sceneOptions = () =>
   [
     ...SCENE_VARIANTS,
     ...MESH_SCENE_VARIANTS.filter(
-      (variant) => meshManifest(variant) !== undefined,
+      (variant) => meshSceneSource(variant) !== undefined,
     ),
   ].map((value) => ({ value, label: SCENE_LABELS[value] }));
 
@@ -287,11 +287,15 @@ const SettingsSections = memo(
               updateSettings(sceneChangePatch(scene, settings));
             }}
           />
-          {isMeshScene(settings.scene) && (
-            <p className="text-xs text-neutral-400" data-testid="scene-credit">
-              {MESH_SCENE_CREDITS[settings.scene]}
-            </p>
-          )}
+          {isMeshScene(settings.scene) &&
+            MESH_SCENE_CREDITS[settings.scene] !== undefined && (
+              <p
+                className="text-xs text-neutral-400"
+                data-testid="scene-credit"
+              >
+                {MESH_SCENE_CREDITS[settings.scene]}
+              </p>
+            )}
         </Section>
 
         <Section title="Sun">

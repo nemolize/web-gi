@@ -81,6 +81,7 @@ white furnace for checking energy conservation.
 | **Sun through blinds**     | Thin horizontal slats cast bands of sunlight across the floor and opposite wall               |
 | **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                              |
 | **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                       |
+| **Menger sponge**          | A procedural mesh under sun and sky with deep cavities, shadows and interreflection           |
 
 In **Caustics stage**, **ReSTIR BDPT** shows a focused patch on the floor just
 beneath the sphere. **Reference PT** resolves the same patch as samples
