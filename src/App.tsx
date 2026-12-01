@@ -100,19 +100,6 @@ export const App = () => {
             onAction={retryRenderer}
           />
         )}
-        {status === "running" && (
-          <p className="pointer-events-none absolute bottom-3 left-3 text-xs text-neutral-400">
-            Drag to orbit
-            <span className="hidden pointer-fine:inline">
-              {" "}
-              · scroll to zoom
-            </span>
-            <span className="hidden pointer-coarse:inline">
-              {" "}
-              · two-finger drag to pan · pinch to zoom
-            </span>
-          </p>
-        )}
       </main>
       <ControlPanel
         settings={settings}
