@@ -142,7 +142,14 @@ describe("clustered traversal", () => {
         });
       };
 
-      let occluded = 0;
+      // Aim a segment through each quad so sparse occluders are exercised too.
+      for (const quad of occluders) {
+        const center = add(quad.origin, scale(add(quad.u, quad.v), 0.5));
+        const origin = add(center, scale(quad.normal, SURFACE_EPS));
+        const direction = scale(quad.normal, -1);
+        expect(clusteredHit(origin, direction, 2 * SURFACE_EPS)).toBe(true);
+      }
+
       let disagreements = 0;
       for (let i = 0; i < SEGMENTS; i++) {
         // Free-flying segments, not just surface pairs: the bound has to be
@@ -155,13 +162,9 @@ describe("clustered traversal", () => {
         const rd = normalize(delta);
         if (anyHit(ro, rd, distance) !== clusteredHit(ro, rd, distance)) {
           disagreements++;
-        } else if (anyHit(ro, rd, distance)) {
-          occluded++;
         }
       }
       expect(disagreements).toBe(0);
-      // Guards against a vacuous pass where nothing was ever occluded.
-      expect(occluded).toBeGreaterThan(SEGMENTS / 100);
     },
   );
 
