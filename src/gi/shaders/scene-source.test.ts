@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+
+import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
+import { composeScene } from "@/gi/shaders/scene-source";
+
+describe("composeScene", () => {
+  it("leaves the scene source untouched without a mesh", () => {
+    expect(composeScene(false)).toBe(sceneWgsl);
+    expect(composeScene(false)).not.toMatch(/traceMesh|MESH_ID_BASE/);
+  });
+
+  it("keeps each tracer name once, as the wrapper, and the original under a suffix", () => {
+    const source = composeScene(true);
+    for (const name of [
+      "traceScene",
+      "traceScenePrimary",
+      "traceOccludedClusters",
+    ]) {
+      expect(source.split(`fn ${name}(`)).toHaveLength(2);
+      expect(source.split(`fn ${name}Analytic(`)).toHaveLength(2);
+    }
+  });
+});

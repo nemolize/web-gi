@@ -1,4 +1,4 @@
-import type { SceneVariant } from "@/gi/scene";
+import type { SelectableScene } from "@/gi/scene";
 import { solarAngles, TOKYO } from "@/gi/sky-model";
 
 export const RENDER_MODES = ["restir", "path-traced", "reference"] as const;
@@ -12,7 +12,7 @@ export type MatrixPreset = (typeof MATRIX_PRESETS)[number];
 export type AutoComparisonMode = ComparisonMode | MatrixPreset;
 
 export type RenderSettings = {
-  readonly scene: SceneVariant;
+  readonly scene: SelectableScene;
   readonly mode: RenderMode;
   readonly restirMethod: RestirMethod;
   readonly diEnabled: boolean;
@@ -93,8 +93,22 @@ export const sunTimePatch = (
   };
 };
 
+/**
+ * After a failed scene load the picker returns to the scene still shown, once
+ * per failure: a later pick of the user's own is not undone.
+ */
+export const revertAfterSceneLoadFailure = (
+  current: RenderSettings,
+  shownScene: SelectableScene,
+  failures: number,
+  handledFailures: number,
+): { readonly settings: RenderSettings; readonly handled: number } =>
+  failures > handledFailures && current.scene !== shownScene
+    ? { settings: { ...current, scene: shownScene }, handled: failures }
+    : { settings: current, handled: Math.max(handledFailures, failures) };
+
 export const sceneChangePatch = (
-  scene: SceneVariant,
+  scene: SelectableScene,
   current: SunTime,
 ): Partial<RenderSettings> => ({ scene, ...sunTimePatch(current, {}) });
 
@@ -366,6 +380,7 @@ export const FLAG_HAS_GLASS = 1 << 9;
 export const FLAG_REFERENCE = 1 << 10;
 export const FLAG_GLARE = 1 << 11;
 export const FLAG_LENS_FLARE = 1 << 12;
+export const FLAG_HAS_MESH = 1 << 13;
 
 export const packFlags = (settings: RenderSettings): number =>
   (settings.diEnabled ? FLAG_DI_ENABLED : 0) |

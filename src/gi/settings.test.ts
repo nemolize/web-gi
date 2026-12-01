@@ -27,6 +27,7 @@ import {
   MATRIX_SPATIAL_SAMPLES,
   packFlags,
   requiresAccumulationReset,
+  revertAfterSceneLoadFailure,
   sanitizedRenderQueryParams,
   sceneChangePatch,
   settingsFromSearch,
@@ -760,4 +761,24 @@ it("retains only valid BDPT execution overrides in shared measurement URLs", () 
         `?bdptDispatchPixels=${value}&bdptWorkgroupSize=2`,
       ).toString(),
     ).toBe("");
+});
+
+describe("revertAfterSceneLoadFailure", () => {
+  const picked = { ...DEFAULT_SETTINGS, scene: "bistro" } as const;
+
+  it("returns the picker to the shown scene once per failure", () => {
+    const first = revertAfterSceneLoadFailure(picked, "classic", 1, 0);
+    expect(first.settings.scene).toBe("classic");
+    expect(first.handled).toBe(1);
+  });
+
+  it("keeps a pick the user makes after the failure was handled", () => {
+    const later = revertAfterSceneLoadFailure(picked, "classic", 1, 1);
+    expect(later.settings).toBe(picked);
+  });
+
+  it("reverts again for a new failure", () => {
+    const again = revertAfterSceneLoadFailure(picked, "classic", 2, 1);
+    expect(again.settings.scene).toBe("classic");
+  });
 });

@@ -11,6 +11,10 @@ import {
   sub,
   vec3,
 } from "@/gi/math";
+import type { SceneMesh } from "@/gi/mesh";
+import { makeSceneMesh, MESH_RECORD_LIMIT } from "@/gi/mesh";
+import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
+import { icosphere } from "@/gi/mesh-shapes";
 import { DEFAULT_TURBIDITY } from "@/gi/sky-model";
 
 export type Material = {
@@ -155,6 +159,7 @@ export type Scene = {
   readonly clusters: readonly OccluderCluster[];
   /** `clusters[0 .. occluderClusterCount)` are the ones a shadow ray tests. */
   readonly occluderClusterCount: number;
+  readonly mesh?: SceneMesh;
 };
 
 export const SCENE_VARIANTS = [
@@ -169,7 +174,20 @@ export const SCENE_VARIANTS = [
 ] as const;
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
-export const SCENE_LABELS: Record<SceneVariant, string> = {
+export const MESH_SCENE_VARIANTS = ["bistro"] as const;
+export type MeshSceneVariant = (typeof MESH_SCENE_VARIANTS)[number];
+export type SelectableScene = SceneVariant | MeshSceneVariant;
+
+/** What shows until a mesh scene has loaded, and the sky and sun it is lit by. */
+export const MESH_SCENE_BACKDROP: SceneVariant = "outdoor";
+
+export const isMeshScene = (
+  scene: SelectableScene,
+): scene is MeshSceneVariant =>
+  MESH_SCENE_VARIANTS.some((variant) => variant === scene);
+
+export const SCENE_LABELS: Record<SelectableScene, string> = {
+  bistro: "Bistro",
   classic: "Cornell box",
   glassShapes: "Glass sphere & cuboids",
   manyLights: "30 lights",
@@ -682,6 +700,48 @@ export const buildFurnaceScene = (albedo: Vec3, skyColor: Vec3): Scene =>
     sky: { horizon: skyColor, zenith: skyColor },
   });
 
+export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene => ({
+  ...assembleScene({
+    occluderGroups: [],
+    sky: { horizon: skyColor, zenith: skyColor },
+  }),
+  mesh: makeSceneMesh(
+    icosphere(FURNACE_SPHERE.center, FURNACE_SPHERE.radius, 4, {
+      albedo,
+      emission: vec3(0, 0, 0),
+    }),
+  ),
+});
+
+export const buildMeshScene = (mesh: SceneMesh): Scene => {
+  const { sky = BLACK_SKY, sun = NO_SUN } =
+    SCENE_DEFINITIONS[MESH_SCENE_BACKDROP]();
+  return {
+    ...assembleScene({ occluderGroups: [], sky, sun }),
+    mesh,
+  };
+};
+
+export const meshSceneFitsDevice = (
+  scene: Scene,
+  limits: { maxStorageBufferBindingSize: number; maxBufferSize: number },
+): string | null => {
+  if (scene.mesh === undefined) return null;
+  const records = meshLayout(scene.mesh, scene.clusters.length).end;
+  const bytes = records * CLUSTER_STRIDE_BYTES;
+  const limit = Math.min(
+    limits.maxStorageBufferBindingSize,
+    limits.maxBufferSize,
+  );
+  if (bytes > limit) {
+    return `The model needs ${(bytes / 1048576).toFixed(0)} MiB of GPU buffer; this device allows ${(limit / 1048576).toFixed(0)} MiB.`;
+  }
+  if (records >= MESH_RECORD_LIMIT) {
+    return "The model has more records than the shader can address.";
+  }
+  return null;
+};
+
 export const buildScene = (variant: SceneVariant): Scene =>
   assembleScene(SCENE_DEFINITIONS[variant]());
 
@@ -745,9 +805,11 @@ export const packQuads = (scene: Scene): ArrayBuffer => {
 };
 
 export const packClusters = (scene: Scene): ArrayBuffer => {
-  const buffer = new ArrayBuffer(
-    Math.max(scene.clusters.length, 1) * CLUSTER_STRIDE_BYTES,
-  );
+  const clusterRecords = scene.clusters.length;
+  const records = scene.mesh
+    ? meshLayout(scene.mesh, clusterRecords).end
+    : clusterRecords;
+  const buffer = new ArrayBuffer(Math.max(records, 1) * CLUSTER_STRIDE_BYTES);
   const f32 = new Float32Array(buffer);
   scene.clusters.forEach((cluster, i) => {
     const base = (i * CLUSTER_STRIDE_BYTES) / 4;
@@ -759,6 +821,12 @@ export const packClusters = (scene: Scene): ArrayBuffer => {
       base + 4,
     );
   });
+  if (scene.mesh) {
+    f32.set(
+      packMeshRegion(scene.mesh, clusterRecords),
+      (clusterRecords * CLUSTER_STRIDE_BYTES) / 4,
+    );
+  }
   return buffer;
 };
 

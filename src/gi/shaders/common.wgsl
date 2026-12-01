@@ -191,6 +191,7 @@ const FLAG_HAS_GLASS: u32 = 512u;
 const FLAG_REFERENCE: u32 = 1024u;
 const FLAG_GLARE: u32 = 2048u;
 const FLAG_LENS_FLARE: u32 = 4096u;
+const FLAG_HAS_MESH: u32 = 8192u;
 
 // ---------------------------------------------------------------- RNG
 

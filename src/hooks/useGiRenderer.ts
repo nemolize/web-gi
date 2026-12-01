@@ -23,7 +23,11 @@ import {
 import type { RendererActivity, RendererStats } from "@/gi/renderer";
 import { GiRenderer, WebGpuUnsupportedError } from "@/gi/renderer";
 import type { ComparisonMode, RenderSettings } from "@/gi/settings";
-import { settingsFromSearch } from "@/gi/settings";
+import {
+  DEFAULT_SETTINGS,
+  revertAfterSceneLoadFailure,
+  settingsFromSearch,
+} from "@/gi/settings";
 import type { WakeLockSession } from "@/gi/wake-lock";
 import { createWakeLockSession } from "@/gi/wake-lock";
 
@@ -91,6 +95,11 @@ const EMPTY_STATS: RendererStats = {
   accumFrames: 0,
   frameMs: 0,
   atrousVariant: null,
+  shownScene: DEFAULT_SETTINGS.scene,
+  sceneLoadFailures: 0,
+  meshTriangles: 0,
+  meshBuildMs: null,
+  sceneLoadError: null,
   meteredExposure: 1,
 };
 
@@ -238,6 +247,7 @@ export const useGiRenderer = (
         });
 
         let lastStatsAt = 0;
+        let handledSceneLoadFailures = 0;
         const loop = (now: number): void => {
           animationFrame = requestAnimationFrame(loop);
           const active = rendererRef.current;
@@ -371,6 +381,19 @@ export const useGiRenderer = (
           if (shouldUpdateStats && currentStats !== null) {
             lastStatsAt = now;
             setStats(currentStats);
+            const { shownScene, sceneLoadFailures } = currentStats;
+            if (sceneLoadFailures > handledSceneLoadFailures) {
+              setSettings(
+                (current) =>
+                  revertAfterSceneLoadFailure(
+                    current,
+                    shownScene,
+                    sceneLoadFailures,
+                    handledSceneLoadFailures,
+                  ).settings,
+              );
+              handledSceneLoadFailures = sceneLoadFailures;
+            }
             setActivity(active.activity);
           }
         };

@@ -6,6 +6,7 @@ import {
   clampSunAzimuth,
   clampSunElevation,
   FLAG_HAS_GLASS,
+  FLAG_HAS_MESH,
 } from "@/gi/settings";
 import {
   atmosphere,
@@ -24,8 +25,11 @@ export const SKY_LANES_OFFSET = 224;
 export const createUniformData = (): ArrayBuffer =>
   new ArrayBuffer(UNIFORM_BYTES);
 
-export const sceneFlags = (scene: Pick<Scene, "glassShapes">): number =>
-  scene.glassShapes.length > 0 ? FLAG_HAS_GLASS : 0;
+export const sceneFlags = (
+  scene: Pick<Scene, "glassShapes" | "mesh">,
+): number =>
+  (scene.glassShapes.length > 0 ? FLAG_HAS_GLASS : 0) |
+  (scene.mesh === undefined ? 0 : FLAG_HAS_MESH);
 
 export const writeSkyAndSun = (
   view: DataView,

@@ -18,7 +18,9 @@ export const RendererProgress = ({ activity }: RendererProgressProps) => {
   const title = activity
     ? activity.kind === "preparing"
       ? "Preparing ReSTIR BDPT…"
-      : "Waiting for GPU…"
+      : activity.kind === "loading"
+        ? "Loading scene…"
+        : "Waiting for GPU…"
     : "Starting WebGPU…";
 
   return (

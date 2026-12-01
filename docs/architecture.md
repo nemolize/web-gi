@@ -38,8 +38,14 @@ flowchart TD
 ```
 
 Every pass above is a compute shader under `src/gi/shaders/` with
-`common.wgsl` and `scene.wgsl` prepended, so group 0 is identical across them
-and one explicit bind group layout is reused. The exception is the resolve,
+`common.wgsl` and the scene kernel prepended, so group 0 is identical across
+them and one explicit bind group layout is reused. The kernel comes from
+`composeScene` (`shaders/scene-source.ts`): `scene.wgsl` plus the triangle mesh
+traversal of `scene-mesh.wgsl`, which wraps the tracers and costs a flag check
+on a scene without a mesh. BDPT compiles `scene.wgsl` unchanged for a scene
+without a mesh (its spatial pass stalls when the source grows) and uses a second
+layout with the same entries, `sceneMesh`, for a scene with one. Mesh data sits
+after the clusters in the cluster buffer. The exception is the resolve,
 which is a **render** pass (`present.wgsl`, `common.wgsl` only) with its own
 group 0 — it tone-maps the filtered illumination into the swap-chain. Just before it,
 one compute pass (`glare.ts`) builds the glare halos and the flare's sun position from the

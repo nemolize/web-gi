@@ -19,6 +19,7 @@ import {
 import {
   bdptVertexLimitForScene,
   configureBdptWorkgroups,
+  markMeshSceneLayout,
   reportBdptCompileDeviceLoss,
 } from "@/gi/bdpt/pipeline";
 import type { BdptRuntime } from "@/gi/bdpt/runtime";
@@ -44,6 +45,13 @@ import {
   type GlareTargets,
   recordGlare,
 } from "@/gi/glare";
+import { triangleCount } from "@/gi/mesh";
+import {
+  describeMeshLoad,
+  loadMeshModel,
+  MeshLoadError,
+} from "@/gi/mesh-loader";
+import { meshManifest } from "@/gi/mesh-models";
 import type { GpuFrameSample } from "@/gi/performance";
 import type { RenderSize } from "@/gi/render-size";
 import {
@@ -52,17 +60,22 @@ import {
   resolveInteractionSize,
   resolveRenderSize,
 } from "@/gi/render-size";
-import type { Scene } from "@/gi/scene";
+import type { MeshSceneVariant, Scene, SelectableScene } from "@/gi/scene";
 import {
+  buildMeshScene,
   buildScene,
   CLUSTER_STRIDE_BYTES,
   GLASS_SHAPE_STRIDE_BYTES,
+  isMeshScene,
   LIGHT_STRIDE_BYTES,
+  MESH_SCENE_BACKDROP,
+  meshSceneFitsDevice,
   packClusters,
   packGlassShapes,
   packLights,
   packQuads,
   QUAD_STRIDE_BYTES,
+  SCENE_LABELS,
   shapeCount,
   sunMatters,
 } from "@/gi/scene";
@@ -88,7 +101,7 @@ import diWgsl from "@/gi/shaders/restir-di.wgsl?raw";
 import diSpatialWgsl from "@/gi/shaders/restir-di-spatial.wgsl?raw";
 import giWgsl from "@/gi/shaders/restir-gi.wgsl?raw";
 import giSpatialWgsl from "@/gi/shaders/restir-gi-spatial.wgsl?raw";
-import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
+import { composeScene } from "@/gi/shaders/scene-source";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
 import {
@@ -107,7 +120,7 @@ export class WebGpuUnsupportedError extends Error {
 }
 
 export interface RendererActivity {
-  readonly kind: "preparing" | "rendering";
+  readonly kind: "preparing" | "rendering" | "loading";
   readonly detail: string;
   readonly startedAt: number;
   readonly step?:
@@ -120,6 +133,11 @@ export type RendererStats = {
   readonly accumFrames: number;
   readonly frameMs: number;
   readonly atrousVariant: AtrousVariant | null;
+  readonly shownScene: SelectableScene;
+  readonly meshTriangles: number;
+  readonly meshBuildMs: number | null;
+  readonly sceneLoadError: string | null;
+  readonly sceneLoadFailures: number;
   readonly meteredExposure: number;
 };
 
@@ -294,9 +312,23 @@ const createBindGroup = (
     entries: resources.map((resource, binding) => ({ binding, resource })),
   });
 
+const SCENE_ENTRIES = [
+  uniformBinding,
+  readOnlyStorage,
+  readOnlyStorage,
+  readOnlyStorage,
+  readOnlyStorage,
+] as const;
+
+const markedMeshLayout = (layout: GPUBindGroupLayout): GPUBindGroupLayout => {
+  markMeshSceneLayout(layout);
+  return layout;
+};
+
 type Layouts = {
   readonly glare: GlareLayouts;
   readonly scene: GPUBindGroupLayout;
+  readonly sceneMesh: GPUBindGroupLayout;
   readonly gbuffer: GPUBindGroupLayout;
   readonly resample: GPUBindGroupLayout;
   readonly spatial: GPUBindGroupLayout;
@@ -528,7 +560,7 @@ const createTracedModule = (
 ): GPUShaderModule => {
   const module = device.createShaderModule({
     label,
-    code: `${commonWgsl}\n${sceneWgsl}\n${body}`,
+    code: `${commonWgsl}\n${composeScene(true)}\n${body}`,
   });
   reportShaderDiagnostics(module, label);
   return module;
@@ -623,6 +655,13 @@ export class GiRenderer {
   private destroyed = false;
   private readonly report: ((line: string) => void) | undefined;
   private passProbe: PassProbe | null = null;
+  private sceneLoad: {
+    readonly controller: AbortController;
+    activity: RendererActivity;
+  } | null = null;
+  private sceneLoadError: string | null = null;
+  private sceneLoadFailures = 0;
+  private shownScene: SelectableScene = "classic";
 
   private constructor(
     device: GPUDevice,
@@ -731,7 +770,7 @@ export class GiRenderer {
     );
     installDevHooks(() => this.captureLinearImage(), this.comparisonSession, {
       useScene: (scene) => {
-        this.useInjectedScene(scene);
+        this.installScene(scene);
       },
       configure: (patch) => {
         this.configureForTest(patch);
@@ -741,13 +780,17 @@ export class GiRenderer {
         this.testCamera = camera;
       },
     });
-    this.scene = buildScene(settings.scene);
+    this.shownScene = isMeshScene(settings.scene)
+      ? MESH_SCENE_BACKDROP
+      : settings.scene;
+    this.scene = buildScene(this.shownScene);
     const uploaded = this.uploadScene(this.scene);
     this.quadBuffer = uploaded.quadBuffer;
     this.lightBuffer = uploaded.lightBuffer;
     this.clusterBuffer = uploaded.clusterBuffer;
     this.glassShapeBuffer = uploaded.glassShapeBuffer;
     this.sceneBindGroup = uploaded.bindGroup;
+    if (isMeshScene(settings.scene)) void this.loadMeshScene(settings.scene);
   }
 
   static async create(
@@ -835,13 +878,10 @@ export class GiRenderer {
     const fragment = GPUShaderStage.FRAGMENT;
     return {
       glare: createGlareLayouts(device),
-      scene: createLayout(device, "scene", compute, [
-        uniformBinding,
-        readOnlyStorage,
-        readOnlyStorage,
-        readOnlyStorage,
-        readOnlyStorage,
-      ]),
+      scene: createLayout(device, "scene", compute, SCENE_ENTRIES),
+      sceneMesh: markedMeshLayout(
+        createLayout(device, "scene-mesh", compute, SCENE_ENTRIES),
+      ),
       gbuffer: createLayout(device, "gbuffer", compute, [
         storageTexture("r32float"),
         storageTexture("rgba16float"),
@@ -976,6 +1016,12 @@ export class GiRenderer {
     return assembleRendererPipelines(layouts, tiledAtrous, compute, present);
   }
 
+  private sceneLayoutFor(scene: Scene): GPUBindGroupLayout {
+    return scene.mesh === undefined
+      ? this.layouts.scene
+      : this.layouts.sceneMesh;
+  }
+
   private uploadScene(scene: Scene): {
     quadBuffer: GPUBuffer;
     lightBuffer: GPUBuffer;
@@ -1011,7 +1057,7 @@ export class GiRenderer {
     this.device.queue.writeBuffer(lightBuffer, 0, lightData);
     this.device.queue.writeBuffer(clusterBuffer, 0, clusterData);
     this.device.queue.writeBuffer(glassShapeBuffer, 0, glassShapeData);
-    const bindGroup = createBindGroup(this.device, this.layouts.scene, [
+    const bindGroup = createBindGroup(this.device, this.sceneLayoutFor(scene), [
       { buffer: this.uniformBuffer },
       { buffer: quadBuffer },
       { buffer: lightBuffer },
@@ -1066,18 +1112,86 @@ export class GiRenderer {
     )
       this.releaseBdpt();
     if (previous.scene !== next.scene) {
-      this.replaceScene(buildScene(next.scene));
+      this.selectScene(next.scene);
     }
     if (requiresAccumulationReset(previous, next, sunMatters(this.scene))) {
       this.resetAccumulation();
     }
   }
 
+  private selectScene(variant: SelectableScene): void {
+    this.sceneLoad?.controller.abort();
+    this.sceneLoad = null;
+    if (variant === this.shownScene) return;
+    this.sceneLoadError = null;
+    if (isMeshScene(variant)) {
+      void this.loadMeshScene(variant);
+      return;
+    }
+    this.shownScene = variant;
+    this.replaceScene(buildScene(variant));
+  }
+
+  private async loadMeshScene(variant: MeshSceneVariant): Promise<void> {
+    const manifest = meshManifest(variant);
+    if (manifest === undefined) {
+      this.sceneLoadError = `${SCENE_LABELS[variant]} is not published yet, so it cannot be loaded.`;
+      this.sceneLoadFailures += 1;
+      return;
+    }
+    const controller = new AbortController();
+    const activity = (
+      detail: string,
+      step?: RendererActivity["step"],
+    ): RendererActivity => ({
+      kind: "loading",
+      detail,
+      startedAt: this.sceneLoad?.activity.startedAt ?? performance.now(),
+      step,
+    });
+    const load = { controller, activity: activity(describeMeshLoad(manifest)) };
+    this.sceneLoad = load;
+    try {
+      const mesh = await loadMeshModel(manifest, {
+        signal: controller.signal,
+        onProgress: (progress) => {
+          if (this.sceneLoad !== load) return;
+          load.activity = activity(
+            progress.stage === "fetching"
+              ? `${describeMeshLoad(manifest)} (${String(Math.floor((100 * progress.loaded) / progress.total))}%)`
+              : progress.stage === "verifying"
+                ? `Checking ${manifest.name}`
+                : `Preparing ${manifest.name}`,
+          );
+        },
+      });
+      if (this.sceneLoad !== load || this.destroyed) return;
+      const scene = buildMeshScene(mesh);
+      const tooBig = meshSceneFitsDevice(scene, this.device.limits);
+      if (tooBig !== null) throw new MeshLoadError(tooBig);
+      this.sceneLoad = null;
+      this.shownScene = variant;
+      this.installScene(scene);
+    } catch (error) {
+      if (this.sceneLoad !== load || this.destroyed) return;
+      this.sceneLoad = null;
+      this.sceneLoadError =
+        error instanceof Error ? error.message : String(error);
+      this.sceneLoadFailures += 1;
+      this.report?.(`SCENE LOAD FAILED: ${this.sceneLoadError}`);
+    }
+  }
+
   private replaceScene(scene: Scene): void {
-    this.quadBuffer.destroy();
-    this.lightBuffer.destroy();
-    this.clusterBuffer.destroy();
-    this.glassShapeBuffer.destroy();
+    const retired = [
+      this.quadBuffer,
+      this.lightBuffer,
+      this.clusterBuffer,
+      this.glassShapeBuffer,
+    ];
+    void this.device.queue.onSubmittedWorkDone().then(() => {
+      for (const buffer of retired) buffer.destroy();
+    });
     this.scene = scene;
     const uploaded = this.uploadScene(this.scene);
     this.quadBuffer = uploaded.quadBuffer;
@@ -1087,7 +1201,9 @@ export class GiRenderer {
     this.sceneBindGroup = uploaded.bindGroup;
   }
 
-  private useInjectedScene(scene: Scene): void {
+  private installScene(scene: Scene): void {
+    this.comparisonGeneration += 1;
+    this.abortComparison("The scene changed during the comparison.");
     if (this.bdpt || this.bdptPending) this.releaseBdpt();
     this.replaceScene(scene);
     this.resetAccumulation();
@@ -1144,6 +1260,7 @@ export class GiRenderer {
 
   get activity(): RendererActivity | null {
     if (this.destroyed || this.allocationFailure !== null) return null;
+    if (this.sceneLoad !== null) return this.sceneLoad.activity;
     if (this.bdptPresentation !== null) return this.bdptRenderActivity;
     if (!this.usesBdpt()) return null;
     return this.bdptInitialization !== null
@@ -1158,6 +1275,11 @@ export class GiRenderer {
       accumFrames: this.accumFrames,
       frameMs: this.lastFrameMs,
       atrousVariant: this.atrousVariant,
+      shownScene: this.shownScene,
+      meshTriangles: this.scene.mesh ? triangleCount(this.scene.mesh.mesh) : 0,
+      meshBuildMs: this.scene.mesh?.buildMs ?? null,
+      sceneLoadError: this.sceneLoadError,
+      sceneLoadFailures: this.sceneLoadFailures,
       meteredExposure: this.exposureReadback.latest,
     };
   }
@@ -1264,7 +1386,7 @@ export class GiRenderer {
     };
     const promise = createBdptRuntime(
       this.device,
-      this.layouts.scene,
+      this.sceneLayoutFor(this.scene),
       targets.width,
       targets.height,
       targets.illuminationView,
@@ -2514,7 +2636,7 @@ export class GiRenderer {
     const basis = cameraBasis(camera, targets.width / targets.height);
     const referenceDetails = {
       atrousVariant: this.atrousVariant,
-      scene: this.settings.scene,
+      scene: this.shownScene,
       maxBounces: this.settings.maxBounces,
       width: targets.width,
       height: targets.height,
@@ -2646,7 +2768,7 @@ export class GiRenderer {
     if (existing !== null) return existing;
     const module = this.device.createShaderModule({
       label: "capture",
-      code: `${commonWgsl}\n${sceneWgsl}\n${captureWgsl}`,
+      code: `${commonWgsl}\n${composeScene(true)}\n${captureWgsl}`,
     });
     reportShaderDiagnostics(module, "capture");
     const build = (entryPoint: string): GPUComputePipeline =>
@@ -2729,6 +2851,7 @@ export class GiRenderer {
     if (this.destroyed) return;
     this.cancelComparison("The renderer stopped during the comparison.");
     this.destroyed = true;
+    this.sceneLoad?.controller.abort();
     this.releaseTargets();
     this.quadBuffer.destroy();
     this.lightBuffer.destroy();

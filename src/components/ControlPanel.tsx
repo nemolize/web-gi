@@ -7,8 +7,14 @@ import {
 } from "react";
 
 import { clamp } from "@/gi/math";
-import type { SceneVariant } from "@/gi/scene";
-import { SCENE_LABELS, SCENE_VARIANTS } from "@/gi/scene";
+import { MESH_SCENE_CREDITS, meshManifest } from "@/gi/mesh-models";
+import type { SelectableScene } from "@/gi/scene";
+import {
+  isMeshScene,
+  MESH_SCENE_VARIANTS,
+  SCENE_LABELS,
+  SCENE_VARIANTS,
+} from "@/gi/scene";
 import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
 import {
   EXPOSURE_RANGE,
@@ -20,10 +26,13 @@ import {
   sunTimePatch,
 } from "@/gi/settings";
 
-const SCENE_OPTIONS = SCENE_VARIANTS.map((value) => ({
-  value,
-  label: SCENE_LABELS[value],
-}));
+const sceneOptions = () =>
+  [
+    ...SCENE_VARIANTS,
+    ...MESH_SCENE_VARIANTS.filter(
+      (variant) => meshManifest(variant) !== undefined,
+    ),
+  ].map((value) => ({ value, label: SCENE_LABELS[value] }));
 
 type ToggleProps = {
   readonly label: string;
@@ -270,14 +279,19 @@ const SettingsSections = memo(
               }}
             />
           )}
-          <Select<SceneVariant>
+          <Select<SelectableScene>
             label="Scene"
             value={settings.scene}
-            options={SCENE_OPTIONS}
+            options={sceneOptions()}
             onChange={(scene) => {
               updateSettings(sceneChangePatch(scene, settings));
             }}
           />
+          {isMeshScene(settings.scene) && (
+            <p className="text-xs text-neutral-400" data-testid="scene-credit">
+              {MESH_SCENE_CREDITS[settings.scene]}
+            </p>
+          )}
         </Section>
 
         <Section title="Sun">
