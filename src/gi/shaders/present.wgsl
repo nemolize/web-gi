@@ -68,11 +68,6 @@ fn glareLight(pixel: vec2f) -> vec3f {
   return GLARE_NEAR_GAIN * bilinear(glareNear, pixel, 4u) + GLARE_WIDE_GAIN * bilinear(glareWide, pixel, 16u);
 }
 
-fn displayWithEffects(radiance: vec3f, pixel: vec2f) -> vec4f {
-  return displayExposed(radiance * uni.exposure, pixel);
-}
-
-/** `exposed` is radiance x exposure; glare and flare are added here, after any transition blend, so they never fade with it. */
 fn displayExposed(exposedIn: vec3f, pixel: vec2f) -> vec4f {
   var exposed = exposedIn;
   if ((uni.flags & FLAG_GLARE) != 0u) {
@@ -103,14 +98,15 @@ fn fsRestir(@builtin(position) coord: vec4f) -> @location(0) vec4f {
   let illumination = textureLoad(texColor, pixel, 0).xyz;
   let albedo = textureLoad(texAlbedo, pixel, 0).xyz;
   let emission = textureLoad(texEmission, pixel, 0).xyz;
-  var exposed = select(illumination * albedo + emission, illumination, (uni.flags & FLAG_BDPT) != 0u) * uni.exposure;
+  let exposed = select(illumination * albedo + emission, illumination, (uni.flags & FLAG_BDPT) != 0u) * uni.exposure;
+  let color = displayExposed(exposed, coord.xy);
   if (uni.transition.z > 0.0) {
-    exposed = mix(exposed, transitionExposed(coord.xy), uni.transition.z);
+    return mix(color, displayExposed(transitionExposed(coord.xy), coord.xy), uni.transition.z);
   }
-  return displayExposed(exposed, coord.xy);
+  return color;
 }
 
 @fragment
 fn fsReference(@builtin(position) coord: vec4f) -> @location(0) vec4f {
-  return displayWithEffects(textureLoad(texColor, vec2u(coord.xy), 0).xyz, coord.xy);
+  return displayExposed(textureLoad(texColor, vec2u(coord.xy), 0).xyz * uni.exposure, coord.xy);
 }
