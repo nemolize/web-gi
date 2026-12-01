@@ -6,8 +6,18 @@ export const MESH_SCENE_CREDITS: Record<MeshSceneVariant, string> = {
     "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, no textures, flat shading, approximate colours.",
 };
 
-/** Add Bistro's entry once its converted file is published (docs/bistro.md). */
-const manifests = new Map<MeshSceneVariant, MeshModelManifest>();
+const manifests = new Map<MeshSceneVariant, MeshModelManifest>([
+  [
+    "bistro",
+    {
+      name: "Bistro",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/bistro-ff2d9adb.wgmb",
+      bytes: 16426560,
+      sha256:
+        "ff2d9adbdd3aa7f7560f196d64cee6a92b65a64fe993d0f0b51f670ad2b9441e",
+    },
+  ],
+]);
 
 export const meshManifest = (
   variant: MeshSceneVariant,
