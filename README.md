@@ -53,6 +53,7 @@ inverted through the sphere.</sub>
 accumulated; the panel holds the per-stage toggles and sliders.</sub>
 
 - **Drag** to orbit, **scroll** to dolly.
+- Open **Move** for six-direction navigation. Tap for one step or hold to keep moving. With the view or its movement controls focused, use **WASD** to move horizontally and **Q/E** to move down/up.
 - The panel exposes RIS candidate count, spatial neighbour count and radius, GI
   bounce depth, accumulation window, resolution scale, and exposure. Automatic
   brightness meters the exposure from the frame; glare and lens flare (each can be turned off) only change how the image is shown; the exposure slider applies

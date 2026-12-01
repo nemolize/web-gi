@@ -11,6 +11,7 @@ import {
   orbitCamera,
   primaryRayDirection,
   projectToUv,
+  translateCamera,
 } from "@/gi/camera";
 import { add, dot, length, scale, sub } from "@/gi/math";
 
@@ -101,6 +102,31 @@ describe("primaryRayDirection / projectToUv round trip", () => {
 });
 
 describe("camera controls", () => {
+  it.each([
+    ["forward", -1, 0, 0],
+    ["backward", 1, 0, 0],
+    ["left", 0, 0, 1],
+    ["right", 0, 0, -1],
+    ["up", 0, 1, 0],
+    ["down", 0, -1, 0],
+  ] as const)(
+    "translates %s without rotating or zooming",
+    (direction, x, y, z) => {
+      const camera = orbitCamera(DEFAULT_CAMERA, Math.PI / 2, 0.4);
+      const moved = translateCamera(camera, direction, 0.25);
+      const displacement = sub(cameraPosition(moved), cameraPosition(camera));
+      expect(displacement.x).toBeCloseTo(x * 0.25);
+      expect(displacement.y).toBeCloseTo(y * 0.25);
+      expect(displacement.z).toBeCloseTo(z * 0.25);
+      expect(moved).toMatchObject({
+        yaw: camera.yaw,
+        pitch: camera.pitch,
+        radius: camera.radius,
+        fovY: camera.fovY,
+      });
+    },
+  );
+
   it("clamps pitch to keep the eye off the poles", () => {
     const tilted = orbitCamera(DEFAULT_CAMERA, 0, 10);
     expect(tilted.pitch).toBeCloseTo(MAX_PITCH);

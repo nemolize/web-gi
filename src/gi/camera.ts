@@ -2,8 +2,8 @@ import type { Vec3 } from "@/gi/math";
 import { add, clamp, cross, dot, normalize, scale, sub, vec3 } from "@/gi/math";
 
 /**
- * Orbit camera around a fixed target at the centre of the room, with the dolly
- * range clamped to `[MIN_RADIUS, MAX_RADIUS]`.
+ * Orbit camera with a movable target and a dolly range clamped to
+ * `[MIN_RADIUS, MAX_RADIUS]`.
  */
 export type OrbitCamera = {
   readonly target: Vec3;
@@ -106,6 +106,32 @@ export const dollyCamera = (
   ...camera,
   radius: clamp(camera.radius * factor, MIN_RADIUS, MAX_RADIUS),
 });
+
+export type CameraDirection =
+  "forward" | "backward" | "left" | "right" | "up" | "down";
+
+export const translateCamera = (
+  camera: OrbitCamera,
+  direction: CameraDirection,
+  distance: number,
+): OrbitCamera => {
+  const sinYaw = Math.sin(camera.yaw);
+  const cosYaw = Math.cos(camera.yaw);
+  const forward = vec3(-sinYaw, 0, -cosYaw);
+  const right = vec3(cosYaw, 0, -sinYaw);
+  const axes: Record<CameraDirection, Vec3> = {
+    forward,
+    backward: scale(forward, -1),
+    left: scale(right, -1),
+    right,
+    up: WORLD_UP,
+    down: scale(WORLD_UP, -1),
+  };
+  return {
+    ...camera,
+    target: add(camera.target, scale(axes[direction], distance)),
+  };
+};
 
 /** Mirrors `primaryRayDir` in common.wgsl. `ndc` is y-up, in [-1, 1]. */
 export const primaryRayDirection = (

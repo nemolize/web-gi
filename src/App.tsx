@@ -1,4 +1,5 @@
 import { AutomaticRuns } from "@/components/AutomaticRuns";
+import { CameraNavigation } from "@/components/CameraNavigation";
 import { ControlPanel } from "@/components/ControlPanel";
 import { FailureReport } from "@/components/FailureReport";
 import { RendererProgress } from "@/components/RendererProgress";
@@ -55,6 +56,7 @@ export const App = () => {
     measurePerformance,
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
+    moveView,
     resetView,
     retryRenderer,
   } = useGiRenderer();
@@ -65,7 +67,11 @@ export const App = () => {
         <canvas
           ref={canvasRef}
           aria-label="Render output"
-          className="block size-full cursor-grab touch-none active:cursor-grabbing"
+          tabIndex={status === "running" ? 0 : undefined}
+          aria-describedby={
+            status === "running" ? "camera-controls-help" : undefined
+          }
+          className="block size-full cursor-grab touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400 active:cursor-grabbing"
         />
         {status === "running" && (
           <>
@@ -101,10 +107,18 @@ export const App = () => {
           />
         )}
         {status === "running" && (
-          <p className="pointer-events-none absolute bottom-3 left-3 text-xs text-neutral-400">
-            Drag to orbit
-            <span className="hidden sm:inline"> · scroll to dolly</span>
-          </p>
+          <>
+            <p
+              id="camera-controls-help"
+              className="pointer-events-none absolute right-24 bottom-3 left-3 text-xs text-neutral-400"
+            >
+              Drag to orbit
+              <span className="hidden pointer-fine:inline">
+                {" · scroll to dolly · focus view for WASD and Q/E"}
+              </span>
+            </p>
+            <CameraNavigation canvasRef={canvasRef} moveView={moveView} />
+          </>
         )}
       </main>
       <ControlPanel
