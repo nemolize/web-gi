@@ -100,12 +100,6 @@ export const App = () => {
             onAction={retryRenderer}
           />
         )}
-        {status === "running" && (
-          <p className="pointer-events-none absolute bottom-3 left-3 text-xs text-neutral-400">
-            Drag to orbit
-            <span className="hidden sm:inline"> · scroll to dolly</span>
-          </p>
-        )}
       </main>
       <ControlPanel
         settings={settings}

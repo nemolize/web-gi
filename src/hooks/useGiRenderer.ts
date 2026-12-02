@@ -2,7 +2,8 @@ import type { RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { OrbitCamera } from "@/gi/camera";
-import { DEFAULT_CAMERA, dollyCamera, orbitCamera } from "@/gi/camera";
+import { DEFAULT_CAMERA } from "@/gi/camera";
+import { bindCameraInput } from "@/gi/camera-input";
 import {
   COMPARISON_MATRIX_CASES,
   type ComparisonMatrixProgress,
@@ -126,8 +127,6 @@ type ActiveMeasurement = {
 const STATS_INTERVAL_MS = 250;
 export const PERFORMANCE_CAPTURE_TIMEOUT_MS =
   performanceCaptureLimits(0).timeoutMs;
-const ORBIT_SPEED = 0.005;
-const DOLLY_SPEED = 0.0015;
 
 export const useGiRenderer = (
   rendererFactory: RendererFactory = createRenderer,
@@ -447,71 +446,25 @@ export const useGiRenderer = (
     };
   }, [cancelMeasurement]);
 
+  const setCamera = useCallback(
+    (camera: OrbitCamera): void => {
+      cancelMeasurement(
+        "Performance capture stopped because the camera moved.",
+      );
+      cameraRef.current = camera;
+      rendererRef.current?.notifyCameraChanged();
+    },
+    [cancelMeasurement],
+  );
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return;
 
-    let activePointerId: number | null = null;
-    let lastX = 0;
-    let lastY = 0;
-
-    const onPointerDown = (event: PointerEvent): void => {
-      if (activePointerId !== null) return;
-      activePointerId = event.pointerId;
-      lastX = event.clientX;
-      lastY = event.clientY;
-      canvas.setPointerCapture(event.pointerId);
-    };
-    const onPointerMove = (event: PointerEvent): void => {
-      if (event.pointerId !== activePointerId) return;
-      cancelMeasurement(
-        "Performance capture stopped because the camera moved.",
-      );
-      const dx = event.clientX - lastX;
-      const dy = event.clientY - lastY;
-      lastX = event.clientX;
-      lastY = event.clientY;
-      cameraRef.current = orbitCamera(
-        cameraRef.current,
-        -dx * ORBIT_SPEED,
-        dy * ORBIT_SPEED,
-      );
-      rendererRef.current?.notifyCameraChanged();
-    };
-    const onPointerUp = (event: PointerEvent): void => {
-      if (event.pointerId !== activePointerId) return;
-      activePointerId = null;
-      if (canvas.hasPointerCapture(event.pointerId)) {
-        canvas.releasePointerCapture(event.pointerId);
-      }
-    };
-    const onWheel = (event: WheelEvent): void => {
-      event.preventDefault();
-      cancelMeasurement(
-        "Performance capture stopped because the camera moved.",
-      );
-      cameraRef.current = dollyCamera(
-        cameraRef.current,
-        Math.exp(event.deltaY * DOLLY_SPEED),
-      );
-      rendererRef.current?.notifyCameraChanged();
-    };
-
-    canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", onPointerUp);
-    canvas.addEventListener("lostpointercapture", onPointerUp);
-    canvas.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      canvas.removeEventListener("pointerdown", onPointerDown);
-      canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointerup", onPointerUp);
-      canvas.removeEventListener("pointercancel", onPointerUp);
-      canvas.removeEventListener("lostpointercapture", onPointerUp);
-      canvas.removeEventListener("wheel", onWheel);
-    };
-  }, [cancelMeasurement]);
+    return bindCameraInput(canvas, (transform) => {
+      setCamera(transform(cameraRef.current));
+    });
+  }, [setCamera]);
 
   const updateSettings = useCallback(
     (patch: Partial<RenderSettings>): void => {
@@ -533,10 +486,8 @@ export const useGiRenderer = (
   );
 
   const resetView = useCallback((): void => {
-    cancelMeasurement("Performance capture stopped because the camera moved.");
-    cameraRef.current = DEFAULT_CAMERA;
-    rendererRef.current?.notifyCameraChanged();
-  }, [cancelMeasurement]);
+    setCamera(DEFAULT_CAMERA);
+  }, [setCamera]);
 
   const retryRenderer = useCallback((): void => {
     setStatus("initializing");

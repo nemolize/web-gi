@@ -9,6 +9,7 @@ import {
   MAX_RADIUS,
   MIN_RADIUS,
   orbitCamera,
+  panCamera,
   primaryRayDirection,
   projectToUv,
 } from "@/gi/camera";
@@ -101,6 +102,21 @@ describe("primaryRayDirection / projectToUv round trip", () => {
 });
 
 describe("camera controls", () => {
+  it.each([390 / 844, 16 / 9])(
+    "pans the view by the requested screen displacement at aspect %f",
+    (aspect) => {
+      const camera = dollyCamera(orbitCamera(DEFAULT_CAMERA, 0.5, 0.3), 0.6);
+      const moved = panCamera(camera, 0.2, -0.4, aspect);
+      const projected = projectToUv(cameraBasis(moved, aspect), camera.target);
+
+      expect(projected.u).toBeCloseTo(0.6);
+      expect(projected.v).toBeCloseTo(0.7);
+      expect(moved.radius).toBe(camera.radius);
+      expect(moved.yaw).toBe(camera.yaw);
+      expect(moved.pitch).toBe(camera.pitch);
+    },
+  );
+
   it("clamps pitch to keep the eye off the poles", () => {
     const tilted = orbitCamera(DEFAULT_CAMERA, 0, 10);
     expect(tilted.pitch).toBeCloseTo(MAX_PITCH);

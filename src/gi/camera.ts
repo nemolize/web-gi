@@ -2,8 +2,8 @@ import type { Vec3 } from "@/gi/math";
 import { add, clamp, cross, dot, normalize, scale, sub, vec3 } from "@/gi/math";
 
 /**
- * Orbit camera around a fixed target at the centre of the room, with the dolly
- * range clamped to `[MIN_RADIUS, MAX_RADIUS]`.
+ * Orbit camera with a pannable target and a dolly range clamped to
+ * `[MIN_RADIUS, MAX_RADIUS]`.
  */
 export type OrbitCamera = {
   readonly target: Vec3;
@@ -106,6 +106,21 @@ export const dollyCamera = (
   ...camera,
   radius: clamp(camera.radius * factor, MIN_RADIUS, MAX_RADIUS),
 });
+
+export const panCamera = (
+  camera: OrbitCamera,
+  deltaNdcX: number,
+  deltaNdcY: number,
+  aspect: number,
+): OrbitCamera => {
+  const { right, up, tanHalfFov } = cameraBasis(camera, aspect);
+  const halfHeight = camera.radius * tanHalfFov;
+  const displacement = add(
+    scale(right, -deltaNdcX * halfHeight * aspect),
+    scale(up, -deltaNdcY * halfHeight),
+  );
+  return { ...camera, target: add(camera.target, displacement) };
+};
 
 /** Mirrors `primaryRayDir` in common.wgsl. `ndc` is y-up, in [-1, 1]. */
 export const primaryRayDirection = (
