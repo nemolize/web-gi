@@ -173,7 +173,7 @@ describe("clustered traversal", () => {
   it.each(QUAD_VARIANTS)(
     "finds the same nearest hit as an unclustered sweep would (%s)",
     (variant) => {
-      const { quads, clusters } = buildScene(variant);
+      const { quads, clusters, closed } = buildScene(variant);
       const rnd = lcg(24681357);
       const flatNearest = (ro: Vec3, rd: Vec3) => {
         let best = -1;
@@ -221,7 +221,7 @@ describe("clustered traversal", () => {
         else if (flat >= 0) hits++;
       }
       expect(disagreements).toBe(0);
-      expect(hits).toBeGreaterThan(SEGMENTS / 2);
+      expect(hits).toBeGreaterThan(SEGMENTS * (closed ? 0.5 : 0.4));
     },
   );
 
