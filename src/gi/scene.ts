@@ -17,6 +17,7 @@ import { makeSceneMesh, MESH_RECORD_LIMIT } from "@/gi/mesh";
 import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
 import { DEFAULT_TURBIDITY, solarAngles } from "@/gi/sky-model";
+import { buildSphereBvh } from "@/gi/sphere-bvh";
 import {
   makeSphereField,
   sphereFieldGlass,
@@ -888,7 +889,10 @@ export const buildScene = (variant: SceneVariant): Scene =>
 
 export const packGlassShapes = (scene: Scene): ArrayBuffer => {
   const count = shapeCount(scene);
-  const buffer = new ArrayBuffer(Math.max(count, 1) * GLASS_SHAPE_STRIDE_BYTES);
+  const nodes = buildSphereBvh(scene.diffuseSpheres, scene.glassShapes.length);
+  const records =
+    nodes.length === 0 ? Math.max(count, 1) : count + 1 + nodes.length;
+  const buffer = new ArrayBuffer(records * GLASS_SHAPE_STRIDE_BYTES);
   const f32 = new Float32Array(buffer);
   scene.diffuseSpheres.forEach((sphere, index) => {
     const base =
@@ -919,6 +923,17 @@ export const packGlassShapes = (scene: Scene): ArrayBuffer => {
     );
     f32.set([shape.tint.x, shape.tint.y, shape.tint.z, shape.ior], base + 8);
   });
+  if (nodes.length > 0) {
+    const lanes = GLASS_SHAPE_STRIDE_BYTES / 4;
+    // Escape offsets are relative to the first node; leaf indices address the original shapes.
+    f32[count * lanes] = scene.glassShapes.length;
+    nodes.forEach(({ lo, hi, end, indices }, index) => {
+      const base = (count + 1 + index) * lanes;
+      f32.set([lo.x, lo.y, lo.z, end], base);
+      f32.set([hi.x, hi.y, hi.z, indices.length], base + 4);
+      f32.set(indices, base + 8);
+    });
+  }
   return buffer;
 };
 

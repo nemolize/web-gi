@@ -9,6 +9,21 @@ describe("composeScene", () => {
     expect(composeScene(false)).not.toMatch(/traceMesh|MESH_ID_BASE/);
   });
 
+  it.each([false, true])(
+    "routes all analytic tracers through the sphere BVH with mesh %s",
+    (mesh) => {
+      const source = composeScene(mesh, true);
+      expect(source).not.toContain("i < uni.shapeCount");
+      expect(
+        source.match(/traceAnalyticShapes\(ro, rd, invRd, best.t, false\)/g),
+      ).toHaveLength(2);
+      expect(source).toContain(
+        "traceAnalyticShapes(ro, rd, invRd, tMax, true)",
+      );
+      expect(source.includes("traceMeshClosest")).toBe(mesh);
+    },
+  );
+
   it("keeps each tracer name once, as the wrapper, and the original under a suffix", () => {
     const source = composeScene(true);
     for (const name of [
