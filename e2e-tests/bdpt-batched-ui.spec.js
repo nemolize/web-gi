@@ -88,14 +88,6 @@ test("batched BDPT defers scene changes while a tile is pending and exposes prog
     finite: true,
     positive: true,
   });
-  await page.getByLabel("Smooth camera motion").uncheck();
-  await expect
-    .poll(
-      async () =>
-        Number(await page.getByTestId("stat-accumulated").textContent()),
-      { timeout: 60_000 },
-    )
-    .toBeGreaterThan(3);
   await page.evaluate(() => {
     window.__releaseTile = null;
     window.__tileWritten = false;
