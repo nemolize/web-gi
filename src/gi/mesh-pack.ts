@@ -48,10 +48,12 @@ export const meshLayout = (sceneMesh: SceneMesh, start: number): MeshLayout => {
 /**
  * Records after the clusters: header (offsets), nodes, triangles, materials.
  * Triangle = `p0.xyz, mat, p1.xyz, n0.u, p2.xyz, n0.v, n1.uv, n2.uv` (oct normals).
+ * Emissive triangles encode their packed surface index as `-(index + 1)` in mat.
  */
 export const packMeshRegion = (
   sceneMesh: SceneMesh,
   start: number,
+  emitters?: ReadonlyMap<number, number>,
 ): Float32Array => {
   const layout = meshLayout(sceneMesh, start);
   const out = new Float32Array((layout.end - start) * 8);
@@ -71,7 +73,9 @@ export const packMeshRegion = (
     const base = (layout.triangles - start + i * MESH_TRIANGLE_RECORDS) * 8;
     const p = source * 9;
     out.set(mesh.positions.subarray(p, p + 3), base);
-    out[base + 3] = mesh.materialIds[source] ?? 0;
+    const emitter = emitters?.get(i);
+    out[base + 3] =
+      emitter === undefined ? (mesh.materialIds[source] ?? 0) : -(emitter + 1);
     out.set(mesh.positions.subarray(p + 3, p + 6), base + 4);
     out.set(mesh.positions.subarray(p + 6, p + 9), base + 8);
     if (normals !== undefined) {

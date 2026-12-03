@@ -160,3 +160,30 @@ export const icosphere = (
     materials: [material],
   };
 };
+
+export const makeMeshLampsMesh = (): TriangleMesh => {
+  const columns = 8;
+  const rows = 7;
+  const positions = new Float32Array(columns * rows * 18);
+  const materialIds = new Uint32Array(columns * rows * 2);
+  const materials = [vec3(28, 10, 3), vec3(14, 19, 28), vec3(25, 22, 16)].map(
+    (emission) => ({ albedo: vec3(0, 0, 0), emission }),
+  );
+  for (let z = 0; z < rows; z++) {
+    for (let x = 0; x < columns; x++) {
+      const color = (x + 2 * z) % materials.length;
+      const halfWidth = 0.014 + 0.004 * color;
+      const cx = (x + 1) / (columns + 1);
+      const cz = (z + 1) / (rows + 1);
+      const y = 0.983;
+      const a = [cx - halfWidth, y, cz - 0.019];
+      const b = [cx + halfWidth, y, cz - 0.019];
+      const c = [cx + halfWidth, y, cz + 0.019];
+      const d = [cx - halfWidth, y, cz + 0.019];
+      const lamp = z * columns + x;
+      positions.set([...a, ...b, ...d, ...c, ...d, ...b], lamp * 18);
+      materialIds.fill(color, lamp * 2, lamp * 2 + 2);
+    }
+  }
+  return { positions, materialIds, materials };
+};

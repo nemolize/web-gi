@@ -2,10 +2,11 @@ import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
 import sceneSphereBvhWgsl from "@/gi/shaders/scene-sphere-bvh.wgsl?raw";
 
-const RENAMED_TRACERS = [
+const MESH_WRAPPED_FUNCTIONS = [
   "traceScene",
   "traceScenePrimary",
   "traceOccludedClusters",
+  "sampleLightPoint",
 ] as const;
 
 const LINEAR_CLOSEST = `  for (var i = 0u; i < uni.shapeCount; i = i + 1u) {
@@ -53,7 +54,7 @@ export const composeScene = (
 ): string => {
   let source = withSphereBvh ? withSphereTraversal() : sceneWgsl;
   if (!withMesh) return source;
-  for (const name of RENAMED_TRACERS) {
+  for (const name of MESH_WRAPPED_FUNCTIONS) {
     const declaration = `fn ${name}(`;
     if (source.split(declaration).length !== 2) {
       throw new Error(`scene.wgsl must declare ${name} exactly once`);
