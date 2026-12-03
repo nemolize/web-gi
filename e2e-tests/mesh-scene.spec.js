@@ -46,6 +46,54 @@ const framesAdvance = async (page) => {
   await expect.poll(read, { timeout: 90_000 }).toBeGreaterThan(before);
 };
 
+test("renders the Cornell torus knot without fetching a model", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1100, height: 760 });
+  const gpuErrors = await open(page, { needsDevModules: false });
+  const downloads = [];
+  page.on("request", (request) => {
+    if (["fetch", "xhr"].includes(request.resourceType()))
+      downloads.push(request.url());
+  });
+
+  const picker = page.getByLabel("Scene");
+  await page.getByLabel("Resolution scale").fill("0.5");
+  await picker.selectOption("cornellKnot");
+  await expect(page.getByTestId("stat-triangles")).toHaveText("3,072", {
+    timeout: 30_000,
+  });
+  await expect
+    .poll(() => page.evaluate(() => globalThis.__gi.accumFrames()), {
+      timeout: 20_000,
+    })
+    .toBeGreaterThanOrEqual(16);
+  const lighting = await page.evaluate(async () => {
+    const image = await globalThis.__gi.capture();
+    if (image === null || !image.data.every(Number.isFinite)) return null;
+    // Both patches lie on the plinth top, in the contact shadow and near the front edge.
+    const patchEnergy = (x, y) => {
+      const cx = Math.floor(x * image.width);
+      const cy = Math.floor(y * image.height);
+      let sum = 0;
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const i = ((cy + dy) * image.width + cx + dx) * 4;
+          sum += image.data[i] + image.data[i + 1] + image.data[i + 2];
+        }
+      }
+      return sum;
+    };
+    return { shadow: patchEnergy(0.55, 0.88), lit: patchEnergy(0.325, 0.91) };
+  });
+  expect(lighting).not.toBeNull();
+  expect(lighting.lit).toBeGreaterThan(lighting.shadow * 1.6);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(downloads).toEqual([]);
+  expect(gpuErrors).toEqual([]);
+});
+
 test("renders the procedural Menger sponge without fetching a model", async ({
   page,
 }) => {

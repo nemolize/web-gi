@@ -1,7 +1,69 @@
 import type { Vec3 } from "@/gi/math";
-import { vec3 } from "@/gi/math";
+import { add, cross, normalize, scale, vec3 } from "@/gi/math";
 import type { TriangleMesh } from "@/gi/mesh";
 import type { Material } from "@/gi/scene";
+
+export const makeCornellKnotMesh = (baseY: number): TriangleMesh => {
+  const segments = 128;
+  const sides = 12;
+  const majorRadius = 0.2;
+  const minorRadius = 0.085;
+  const tubeRadius = 0.04;
+  const positions = new Float32Array(segments * sides * 18);
+  const normals = new Float32Array(positions.length);
+  const vertex = (segment: number, side: number) => {
+    // A (2, 3) torus knot with its main ring facing the camera.
+    const t = (2 * Math.PI * (segment % segments)) / segments;
+    const radial = vec3(Math.cos(2 * t), Math.sin(2 * t), 0);
+    const azimuth = vec3(-radial.y, radial.x, 0);
+    const radius = majorRadius + minorRadius * Math.cos(3 * t);
+    const height = minorRadius * Math.sin(3 * t);
+    const center = add(scale(radial, radius), vec3(0.5, 0, 0.5 + height));
+    const tangent = normalize(
+      add(
+        scale(azimuth, 2 * radius),
+        add(scale(radial, -3 * height), vec3(0, 0, 3 * (radius - majorRadius))),
+      ),
+    );
+    const binormal = normalize(cross(tangent, radial));
+    const normal = cross(binormal, tangent);
+    const angle = (2 * Math.PI * (side % sides)) / sides;
+    const outward = add(
+      scale(normal, Math.cos(angle)),
+      scale(binormal, Math.sin(angle)),
+    );
+    return {
+      position: add(center, scale(outward, tubeRadius)),
+      normal: outward,
+    };
+  };
+
+  let offset = 0;
+  let minY = Infinity;
+  for (let i = 0; i < segments; i++) {
+    for (let j = 0; j < sides; j++) {
+      const a = vertex(i, j);
+      const b = vertex(i, j + 1);
+      const c = vertex(i + 1, j);
+      const d = vertex(i + 1, j + 1);
+      for (const { position: p, normal: n } of [a, b, c, b, d, c]) {
+        minY = Math.min(minY, Math.fround(p.y));
+        positions.set([p.x, p.y, p.z], offset);
+        normals.set([n.x, n.y, n.z], offset);
+        offset += 3;
+      }
+    }
+  }
+  for (let i = 1; i < positions.length; i += 3) {
+    positions[i] = (positions[i] ?? minY) - minY + baseY;
+  }
+  return {
+    positions,
+    normals,
+    materialIds: new Uint32Array(positions.length / 9),
+    materials: [{ albedo: vec3(0.53, 0.62, 0.78), emission: vec3(0, 0, 0) }],
+  };
+};
 
 export const icosphere = (
   center: Vec3,
