@@ -116,6 +116,7 @@ describe("buildScene", () => {
       "windowRoom",
       "sunThroughBlinds",
       "outdoor",
+      "sphereField",
       "whiteFurnace",
     ]);
   });
@@ -244,7 +245,9 @@ describe("buildScene", () => {
     );
     for (const variant of SCENE_VARIANTS.filter(
       (candidate) =>
-        candidate !== "glassShapes" && candidate !== "causticsStage",
+        candidate !== "glassShapes" &&
+        candidate !== "causticsStage" &&
+        candidate !== "sphereField",
     )) {
       expect(buildScene(variant).glassShapes).toEqual([]);
     }
@@ -588,6 +591,49 @@ describe("sunThroughBlinds", () => {
     expect(
       countBands(vec3(0.719, 0.24, 0.5), vec3(0.719, 0.39, 0.5)),
     ).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("sphereField", () => {
+  const scene = buildScene("sphereField");
+  const ground = requireAt(scene.quads, 0);
+  const spheres = [...scene.diffuseSpheres, ...scene.glassShapes];
+
+  it("builds the same sunlit field with each selection", () => {
+    expect(SCENE_LABELS.sphereField).toBe("Sphere field");
+    expect(buildScene("sphereField")).toEqual(scene);
+    expect(scene.closed).toBe(false);
+    expect(scene.quads).toHaveLength(1);
+    expect(ground.normal.y).toBeGreaterThan(0.98);
+    expect(scene.lights).toEqual([]);
+    expect(scene.sky.atmosphere).toBeDefined();
+    expect(scene.sun.irradiance.x).toBeGreaterThan(0);
+    expect(scene.diffuseSpheres).toHaveLength(210);
+    expect(scene.glassShapes.map((shape) => shape.kind)).toEqual([
+      "sphere",
+      "sphere",
+    ]);
+  });
+
+  it("keeps spheres on the ground and clear of one another", () => {
+    const check = (sphere: (typeof spheres)[number]) => {
+      if (!("radius" in sphere)) throw new Error("Expected a sphere");
+      return sphere;
+    };
+    const bodies = spheres.map(check);
+    let smallestGap = Infinity;
+    for (const [index, sphere] of bodies.entries()) {
+      const height = dot(ground.normal, sub(sphere.center, ground.origin));
+      expect(height).toBeCloseTo(sphere.radius, 9);
+      for (const other of bodies.slice(index + 1)) {
+        const gap =
+          length(sub(sphere.center, other.center)) -
+          sphere.radius -
+          other.radius;
+        smallestGap = Math.min(gap, smallestGap);
+      }
+    }
+    expect(smallestGap).toBeGreaterThan(0);
   });
 });
 

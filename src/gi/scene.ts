@@ -17,6 +17,12 @@ import { makeSceneMesh, MESH_RECORD_LIMIT } from "@/gi/mesh";
 import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
 import { DEFAULT_TURBIDITY } from "@/gi/sky-model";
+import {
+  makeSphereField,
+  sphereFieldGlass,
+  sphereFieldGroundY,
+  sphereFieldLandmarks,
+} from "@/gi/sphere-field";
 
 export type Material = {
   readonly albedo: Vec3;
@@ -174,6 +180,7 @@ export const SCENE_VARIANTS = [
   "windowRoom",
   "sunThroughBlinds",
   "outdoor",
+  "sphereField",
   "whiteFurnace",
 ] as const;
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
@@ -207,6 +214,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   windowRoom: "Window room",
   sunThroughBlinds: "Sun through blinds",
   outdoor: "Outdoor",
+  sphereField: "Sphere field",
   whiteFurnace: "White furnace",
   mengerSponge: "Menger sponge",
 };
@@ -624,10 +632,19 @@ const GRASS = diffuse(vec3(0.22, 0.38, 0.14));
 const STONE = diffuse(vec3(0.55, 0.53, 0.5));
 const CLAY = diffuse(vec3(0.62, 0.3, 0.2));
 
-/**
- * Open ground under the sky and the sun, with no emitter and no room: sky
- * light, one sun shadow per object and bounce light off the grass.
- */
+const outdoorDaylight = {
+  sky: {
+    horizon: vec3(1.0, 1.1, 1.25),
+    zenith: vec3(0.28, 0.5, 1.1),
+    atmosphere: { turbidity: DEFAULT_TURBIDITY },
+  },
+  sun: {
+    irradiance: vec3(7, 6.3, 5),
+    azimuthDeg: -86,
+    elevationDeg: 49,
+  },
+};
+
 const outdoor = (): SceneDefinition => ({
   occluderGroups: [
     boxBetween(vec3(0.12, 0, 0.55), vec3(0.34, 0.3, 0.8), STONE),
@@ -649,16 +666,23 @@ const outdoor = (): SceneDefinition => ({
       albedo: vec3(0.7, 0.25, 0.2),
     },
   ],
-  sky: {
-    horizon: vec3(1.0, 1.1, 1.25),
-    zenith: vec3(0.28, 0.5, 1.1),
-    atmosphere: { turbidity: DEFAULT_TURBIDITY },
-  },
-  sun: {
-    irradiance: vec3(7, 6.3, 5),
-    azimuthDeg: -86,
-    elevationDeg: 49,
-  },
+  ...outdoorDaylight,
+});
+
+const sphereField = (): SceneDefinition => ({
+  occluderGroups: [
+    [
+      makeQuad(
+        vec3(-12, sphereFieldGroundY(-12), -12),
+        vec3(0, sphereFieldGroundY(12) - sphereFieldGroundY(-12), 24),
+        vec3(24, 0, 0),
+        diffuse(vec3(0.29, 0.27, 0.21)),
+      ),
+    ],
+  ],
+  diffuseSpheres: [...sphereFieldLandmarks, ...makeSphereField().slice(0, 208)],
+  glassShapes: sphereFieldGlass,
+  ...outdoorDaylight,
 });
 
 const LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
@@ -728,6 +752,7 @@ const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
   windowRoom,
   sunThroughBlinds,
   outdoor,
+  sphereField,
   whiteFurnace: () => furnaceDefinition(vec3(0.5, 0.5, 0.5), vec3(1, 1, 1)),
 };
 

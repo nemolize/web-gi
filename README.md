@@ -80,6 +80,7 @@ white furnace for checking energy conservation.
 | **Window room**            | The Cornell room with a window: indoor light, indirect light and a sunlit patch from the sun  |
 | **Sun through blinds**     | Thin horizontal slats cast bands of sunlight across the floor and opposite wall               |
 | **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                              |
+| **Sphere field**           | 208 seeded small spheres and four larger diffuse and glass spheres under daylight             |
 | **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                       |
 | **Menger sponge**          | A procedural mesh under sun and sky with deep cavities, shadows and interreflection           |
 

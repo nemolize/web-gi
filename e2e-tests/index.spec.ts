@@ -330,7 +330,7 @@ test("offers every scene and switches between them", async ({ page }) => {
 
   const scene = page.getByLabel("Scene");
   await expect(scene).toHaveValue("classic");
-  await expect(scene.locator("option")).toHaveCount(14);
+  await expect(scene.locator("option")).toHaveCount(15);
   await expect(scene.locator('option[value="sponza"]')).toHaveText("Sponza");
 
   await scene.selectOption({ label: "Caustics stage" });
@@ -338,6 +338,9 @@ test("offers every scene and switches between them", async ({ page }) => {
 
   await scene.selectOption({ label: "Sun through blinds" });
   await expect(scene).toHaveValue("sunThroughBlinds");
+
+  await scene.selectOption({ label: "Sphere field" });
+  await expect(scene).toHaveValue("sphereField");
 
   await scene.selectOption({ label: "White furnace" });
   await expect(scene).toHaveValue("whiteFurnace");
