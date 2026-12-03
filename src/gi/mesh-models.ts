@@ -13,6 +13,8 @@ export const MESH_SCENE_CREDITS: Partial<Record<MeshSceneVariant, string>> = {
     "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, no textures, flat shading, approximate colours.",
   sponza:
     "Crytek Sponza, © 2010 Frank Meinl, Crytek, based on Marko Dabrovic’s original, via the McGuire Computer Graphics Archive (CC BY 3.0). Reoriented and rescaled with flat shading, approximate colours and no textures.",
+  whiteRoom:
+    "The White Room by Jay-Artist, via Benedikt Bitterli’s Rendering Resources (CC BY 3.0, creativecommons.org/licenses/by/3.0/). Simplified geometry, flat diffuse colours and sun and sky lighting.",
 };
 
 const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
@@ -34,6 +36,16 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
       bytes: 15843024,
       sha256:
         "835210779fdc1ab1ed0f3a42f58569fceac3ea46d1cea5cb7ce52574b3cf7efe",
+    },
+  ],
+  [
+    "whiteRoom",
+    {
+      name: "The White Room",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/white-room-5a6889c4.wgmb",
+      bytes: 18903520,
+      sha256:
+        "5a6889c46a4e5fff583550085a494a780913ce65f8c34f081538735691a9844d",
     },
   ],
 ]);

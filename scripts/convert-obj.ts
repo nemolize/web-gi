@@ -12,11 +12,22 @@ import { encodeMesh } from "@/gi/mesh-file";
 
 export type Triplet = readonly [number, number, number];
 
-const readMaterialNames = async (path: string): Promise<string[]> =>
-  (await readFile(path, "utf8"))
-    .split(/\r?\n/)
-    .map((line) => /^\s*newmtl\s+(.+?)\s*$/.exec(line)?.[1])
-    .filter((name): name is string => name !== undefined);
+const readMaterials = async (path: string) => {
+  const materials: { name: string; diffuse?: Triplet }[] = [];
+  for (const line of (await readFile(path, "utf8")).split(/\r?\n/)) {
+    const name = /^\s*newmtl\s+(.+?)\s*$/.exec(line)?.[1];
+    if (name !== undefined) {
+      materials.push({ name });
+      continue;
+    }
+    const match = /^\s*Kd\s+(\S+)\s+(\S+)\s+(\S+)\s*$/.exec(line);
+    const material = materials.at(-1);
+    if (match !== null && material !== undefined) {
+      material.diffuse = [Number(match[1]), Number(match[2]), Number(match[3])];
+    }
+  }
+  return materials;
+};
 
 type Group = { readonly positions: number[]; readonly indices: number[] };
 
@@ -81,8 +92,8 @@ const readObj = async (
 type ObjConversion = {
   readonly usage: string;
   readonly targetTriangles: number;
-  readonly place: (positions: Float32Array) => void;
-  readonly colourFor: (name: string) => Triplet;
+  readonly place?: (positions: Float32Array) => void;
+  readonly colourFor?: (name: string) => Triplet;
 };
 
 export const convertObj = async (
@@ -97,7 +108,8 @@ export const convertObj = async (
   const targetTriangles =
     target === undefined ? conversion.targetTriangles : Number(target);
   await MeshoptSimplifier.ready;
-  const names = await readMaterialNames(mtlPath);
+  const materialDefs = await readMaterials(mtlPath);
+  const names = materialDefs.map(({ name }) => name);
   const groups = await readObj(objPath, names);
   const inputTriangles = groups.reduce((n, g) => n + g.indices.length / 3, 0);
   console.info(
@@ -129,9 +141,16 @@ export const convertObj = async (
   });
 
   const positions = Float32Array.from(outPositions);
-  conversion.place(positions);
-  const materials = names.map((name) => {
-    const [r, g, b] = conversion.colourFor(name);
+  conversion.place?.(positions);
+  const materials = materialDefs.map(({ name, diffuse }) => {
+    const albedo = conversion.colourFor?.(name) ?? diffuse;
+    if (
+      albedo === undefined ||
+      albedo.some((value) => !Number.isFinite(value))
+    ) {
+      throw new Error(`Missing or invalid diffuse colour for ${name}`);
+    }
+    const [r, g, b] = albedo;
     return { albedo: vec3(r, g, b), emission: vec3(0, 0, 0) };
   });
   const sceneMesh = makeSceneMesh({

@@ -83,6 +83,7 @@ white furnace for checking energy conservation.
 | **Sphere field**           | 208 seeded small spheres and four larger diffuse and glass spheres under daylight             |
 | **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                       |
 | **Menger sponge**          | A procedural mesh under sun and sky with deep cavities, shadows and interreflection           |
+| **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                 |
 
 In **Caustics stage**, **ReSTIR BDPT** shows a focused patch on the floor just
 beneath the sphere. **Reference PT** resolves the same patch as samples
