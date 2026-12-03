@@ -189,6 +189,7 @@ export const MESH_SCENE_VARIANTS = [
   "mengerSponge",
   "bistro",
   "sponza",
+  "whiteRoom",
 ] as const;
 export type MeshSceneVariant = (typeof MESH_SCENE_VARIANTS)[number];
 export type SelectableScene = SceneVariant | MeshSceneVariant;
@@ -204,6 +205,7 @@ export const isMeshScene = (
 export const SCENE_LABELS: Record<SelectableScene, string> = {
   bistro: "Bistro",
   sponza: "Sponza",
+  whiteRoom: "The White Room",
   classic: "Cornell box",
   glassShapes: "Glass sphere & cuboids",
   causticsStage: "Caustics stage",
