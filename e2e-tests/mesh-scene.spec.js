@@ -123,6 +123,43 @@ test("renders the procedural Menger sponge without fetching a model", async ({
   await expect(page.getByTestId("stat-triangles")).toHaveCount(0);
 });
 
+test("restores the scene picker after a fetched mesh fails to load", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1200, height: 680 });
+  const gpuErrors = await open(page, { needsDevModules: false });
+  await page.route("**/bistro-*.wgmb", (route) =>
+    route.fulfill({
+      status: 404,
+      body: "",
+      headers: {
+        "access-control-allow-origin": "*",
+      },
+    }),
+  );
+
+  const picker = page.getByLabel("Scene");
+  const triangles = page.getByTestId("stat-triangles");
+  await picker.selectOption("mengerSponge");
+  await expect(triangles).toHaveText("36,096", { timeout: 30_000 });
+
+  await picker.selectOption("bistro");
+  const failure = page.getByRole("alert");
+  await expect(failure).toContainText(/bistro-.*\.wgmb answered 404/);
+  await expect(failure).toContainText("The previous scene is still shown.");
+  await expect(triangles).toHaveText("36,096");
+  await framesAdvance(page);
+  await expect(picker).toHaveValue("mengerSponge");
+
+  await picker.selectOption("outdoor");
+  await expect(triangles).toHaveCount(0);
+  await expect(failure).toHaveCount(0);
+  await framesAdvance(page);
+  await expect(picker).toHaveValue("outdoor");
+  expect(gpuErrors).toEqual([]);
+});
+
 const serveModel = async (page, status = 200, body = "bytes") => {
   const bytes = await page.evaluate(async () => {
     const { makeSceneMesh } = await import("/src/gi/mesh.ts");

@@ -136,8 +136,10 @@ export type RendererStats = {
   readonly shownScene: SelectableScene;
   readonly meshTriangles: number;
   readonly meshBuildMs: number | null;
-  readonly sceneLoadError: string | null;
-  readonly sceneLoadFailures: number;
+  readonly sceneLoadFailure: {
+    readonly scene: MeshSceneVariant;
+    readonly message: string;
+  } | null;
   readonly meteredExposure: number;
 };
 
@@ -604,6 +606,7 @@ export class GiRenderer {
   private bdptFrameInvalidated = false;
   private bdptCompletedFrame = false;
   private bdptDeferredSettings: RenderSettings | null = null;
+  private bdptDeferredSceneSelection = false;
   private bdptDeferredReset = false;
   private bdptDeferredCameraReset = false;
   private bdptDeferredTargetRelease = false;
@@ -659,8 +662,7 @@ export class GiRenderer {
     readonly controller: AbortController;
     activity: RendererActivity;
   } | null = null;
-  private sceneLoadError: string | null = null;
-  private sceneLoadFailures = 0;
+  private sceneLoadFailure: RendererStats["sceneLoadFailure"] = null;
   private shownScene: SelectableScene = "classic";
 
   private constructor(
@@ -1075,16 +1077,18 @@ export class GiRenderer {
 
   setSettings(next: RenderSettings): void {
     if (this.bdptFrameActive) {
-      if (
-        JSON.stringify(this.bdptDeferredSettings ?? this.settings) !==
-        JSON.stringify(next)
-      ) {
+      const requested = this.bdptDeferredSettings ?? this.settings;
+      if (JSON.stringify(requested) !== JSON.stringify(next)) {
         const harmless = harmlessChange(
           this.settings,
           next,
           sunMatters(this.scene),
         );
         this.bdptDeferredSettings = next;
+        if (requested.scene !== next.scene) {
+          this.bdptDeferredSceneSelection = true;
+          this.supersedeSceneLoad(next.scene);
+        }
         if (!harmless) {
           this.bdptFrameInvalidated = true;
           this.comparisonGeneration++;
@@ -1111,7 +1115,8 @@ export class GiRenderer {
       (this.bdpt || this.bdptPending)
     )
       this.releaseBdpt();
-    if (previous.scene !== next.scene) {
+    if (previous.scene !== next.scene || this.bdptDeferredSceneSelection) {
+      this.bdptDeferredSceneSelection = false;
       this.selectScene(next.scene);
     }
     if (requiresAccumulationReset(previous, next, sunMatters(this.scene))) {
@@ -1119,11 +1124,15 @@ export class GiRenderer {
     }
   }
 
-  private selectScene(variant: SelectableScene): void {
+  private supersedeSceneLoad(variant: SelectableScene): void {
     this.sceneLoad?.controller.abort();
     this.sceneLoad = null;
+    if (variant !== this.shownScene) this.sceneLoadFailure = null;
+  }
+
+  private selectScene(variant: SelectableScene): void {
+    this.supersedeSceneLoad(variant);
     if (variant === this.shownScene) return;
-    this.sceneLoadError = null;
     if (isMeshScene(variant)) {
       void this.loadMeshScene(variant);
       return;
@@ -1135,8 +1144,10 @@ export class GiRenderer {
   private async loadMeshScene(variant: MeshSceneVariant): Promise<void> {
     const source = meshSceneSource(variant);
     if (source === undefined) {
-      this.sceneLoadError = `${SCENE_LABELS[variant]} is not published yet, so it cannot be loaded.`;
-      this.sceneLoadFailures += 1;
+      this.sceneLoadFailure = {
+        scene: variant,
+        message: `${SCENE_LABELS[variant]} is not published yet, so it cannot be loaded.`,
+      };
       return;
     }
     const controller = new AbortController();
@@ -1188,10 +1199,9 @@ export class GiRenderer {
     } catch (error) {
       if (this.sceneLoad !== load || this.destroyed) return;
       this.sceneLoad = null;
-      this.sceneLoadError =
-        error instanceof Error ? error.message : String(error);
-      this.sceneLoadFailures += 1;
-      this.report?.(`SCENE LOAD FAILED: ${this.sceneLoadError}`);
+      const message = error instanceof Error ? error.message : String(error);
+      this.sceneLoadFailure = { scene: variant, message };
+      this.report?.(`SCENE LOAD FAILED: ${message}`);
     }
   }
 
@@ -1291,8 +1301,7 @@ export class GiRenderer {
       shownScene: this.shownScene,
       meshTriangles: this.scene.mesh ? triangleCount(this.scene.mesh.mesh) : 0,
       meshBuildMs: this.scene.mesh?.buildMs ?? null,
-      sceneLoadError: this.sceneLoadError,
-      sceneLoadFailures: this.sceneLoadFailures,
+      sceneLoadFailure: this.sceneLoadFailure,
       meteredExposure: this.exposureReadback.latest,
     };
   }

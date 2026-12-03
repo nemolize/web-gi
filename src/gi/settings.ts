@@ -93,20 +93,6 @@ export const sunTimePatch = (
   };
 };
 
-/**
- * After a failed scene load the picker returns to the scene still shown, once
- * per failure: a later pick of the user's own is not undone.
- */
-export const revertAfterSceneLoadFailure = (
-  current: RenderSettings,
-  shownScene: SelectableScene,
-  failures: number,
-  handledFailures: number,
-): { readonly settings: RenderSettings; readonly handled: number } =>
-  failures > handledFailures && current.scene !== shownScene
-    ? { settings: { ...current, scene: shownScene }, handled: failures }
-    : { settings: current, handled: Math.max(handledFailures, failures) };
-
 export const sceneChangePatch = (
   scene: SelectableScene,
   current: SunTime,
