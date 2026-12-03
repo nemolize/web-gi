@@ -16,7 +16,7 @@ import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh, MESH_RECORD_LIMIT } from "@/gi/mesh";
 import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
-import { DEFAULT_TURBIDITY } from "@/gi/sky-model";
+import { DEFAULT_TURBIDITY, solarAngles } from "@/gi/sky-model";
 import { buildSphereBvh } from "@/gi/sphere-bvh";
 import {
   makeSphereField,
@@ -24,6 +24,7 @@ import {
   sphereFieldGroundY,
   sphereFieldLandmarks,
 } from "@/gi/sphere-field";
+import { SUNSET_DUNES_TIME } from "@/gi/sunset-dunes";
 
 export type Material = {
   readonly albedo: Vec3;
@@ -188,6 +189,7 @@ export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
 export const MESH_SCENE_VARIANTS = [
   "mengerSponge",
+  "sunsetDunes",
   "bistro",
   "sponza",
   "whiteRoom",
@@ -220,6 +222,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   sphereField: "Sphere field",
   whiteFurnace: "White furnace",
   mengerSponge: "Menger sponge",
+  sunsetDunes: "Sunset dunes",
 };
 
 /**
@@ -847,6 +850,19 @@ export const buildMengerSpongeScene = (mesh: SceneMesh): Scene =>
       ),
     ],
   ]);
+
+export const buildSunsetDunesScene = (mesh: SceneMesh): Scene => {
+  const { sunDayOfYear, sunHour } = SUNSET_DUNES_TIME;
+  const { sky, sun } = outdoorDaylight;
+  return {
+    ...assembleScene({
+      occluderGroups: [],
+      sky,
+      sun: { ...sun, ...solarAngles(sunDayOfYear, sunHour, SUNSET_DUNES_TIME) },
+    }),
+    mesh,
+  };
+};
 
 export const meshSceneFitsDevice = (
   scene: Scene,

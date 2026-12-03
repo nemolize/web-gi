@@ -1,5 +1,6 @@
 import type { SelectableScene } from "@/gi/scene";
 import { solarAngles, TOKYO } from "@/gi/sky-model";
+import { SUNSET_DUNES_TIME } from "@/gi/sunset-dunes";
 
 export const RENDER_MODES = ["restir", "path-traced", "reference"] as const;
 export type RenderMode = (typeof RENDER_MODES)[number];
@@ -96,7 +97,10 @@ export const sunTimePatch = (
 export const sceneChangePatch = (
   scene: SelectableScene,
   current: SunTime,
-): Partial<RenderSettings> => ({ scene, ...sunTimePatch(current, {}) });
+): Partial<RenderSettings> => ({
+  scene,
+  ...sunTimePatch(current, scene === "sunsetDunes" ? SUNSET_DUNES_TIME : {}),
+});
 
 const DEFAULT_SUN = solarAngles(172, 15);
 

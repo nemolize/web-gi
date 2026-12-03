@@ -140,6 +140,52 @@ test("restores the scene picker after a fetched mesh fails to load", async ({
   expect(gpuErrors).toEqual([]);
 });
 
+test("renders Sunset dunes and lets the user move the sun", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1080, height: 560 });
+  const gpuErrors = await open(page, { needsDevModules: false });
+  const downloads = [];
+  page.on("request", (request) => {
+    if (["fetch", "xhr"].includes(request.resourceType()))
+      downloads.push(request.url());
+  });
+  const picker = page.getByLabel("Scene");
+  await picker.selectOption({ label: "Sunset dunes" });
+  await expect(page.getByTestId("stat-triangles")).toHaveText("131,072", {
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId("stat-bvh-build")).toHaveText(/^\d+ ms$/);
+  const hour = page.getByRole("slider", { name: "Time of day" });
+  await expect(hour).toHaveValue("18.25");
+
+  const groundEnergy = () =>
+    page.evaluate(async () => {
+      const image = await globalThis.__gi.capture();
+      if (image === null || !image.data.every(Number.isFinite)) return 0;
+      let energy = 0;
+      for (let y = Math.floor(image.height * 0.75); y < image.height; y++) {
+        for (let x = 0; x < image.width; x++) {
+          const i = (y * image.width + x) * 4;
+          energy += image.data[i] + image.data[i + 1] + image.data[i + 2];
+        }
+      }
+      return energy / (image.width * image.height);
+    });
+
+  await framesAdvance(page);
+  const sunset = await groundEnergy();
+  expect(sunset).toBeGreaterThan(0);
+  await hour.fill("12");
+  await expect
+    .poll(groundEnergy, { timeout: 30_000 })
+    .toBeGreaterThan(sunset * 1.3);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(gpuErrors).toEqual([]);
+  expect(downloads).toEqual([]);
+});
+
 const serveModel = async (page, status = 200, body = "bytes") => {
   const bytes = await page.evaluate(async () => {
     const { makeSceneMesh } = await import("/src/gi/mesh.ts");
