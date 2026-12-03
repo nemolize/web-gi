@@ -11,10 +11,10 @@ import transport from "@/gi/shaders/bdpt-transport.wgsl?raw";
 import common from "@/gi/shaders/common.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
 
-const shaderPrefix = (withMesh: boolean): string =>
+const shaderPrefix = (withMesh: boolean, withSphereBvh = false): string =>
   [
     common,
-    composeScene(withMesh),
+    composeScene(withMesh, withSphereBvh),
     resampling,
     transport,
     subpath,
@@ -29,10 +29,18 @@ const shaderPrefix = (withMesh: boolean): string =>
 
 export const bdptShaderPrefix = shaderPrefix(false);
 
-const meshSceneLayouts = new WeakSet<GPUBindGroupLayout>();
+const tracedSceneOptions = new WeakMap<
+  GPUBindGroupLayout,
+  { withMesh: boolean; withSphereBvh: boolean }
+>();
 
-export const markMeshSceneLayout = (layout: GPUBindGroupLayout): void => {
-  meshSceneLayouts.add(layout);
+export const markTracedSceneLayout = (
+  layout: GPUBindGroupLayout,
+  withMesh: boolean,
+  withSphereBvh: boolean,
+): GPUBindGroupLayout => {
+  tracedSceneOptions.set(layout, { withMesh, withSphereBvh });
+  return layout;
 };
 
 const workgroupLimits = new WeakMap<GPUDevice, number>();
@@ -365,7 +373,11 @@ const compileBdptPipeline = async (
     throw new RangeError(
       "BDPT vertex capacity must be an integer from 2 to 32.",
     );
-  const prefix = shaderPrefix(meshSceneLayouts.has(sceneLayout)).replace(
+  const scene = tracedSceneOptions.get(sceneLayout);
+  const prefix = shaderPrefix(
+    scene?.withMesh ?? false,
+    scene?.withSphereBvh,
+  ).replace(
     "const BDPT_MAX_VERTICES: u32 = 32u;",
     `const BDPT_MAX_VERTICES: u32 = ${String(maxVertices)}u;`,
   );

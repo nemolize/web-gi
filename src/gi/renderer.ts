@@ -19,7 +19,7 @@ import {
 import {
   bdptVertexLimitForScene,
   configureBdptWorkgroups,
-  markMeshSceneLayout,
+  markTracedSceneLayout,
   reportBdptCompileDeviceLoss,
 } from "@/gi/bdpt/pipeline";
 import type { BdptRuntime } from "@/gi/bdpt/runtime";
@@ -104,6 +104,7 @@ import giSpatialWgsl from "@/gi/shaders/restir-gi-spatial.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
+import { usesSphereBvh } from "@/gi/sphere-bvh";
 import {
   createUniformData,
   RESERVOIR_STRIDE_OFFSET,
@@ -322,15 +323,12 @@ const SCENE_ENTRIES = [
   readOnlyStorage,
 ] as const;
 
-const markedMeshLayout = (layout: GPUBindGroupLayout): GPUBindGroupLayout => {
-  markMeshSceneLayout(layout);
-  return layout;
-};
-
 type Layouts = {
   readonly glare: GlareLayouts;
   readonly scene: GPUBindGroupLayout;
   readonly sceneMesh: GPUBindGroupLayout;
+  readonly sceneBvh: GPUBindGroupLayout;
+  readonly sceneMeshBvh: GPUBindGroupLayout;
   readonly gbuffer: GPUBindGroupLayout;
   readonly resample: GPUBindGroupLayout;
   readonly spatial: GPUBindGroupLayout;
@@ -346,17 +344,23 @@ type Layouts = {
   readonly meter: GPUBindGroupLayout;
 };
 
-type RendererPipelines<TCompute extends object, TRender extends object> = {
-  readonly snapshot: TCompute;
-  readonly meter: TCompute;
+type TraversalPipelines<TCompute extends object> = {
   readonly gbuffer: TCompute;
-  readonly di: TCompute;
-  readonly getDiSpatialPipeline: (samples: number) => TCompute;
   readonly gi: TCompute;
   readonly getGiSpatialPipeline: (samples: number) => TCompute;
   readonly shade: TCompute;
   readonly getPathTracePipeline: () => TCompute;
   readonly reference: TCompute;
+};
+
+type RendererPipelines<
+  TCompute extends object,
+  TRender extends object,
+> = TraversalPipelines<TCompute> & {
+  readonly snapshot: TCompute;
+  readonly meter: TCompute;
+  readonly di: TCompute;
+  readonly getDiSpatialPipeline: (samples: number) => TCompute;
   readonly temporal: TCompute;
   readonly atrous: TCompute;
   readonly presentRestir: TRender;
@@ -446,41 +450,48 @@ type PresentPipelineFactory<
   TPipeline extends object,
 > = (label: string, entryPoint: string, passLayout: TLayout) => TPipeline;
 
-export const assembleRendererPipelines = <
+const assembleSpatialPipeline = <
   TLayout extends object,
   TCompute extends object,
-  TRender extends object,
+>(
+  label: string,
+  body: string,
+  layout: TLayout,
+  compute: ComputePipelineFactory<TLayout, TCompute>,
+): ((samples: number) => TCompute) => {
+  const create = (capacity: number) =>
+    compute(
+      `${label}-${String(capacity)}`,
+      `const MAX_NEIGHBORS: u32 = ${String(capacity)}u;\n${body}`,
+      layout,
+    );
+  // Larger per-pixel arrays slow the existing eight-neighbour budget too.
+  const standard = create(8);
+  let extended: TCompute | null = null;
+  return (samples) => {
+    if (samples <= 8) return standard;
+    extended ??= create(32);
+    return extended;
+  };
+};
+
+const assembleTraversalPipelines = <
+  TLayout extends object,
+  TCompute extends object,
 >(
   layouts: PipelineAssemblyLayouts<TLayout>,
-  tiledAtrous: boolean,
   compute: ComputePipelineFactory<TLayout, TCompute>,
-  present: PresentPipelineFactory<TLayout, TRender>,
-): RendererPipelines<TCompute, TRender> => {
-  const spatialPipeline = (label: string, body: string) => {
-    const create = (capacity: number) =>
-      compute(
-        `${label}-${String(capacity)}`,
-        `const MAX_NEIGHBORS: u32 = ${String(capacity)}u;\n${body}`,
-        layouts.spatial,
-      );
-    // Larger per-pixel arrays slow the existing eight-neighbour budget too.
-    const standard = create(8);
-    let extended: TCompute | null = null;
-    return (samples: number): TCompute => {
-      if (samples <= 8) return standard;
-      extended ??= create(32);
-      return extended;
-    };
-  };
+): TraversalPipelines<TCompute> => {
   let pathTracePipeline: TCompute | null = null;
   return {
-    snapshot: compute("snapshot", snapshotWgsl, layouts.capture),
-    meter: compute("meter", meterWgsl, layouts.meter),
     gbuffer: compute("gbuffer", gbufferWgsl, layouts.gbuffer),
-    di: compute("restir-di", diWgsl, layouts.resample),
-    getDiSpatialPipeline: spatialPipeline("restir-di-spatial", diSpatialWgsl),
     gi: compute("restir-gi", giWgsl, layouts.resample),
-    getGiSpatialPipeline: spatialPipeline("restir-gi-spatial", giSpatialWgsl),
+    getGiSpatialPipeline: assembleSpatialPipeline(
+      "restir-gi-spatial",
+      giSpatialWgsl,
+      layouts.spatial,
+      compute,
+    ),
     shade: compute("shade", shadeWgsl, layouts.shade),
     getPathTracePipeline: () => {
       pathTracePipeline ??= compute(
@@ -491,6 +502,30 @@ export const assembleRendererPipelines = <
       return pathTracePipeline;
     },
     reference: compute("reference", referenceWgsl, layouts.reference),
+  };
+};
+
+export const assembleRendererPipelines = <
+  TLayout extends object,
+  TCompute extends object,
+  TRender extends object,
+>(
+  layouts: PipelineAssemblyLayouts<TLayout>,
+  tiledAtrous: boolean,
+  compute: ComputePipelineFactory<TLayout, TCompute>,
+  present: PresentPipelineFactory<TLayout, TRender>,
+): RendererPipelines<TCompute, TRender> => {
+  return {
+    ...assembleTraversalPipelines(layouts, compute),
+    snapshot: compute("snapshot", snapshotWgsl, layouts.capture),
+    meter: compute("meter", meterWgsl, layouts.meter),
+    di: compute("restir-di", diWgsl, layouts.resample),
+    getDiSpatialPipeline: assembleSpatialPipeline(
+      "restir-di-spatial",
+      diSpatialWgsl,
+      layouts.spatial,
+      compute,
+    ),
     temporal: compute("denoise-temporal", temporalWgsl, layouts.temporal),
     atrous: compute(
       `denoise-atrous-${tiledAtrous ? "tiled" : "fallback"}`,
@@ -559,14 +594,33 @@ const createTracedModule = (
   device: GPUDevice,
   label: string,
   body: string,
+  withSphereBvh = false,
 ): GPUShaderModule => {
   const module = device.createShaderModule({
     label,
-    code: `${commonWgsl}\n${composeScene(true)}\n${body}`,
+    code: `${commonWgsl}\n${composeScene(true, withSphereBvh)}\n${body}`,
   });
   reportShaderDiagnostics(module, label);
   return module;
 };
+
+const createSceneCompute =
+  (
+    device: GPUDevice,
+    sceneLayout: GPUBindGroupLayout,
+    withSphereBvh = false,
+  ): ComputePipelineFactory<GPUBindGroupLayout, GPUComputePipeline> =>
+  (label, body, passLayout) =>
+    device.createComputePipeline({
+      label,
+      layout: device.createPipelineLayout({
+        bindGroupLayouts: [sceneLayout, passLayout],
+      }),
+      compute: {
+        module: createTracedModule(device, label, body, withSphereBvh),
+        entryPoint: "main",
+      },
+    });
 
 export class GiRenderer {
   /**
@@ -585,6 +639,7 @@ export class GiRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly layouts: Layouts;
   private readonly pipelines: Pipelines;
+  private bvhPipelines: TraversalPipelines<GPUComputePipeline> | null = null;
   private readonly glarePipelines: GlarePipelines;
   private readonly atrousVariant: AtrousVariant;
   private readonly atrousWorkgroupSize: number;
@@ -617,7 +672,7 @@ export class GiRenderer {
   private bdptGeneration = 0;
   private bdptPending = false;
   private capture: CaptureResources | null = null;
-  private capturePipelines: CapturePipelines | null = null;
+  private readonly capturePipelines = new Map<boolean, CapturePipelines>();
   private captureInProgress = false;
   private quadBuffer: GPUBuffer;
   private lightBuffer: GPUBuffer;
@@ -881,8 +936,20 @@ export class GiRenderer {
     return {
       glare: createGlareLayouts(device),
       scene: createLayout(device, "scene", compute, SCENE_ENTRIES),
-      sceneMesh: markedMeshLayout(
+      sceneMesh: markTracedSceneLayout(
         createLayout(device, "scene-mesh", compute, SCENE_ENTRIES),
+        true,
+        false,
+      ),
+      sceneBvh: markTracedSceneLayout(
+        createLayout(device, "scene-bvh", compute, SCENE_ENTRIES),
+        false,
+        true,
+      ),
+      sceneMeshBvh: markTracedSceneLayout(
+        createLayout(device, "scene-mesh-bvh", compute, SCENE_ENTRIES),
+        true,
+        true,
       ),
       gbuffer: createLayout(device, "gbuffer", compute, [
         storageTexture("r32float"),
@@ -972,21 +1039,7 @@ export class GiRenderer {
     format: GPUTextureFormat,
     tiledAtrous: boolean,
   ): Pipelines {
-    const traced = (label: string, body: string): GPUShaderModule =>
-      createTracedModule(device, label, body);
-    const compute = (
-      label: string,
-      body: string,
-      passLayout: GPUBindGroupLayout,
-    ): GPUComputePipeline =>
-      device.createComputePipeline({
-        label,
-        layout: device.createPipelineLayout({
-          bindGroupLayouts: [layouts.scene, passLayout],
-        }),
-        compute: { module: traced(label, body), entryPoint: "main" },
-      });
-
+    const compute = createSceneCompute(device, layouts.scene);
     const presentModule = device.createShaderModule({
       label: "present",
       code: `${commonWgsl}\n${presentWgsl}`,
@@ -1019,9 +1072,19 @@ export class GiRenderer {
   }
 
   private sceneLayoutFor(scene: Scene): GPUBindGroupLayout {
-    return scene.mesh === undefined
-      ? this.layouts.scene
-      : this.layouts.sceneMesh;
+    const bvh = usesSphereBvh(scene.diffuseSpheres.length);
+    if (scene.mesh === undefined)
+      return bvh ? this.layouts.sceneBvh : this.layouts.scene;
+    return bvh ? this.layouts.sceneMeshBvh : this.layouts.sceneMesh;
+  }
+
+  private traversalPipelines(): TraversalPipelines<GPUComputePipeline> {
+    if (!usesSphereBvh(this.scene.diffuseSpheres.length)) return this.pipelines;
+    this.bvhPipelines ??= assembleTraversalPipelines(
+      this.layouts,
+      createSceneCompute(this.device, this.layouts.scene, true),
+    );
+    return this.bvhPipelines;
   }
 
   private uploadScene(scene: Scene): {
@@ -1979,6 +2042,7 @@ export class GiRenderer {
     this.advancePresentationTransition(performance.now());
     this.writeUniforms(basis, targets);
 
+    const traversal = this.traversalPipelines();
     const parity = this.parity;
     let encoder = this.device.createCommandEncoder();
     this.syncAutoExposure(encoder);
@@ -2038,11 +2102,7 @@ export class GiRenderer {
 
     const reference = this.settings.mode === "reference";
     if (reference) {
-      dispatch(
-        this.pipelines.reference,
-        at(targets.reference, parity),
-        "reference",
-      );
+      dispatch(traversal.reference, at(targets.reference, parity), "reference");
     } else {
       const transition = this.presentationTransition;
       if (transition?.pending === true) {
@@ -2055,10 +2115,10 @@ export class GiRenderer {
         );
         transition.pending = false;
       }
-      dispatch(this.pipelines.gbuffer, at(targets.gbuffer, parity), "gbuffer");
+      dispatch(traversal.gbuffer, at(targets.gbuffer, parity), "gbuffer");
       if (this.settings.mode === "path-traced") {
         dispatch(
-          this.pipelines.getPathTracePipeline(),
+          traversal.getPathTracePipeline(),
           at(targets.pathTrace, parity),
           "pathTrace",
         );
@@ -2089,13 +2149,13 @@ export class GiRenderer {
           at(targets.diSpatial, parity),
           "diSpatial",
         );
-        dispatch(this.pipelines.gi, at(targets.gi, parity), "gi");
+        dispatch(traversal.gi, at(targets.gi, parity), "gi");
         dispatch(
-          this.pipelines.getGiSpatialPipeline(this.settings.spatialSamples),
+          traversal.getGiSpatialPipeline(this.settings.spatialSamples),
           at(targets.giSpatial, parity),
           "giSpatial",
         );
-        dispatch(this.pipelines.shade, at(targets.shade, parity), "shade");
+        dispatch(traversal.shade, at(targets.shade, parity), "shade");
       }
       dispatch(
         this.pipelines.temporal,
@@ -2786,11 +2846,12 @@ export class GiRenderer {
    * capture shader.
    */
   private ensureCapturePipelines(): CapturePipelines {
-    const existing = this.capturePipelines;
-    if (existing !== null) return existing;
+    const bvh = usesSphereBvh(this.scene.diffuseSpheres.length);
+    const existing = this.capturePipelines.get(bvh);
+    if (existing !== undefined) return existing;
     const module = this.device.createShaderModule({
       label: "capture",
-      code: `${commonWgsl}\n${composeScene(true)}\n${captureWgsl}`,
+      code: `${commonWgsl}\n${composeScene(true, bvh)}\n${captureWgsl}`,
     });
     reportShaderDiagnostics(module, "capture");
     const build = (entryPoint: string): GPUComputePipeline =>
@@ -2805,7 +2866,7 @@ export class GiRenderer {
       denoised: build("denoised"),
       reference: build("reference"),
     };
-    this.capturePipelines = created;
+    this.capturePipelines.set(bvh, created);
     return created;
   }
 
