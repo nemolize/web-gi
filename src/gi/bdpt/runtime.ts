@@ -22,6 +22,7 @@ export const createBdptRuntime = async (
   report?: BdptProgressReporter,
   maxDispatchPixels?: number,
   maxVertices = 32,
+  spatialMaxVertices = maxVertices,
 ) => {
   const passes = await createBdptPasses(
     device,
@@ -31,6 +32,7 @@ export const createBdptRuntime = async (
     report,
     maxDispatchPixels,
     maxVertices,
+    spatialMaxVertices,
   );
   try {
     const layout = device.createBindGroupLayout({

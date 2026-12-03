@@ -1456,6 +1456,13 @@ export class GiRenderer {
       this.settings.maxBounces,
       this.scene,
     );
+    // Quad-only paths have at most maxBounces + 1 diffuse vertices and two endpoints.
+    const spatialMaxVertices =
+      this.scene.mesh === undefined &&
+      this.scene.diffuseSpheres.length === 0 &&
+      this.scene.glassShapes.length === 0
+        ? Math.min(maxVertices, this.settings.maxBounces + 3)
+        : maxVertices;
     if (
       this.bdpt?.width === targets.width &&
       this.bdpt.height === targets.height &&
@@ -1506,6 +1513,7 @@ export class GiRenderer {
       },
       this.bdptDispatchPixels || undefined,
       maxVertices,
+      spatialMaxVertices,
     )
       .then((runtime) => {
         if (this.destroyed || generation !== this.bdptGeneration) {

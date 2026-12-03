@@ -38,6 +38,7 @@ export const createBdptPasses = async (
   report?: BdptProgressReporter,
   maxDispatchPixels?: number,
   maxVertices = 32,
+  spatialMaxVertices = maxVertices,
 ): Promise<BdptPasses> => {
   const initial = await createBdptInitialPasses(
     device,
@@ -84,7 +85,7 @@ export const createBdptPasses = async (
           spatial,
           spatialLayout,
           report,
-          maxVertices,
+          spatialMaxVertices,
         ),
         createBdptPipeline(
           device,
