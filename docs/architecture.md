@@ -86,10 +86,9 @@ packing offsets that have to agree with the WGSL layout by hand.
 
 ## Sky and sun
 
-An escaped ray returns the sky. `windowRoom` and `outdoor` use the Preetham
-daylight model (`atmosphereRadiance` in `scene.wgsl`, mirrored by
-`atmosphereRadiance` in `sky-model.ts`), shaped by the sun's elevation and
-fading out below the horizon; the other scenes use a horizon-to-zenith gradient
+An escaped ray returns the sky. Daylight scenes use the Preetham sky model
+(`atmosphereRadiance` in `scene.wgsl`, mirrored in `sky-model.ts`), shaped by
+the sun's elevation. Other scenes use a horizon-to-zenith gradient
 (`skyRadiance`, mirrored in `scene.ts`). The sun's position comes from latitude,
 longitude, date and clock time (`solarAngles`); its colour and strength from
 the atmosphere's transmittance. The camera also sees the sun as a disc at its true
@@ -97,16 +96,19 @@ size (0.53 degrees across) and only for camera rays; the glare makes it easy to 
 directional light, not an entry in the light list: one deterministic shadow ray
 per diffuse vertex through every cluster (a shadow ray to infinity is not
 between two interior surfaces), with no reservoir and no MIS weight, since
-nothing can find it by BSDF sampling. The sky is likewise found only by
-escaping BSDF samples. Sampling either as a light is future work. The sun
-casts no caustics through glass, and a scene lit by the sky alone is noisy in
-ReSTIR until then.
+nothing can find it by BSDF sampling. The sun casts no caustics through glass.
 
 Each technique adds them its own way: the path tracers inside `tracePath`,
 ReSTIR GI as an unreused first-bounce term in `shade.wgsl`, and BDPT as one
-unidirectional camera walk per pixel in `bdpt-resolve.wgsl`. The sky and sun
-lanes follow the existing ones in `Uniforms` (`SKY_LANES_OFFSET`), so every hand-built uniform
-buffer takes its size from `uniforms.ts`.
+unidirectional camera walk per pixel in `bdpt-resolve.wgsl`. In ReSTIR + PT
+fallback, a camera-visible diffuse surface samples the atmospheric sky directly. It
+chooses between cosine lobes around the surface normal and the zenith with
+equal probability, then weights the visible radiance by the Lambertian
+integrand divided by the mixture PDF. The GI reservoir gives escaped
+first-bounce rays zero weight, so this term accounts for that light once.
+Gradient skies and the other sky paths still use escaped BSDF samples.
+The sky and sun lanes in `Uniforms` start at `SKY_LANES_OFFSET` from
+`uniforms.ts`.
 
 ## Known bias
 

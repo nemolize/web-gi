@@ -8,6 +8,129 @@ const CASES = [
   { name: "sunset", azimuthDeg: -90, elevationDeg: 4 },
 ];
 
+test("ReSTIR + PT fallback integrates an atmospheric sky over a diffuse wall", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.goto("/");
+  const source = await page.request.get("/src/gi/scene.ts");
+  test.skip(
+    !source.headers()["content-type"]?.includes("javascript"),
+    "Development modules unavailable",
+  );
+  const accumulated = page.getByTestId("stat-accumulated");
+  const notice = page.getByRole("alert");
+  await expect
+    .poll(
+      async () => {
+        const unavailable = (await notice.allTextContents()).some((text) =>
+          text.includes("WebGPU is not available"),
+        );
+        return unavailable || Number(await accumulated.textContent()) > 0;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  test.skip(
+    (await notice.allTextContents()).some((text) =>
+      text.includes("WebGPU is not available"),
+    ),
+    "requires a WebGPU adapter",
+  );
+
+  const result = await page.evaluate(async () => {
+    const { makeSceneMesh } = await import("/src/gi/mesh.ts");
+    const { buildMeshScene, NO_SUN, sunDirection } =
+      await import("/src/gi/scene.ts");
+    const { atmosphere, atmosphereRadiance } =
+      await import("/src/gi/sky-model.ts");
+    const hooks = globalThis.__gi;
+    const albedo = 0.6;
+    const wall = buildMeshScene(
+      makeSceneMesh({
+        positions: new Float32Array([
+          -2, -2, 0, 3, -2, 0, 3, 3, 0, -2, -2, 0, 3, 3, 0, -2, 3, 0,
+        ]),
+        materialIds: new Uint32Array(2),
+        materials: [
+          {
+            albedo: { x: albedo, y: albedo, z: albedo },
+            emission: { x: 0, y: 0, z: 0 },
+          },
+        ],
+      }),
+    );
+    const { azimuthDeg, elevationDeg } = { azimuthDeg: -40, elevationDeg: 60 };
+    hooks.configure({
+      mode: "restir",
+      restirMethod: "pt-fallback",
+      giEnabled: true,
+      diEnabled: false,
+      denoise: false,
+      resolutionScale: 0.4,
+      sunAzimuthDeg: azimuthDeg,
+      sunElevationDeg: elevationDeg,
+    });
+    hooks.useScene({ ...wall, sun: NO_SUN });
+
+    const model = atmosphere(
+      wall.sky.atmosphere.turbidity,
+      elevationDeg,
+      sunDirection(azimuthDeg, elevationDeg),
+    );
+    const expected = [0, 0, 0];
+    // Equal-solid-angle quadrature over the full sphere. The wall faces +Z.
+    const steps = 128;
+    for (let row = 0; row < steps; row++) {
+      const y = (2 * (row + 0.5)) / steps - 1;
+      const radius = Math.sqrt(1 - y * y);
+      for (let column = 0; column < steps; column++) {
+        const phi = (2 * Math.PI * (column + 0.5)) / steps;
+        const x = radius * Math.cos(phi);
+        const z = radius * Math.sin(phi);
+        const radiance = atmosphereRadiance(model, { x, y, z });
+        const weight = (4 * albedo * Math.max(z, 0)) / (steps * steps);
+        expected[0] += weight * radiance.x;
+        expected[1] += weight * radiance.y;
+        expected[2] += weight * radiance.z;
+      }
+    }
+
+    const deadline = performance.now() + 20_000;
+    while (performance.now() < deadline) {
+      const image = hooks.accumFrames() >= 24 ? await hooks.capture() : null;
+      if (image) {
+        const { width, height, data } = image;
+        const sums = [0, 0, 0];
+        let pixels = 0;
+        for (let y = height >> 2; y < (height * 3) >> 2; y++) {
+          for (let x = width >> 2; x < (width * 3) >> 2; x++) {
+            const offset = (y * width + x) * 4;
+            for (let channel = 0; channel < 3; channel++) {
+              sums[channel] += data[offset + channel];
+            }
+            pixels++;
+          }
+        }
+        return {
+          actual: sums.map((sum) => sum / pixels),
+          expected,
+          pixels,
+        };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return null;
+  });
+  expect(result).not.toBeNull();
+  expect(result.pixels).toBeGreaterThan(2_000);
+  for (const [channel, expected] of result.expected.entries()) {
+    expect(expected).toBeGreaterThan(0);
+    expect(Math.abs(result.actual[channel] / expected - 1)).toBeLessThan(0.035);
+  }
+});
+
 for (const { name, azimuthDeg, elevationDeg } of CASES) {
   test(`reference sky matches the model at ${name}`, async ({ page }) => {
     test.setTimeout(120_000);
