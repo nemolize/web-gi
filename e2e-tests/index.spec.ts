@@ -283,7 +283,7 @@ test("offers every scene and switches between them", async ({ page }) => {
 
   const scene = page.getByLabel("Scene");
   await expect(scene).toHaveValue("classic");
-  await expect(scene.locator("option")).toHaveCount(16);
+  await expect(scene.locator("option")).toHaveCount(17);
   await expect(scene.locator('option[value="sponza"]')).toHaveText("Sponza");
   await expect(scene.locator('option[value="whiteRoom"]')).toHaveText(
     "The White Room",
@@ -304,6 +304,12 @@ test("offers every scene and switches between them", async ({ page }) => {
   await scene.selectOption({ label: "Menger sponge" });
   await expect(scene).toHaveValue("mengerSponge");
   await expect(page.getByTestId("scene-credit")).toHaveCount(0);
+
+  await scene.selectOption({ label: "Sunset dunes" });
+  await expect(scene).toHaveValue("sunsetDunes");
+  await expect(page.getByRole("slider", { name: "Time of day" })).toHaveValue(
+    "18.25",
+  );
 
   await scene.selectOption("glassShapes");
   await expect(scene).toHaveValue("glassShapes");
