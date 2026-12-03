@@ -8,6 +8,7 @@ import {
   createBdptDispatch,
   createBdptPipeline,
   dispatchBdptPipeline,
+  markTracedSceneLayout,
   recordBdptDispatch,
   reportBdptCompileDeviceLoss,
 } from "./pipeline";
@@ -36,6 +37,20 @@ const fixture = () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("BDPT compiler compatibility", () => {
+  it("uses geometric emitter normals in the mesh pipeline", async () => {
+    const device = fixture();
+    device.createComputePipelineAsync.mockResolvedValue({});
+    const analytic = {};
+    const mesh = markTracedSceneLayout({}, true, false);
+    await createBdptPipeline(device, analytic, "camera", "", {});
+    await createBdptPipeline(device, mesh, "camera", "", {});
+    const [analyticCode, meshCode] = device.createShaderModule.mock.calls.map(
+      ([descriptor]) => descriptor.code,
+    );
+    expect(analyticCode).not.toContain("GEOMETRIC_EMITTER_NORMALS");
+    expect(meshCode).toContain("const GEOMETRIC_EMITTER_NORMALS = true;");
+  });
+
   it("retries internal failures with smaller groups and caches the successful size", async () => {
     const device = fixture();
     const pipeline = {};

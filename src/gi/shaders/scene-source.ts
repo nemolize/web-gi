@@ -8,6 +8,9 @@ const RENAMED_TRACERS = [
   "traceOccludedClusters",
 ] as const;
 
+const QUAD_SAMPLE = "s.pos = q.origin.xyz + q.u.xyz * u1 + q.v.xyz * u2;";
+const MESH_SAMPLE = "s.pos = sampleLightPoint(q, vec2f(u1, u2));";
+
 const LINEAR_CLOSEST = `  for (var i = 0u; i < uni.shapeCount; i = i + 1u) {
     let t = intersectGlassShape(i, ro, rd, best.t);
     if (t > 0.0) {
@@ -50,9 +53,14 @@ const withSphereTraversal = (): string => {
 export const composeScene = (
   withMesh: boolean,
   withSphereBvh = false,
+  geometricEmitterNormals = false,
 ): string => {
   let source = withSphereBvh ? withSphereTraversal() : sceneWgsl;
   if (!withMesh) return source;
+  if (source.split(QUAD_SAMPLE).length !== 2) {
+    throw new Error("scene.wgsl quad sampling changed");
+  }
+  source = source.replace(QUAD_SAMPLE, MESH_SAMPLE);
   for (const name of RENAMED_TRACERS) {
     const declaration = `fn ${name}(`;
     if (source.split(declaration).length !== 2) {
@@ -60,5 +68,5 @@ export const composeScene = (
     }
     source = source.replace(declaration, `fn ${name}Analytic(`);
   }
-  return `${source}\n${sceneMeshWgsl}`;
+  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\n${sceneMeshWgsl}`;
 };

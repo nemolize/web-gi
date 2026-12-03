@@ -9,6 +9,21 @@ describe("composeScene", () => {
     expect(composeScene(false)).not.toMatch(/traceMesh|MESH_ID_BASE/);
   });
 
+  it("uses the triangle-aware light sampler only with mesh traversal", () => {
+    expect(composeScene(false)).not.toContain("sampleLightPoint");
+    expect(composeScene(true)).toContain(
+      "s.pos = sampleLightPoint(q, vec2f(u1, u2));",
+    );
+  });
+
+  it("preserves shading normals unless mesh emitter endpoints need geometric normals", () => {
+    expect(composeScene(true)).toContain("GEOMETRIC_EMITTER_NORMALS = false");
+    expect(composeScene(true, false, true)).toContain(
+      "GEOMETRIC_EMITTER_NORMALS = true",
+    );
+    expect(composeScene(false, false, true)).toBe(sceneWgsl);
+  });
+
   it.each([false, true])(
     "routes all analytic tracers through the sphere BVH with mesh %s",
     (mesh) => {

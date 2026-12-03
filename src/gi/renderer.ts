@@ -1456,9 +1456,10 @@ export class GiRenderer {
       this.settings.maxBounces,
       this.scene,
     );
-    // Quad-only paths have at most maxBounces + 1 diffuse vertices and two endpoints.
+    // Without glass, replay needs at most maxBounces + 1 diffuse vertices and two endpoints.
     const reuseMaxVertices =
-      this.scene.mesh === undefined &&
+      (this.scene.mesh === undefined ||
+        this.scene.lights.some((light) => light.meshEmitter !== undefined)) &&
       this.scene.diffuseSpheres.length === 0 &&
       this.scene.glassShapes.length === 0
         ? Math.min(maxVertices, this.settings.maxBounces + 3)

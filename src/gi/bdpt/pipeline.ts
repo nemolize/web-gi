@@ -14,7 +14,7 @@ import { composeScene } from "@/gi/shaders/scene-source";
 const shaderPrefix = (withMesh: boolean, withSphereBvh = false): string =>
   [
     common,
-    composeScene(withMesh, withSphereBvh),
+    composeScene(withMesh, withSphereBvh, true),
     resampling,
     transport,
     subpath,

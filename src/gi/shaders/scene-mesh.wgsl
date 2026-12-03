@@ -3,7 +3,7 @@
 // record at a time (layout: `mesh.ts`, `packMeshRegion`). Integers ride as
 // floats, exact below 2^24, like the cluster counts.
 
-/** `quadIndex` of a mesh hit is this plus its triangle index. */
+/** Non-emissive mesh hits use this plus their triangle index. */
 const MESH_ID_BASE: u32 = 0x20000000u;
 const MESH_STACK_DEPTH: u32 = 32u;
 const MESH_NO_HIT: u32 = 0xffffffffu;
@@ -23,15 +23,15 @@ fn hasMesh() -> bool {
  */
 const MESH_EDGE_SLACK: f32 = 1e-5;
 
-/** Double-sided Moller-Trumbore; returns t, or -1 outside `(RAY_EPS, tMax)`. */
-fn intersectMeshTriangle(record: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
+/** Moller-Trumbore with the analytic primary-ray culling rule on emitters. */
+fn intersectMeshTriangle(record: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: bool) -> f32 {
   let first = clusters[record];
   let p0 = first.lo.xyz;
   let e1 = first.hi.xyz - p0;
   let e2 = clusters[record + 1u].lo.xyz - p0;
   let pv = cross(rd, e2);
   let det = dot(e1, pv);
-  if (abs(det) < 1e-12) {
+  if (abs(det) < 1e-12 || (primary && first.lo.w < 0.0 && det < 0.0)) {
     return -1.0;
   }
   let inv = 1.0 / det;
@@ -49,7 +49,7 @@ fn intersectMeshTriangle(record: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
   return select(-1.0, t, t > RAY_EPS && t < tMax);
 }
 
-fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32) -> MeshHit {
+fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32, primary: bool) -> MeshHit {
   var best: MeshHit;
   best.t = tMaxIn;
   best.tri = MESH_NO_HIT;
@@ -72,7 +72,7 @@ fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32) -> MeshHit {
         continue;
       }
       for (var i = first; i < first + count; i = i + 1u) {
-        let t = intersectMeshTriangle(triBase + i * 2u, ro, rd, best.t);
+        let t = intersectMeshTriangle(triBase + i * 2u, ro, rd, best.t, primary);
         if (t > 0.0) {
           best.t = t;
           best.tri = i;
@@ -108,7 +108,7 @@ fn traceMeshOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
         continue;
       }
       for (var i = first; i < first + count; i = i + 1u) {
-        if (intersectMeshTriangle(triBase + i * 2u, ro, rd, tMax) > 0.0) {
+        if (intersectMeshTriangle(triBase + i * 2u, ro, rd, tMax, false) > 0.0) {
           return true;
         }
       }
@@ -168,10 +168,21 @@ fn resolveMeshHit(tri: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
   hit.pos = pos;
   hit.frontFace = dot(cross(e1, e2), rd) < 0.0;
   hit.normal = select(-normal, normal, hit.frontFace);
-  let material = u32(header.z) + u32(a.lo.w);
-  hit.albedo = clusters[material].lo.xyz;
-  hit.emission = clusters[material].hi.xyz;
-  hit.quadIndex = MESH_ID_BASE + tri;
+  if (a.lo.w < 0.0) {
+    hit.quadIndex = u32(-a.lo.w - 1.0);
+    let emitter = quads[hit.quadIndex];
+    hit.albedo = emitter.albedo.xyz;
+    hit.emission = select(vec3f(0.0), emitter.emission.xyz, hit.frontFace);
+    if (GEOMETRIC_EMITTER_NORMALS && hit.frontFace) {
+      // BDPT terminates at emitters and maps their endpoints in geometric area.
+      hit.normal = emitter.normal.xyz;
+    }
+  } else {
+    let material = u32(header.z) + u32(a.lo.w);
+    hit.albedo = clusters[material].lo.xyz;
+    hit.emission = clusters[material].hi.xyz;
+    hit.quadIndex = MESH_ID_BASE + tri;
+  }
   hit.materialIndex = 0u;
   return hit;
 }
@@ -184,7 +195,7 @@ fn traceScene(ro: vec3f, rd: vec3f) -> HitInfo {
   if (!hasMesh()) {
     return analytic;
   }
-  let mesh = traceMeshClosest(ro, rd, analytic.t);
+  let mesh = traceMeshClosest(ro, rd, analytic.t, false);
   if (mesh.tri == MESH_NO_HIT) {
     return analytic;
   }
@@ -196,7 +207,7 @@ fn traceScenePrimary(ro: vec3f, rd: vec3f) -> HitInfo {
   if (!hasMesh()) {
     return analytic;
   }
-  let mesh = traceMeshClosest(ro, rd, analytic.t);
+  let mesh = traceMeshClosest(ro, rd, analytic.t, true);
   if (mesh.tri == MESH_NO_HIT) {
     return analytic;
   }
@@ -206,4 +217,11 @@ fn traceScenePrimary(ro: vec3f, rd: vec3f) -> HitInfo {
 fn traceOccludedClusters(ro: vec3f, rd: vec3f, tMax: f32, clusterLimit: u32) -> bool {
   return traceOccludedClustersAnalytic(ro, rd, tMax, clusterLimit)
     || (hasMesh() && traceMeshOccluded(ro, rd, tMax));
+}
+
+fn sampleLightPoint(q: Quad, uv: vec2f) -> vec3f {
+  // The appended surface's normal.w marks a triangle. Fold the square into it.
+  let fold = q.normal.w > 0.0 && uv.x + uv.y > 1.0;
+  let coordinates = select(uv, 1.0 - uv, fold);
+  return q.origin.xyz + q.u.xyz * coordinates.x + q.v.xyz * coordinates.y;
 }

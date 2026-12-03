@@ -14,6 +14,8 @@ import {
 import { mengerSponge } from "@/gi/menger-sponge";
 import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh, MESH_RECORD_LIMIT } from "@/gi/mesh";
+import type { MeshEmitter } from "@/gi/mesh-lights";
+import { collectMeshEmitters, emittedPower } from "@/gi/mesh-lights";
 import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
 import { DEFAULT_TURBIDITY, solarAngles } from "@/gi/sky-model";
@@ -112,12 +114,7 @@ export const sunDirection = (
   );
 };
 
-/**
- * Parallelogram primitive. Edges are required to be perpendicular so the
- * shader can invert `p = a*u + b*v` with two dot products instead of solving a
- * 2x2 system, and so `area` is simply `|u| * |v|`.
- */
-export type Quad = {
+export type PlanarSurface = {
   readonly origin: Vec3;
   readonly u: Vec3;
   readonly v: Vec3;
@@ -126,8 +123,16 @@ export type Quad = {
   readonly material: Material;
 };
 
+/**
+ * Parallelogram primitive with perpendicular edges, so the intersection
+ * shader can invert `p = a*u + b*v` with two dot products.
+ */
+export type Quad = PlanarSurface;
+
 export type LightRef = {
+  /** Index into the packed surface buffer, which ends with mesh emitters. */
   readonly quadIndex: number;
+  readonly meshEmitter?: MeshEmitter;
   /** Selection probability, proportional to emitted power. */
   readonly selectPdf: number;
   /** Inclusive prefix sum of `selectPdf`; the last entry is 1. */
@@ -189,6 +194,7 @@ export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
 export const MESH_SCENE_VARIANTS = [
   "cornellKnot",
+  "meshLamps",
   "mengerSponge",
   "sunsetDunes",
   "bistro",
@@ -212,6 +218,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   whiteRoom: "The White Room",
   classic: "Cornell box",
   cornellKnot: "Cornell torus knot",
+  meshLamps: "Mesh lamps",
   glassShapes: "Glass sphere & cuboids",
   causticsStage: "Caustics stage",
   manyLights: "30 lights",
@@ -332,6 +339,7 @@ type SceneDefinition = {
   readonly diffuseSpheres?: readonly DiffuseSphere[];
   readonly sky?: Sky;
   readonly sun?: Sun;
+  readonly mesh?: SceneMesh;
 };
 
 type WallMaterials = {
@@ -693,23 +701,37 @@ const sphereField = (): SceneDefinition => ({
   ...outdoorDaylight,
 });
 
-const LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
-
-const collectLights = (quads: readonly Quad[]): LightRef[] => {
+const collectLights = (
+  quads: readonly Quad[],
+  mesh?: SceneMesh,
+): LightRef[] => {
   const powers = quads.map((quad, quadIndex) => ({
     quadIndex,
-    power: dot(quad.material.emission, LUMINANCE) * quad.area * Math.PI,
+    power: emittedPower(quad),
   }));
-  const emissive = powers.filter((entry) => entry.power > 0);
+  const emissive: {
+    quadIndex: number;
+    power: number;
+    meshEmitter?: MeshEmitter;
+  }[] = powers.filter((entry) => entry.power > 0);
+  if (mesh !== undefined) {
+    collectMeshEmitters(mesh).forEach((meshEmitter, index) => {
+      emissive.push({
+        quadIndex: quads.length + index,
+        power: emittedPower(meshEmitter.geometry),
+        meshEmitter,
+      });
+    });
+  }
   const total = emissive.reduce((sum, entry) => sum + entry.power, 0);
   if (total <= 0) return [];
 
   let running = 0;
-  return emissive.map((entry, index) => {
-    const selectPdf = entry.power / total;
+  return emissive.map(({ power, ...light }, index) => {
+    const selectPdf = power / total;
     running += selectPdf;
     return {
-      quadIndex: entry.quadIndex,
+      ...light,
       selectPdf,
       // Guard against float drift so the last CDF entry is exactly 1.
       cdf: index === emissive.length - 1 ? 1 : running,
@@ -771,6 +793,7 @@ const assembleScene = ({
   diffuseSpheres = [],
   sky = BLACK_SKY,
   sun = NO_SUN,
+  mesh,
 }: SceneDefinition): Scene => {
   const groups =
     closedWalls === undefined
@@ -789,13 +812,14 @@ const assembleScene = ({
     quads,
     glassShapes,
     diffuseSpheres,
-    lights: collectLights(quads),
+    lights: collectLights(quads, mesh),
     sky,
     sun,
     closed: closedWalls !== undefined,
     occluderCount: occluderGroups.flat().length,
     clusters,
     occluderClusterCount: occluderGroups.length,
+    ...(mesh === undefined ? {} : { mesh }),
   };
 };
 
@@ -803,33 +827,28 @@ const assembleScene = ({
 export const buildFurnaceScene = (albedo: Vec3, skyColor: Vec3): Scene =>
   assembleScene(furnaceDefinition(albedo, skyColor));
 
-export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene => ({
-  ...assembleScene({
+export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene =>
+  assembleScene({
     occluderGroups: [],
     sky: { horizon: skyColor, zenith: skyColor },
-  }),
-  mesh: makeSceneMesh(
-    icosphere(FURNACE_SPHERE.center, FURNACE_SPHERE.radius, 4, {
-      albedo,
-      emission: vec3(0, 0, 0),
-    }),
-  ),
-});
+    mesh: makeSceneMesh(
+      icosphere(FURNACE_SPHERE.center, FURNACE_SPHERE.radius, 4, {
+        albedo,
+        emission: vec3(0, 0, 0),
+      }),
+    ),
+  });
 
 export const buildMeshScene = (
   mesh: SceneMesh,
   occluderGroups: SceneDefinition["occluderGroups"] = [],
   closedWalls?: SceneDefinition["closedWalls"],
-): Scene => {
-  return {
-    ...assembleScene(
-      closedWalls === undefined
-        ? { occluderGroups, ...outdoorDaylight }
-        : { occluderGroups, closedWalls },
-    ),
-    mesh,
-  };
-};
+): Scene =>
+  assembleScene(
+    closedWalls === undefined
+      ? { occluderGroups, ...outdoorDaylight, mesh }
+      : { occluderGroups, closedWalls, mesh },
+  );
 
 export const CORNELL_KNOT_PEDESTAL_TOP = 0.22;
 
@@ -846,6 +865,9 @@ export const buildCornellKnotScene = (mesh: SceneMesh): Scene =>
     ],
     room({ left: RED, right: GREEN }),
   );
+
+export const buildMeshLampsScene = (mesh: SceneMesh): Scene =>
+  buildMeshScene(mesh, blocks(), room({ left: SLATE, right: SLATE }));
 
 const MENGER_GROUND_Y = 0.22;
 
@@ -875,15 +897,16 @@ export const buildMengerSpongeScene = (mesh: SceneMesh): Scene =>
 export const buildSunsetDunesScene = (mesh: SceneMesh): Scene => {
   const { sunDayOfYear, sunHour } = SUNSET_DUNES_TIME;
   const { sky, sun } = outdoorDaylight;
-  return {
-    ...assembleScene({
-      occluderGroups: [],
-      sky,
-      sun: { ...sun, ...solarAngles(sunDayOfYear, sunHour, SUNSET_DUNES_TIME) },
-    }),
+  return assembleScene({
+    occluderGroups: [],
+    sky,
+    sun: { ...sun, ...solarAngles(sunDayOfYear, sunHour, SUNSET_DUNES_TIME) },
     mesh,
-  };
+  });
 };
+
+const packedQuadCount = (scene: Scene): number =>
+  scene.quads.length + scene.lights.filter((light) => light.meshEmitter).length;
 
 export const meshSceneFitsDevice = (
   scene: Scene,
@@ -891,7 +914,12 @@ export const meshSceneFitsDevice = (
 ): string | null => {
   if (scene.mesh === undefined) return null;
   const records = meshLayout(scene.mesh, scene.clusters.length).end;
-  const bytes = records * CLUSTER_STRIDE_BYTES;
+  const quads = packedQuadCount(scene);
+  const bytes = Math.max(
+    records * CLUSTER_STRIDE_BYTES,
+    quads * QUAD_STRIDE_BYTES,
+    scene.lights.length * LIGHT_STRIDE_BYTES,
+  );
   const limit = Math.min(
     limits.maxStorageBufferBindingSize,
     limits.maxBufferSize,
@@ -899,7 +927,7 @@ export const meshSceneFitsDevice = (
   if (bytes > limit) {
     return `The model needs ${(bytes / 1048576).toFixed(0)} MiB of GPU buffer; this device allows ${(limit / 1048576).toFixed(0)} MiB.`;
   }
-  if (records >= MESH_RECORD_LIMIT) {
+  if (records >= MESH_RECORD_LIMIT || quads >= MESH_RECORD_LIMIT) {
     return "The model has more records than the shader can address.";
   }
   return null;
@@ -959,9 +987,9 @@ export const packGlassShapes = (scene: Scene): ArrayBuffer => {
 };
 
 export const packQuads = (scene: Scene): ArrayBuffer => {
-  const buffer = new ArrayBuffer(scene.quads.length * QUAD_STRIDE_BYTES);
+  const buffer = new ArrayBuffer(packedQuadCount(scene) * QUAD_STRIDE_BYTES);
   const f32 = new Float32Array(buffer);
-  scene.quads.forEach((quad, i) => {
+  const pack = (surface: PlanarSurface, i: number, triangle: boolean): void => {
     const base = (i * QUAD_STRIDE_BYTES) / 4;
     const write = (offset: number, v: Vec3, w: number): void => {
       f32[base + offset] = v.x;
@@ -969,15 +997,21 @@ export const packQuads = (scene: Scene): ArrayBuffer => {
       f32[base + offset + 2] = v.z;
       f32[base + offset + 3] = w;
     };
-    write(0, quad.origin, quad.area);
+    write(0, surface.origin, surface.area);
     // Inverse squared edge lengths: `intersectQuad` needs them on every
     // ray/quad test, and the edges never change once packed.
-    write(4, quad.u, 1 / dot(quad.u, quad.u));
-    write(8, quad.v, 1 / dot(quad.v, quad.v));
-    write(12, quad.normal, 0);
-    write(16, quad.material.albedo, 0);
-    write(20, quad.material.emission, 0);
-  });
+    write(4, surface.u, 1 / dot(surface.u, surface.u));
+    write(8, surface.v, 1 / dot(surface.v, surface.v));
+    write(12, surface.normal, triangle ? 1 : 0);
+    write(16, surface.material.albedo, 0);
+    write(20, surface.material.emission, 0);
+  };
+  scene.quads.forEach((quad, i) => pack(quad, i, false));
+  for (const light of scene.lights) {
+    if (light.meshEmitter !== undefined) {
+      pack(light.meshEmitter.geometry, light.quadIndex, true);
+    }
+  }
   return buffer;
 };
 
@@ -999,8 +1033,14 @@ export const packClusters = (scene: Scene): ArrayBuffer => {
     );
   });
   if (scene.mesh) {
+    const emitters = new Map<number, number>();
+    for (const light of scene.lights) {
+      if (light.meshEmitter !== undefined) {
+        emitters.set(light.meshEmitter.triangleIndex, light.quadIndex);
+      }
+    }
     f32.set(
-      packMeshRegion(scene.mesh, clusterRecords),
+      packMeshRegion(scene.mesh, clusterRecords, emitters),
       (clusterRecords * CLUSTER_STRIDE_BYTES) / 4,
     );
   }

@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import { checksum } from "@/gi/checksum.test-helper";
 import type { Vec3 } from "@/gi/math";
 import { add, dot, length, normalize, scale, sub, vec3 } from "@/gi/math";
+import { makeSceneMesh, MESH_TRIANGLE_RECORDS } from "@/gi/mesh";
+import { meshLayout } from "@/gi/mesh-pack";
 import { intersectQuad } from "@/gi/ray-quad.test-helper";
 import type { Quad, Scene } from "@/gi/scene";
 import {
   BLACK_SKY,
   buildFurnaceScene,
+  buildMeshScene,
   buildScene,
   CLUSTER_STRIDE_BYTES,
   DIFFUSE_SPHERE_KIND,
@@ -452,6 +455,97 @@ describe("GPU packing", () => {
     const view = new DataView(packLights(scene));
     expect(view.getUint32(0, true)).toBe(requireAt(scene.lights, 0).quadIndex);
     expect(view.getFloat32(4, true)).toBeCloseTo(1);
+  });
+
+  it("packs mixed lights by emitted power and resolves emissive BVH records to their sampling surfaces", () => {
+    const greyLight = (value: number) => ({
+      ...NO_EMISSION,
+      emission: vec3(value, value, value),
+    });
+    const rectangle = makeQuad(
+      vec3(0, 3, 0),
+      vec3(1, 0, 0),
+      vec3(0, 0, 1),
+      greyLight(1),
+    );
+    const built = makeSceneMesh({
+      positions: new Float32Array([
+        0,
+        2,
+        0,
+        2,
+        2,
+        0,
+        0,
+        2,
+        1, // area 1, radiance 4
+        0,
+        2,
+        0,
+        4,
+        2,
+        0,
+        0,
+        2,
+        1, // area 2, radiance 2
+        0,
+        2,
+        0,
+        1,
+        2,
+        0,
+        2,
+        2,
+        0, // degenerate
+        0,
+        1,
+        0,
+        2,
+        1,
+        0,
+        0,
+        1,
+        1, // diffuse
+      ]),
+      materialIds: new Uint32Array([0, 1, 0, 2]),
+      materials: [greyLight(4), greyLight(2), NO_EMISSION],
+    });
+    const mesh = {
+      ...built,
+      bvh: { ...built.bvh, order: new Uint32Array([3, 1, 2, 0]) },
+    };
+    const mixed = buildMeshScene(mesh, [[rectangle]]);
+    expect(mixed.quads).toHaveLength(1);
+    expect(mixed.lights).toHaveLength(3);
+    const lights = new DataView(packLights(mixed));
+    const surfaces = new DataView(packQuads(mixed));
+    const clusters = new Float32Array(packClusters(mixed));
+    const { triangles } = meshLayout(mesh, mixed.clusters.length);
+    expect(surfaces.byteLength).toBe(3 * QUAD_STRIDE_BYTES);
+    expect(lights.getFloat32(8, true)).toBeCloseTo(1 / 9);
+    expect(lights.getFloat32(2 * LIGHT_STRIDE_BYTES + 4, true)).toBe(1);
+
+    mesh.bvh.order.forEach((source, index) => {
+      const material =
+        clusters[(triangles + index * MESH_TRIANGLE_RECORDS) * 8 + 3];
+      if (source >= 2) {
+        expect(material).toBe(source === 2 ? 0 : 2);
+        return;
+      }
+      const packedIndex = source === 1 ? 1 : 2;
+      expect(material).toBe(-(packedIndex + 1));
+      expect(lights.getUint32(packedIndex * LIGHT_STRIDE_BYTES, true)).toBe(
+        packedIndex,
+      );
+      expect(
+        lights.getFloat32(packedIndex * LIGHT_STRIDE_BYTES + 8, true),
+      ).toBeCloseTo(4 / 9);
+      const base = packedIndex * QUAD_STRIDE_BYTES;
+      expect(surfaces.getFloat32(base + 12, true)).toBe(source + 1);
+      expect(surfaces.getFloat32(base + 52, true)).toBe(-1);
+      expect(surfaces.getFloat32(base + 60, true)).toBe(1);
+      expect(surfaces.getFloat32(base + 80, true)).toBe(source === 0 ? 4 : 2);
+    });
   });
 });
 
