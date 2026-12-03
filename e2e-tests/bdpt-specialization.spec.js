@@ -73,6 +73,7 @@ test("BDPT changes capacity across settings and discards obsolete compilation", 
       for (const [scene, maxBounces, capacity] of [
         ["glassShapes", 6, 21],
         ["classic", 3, 10],
+        ["classic", 6, 13],
         ["glassShapes", 12, 27],
         ["glassShapes", 1, 16],
         ["classic", 3, 10],
@@ -110,10 +111,10 @@ test("BDPT changes capacity across settings and discards obsolete compilation", 
   test.skip(result === null, "WebGPU unavailable.");
   expect(result.obsoleteDiscarded).toBe(true);
   expect(result.capacities.map((v) => v.capacity)).toEqual([
-    21, 10, 27, 16, 10,
+    21, 10, 13, 27, 16, 10,
   ]);
-  expect(result.temporalCapacities).toEqual([10, 16, 21, 27]);
-  expect(result.spatialCapacities).toEqual([6, 16, 21, 27]);
+  expect(result.temporalCapacities).toEqual([6, 9, 16, 21, 27]);
+  expect(result.spatialCapacities).toEqual([6, 9, 16, 21, 27]);
   for (const output of result.capacities) {
     expect(output.finite).toBe(true);
     expect(output.positive).toBe(true);
