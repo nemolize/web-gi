@@ -368,6 +368,7 @@ const compileBdptPipeline = async (
   passLayout: GPUBindGroupLayout,
   report?: BdptProgressReporter,
   maxVertices = 32,
+  entryPoint = "main",
 ) => {
   if (!Number.isInteger(maxVertices) || maxVertices < 2 || maxVertices > 32)
     throw new RangeError(
@@ -419,7 +420,7 @@ const compileBdptPipeline = async (
           layout,
           compute: {
             module,
-            entryPoint: "main",
+            entryPoint,
             constants: { BDPT_WORKGROUP_SIZE: workgroupSize },
           },
         },
@@ -454,10 +455,19 @@ type BdptPipelineArguments =
     : never;
 
 export const createBdptPipeline = (...args: BdptPipelineArguments) => {
-  const [device, sceneLayout, label, , , report, maxVertices = 32] = args;
+  const [
+    device,
+    sceneLayout,
+    label,
+    ,
+    ,
+    report,
+    maxVertices = 32,
+    entryPoint = "main",
+  ] = args;
   const maximumWorkgroupSize = workgroupLimits.get(device) ?? 8;
   watchDeviceLoss(device);
-  const key = `${label}:${String(maxVertices)}:${String(maximumWorkgroupSize)}`;
+  const key = `${label}:${entryPoint}:${String(maxVertices)}:${String(maximumWorkgroupSize)}`;
   let layouts = pipelines.get(device);
   if (!layouts) {
     layouts = new WeakMap();

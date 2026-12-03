@@ -22,8 +22,11 @@ import {
   markTracedSceneLayout,
   reportBdptCompileDeviceLoss,
 } from "@/gi/bdpt/pipeline";
-import type { BdptRuntime } from "@/gi/bdpt/runtime";
-import { createBdptRuntime } from "@/gi/bdpt/runtime";
+import {
+  type BdptRenderRuntime,
+  createBdptRuntime,
+  createBdptSkyRuntime,
+} from "@/gi/bdpt/runtime";
 import type { CameraBasis, OrbitCamera } from "@/gi/camera";
 import { cameraBasis } from "@/gi/camera";
 import type { LinearImage } from "@/gi/compare";
@@ -149,6 +152,8 @@ export type DeviceLossInfo = Pick<GPUDeviceLostInfo, "message" | "reason">;
 const bdptPreparationStage = (
   label: string,
 ): Pick<RendererActivity, "detail" | "step"> => {
+  if (label === "bdpt-sky-resolve")
+    return { detail: "Preparing output", step: { current: 1, total: 1 } };
   const stages = [
     ["bdpt-initial-camera", "Preparing camera paths"],
     ["bdpt-initial-light", "Preparing light paths"],
@@ -654,7 +659,7 @@ export class GiRenderer {
   private readonly bdptPixelLimit = bdptPixelLimitFromSearch(
     window.location.search,
   );
-  private bdpt: BdptRuntime | null = null;
+  private bdpt: BdptRenderRuntime | null = null;
   private bdptInitialization: Promise<void> | null = null;
   private bdptPresentation: Promise<void> | null = null;
   private bdptFrameActive = false;
@@ -1469,7 +1474,18 @@ export class GiRenderer {
       detail: "Preparing rendering resources",
       startedAt: performance.now(),
     };
-    const promise = createBdptRuntime(
+    // Dense analytic scenes without emissive surfaces get all BDPT radiance from sky and sun.
+    const createRuntime =
+      usesSphereBvh(this.scene.diffuseSpheres.length) &&
+      this.scene.mesh === undefined &&
+      this.scene.lights.length === 0 &&
+      this.scene.quads.every(
+        ({ material: { emission } }) =>
+          Math.max(emission.x, emission.y, emission.z) <= 0,
+      )
+        ? createBdptSkyRuntime
+        : createBdptRuntime;
+    const promise = createRuntime(
       this.device,
       this.sceneLayoutFor(this.scene),
       targets.width,
@@ -2382,7 +2398,10 @@ export class GiRenderer {
     let stageStartedAt = startedAt;
     this.bdptRenderActivity = {
       kind: "rendering",
-      detail: "Rendering camera paths",
+      detail: bdptPreparationStage(at(commands, 0).label).detail.replace(
+        "Preparing",
+        "Rendering",
+      ),
       startedAt,
       step: { current: 1, total: commands.length },
     };
