@@ -72,10 +72,10 @@ test("renders the Cornell torus knot without fetching a model", async ({
   const lighting = await page.evaluate(async () => {
     const image = await globalThis.__gi.capture();
     if (image === null || !image.data.every(Number.isFinite)) return null;
-    // Two patches on the plinth top, under the knot and near its right edge.
-    const patchEnergy = (x) => {
+    // Both patches lie on the plinth top, in the contact shadow and near the front edge.
+    const patchEnergy = (x, y) => {
       const cx = Math.floor(x * image.width);
-      const cy = Math.floor(0.869 * image.height);
+      const cy = Math.floor(y * image.height);
       let sum = 0;
       for (let dy = -3; dy <= 3; dy++) {
         for (let dx = -3; dx <= 3; dx++) {
@@ -85,7 +85,7 @@ test("renders the Cornell torus knot without fetching a model", async ({
       }
       return sum;
     };
-    return { shadow: patchEnergy(0.46), lit: patchEnergy(0.77) };
+    return { shadow: patchEnergy(0.55, 0.88), lit: patchEnergy(0.325, 0.91) };
   });
   expect(lighting).not.toBeNull();
   expect(lighting.lit).toBeGreaterThan(lighting.shadow * 1.6);
