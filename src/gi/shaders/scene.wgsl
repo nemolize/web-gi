@@ -425,15 +425,11 @@ fn pickLight(u: f32) -> u32 {
   return lo;
 }
 
-fn sampleLightPoint(q: Quad, uv: vec2f) -> vec3f {
-  return q.origin.xyz + q.u.xyz * uv.x + q.v.xyz * uv.y;
-}
-
 fn sampleLight(u0: f32, u1: f32, u2: f32) -> LightSample {
   var s: LightSample;
   let light = lights[pickLight(u0)];
   let q = quads[light.quadIndex];
-  s.pos = sampleLightPoint(q, vec2f(u1, u2));
+  s.pos = q.origin.xyz + q.u.xyz * u1 + q.v.xyz * u2;
   s.normal = q.normal.xyz;
   s.emission = q.emission.xyz;
   s.quadIndex = light.quadIndex;
@@ -442,7 +438,7 @@ fn sampleLight(u0: f32, u1: f32, u2: f32) -> LightSample {
 }
 
 /**
- * Unshadowed reflected radiance from a point on an emitter. Passing
+ * Unshadowed reflected radiance from a point on an emissive quad. Passing
  * `albedo = vec3f(1)` yields the albedo-demodulated form the shading pass
  * stores for the denoiser.
  */

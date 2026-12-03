@@ -11,6 +11,18 @@ import transport from "@/gi/shaders/bdpt-transport.wgsl?raw";
 import common from "@/gi/shaders/common.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
 
+const meshReplay = (): string => {
+  const assignment = "(*lightPath).vertices[0].surface = endpoint;";
+  if (replay.split(assignment).length !== 2) {
+    throw new Error("bdpt-replay.wgsl emitter reprojection changed");
+  }
+  // Mesh intersections can carry vertex normals. Keep the sampled emitter normal.
+  return replay.replace(
+    assignment,
+    "(*lightPath).vertices[0].surface.pos = endpoint.pos;",
+  );
+};
+
 const shaderPrefix = (withMesh: boolean, withSphereBvh = false): string =>
   [
     common,
@@ -21,7 +33,7 @@ const shaderPrefix = (withMesh: boolean, withSphereBvh = false): string =>
     camera,
     mis,
     candidate,
-    replay,
+    withMesh ? meshReplay() : replay,
     reservoir,
     initial,
     motion,

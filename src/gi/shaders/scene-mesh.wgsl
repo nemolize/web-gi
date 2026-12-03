@@ -215,7 +215,8 @@ fn traceOccludedClusters(ro: vec3f, rd: vec3f, tMax: f32, clusterLimit: u32) -> 
 }
 
 fn sampleLightPoint(q: Quad, uv: vec2f) -> vec3f {
-  // Reflect the upper half of the unit square into the triangle.
+  // The appended surface's normal.w marks a triangle. Fold the square into it.
   let fold = q.normal.w > 0.0 && uv.x + uv.y > 1.0;
-  return sampleLightPointAnalytic(q, select(uv, 1.0 - uv, fold));
+  let coordinates = select(uv, 1.0 - uv, fold);
+  return q.origin.xyz + q.u.xyz * coordinates.x + q.v.xyz * coordinates.y;
 }

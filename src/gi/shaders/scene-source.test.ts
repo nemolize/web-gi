@@ -9,6 +9,13 @@ describe("composeScene", () => {
     expect(composeScene(false)).not.toMatch(/traceMesh|MESH_ID_BASE/);
   });
 
+  it("uses the triangle-aware light sampler only with mesh traversal", () => {
+    expect(composeScene(false)).not.toContain("sampleLightPoint");
+    expect(composeScene(true)).toContain(
+      "s.pos = sampleLightPoint(q, vec2f(u1, u2));",
+    );
+  });
+
   it.each([false, true])(
     "routes all analytic tracers through the sphere BVH with mesh %s",
     (mesh) => {

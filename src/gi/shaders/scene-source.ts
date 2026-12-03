@@ -2,12 +2,14 @@ import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
 import sceneSphereBvhWgsl from "@/gi/shaders/scene-sphere-bvh.wgsl?raw";
 
-const MESH_WRAPPED_FUNCTIONS = [
+const RENAMED_TRACERS = [
   "traceScene",
   "traceScenePrimary",
   "traceOccludedClusters",
-  "sampleLightPoint",
 ] as const;
+
+const QUAD_SAMPLE = "s.pos = q.origin.xyz + q.u.xyz * u1 + q.v.xyz * u2;";
+const MESH_SAMPLE = "s.pos = sampleLightPoint(q, vec2f(u1, u2));";
 
 const LINEAR_CLOSEST = `  for (var i = 0u; i < uni.shapeCount; i = i + 1u) {
     let t = intersectGlassShape(i, ro, rd, best.t);
@@ -54,7 +56,11 @@ export const composeScene = (
 ): string => {
   let source = withSphereBvh ? withSphereTraversal() : sceneWgsl;
   if (!withMesh) return source;
-  for (const name of MESH_WRAPPED_FUNCTIONS) {
+  if (source.split(QUAD_SAMPLE).length !== 2) {
+    throw new Error("scene.wgsl quad sampling changed");
+  }
+  source = source.replace(QUAD_SAMPLE, MESH_SAMPLE);
+  for (const name of RENAMED_TRACERS) {
     const declaration = `fn ${name}(`;
     if (source.split(declaration).length !== 2) {
       throw new Error(`scene.wgsl must declare ${name} exactly once`);

@@ -74,7 +74,7 @@ struct Quad {
   origin: vec4f,   // xyz = corner, w = area
   u: vec4f,        // xyz = first edge,  w = 1/|u|^2
   v: vec4f,        // xyz = second edge, w = 1/|v|^2
-  normal: vec4f,   // xyz = unit normal, w = 1 for an appended triangle emitter
+  normal: vec4f,   // xyz = unit normal
   albedo: vec4f,   // xyz = diffuse albedo
   emission: vec4f, // xyz = emitted radiance
 }
@@ -101,11 +101,11 @@ struct Cluster {
   hi: vec4f, // xyz = max corner, w = number of quads
 }
 
-// Direct-lighting reservoir. The chosen sample is a point on an emitter;
+// Direct-lighting reservoir. The chosen sample is a point on an emissive quad;
 // its normal and radiance are re-read from `quads[lightQuad]` on demand rather
 // than stored, which keeps the per-pixel footprint at 32 bytes.
 struct DiReservoir {
-  lightPos: vec4f, // xyz = point on the emitter
+  lightPos: vec4f, // xyz = point on the emissive quad
   lightQuad: u32,
   wSum: f32,
   m: f32,

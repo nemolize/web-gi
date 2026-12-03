@@ -58,8 +58,7 @@ fn bdptReplayPath(sample: BdptReplaySample, camera: Camera, pixel: vec2u, lightS
       if (endpoint.quadIndex != (*lightPath).vertices[0].surface.quadIndex || !endpoint.frontFace) {
         return evaluation;
       }
-      // Film reprojection changes the position and keeps the sampled geometric normal.
-      (*lightPath).vertices[0].surface.pos = endpoint.pos;
+      (*lightPath).vertices[0].surface = endpoint;
     } else {
       let previous = (*lightPath).vertices[s - 2u];
       let difference = endpoint.pos - previous.surface.pos;
