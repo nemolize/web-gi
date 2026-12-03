@@ -16,6 +16,14 @@ describe("composeScene", () => {
     );
   });
 
+  it("preserves shading normals unless mesh emitter endpoints need geometric normals", () => {
+    expect(composeScene(true)).toContain("GEOMETRIC_EMITTER_NORMALS = false");
+    expect(composeScene(true, false, true)).toContain(
+      "GEOMETRIC_EMITTER_NORMALS = true",
+    );
+    expect(composeScene(false, false, true)).toBe(sceneWgsl);
+  });
+
   it.each([false, true])(
     "routes all analytic tracers through the sphere BVH with mesh %s",
     (mesh) => {

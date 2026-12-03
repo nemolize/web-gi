@@ -53,6 +53,7 @@ const withSphereTraversal = (): string => {
 export const composeScene = (
   withMesh: boolean,
   withSphereBvh = false,
+  geometricEmitterNormals = false,
 ): string => {
   let source = withSphereBvh ? withSphereTraversal() : sceneWgsl;
   if (!withMesh) return source;
@@ -67,5 +68,5 @@ export const composeScene = (
     }
     source = source.replace(declaration, `fn ${name}Analytic(`);
   }
-  return `${source}\n${sceneMeshWgsl}`;
+  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\n${sceneMeshWgsl}`;
 };

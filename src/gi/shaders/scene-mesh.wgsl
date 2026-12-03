@@ -170,8 +170,13 @@ fn resolveMeshHit(tri: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
   hit.normal = select(-normal, normal, hit.frontFace);
   if (a.lo.w < 0.0) {
     hit.quadIndex = u32(-a.lo.w - 1.0);
-    hit.albedo = quads[hit.quadIndex].albedo.xyz;
-    hit.emission = select(vec3f(0.0), quads[hit.quadIndex].emission.xyz, hit.frontFace);
+    let emitter = quads[hit.quadIndex];
+    hit.albedo = emitter.albedo.xyz;
+    hit.emission = select(vec3f(0.0), emitter.emission.xyz, hit.frontFace);
+    if (GEOMETRIC_EMITTER_NORMALS && hit.frontFace) {
+      // BDPT terminates at emitters and maps their endpoints in geometric area.
+      hit.normal = emitter.normal.xyz;
+    }
   } else {
     let material = u32(header.z) + u32(a.lo.w);
     hit.albedo = clusters[material].lo.xyz;
