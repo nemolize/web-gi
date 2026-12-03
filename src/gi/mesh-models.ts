@@ -1,9 +1,17 @@
 import { buildSceneMeshInWorker } from "@/gi/mesh-build";
 import type { MeshModelManifest } from "@/gi/mesh-loader";
 import type { MeshSceneVariant, Scene } from "@/gi/scene";
-import { buildMengerSpongeScene, makeMengerSpongeMesh } from "@/gi/scene";
+import {
+  buildMengerSpongeScene,
+  buildSunsetDunesScene,
+  makeMengerSpongeMesh,
+} from "@/gi/scene";
+import { makeSunsetDunesMesh } from "@/gi/sunset-dunes";
 
-type DownloadableMeshScene = Exclude<MeshSceneVariant, "mengerSponge">;
+type DownloadableMeshScene = Exclude<
+  MeshSceneVariant,
+  "mengerSponge" | "sunsetDunes"
+>;
 type MeshSceneSource =
   | { readonly build: (signal: AbortSignal) => Promise<Scene> }
   | { readonly manifest: MeshModelManifest };
@@ -57,10 +65,18 @@ const mengerSpongeSource: MeshSceneSource = {
     ),
 };
 
+const sunsetDunesSource: MeshSceneSource = {
+  build: async (signal) =>
+    buildSunsetDunesScene(
+      await buildSceneMeshInWorker(makeSunsetDunesMesh(), signal),
+    ),
+};
+
 export const meshSceneSource = (
   variant: MeshSceneVariant,
 ): MeshSceneSource | undefined => {
   if (variant === "mengerSponge") return mengerSpongeSource;
+  if (variant === "sunsetDunes") return sunsetDunesSource;
   const manifest = manifests.get(variant);
   return manifest === undefined ? undefined : { manifest };
 };
