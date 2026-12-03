@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { requireRenderer } from "./renderer-startup";
+
 // The daylight sky the shader evaluates must match the CPU model, and the sun
 // disc must be visible to the camera without lighting anything twice.
 
@@ -19,25 +21,7 @@ test("ReSTIR + PT fallback integrates an atmospheric sky over a diffuse wall", a
     !source.headers()["content-type"]?.includes("javascript"),
     "Development modules unavailable",
   );
-  const accumulated = page.getByTestId("stat-accumulated");
-  const notice = page.getByRole("alert");
-  await expect
-    .poll(
-      async () => {
-        const unavailable = (await notice.allTextContents()).some((text) =>
-          text.includes("WebGPU is not available"),
-        );
-        return unavailable || Number(await accumulated.textContent()) > 0;
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(true);
-  test.skip(
-    (await notice.allTextContents()).some((text) =>
-      text.includes("WebGPU is not available"),
-    ),
-    "requires a WebGPU adapter",
-  );
+  await requireRenderer(page, { timeout: 30_000 });
 
   const result = await page.evaluate(async () => {
     const { makeSceneMesh } = await import("/src/gi/mesh.ts");
@@ -140,22 +124,7 @@ for (const { name, azimuthDeg, elevationDeg } of CASES) {
       !source.headers()["content-type"]?.includes("javascript"),
       "Development modules unavailable",
     );
-    const notice = page.getByRole("alert");
-    await expect
-      .poll(
-        async () =>
-          (await page.getByTestId("stat-accumulated").textContent()) ?? "0",
-        {
-          timeout: 30_000,
-        },
-      )
-      .not.toBe("0");
-    test.skip(
-      (await notice.allTextContents()).some((text) =>
-        text.includes("WebGPU is not available"),
-      ),
-      "requires a WebGPU adapter",
-    );
+    await requireRenderer(page, { timeout: 30_000 });
     const result = await page.evaluate(
       async ({ azimuthDeg, elevationDeg }) => {
         const { cameraBasis, DEFAULT_CAMERA } =
@@ -254,19 +223,8 @@ test("the sun disc shows when the camera looks at the sun, and only there", asyn
     !source.headers()["content-type"]?.includes("javascript"),
     "Development modules unavailable",
   );
-  await expect
-    .poll(
-      async () =>
-        (await page.getByTestId("stat-accumulated").textContent()) ?? "0",
-      { timeout: 30_000 },
-    )
-    .not.toBe("0");
-  test.skip(
-    (await page.getByRole("alert").allTextContents()).some((text) =>
-      text.includes("WebGPU is not available"),
-    ),
-    "requires a WebGPU adapter",
-  );
+  await requireRenderer(page, { timeout: 30_000 });
+
   const result = await page.evaluate(async () => {
     const { cameraBasis } = await import("/src/gi/camera.ts");
     const { buildScene, sunDirection } = await import("/src/gi/scene.ts");

@@ -1,5 +1,6 @@
 import { expect, type Locator, test } from "@playwright/test";
 
+import { requireRenderer, waitForRendererStartup } from "./renderer-startup";
 import { isPreviewTarget } from "./target";
 
 const waitForAccumulatedFrames = async (
@@ -22,21 +23,7 @@ test("renders the control panel and starts (or reports) the WebGPU renderer", as
   await expect(page.getByRole("heading", { name: "web-gi" })).toBeVisible();
   await expect(page.getByLabel("Render output")).toBeVisible();
 
-  // WebGPU availability depends on the runner, so accept either outcome: a
-  // renderer that has accumulated at least one frame, or an explicit notice.
-  const accumulated = page.getByTestId("stat-accumulated");
-  const notice = page.getByRole("alert");
-
-  await expect
-    .poll(
-      async () => {
-        if ((await notice.count()) > 0) return "notice";
-        const text = await accumulated.textContent();
-        return Number(text ?? "0") > 0 ? "rendering" : "pending";
-      },
-      { timeout: 20_000 },
-    )
-    .not.toBe("pending");
+  await waitForRendererStartup(page);
 });
 
 test("exposes the ReSTIR stages as independent toggles", async ({ page }) => {
@@ -140,29 +127,7 @@ test("renders finite output at the extended spatial budget when WebGPU is availa
   });
   await page.goto("/?preset=heavy");
   const accumulated = page.getByTestId("stat-accumulated");
-  const notice = page.getByRole("alert");
-  await expect
-    .poll(
-      async () => {
-        const message = await notice.allTextContents();
-        if (message.some((text) => text.includes("WebGPU is not available")))
-          return "unsupported";
-        if (message.some((text) => text.includes("Renderer unavailable")))
-          return "error";
-        return Number((await accumulated.textContent()) ?? "0") > 0
-          ? "ready"
-          : "pending";
-      },
-      { timeout: 20_000 },
-    )
-    .not.toBe("pending");
-  test.skip(
-    (await notice.allTextContents()).some((text) =>
-      text.includes("WebGPU is not available"),
-    ),
-    "requires a WebGPU adapter",
-  );
-  await expect(notice).toHaveCount(0);
+  await requireRenderer(page);
   await page.getByLabel("Spatial neighbours").fill("32");
   await expect(page.getByLabel("Spatial neighbours")).toHaveValue("32");
   await waitForAccumulatedFrames(accumulated, 30);
@@ -214,20 +179,8 @@ test("renders finite glass-shape output when WebGPU is available", async ({
   });
   await page.goto("/");
 
-  const notice = page.getByRole("alert");
   const accumulated = page.getByTestId("stat-accumulated");
-  await expect
-    .poll(
-      async () => {
-        if ((await notice.count()) > 0) return "notice";
-        return Number((await accumulated.textContent()) ?? "0") >= 30
-          ? "ready"
-          : "pending";
-      },
-      { timeout: 20_000 },
-    )
-    .not.toBe("pending");
-  test.skip((await notice.count()) > 0, "requires a WebGPU adapter");
+  await requireRenderer(page, { minFrames: 30 });
 
   const scene = page.getByLabel("Scene");
   const beforeSceneChange = Number((await accumulated.textContent()) ?? "0");
