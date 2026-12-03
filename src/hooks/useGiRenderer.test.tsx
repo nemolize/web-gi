@@ -62,8 +62,7 @@ const createFakeRenderer = (): FakeRenderer => {
     shownScene: "classic",
     meshTriangles: 0,
     meshBuildMs: null,
-    sceneLoadError: null,
-    sceneLoadFailures: 0,
+    sceneLoadFailure: null,
     meteredExposure: 1,
   };
   let statsReads = 0;
@@ -231,6 +230,74 @@ describe("useGiRenderer", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    ["bistro", "outdoor"],
+    ["sponza", "sponza"],
+  ] as const)(
+    "reconciles a Bistro failure when the picker is on %s",
+    async (selectedScene, expectedScene) => {
+      const fake = createFakeRenderer();
+      const create = vi.fn<RendererFactory>().mockResolvedValue(fake.renderer);
+      let nextFrame: FrameRequestCallback | null = null;
+      vi.stubGlobal(
+        "requestAnimationFrame",
+        vi.fn((callback: FrameRequestCallback) => {
+          nextFrame = callback;
+          return 1;
+        }),
+      );
+      const advance = (at: number) => act(() => nextFrame?.(at));
+      const SceneHarness = () => {
+        const { canvasRef, settings, status, updateSettings } =
+          useGiRenderer(create);
+        return (
+          <>
+            <canvas ref={canvasRef} />
+            <output aria-label="Renderer status">{status}</output>
+            <output aria-label="Selected scene">{settings.scene}</output>
+            <button
+              type="button"
+              onClick={() => updateSettings({ scene: "bistro" })}
+            >
+              Bistro
+            </button>
+            <button
+              type="button"
+              onClick={() => updateSettings({ scene: "sponza" })}
+            >
+              Sponza
+            </button>
+          </>
+        );
+      };
+      render(<SceneHarness />);
+      await waitFor(() =>
+        expect(screen.getByLabelText("Renderer status")).toHaveTextContent(
+          "running",
+        ),
+      );
+      const selection = screen.getByLabelText("Selected scene");
+      const pickBistro = () =>
+        fireEvent.click(screen.getByRole("button", { name: "Bistro" }));
+      pickBistro();
+      // During a BDPT frame, the newer pick may still be queued in the renderer.
+      if (selectedScene === "sponza")
+        fireEvent.click(screen.getByRole("button", { name: "Sponza" }));
+      expect(selection).toHaveTextContent(selectedScene);
+      fake.setStats({
+        shownScene: "outdoor",
+        sceneLoadFailure: { scene: "bistro", message: "Model load failed" },
+      });
+
+      advance(500);
+      expect(selection).toHaveTextContent(expectedScene);
+
+      pickBistro();
+      advance(1000);
+      expect(selection).toHaveTextContent("bistro");
+    },
+  );
 
   it("creates the renderer with settings from the benchmark preset", async () => {
     window.history.replaceState(

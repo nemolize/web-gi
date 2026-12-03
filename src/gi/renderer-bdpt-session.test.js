@@ -14,6 +14,7 @@ const pendingRenderer = () => {
     },
     bdptFrameActive: true,
     bdptDeferredSettings: null,
+    bdptDeferredSceneSelection: false,
     comparisonGeneration: 0,
     comparisonInProgress: false,
     comparisonAbortController: null,
@@ -180,6 +181,23 @@ test("any other change during a BDPT frame still invalidates it", () => {
   renderer.bdptFrameInvalidated = false;
   renderer.setSettings({ ...renderer.settings, maxBounces: 5 });
   expect(renderer.bdptFrameInvalidated).toBe(true);
+});
+
+test("reselecting a failed mesh during the same BDPT frame retries it", async () => {
+  const { renderer, release } = pendingRenderer();
+  renderer.settings = { ...renderer.settings, scene: "bistro" };
+  renderer.shownScene = "outdoor";
+  renderer.sceneLoadFailure = { scene: "bistro", message: "Model load failed" };
+  renderer.loadMeshScene = vi.fn();
+
+  renderer.setSettings({ ...renderer.settings, scene: "sponza" });
+  renderer.setSettings({ ...renderer.settings, scene: "bistro" });
+  expect(renderer.sceneLoadFailure).toBeNull();
+  expect(renderer.loadMeshScene).not.toHaveBeenCalled();
+
+  release();
+  await renderer.bdptPresentation;
+  expect(renderer.loadMeshScene).toHaveBeenCalledExactlyOnceWith("bistro");
 });
 
 test("a sun-only change during a BDPT frame invalidates it in a scene the sun lights", () => {

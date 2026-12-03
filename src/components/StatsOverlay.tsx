@@ -44,9 +44,9 @@ export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
           </>
         )}
       </dl>
-      {stats.sceneLoadError !== null && (
+      {stats.sceneLoadFailure !== null && (
         <p role="alert" className="mt-1 max-w-xs text-xs text-red-300">
-          {stats.sceneLoadError} The previous scene is still shown.
+          {stats.sceneLoadFailure.message} The previous scene is still shown.
         </p>
       )}
       <span hidden data-testid="stat-accumulated">
