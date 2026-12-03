@@ -53,6 +53,7 @@ test("switches all ReSTIR methods and renders BDPT through motion and resize", a
   await page.getByLabel("Resolution scale").fill("0.25");
   await page.getByLabel("Scene", { exact: true }).selectOption("glassShapes");
   const method = page.getByLabel("ReSTIR method");
+  const smoothMotion = page.getByLabel("Smooth camera motion");
   await expect(method.locator("option")).toHaveText([
     "ReSTIR",
     "ReSTIR + PT fallback",
@@ -71,10 +72,9 @@ test("switches all ReSTIR methods and renders BDPT through motion and resize", a
     await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
   }
   await expect(page.getByLabel("RIS candidates")).toHaveCount(0);
-  await page.getByLabel("Smooth camera motion").uncheck();
+  await expect(smoothMotion).toBeDisabled();
   await page.locator("canvas").dispatchEvent("wheel", { deltaY: 50 });
   await waitForFrames(page);
-  await page.getByLabel("Smooth camera motion").check();
   await page.locator("canvas").dispatchEvent("wheel", { deltaY: -40 });
   await page.setViewportSize({ width: 1200, height: 540 });
   await expect
@@ -87,6 +87,9 @@ test("switches all ReSTIR methods and renders BDPT through motion and resize", a
   await page.screenshot({ path: testInfo.outputPath("bdpt-moved.png") });
   await method.selectOption("gi");
   await waitForFrames(page);
+  await expect(smoothMotion).toBeEnabled();
+  await smoothMotion.uncheck();
+  await smoothMotion.check();
   await method.selectOption("bdpt");
   await waitForFrames(page);
   expect(errors).toEqual([]);
