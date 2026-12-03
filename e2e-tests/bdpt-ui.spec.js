@@ -179,6 +179,54 @@ test("a failed BDPT compiler does not prevent switching to ReSTIR", async ({
   expect((await capture(page))?.mean).toBeGreaterThan(0);
 });
 
+test("Sphere field completes tiled BDPT frames when area-light pipelines cannot compile", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1100, height: 480 });
+  await page.addInitScript(() => {
+    const prototype = globalThis.GPUDevice?.prototype;
+    if (!prototype) return;
+    const compile = prototype.createComputePipelineAsync;
+    globalThis.bdptSkyCompiled = false;
+    prototype.createComputePipelineAsync = function (descriptor) {
+      if (descriptor.label === "bdpt-sky-resolve") {
+        return compile.call(this, descriptor).then((pipeline) => {
+          globalThis.bdptSkyCompiled = true;
+          return pipeline;
+        });
+      }
+      if (descriptor.label?.startsWith("bdpt-")) {
+        return Promise.reject(
+          new GPUPipelineError("injected driver compilation failure", {
+            reason: "internal",
+          }),
+        );
+      }
+      return compile.call(this, descriptor);
+    };
+  });
+  await page.goto("/?bdptDispatchPixels=4096");
+  test.skip(
+    !(await page.evaluate(async () =>
+      Boolean(await navigator.gpu?.requestAdapter()),
+    )),
+    "WebGPU is unavailable in this browser.",
+  );
+  await page.getByLabel("Resolution scale").fill("0.25");
+  await page.getByLabel("Scene", { exact: true }).selectOption("sphereField");
+  await page.getByLabel("ReSTIR method").selectOption("bdpt");
+  await expect
+    .poll(() => page.evaluate(() => globalThis.bdptSkyCompiled), {
+      timeout: 20_000,
+    })
+    .toBe(true);
+  await waitForFrames(page);
+  const image = await capture(page);
+  expect(image?.finite).toBe(true);
+  expect(image?.mean).toBeGreaterThan(0);
+});
+
 test("BDPT renders every pixel after internal compiler failures at larger workgroups", async ({
   page,
 }) => {

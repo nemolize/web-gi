@@ -1,11 +1,13 @@
 import { createBdptPasses } from "@/gi/bdpt/passes";
 import type { BdptCheckpoint, BdptProgressReporter } from "@/gi/bdpt/pipeline";
 import {
+  createBdptDispatch,
   createBdptPipeline,
   dispatchBdptPipeline,
   recordBdptDispatch,
 } from "@/gi/bdpt/pipeline";
 import resolve from "@/gi/shaders/bdpt-resolve.wgsl?raw";
+import skyResolve from "@/gi/shaders/bdpt-sky-resolve.wgsl?raw";
 
 export type BdptTimestamps = (
   label: string,
@@ -116,3 +118,62 @@ export const createBdptRuntime = async (
 };
 
 export type BdptRuntime = Awaited<ReturnType<typeof createBdptRuntime>>;
+
+export type BdptRenderRuntime = Omit<
+  BdptRuntime,
+  "initialReservoirs" | "reservoirs" | "dispatchRegion"
+>;
+
+export const createBdptSkyRuntime = async (
+  device: GPUDevice,
+  sceneLayout: GPUBindGroupLayout,
+  width: number,
+  height: number,
+  output: GPUTextureView,
+  report?: BdptProgressReporter,
+  maxDispatchPixels?: number,
+  maxVertices = 32,
+): Promise<BdptRenderRuntime> => {
+  const layout = device.createBindGroupLayout({
+    entries: [
+      {
+        binding: 1,
+        visibility: GPUShaderStage.COMPUTE,
+        storageTexture: { access: "write-only", format: "rgba16float" },
+      },
+    ],
+  });
+  const pipeline = await createBdptPipeline(
+    device,
+    sceneLayout,
+    "bdpt-sky-resolve",
+    `${resolve}\n${skyResolve}`,
+    layout,
+    report,
+    maxVertices,
+    "skyMain",
+  );
+  const group = device.createBindGroup({
+    layout,
+    entries: [{ binding: 1, resource: output }],
+  });
+  const dispatch = createBdptDispatch(device, width, height, maxDispatchPixels);
+  return {
+    width,
+    height,
+    maxVertices,
+    submissionCount: dispatch.regions.length,
+    resetHistory: () => undefined,
+    destroy: () => dispatch.buffer.destroy(),
+    record: (encoder, scene, timestamps, checkpoint) =>
+      recordBdptDispatch(
+        encoder,
+        pipeline,
+        scene,
+        group,
+        dispatch,
+        checkpoint ?? ((stageEncoder) => stageEncoder),
+        timestamps,
+      ),
+  };
+};
