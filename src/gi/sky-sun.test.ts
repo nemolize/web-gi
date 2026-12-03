@@ -173,12 +173,12 @@ describe("sky and sun in the shaders", () => {
 
   it("casts the sun's shadow ray through every cluster", () => {
     expect(sceneWgsl).toMatch(
-      /fn traceSunOccluded[\s\S]*?traceOccludedClusters\(ro, rd, T_FAR, uni\.clusterCount\)/,
+      /fn traceEnvironmentOccluded[\s\S]*?traceOccludedClusters\(ro, rd, T_FAR, uni\.clusterCount\)/,
     );
     expect(sceneWgsl).toMatch(
       /fn traceOccluded\([^)]*\)[\s\S]*?uni\.occluderClusterCount/,
     );
-    expect(sceneWgsl).toMatch(/fn sunDiffuse[\s\S]*?traceSunOccluded/);
+    expect(sceneWgsl).toMatch(/fn sunDiffuse[\s\S]*?traceEnvironmentOccluded/);
     const body = /fn sunDiffuse[\s\S]*?\n}\n/.exec(sceneWgsl)?.[0] ?? "";
     expect(body).not.toMatch(/traceOccluded\(/);
   });

@@ -249,7 +249,7 @@ describe("clustered traversal", () => {
   );
 });
 
-/** Mirrors `traceSunOccluded`: every quad, no closed-room shortcut. */
+/** Mirrors `traceEnvironmentOccluded`: every quad, no closed-room shortcut. */
 const sunOccluded = (quads: readonly Quad[], origin: Vec3, toSun: Vec3) =>
   quads.some((quad) => intersectQuad(quad, origin, toSun, T_FAR) > 0);
 

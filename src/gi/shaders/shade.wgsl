@@ -26,14 +26,26 @@ fn unreusedGlassIllumination(x: vec3f, n: vec3f) -> vec3f {
   );
 }
 
-/**
- * ReSTIR GI never reuses a first bounce that escapes (its reservoir keeps
- * `M = 1`, weight 0), so the sky seen there is added here instead: one
- * cosine-sampled ray, and cos/pdf cancel in the demodulated form.
- */
+fn sampledAtmosphereIllumination(x: vec3f, n: vec3f) -> vec3f {
+  let normal = normalize(n);
+  let proposalNormal = select(normal, vec3f(0.0, 1.0, 0.0), rand() < 0.5);
+  let u = rand2();
+  let dir = cosineSampleHemisphere(proposalNormal, u.x, u.y);
+  let cosine = dot(normal, dir);
+  if (cosine <= 0.0 || traceEnvironmentOccluded(x + n * SURFACE_EPS, dir)) {
+    return vec3f(0.0);
+  }
+  // The Lambertian 1/pi cancels with the mixture PDF's 1/pi.
+  return skyRadiance(dir) * (cosine / (cosine + max(dir.y, 0.0))) * 2.0;
+}
+
+// The GI reservoir gives first-bounce misses zero weight. Estimate that light here.
 fn unreusedSkyIllumination(x: vec3f, n: vec3f) -> vec3f {
   if ((uni.flags & FLAG_GI_ENABLED) == 0u || !skyIsLit()) {
     return vec3f(0.0);
+  }
+  if (uni.skyHorizon.w > 0.5 && (uni.flags & FLAG_PT_FALLBACK) != 0u) {
+    return sampledAtmosphereIllumination(x, n);
   }
   let dir = cosineSampleHemisphere(n, rand(), rand());
   let hit = traceScene(x + n * SURFACE_EPS, dir);

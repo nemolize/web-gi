@@ -308,11 +308,8 @@ fn traceOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
   return traceOccludedClusters(ro, rd, tMax, uni.occluderClusterCount);
 }
 
-/**
- * Sun shadow ray: it ends outside the scene, not on one of its surfaces, so
- * the closed-room shortcut does not hold and every cluster is tested.
- */
-fn traceSunOccluded(ro: vec3f, rd: vec3f) -> bool {
+// Environment shadow rays can cross a closed room's walls, so test every cluster.
+fn traceEnvironmentOccluded(ro: vec3f, rd: vec3f) -> bool {
   return traceOccludedClusters(ro, rd, T_FAR, uni.clusterCount);
 }
 
@@ -392,7 +389,7 @@ fn sunDiffuse(pos: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
   if (cosine <= 0.0 || maxComponent(uni.sunIrradiance.xyz) <= 0.0) {
     return vec3f(0.0);
   }
-  if (traceSunOccluded(pos + n * SURFACE_EPS, uni.sunDirection.xyz)) {
+  if (traceEnvironmentOccluded(pos + n * SURFACE_EPS, uni.sunDirection.xyz)) {
     return vec3f(0.0);
   }
   return albedo * uni.sunIrradiance.xyz * (cosine * INV_PI);
