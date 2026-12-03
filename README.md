@@ -71,6 +71,7 @@ white furnace for checking energy conservation.
 | Scene                      | What it is for                                                                                |
 | -------------------------- | --------------------------------------------------------------------------------------------- |
 | **Cornell box**            | The classic single ceiling emitter and two blocks                                             |
+| **Cornell torus knot**     | A procedural triangle mesh on a plinth under the classic ceiling emitter                      |
 | **Glass sphere & cuboids** | Three clear analytic dielectrics with reflected and refracted room detail                     |
 | **Caustics stage**         | One glass sphere under a small bright ceiling light, focusing light on the diffuse floor      |
 | **30 lights**              | A grid of tinted emitters, where DI resampling has more to work with                          |

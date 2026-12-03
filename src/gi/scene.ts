@@ -188,6 +188,7 @@ export const SCENE_VARIANTS = [
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
 export const MESH_SCENE_VARIANTS = [
+  "cornellKnot",
   "mengerSponge",
   "sunsetDunes",
   "bistro",
@@ -197,7 +198,7 @@ export const MESH_SCENE_VARIANTS = [
 export type MeshSceneVariant = (typeof MESH_SCENE_VARIANTS)[number];
 export type SelectableScene = SceneVariant | MeshSceneVariant;
 
-/** What shows until a mesh scene has loaded, and the sky and sun it is lit by. */
+/** What shows until the initial mesh scene has loaded. */
 export const MESH_SCENE_BACKDROP: SceneVariant = "outdoor";
 
 export const isMeshScene = (
@@ -210,6 +211,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   sponza: "Sponza",
   whiteRoom: "The White Room",
   classic: "Cornell box",
+  cornellKnot: "Cornell torus knot",
   glassShapes: "Glass sphere & cuboids",
   causticsStage: "Caustics stage",
   manyLights: "30 lights",
@@ -817,14 +819,33 @@ export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene => ({
 export const buildMeshScene = (
   mesh: SceneMesh,
   occluderGroups: SceneDefinition["occluderGroups"] = [],
+  closedWalls?: SceneDefinition["closedWalls"],
 ): Scene => {
-  const { sky = BLACK_SKY, sun = NO_SUN } =
-    SCENE_DEFINITIONS[MESH_SCENE_BACKDROP]();
   return {
-    ...assembleScene({ occluderGroups, sky, sun }),
+    ...assembleScene(
+      closedWalls === undefined
+        ? { occluderGroups, ...outdoorDaylight }
+        : { occluderGroups, closedWalls },
+    ),
     mesh,
   };
 };
+
+export const CORNELL_KNOT_PEDESTAL_TOP = 0.22;
+
+export const buildCornellKnotScene = (mesh: SceneMesh): Scene =>
+  buildMeshScene(
+    mesh,
+    [
+      boxBetween(
+        vec3(0.25, 0, 0.32),
+        vec3(0.75, CORNELL_KNOT_PEDESTAL_TOP, 0.72),
+        WHITE,
+      ),
+      classicLight(),
+    ],
+    room({ left: RED, right: GREEN }),
+  );
 
 const MENGER_GROUND_Y = 0.22;
 

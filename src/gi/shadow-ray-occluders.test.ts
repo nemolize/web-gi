@@ -4,10 +4,16 @@ import { describe, expect, it } from "vitest";
 // Validate that scene-data invariant independently of the shader.
 import type { Vec3 } from "@/gi/math";
 import { add, normalize, scale, sub, vec3 } from "@/gi/math";
+import { makeSceneMesh } from "@/gi/mesh";
+import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
 import { intersectQuad, RAY_EPS } from "@/gi/ray-quad.test-helper";
 import type { Quad } from "@/gi/scene";
 import {
+  BLACK_SKY,
+  buildCornellKnotScene,
   buildScene,
+  CORNELL_KNOT_PEDESTAL_TOP,
+  NO_SUN,
   SCENE_VARIANTS,
   sceneBounds,
   sunDirection,
@@ -297,4 +303,30 @@ describe("sun shadow ray", () => {
     const behindWall = vec3(0.95, 1e-3, 0.1);
     expect(sunOccluded(scene.quads, behindWall, toSun)).toBe(true);
   });
+});
+
+it("keeps the ceiling light in the shadow traversal and skips the six walls with a mesh inside", () => {
+  const mesh = makeSceneMesh(makeCornellKnotMesh(CORNELL_KNOT_PEDESTAL_TOP));
+  const scene = buildCornellKnotScene(mesh);
+  const classic = buildScene("classic");
+  expect(scene.mesh).toBe(mesh);
+  expect(scene.closed).toBe(true);
+  expect(scene.sky).toEqual(BLACK_SKY);
+  expect(scene.sun).toEqual(NO_SUN);
+  expect(scene.lights).toEqual([{ quadIndex: 6, selectPdf: 1, cdf: 1 }]);
+  expect(scene.occluderCount).toBe(7);
+  expect(scene.occluderClusterCount).toBe(2);
+  expect(scene.clusters.map(({ start, count }) => ({ start, count }))).toEqual([
+    { start: 0, count: 6 },
+    { start: 6, count: 1 },
+    { start: 7, count: 6 },
+  ]);
+  expect(scene.quads.slice(-7)).toEqual(classic.quads.slice(-7));
+  expect(mesh.mesh.positions.every((v) => v >= 0 && v <= 1)).toBe(true);
+
+  const up = vec3(0, 1, 0);
+  const underCeiling = vec3(0.2, 0.5, 0.8);
+  expect(sunOccluded(scene.quads, underCeiling, up)).toBe(true);
+  expect(occludedByOccluders(scene, underCeiling, up)).toBe(false);
+  expect(occludedByOccluders(scene, vec3(0.5, 0.8, 0.5), up)).toBe(true);
 });
