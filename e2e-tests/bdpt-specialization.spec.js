@@ -22,6 +22,23 @@ test("BDPT changes capacity across settings and discards obsolete compilation", 
     };
     const renderer = await GiRenderer.create(canvas, settings);
     const compile = GPUDevice.prototype.createComputePipelineAsync;
+    const createModule = GPUDevice.prototype.createShaderModule;
+    const temporalCapacities = new Set();
+    const spatialCapacities = new Set();
+    GPUDevice.prototype.createShaderModule = function (descriptor) {
+      const capacities =
+        descriptor.label === "bdpt-temporal"
+          ? temporalCapacities
+          : descriptor.label === "bdpt-spatial"
+            ? spatialCapacities
+            : undefined;
+      capacities?.add(
+        Number(
+          /const BDPT_MAX_VERTICES: u32 = (\d+)u;/.exec(descriptor.code)?.[1],
+        ),
+      );
+      return createModule.call(this, descriptor);
+    };
     let release;
     let held = false;
     const capacities = [];
@@ -77,8 +94,14 @@ test("BDPT changes capacity across settings and discards obsolete compilation", 
           ),
         });
       }
-      return { obsoleteDiscarded, capacities };
+      return {
+        obsoleteDiscarded,
+        capacities,
+        temporalCapacities: [...temporalCapacities].sort((a, b) => a - b),
+        spatialCapacities: [...spatialCapacities].sort((a, b) => a - b),
+      };
     } finally {
+      GPUDevice.prototype.createShaderModule = createModule;
       GPUDevice.prototype.createComputePipelineAsync = compile;
       renderer.destroy();
       canvas.remove();
@@ -89,6 +112,8 @@ test("BDPT changes capacity across settings and discards obsolete compilation", 
   expect(result.capacities.map((v) => v.capacity)).toEqual([
     21, 10, 27, 16, 10,
   ]);
+  expect(result.temporalCapacities).toEqual([10, 16, 21, 27]);
+  expect(result.spatialCapacities).toEqual([6, 16, 21, 27]);
   for (const output of result.capacities) {
     expect(output.finite).toBe(true);
     expect(output.positive).toBe(true);
