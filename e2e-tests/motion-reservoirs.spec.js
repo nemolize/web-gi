@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { requireRenderer } from "./renderer-startup";
+
 const WARM_FRAMES = 40;
 const SETTLE_FRAMES = 40;
 const EARLY_FRAMES = 2;
@@ -64,25 +66,7 @@ test("camera motion keeps ReSTIR accumulating across the size switch", async ({
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await expect
-    .poll(
-      async () => {
-        const alerts = await page.getByRole("alert").allTextContents();
-        if (alerts.some((text) => text.includes("WebGPU is not available")))
-          return "unavailable";
-        return Number(
-          await page.getByTestId("stat-accumulated").textContent(),
-        ) > 30
-          ? "ready"
-          : "pending";
-      },
-      { timeout: 20_000 },
-    )
-    .not.toBe("pending");
-  const notice = page
-    .getByRole("alert")
-    .filter({ hasText: "WebGPU is not available" });
-  if (await notice.count()) test.skip(true, "requires a WebGPU adapter");
+  await requireRenderer(page, { minFrames: 31 });
 
   const moved = await moveCameraAndSettle(page, true);
   expect(moved.dragged.some(({ size }) => size[0] < moved.full[0])).toBe(true);

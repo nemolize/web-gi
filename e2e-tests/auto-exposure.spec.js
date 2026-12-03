@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { requireRenderer } from "./renderer-startup";
+
 const prepare = async (page) => {
   await page.goto("/");
   const source = await page.request.get("/src/gi/scene.ts");
@@ -7,27 +9,7 @@ const prepare = async (page) => {
     !source.headers()["content-type"]?.includes("javascript"),
     "Development modules unavailable",
   );
-  const accumulated = page.getByTestId("stat-accumulated");
-  const notice = page.getByRole("alert");
-  await expect
-    .poll(
-      async () => {
-        const message = await notice.allTextContents();
-        if (message.some((text) => text.includes("WebGPU is not available")))
-          return "unsupported";
-        return Number((await accumulated.textContent()) ?? "0") > 0
-          ? "ready"
-          : "pending";
-      },
-      { timeout: 30_000 },
-    )
-    .not.toBe("pending");
-  test.skip(
-    (await notice.allTextContents()).some((text) =>
-      text.includes("WebGPU is not available"),
-    ),
-    "requires a WebGPU adapter",
-  );
+  await requireRenderer(page, { timeout: 30_000 });
 };
 
 const stage = (page, { hour, sun, camera, autoExposure }) =>

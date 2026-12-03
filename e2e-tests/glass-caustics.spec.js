@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 
+import { requireRenderer } from "./renderer-startup";
+
 const shader = ["common", "scene", "shade"]
   .map((name) =>
     readFileSync(
@@ -208,24 +210,7 @@ test("switches ReSTIR methods and resets the glass-scene accumulation", async ({
   await expect(method).toHaveValue("gi");
   await page.getByLabel("Scene", { exact: true }).selectOption("glassShapes");
   const accumulated = page.getByTestId("stat-accumulated");
-  await expect
-    .poll(
-      async () => {
-        if (await page.getByRole("alert").count()) return "unavailable";
-        return Number(await accumulated.textContent()) >= 60
-          ? "ready"
-          : "pending";
-      },
-      { timeout: 20_000 },
-    )
-    .not.toBe("pending");
-  const notice = page.getByRole("alert");
-  if (await notice.count()) {
-    await expect(notice).toContainText(
-      /WebGPU is not available|No WebGPU adapter/,
-    );
-    test.skip(true, "requires a WebGPU adapter");
-  }
+  await requireRenderer(page, { minFrames: 60 });
   for (const value of ["pt-fallback", "gi"]) {
     const before = Number(await accumulated.textContent());
     await method.selectOption(value);

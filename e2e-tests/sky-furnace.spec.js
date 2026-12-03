@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { requireRenderer } from "./renderer-startup";
+
 // Furnace objective check for the sky dome: one diffuse sphere under a uniform
 // sky with the sun off. Every ray leaving a convex sphere escapes, so a correct
 // renderer returns `albedo * sky` inside the silhouette and `sky` outside.
@@ -61,29 +63,7 @@ for (const sphere of SPHERES)
         !source.headers()["content-type"]?.includes("javascript"),
         "Development modules unavailable",
       );
-      const accumulated = page.getByTestId("stat-accumulated");
-      const notice = page.getByRole("alert");
-      await expect
-        .poll(
-          async () => {
-            const message = await notice.allTextContents();
-            if (
-              message.some((text) => text.includes("WebGPU is not available"))
-            )
-              return "unsupported";
-            return Number((await accumulated.textContent()) ?? "0") > 0
-              ? "ready"
-              : "pending";
-          },
-          { timeout: 30_000 },
-        )
-        .not.toBe("pending");
-      test.skip(
-        (await notice.allTextContents()).some((text) =>
-          text.includes("WebGPU is not available"),
-        ),
-        "requires a WebGPU adapter",
-      );
+      await requireRenderer(page, { timeout: 30_000 });
 
       for (const albedo of [1, 0.5]) {
         await page.evaluate(

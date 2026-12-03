@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 
 import { expect, test } from "@playwright/test";
 
+import { requireRenderer } from "./renderer-startup";
 import { isPreviewTarget } from "./target";
 
 const MODEL_URL = "https://models.example.test/mesh.wgmb";
@@ -34,28 +35,7 @@ const open = async (page, { needsDevModules = true } = {}) => {
       "Development modules unavailable",
     );
   }
-  const notice = page.getByRole("alert");
-  await expect
-    .poll(
-      async () => {
-        const message = await notice.allTextContents();
-        if (message.some((text) => text.includes("WebGPU is not available")))
-          return "unsupported";
-        return Number(
-          (await page.getByTestId("stat-accumulated").textContent()) ?? "0",
-        ) > 0
-          ? "ready"
-          : "pending";
-      },
-      { timeout: 30_000 },
-    )
-    .not.toBe("pending");
-  test.skip(
-    (await notice.allTextContents()).some((text) =>
-      text.includes("WebGPU is not available"),
-    ),
-    "requires a WebGPU adapter",
-  );
+  await requireRenderer(page, { timeout: 30_000 });
   return gpuErrors;
 };
 

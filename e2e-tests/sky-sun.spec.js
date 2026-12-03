@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { requireRenderer } from "./renderer-startup";
+
 // windowRoom under the sun and sky, in every technique. The scene is staged
 // through the renderer's test controls and each pixel is classified by an
 // independent CPU trace, so the expected radiance never comes from the shaders.
@@ -284,27 +286,7 @@ const prepare = async (page) => {
     !source.headers()["content-type"]?.includes("javascript"),
     "Development modules unavailable",
   );
-  const accumulated = page.getByTestId("stat-accumulated");
-  const notice = page.getByRole("alert");
-  await expect
-    .poll(
-      async () => {
-        const message = await notice.allTextContents();
-        if (message.some((text) => text.includes("WebGPU is not available")))
-          return "unsupported";
-        return Number((await accumulated.textContent()) ?? "0") > 0
-          ? "ready"
-          : "pending";
-      },
-      { timeout: 30_000 },
-    )
-    .not.toBe("pending");
-  test.skip(
-    (await notice.allTextContents()).some((text) =>
-      text.includes("WebGPU is not available"),
-    ),
-    "requires a WebGPU adapter",
-  );
+  await requireRenderer(page, { timeout: 30_000 });
 };
 
 const close = (got, want, relative, absolute) =>

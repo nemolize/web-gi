@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { requireRenderer } from "./renderer-startup";
+
 test("camera motion reuses targets and restores full-resolution output", async ({
   page,
 }) => {
@@ -22,30 +24,7 @@ test("camera motion reuses targets and restores full-resolution output", async (
     }
   });
   await page.goto("/");
-  await expect
-    .poll(
-      async () => {
-        const alerts = await page.getByRole("alert").allTextContents();
-        if (alerts.some((text) => text.includes("WebGPU is not available")))
-          return "unavailable";
-        return Number(
-          await page.getByTestId("stat-accumulated").textContent(),
-        ) > 30
-          ? "ready"
-          : "pending";
-      },
-      { timeout: 20_000 },
-    )
-    .not.toBe("pending");
-  const notice = page
-    .getByRole("alert")
-    .filter({ hasText: "WebGPU is not available" });
-  if (await notice.count()) {
-    await expect(notice).toContainText(
-      /WebGPU is not available|No WebGPU adapter/,
-    );
-    test.skip(true, "requires a WebGPU adapter");
-  }
+  await requireRenderer(page, { minFrames: 31 });
 
   const smoothMotion = page.getByLabel("Smooth camera motion");
   await expect(smoothMotion).toBeChecked();
