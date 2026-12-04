@@ -105,7 +105,10 @@ apply to BDPT; separate ReSTIR DI candidate/reuse controls are hidden.
 Pipelines compile lazily and are cached per device, scene layout, and vertex
 capacity. The renderer specializes function-local arrays to the existing
 `bdptVertexLimit` budget; scene/depth changes invalidate obsolete initialization
-and select a matching capacity. Diagnostic callers retain the 32-vertex default. Size-bound
+and select a matching capacity. Without glass shapes, temporal and spatial replay
+compile with the smaller bound a valid path can hold, which keeps their shaders
+within what the Adreno compiler accepts. Diagnostic callers retain the 32-vertex
+default. Size-bound
 buffers are destroyed on recreation, method changes, and renderer destruction;
 stale asynchronous initializations are destroyed on completion. GPU allocation
 errors are captured. Render dimensions account for the largest 192-byte binding
