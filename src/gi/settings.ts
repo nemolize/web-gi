@@ -374,6 +374,13 @@ export const FLAG_GLARE = 1 << 11;
 export const FLAG_LENS_FLARE = 1 << 12;
 export const FLAG_HAS_MESH = 1 << 13;
 export const FLAG_HALF_LIGHTING = 1 << 14;
+export const FLAG_PATH_TRACED = 1 << 15;
+
+export const supportsHalfResolutionLighting = (
+  settings: Pick<RenderSettings, "mode" | "restirMethod">,
+): boolean =>
+  settings.mode !== "reference" &&
+  !(settings.mode === "restir" && settings.restirMethod === "bdpt");
 
 export const halfResolutionLightingActive = (
   settings: Pick<
@@ -381,9 +388,7 @@ export const halfResolutionLightingActive = (
     "halfResolutionLighting" | "mode" | "restirMethod"
   >,
 ): boolean =>
-  settings.halfResolutionLighting &&
-  settings.mode !== "reference" &&
-  !(settings.mode === "restir" && settings.restirMethod === "bdpt");
+  settings.halfResolutionLighting && supportsHalfResolutionLighting(settings);
 
 export const packFlags = (settings: RenderSettings): number =>
   (settings.diEnabled ? FLAG_DI_ENABLED : 0) |
@@ -398,6 +403,7 @@ export const packFlags = (settings: RenderSettings): number =>
     ? FLAG_BDPT
     : 0) |
   (settings.mode === "reference" ? FLAG_REFERENCE : 0) |
+  (settings.mode === "path-traced" ? FLAG_PATH_TRACED : 0) |
   (settings.glare ? FLAG_GLARE : 0) |
   (settings.lensFlare ? FLAG_LENS_FLARE : 0) |
   (halfResolutionLightingActive(settings) ? FLAG_HALF_LIGHTING : 0);

@@ -60,7 +60,7 @@ export const createHalfLightingTargets = (
       layout,
       entries: textures.map((resource, binding) => {
         if (resource === undefined) {
-          throw new Error(`Missing lighting texture ${String(binding)}`);
+          throw new Error(`Missing ${layout.label} texture ${String(binding)}`);
         }
         return { binding, resource: resource.createView() };
       }),

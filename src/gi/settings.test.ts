@@ -20,6 +20,7 @@ import {
   FLAG_GLARE,
   FLAG_HALF_LIGHTING,
   FLAG_LENS_FLARE,
+  FLAG_PATH_TRACED,
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
   halfResolutionLightingActive,
@@ -787,4 +788,10 @@ describe("half-resolution lighting", () => {
     expect(requiresAccumulationReset(DEFAULT_SETTINGS, on)).toBe(true);
     expect(requiresAccumulationReset(on, DEFAULT_SETTINGS)).toBe(true);
   });
+});
+
+it("tells the shaders when Denoised PT is selected", () => {
+  const traced = packFlags({ ...DEFAULT_SETTINGS, mode: "path-traced" });
+  expect(traced & FLAG_PATH_TRACED).toBe(FLAG_PATH_TRACED);
+  expect(packFlags(DEFAULT_SETTINGS) & FLAG_PATH_TRACED).toBe(0);
 });

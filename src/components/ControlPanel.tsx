@@ -24,6 +24,7 @@ import {
   SUN_DAY_RANGE,
   SUN_HOUR_RANGE,
   sunTimePatch,
+  supportsHalfResolutionLighting,
 } from "@/gi/settings";
 
 const sceneOptions = () =>
@@ -534,7 +535,7 @@ const SettingsSections = memo(
           <Toggle
             label="Half-resolution lighting"
             checked={settings.halfResolutionLighting}
-            disabled={motionUnsupported}
+            disabled={!supportsHalfResolutionLighting(settings)}
             onChange={(halfResolutionLighting) => {
               updateSettings({ halfResolutionLighting });
             }}
