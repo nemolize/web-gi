@@ -55,6 +55,25 @@ describe("interaction target reuse", () => {
     expect(settled.buffers).toBe(buffers);
   });
 
+  it("drops history, but keeps the restore blend, when the lighting grid changes size", () => {
+    const renderer = rendererWithTargets();
+    renderer.settings = {
+      ...DEFAULT_SETTINGS,
+      smoothMotion: true,
+      halfResolutionLighting: true,
+    };
+    renderer.ensureTargets();
+    expect(renderer.accumFrames).toBe(0);
+    expect(renderer.historyFrames).toBe(0);
+    renderer.accumFrames = 20;
+    renderer.historyFrames = 20;
+    renderer.motionUntil = 0;
+    renderer.ensureTargets();
+    expect(renderer.accumFrames).toBe(0);
+    expect(renderer.historyFrames).toBe(0);
+    expect(renderer.presentationTransition).toMatchObject({ pending: true });
+  });
+
   it.each([50, 600])(
     "uses the configured moving scale for %i ms after the last camera input",
     (delay) => {

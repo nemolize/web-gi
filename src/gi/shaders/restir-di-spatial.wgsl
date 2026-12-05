@@ -13,7 +13,7 @@ const NORMAL_TOLERANCE: f32 = 0.9;
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let pixel = gid.xy;
-  if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
+  if (any(pixel >= lightingResolution())) {
     return;
   }
   let index = reservoirIndex(pixel);
@@ -65,7 +65,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let offset = spatialOffset(pixelRadius, angle, rand());
     let coord = vec2i(pixel) + offset;
     if (coord.x < 0 || coord.y < 0
-      || coord.x >= i32(uni.resolution.x) || coord.y >= i32(uni.resolution.y)) {
+      || coord.x >= i32(lightingResolution().x) || coord.y >= i32(lightingResolution().y)) {
       continue;
     }
     let neighbor = vec2u(coord);

@@ -192,6 +192,7 @@ const FLAG_REFERENCE: u32 = 1024u;
 const FLAG_GLARE: u32 = 2048u;
 const FLAG_LENS_FLARE: u32 = 4096u;
 const FLAG_HAS_MESH: u32 = 8192u;
+const FLAG_HALF_LIGHTING: u32 = 16384u;
 
 // ---------------------------------------------------------------- RNG
 
@@ -286,7 +287,34 @@ fn surfaceDepth(cam: Camera, pos: vec3f) -> f32 {
   return dot(pos - cam.pos.xyz, cam.forward.xyz);
 }
 
+fn lightingDivisor() -> u32 {
+  return select(1u, 2u, (uni.flags & FLAG_HALF_LIGHTING) != 0u);
+}
+
+/** Active extent of the lighting passes. Mirrored by `resolveLightingSize` in render-size.ts. */
+fn lightingResolution() -> vec2u {
+  let divisor = lightingDivisor();
+  return (uni.resolution + vec2u(divisor - 1u)) / vec2u(divisor);
+}
+
+/** The render pixel whose depth, normal, albedo and view ray a lighting pixel stands for. */
+fn representativePixel(pixel: vec2u) -> vec2u {
+  return pixel * lightingDivisor();
+}
+
+/** The lighting pixel whose representative is nearest to `uv` on a render grid of `resolution`. */
+fn lightingPixelAt(uv: vec2f, resolution: vec2u) -> vec2u {
+  let divisor = lightingDivisor();
+  let toNearest = 0.5 * f32(divisor - 1u);
+  return min(vec2u(uv * vec2f(resolution) + vec2f(toNearest)), resolution - vec2u(1u, 1u)) / vec2u(divisor);
+}
+
+/** World position of lighting pixel `pixel`; render-grid passes use `renderSurfacePosition`. */
 fn surfacePosition(cam: Camera, pixel: vec2u, depth: f32) -> vec3f {
+  return renderSurfacePosition(cam, representativePixel(pixel), depth);
+}
+
+fn renderSurfacePosition(cam: Camera, pixel: vec2u, depth: f32) -> vec3f {
   return cam.pos.xyz + viewRay(cam, pixelNdc(pixel)) * depth;
 }
 
@@ -311,12 +339,12 @@ fn surfaceHit(depth: f32) -> bool {
 }
 
 /**
- * World distance spanned by one pixel of vertical offset at `depth`. Exact
+ * World distance spanned by one lighting pixel of vertical offset at `depth`. Exact
  * rather than approximate: `viewRay` is linear in ndc and `depth` is measured
  * along `forward`, so the ratio does not vary across the frame.
  */
 fn worldPerPixel(cam: Camera, depth: f32) -> f32 {
-  return depth * 2.0 * camTanHalfFov(cam) / f32(uni.resolution.y);
+  return depth * 2.0 * camTanHalfFov(cam) * f32(lightingDivisor()) / f32(uni.resolution.y);
 }
 
 /** Clamped because the conversion diverges as a surface nears the eye. */

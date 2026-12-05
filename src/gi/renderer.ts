@@ -48,6 +48,11 @@ import {
   type GlareTargets,
   recordGlare,
 } from "@/gi/glare";
+import {
+  createHalfLightingTargets,
+  type HalfLightingTargets,
+  type LightingSurfaces,
+} from "@/gi/lighting-targets";
 import { triangleCount } from "@/gi/mesh";
 import {
   describeMeshLoad,
@@ -61,6 +66,7 @@ import {
   bdptPixelLimitFromSearch,
   MAX_RENDER_PIXELS,
   resolveInteractionSize,
+  resolveLightingSize,
   resolveRenderSize,
 } from "@/gi/render-size";
 import type { MeshSceneVariant, Scene, SelectableScene } from "@/gi/scene";
@@ -85,6 +91,7 @@ import {
 import type { RenderSettings } from "@/gi/settings";
 import {
   displayOnlyChange,
+  halfResolutionLightingActive,
   harmlessChange,
   packFlags,
   requiresAccumulationReset,
@@ -96,6 +103,8 @@ import atrousCommonWgsl from "@/gi/shaders/denoise-atrous-common.wgsl?raw";
 import atrousFallbackWgsl from "@/gi/shaders/denoise-atrous-fallback.wgsl?raw";
 import temporalWgsl from "@/gi/shaders/denoise-temporal.wgsl?raw";
 import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
+import lightingGbufferWgsl from "@/gi/shaders/lighting-gbuffer.wgsl?raw";
+import upsampleWgsl from "@/gi/shaders/lighting-upsample.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import pathTraceWgsl from "@/gi/shaders/path-trace.wgsl?raw";
 import presentWgsl from "@/gi/shaders/present.wgsl?raw";
@@ -342,6 +351,8 @@ type Layouts = {
   readonly reference: GPUBindGroupLayout;
   readonly temporal: GPUBindGroupLayout;
   readonly atrous: GPUBindGroupLayout;
+  readonly lightingGbuffer: GPUBindGroupLayout;
+  readonly upsample: GPUBindGroupLayout;
   readonly presentUniform: GPUBindGroupLayout;
   readonly presentRestir: GPUBindGroupLayout;
   readonly presentReference: GPUBindGroupLayout;
@@ -356,6 +367,7 @@ type TraversalPipelines<TCompute extends object> = {
   readonly shade: TCompute;
   readonly getPathTracePipeline: () => TCompute;
   readonly reference: TCompute;
+  readonly getUpsamplePipeline: () => TCompute;
 };
 
 type RendererPipelines<
@@ -368,36 +380,53 @@ type RendererPipelines<
   readonly getDiSpatialPipeline: (samples: number) => TCompute;
   readonly temporal: TCompute;
   readonly atrous: TCompute;
+  readonly getLightingGbufferPipeline: () => TCompute;
   readonly presentRestir: TRender;
   readonly presentReference: TRender;
 };
 
 type Pipelines = RendererPipelines<GPUComputePipeline, GPURenderPipeline>;
 
-/** Everything whose size depends on the render resolution. */
-type Targets = {
-  readonly glare: GlareTargets;
-  readonly snapshot: GPUBindGroup;
-  readonly meterRestir: GPUBindGroup;
-  readonly meterReference: readonly GPUBindGroup[];
-  readonly width: number;
-  readonly height: number;
-  readonly textures: readonly GPUTexture[];
-  readonly buffers: readonly GPUBuffer[];
-  readonly gbuffer: readonly GPUBindGroup[];
+type LightingGroups = {
   readonly di: readonly GPUBindGroup[];
   readonly diSpatial: readonly GPUBindGroup[];
   readonly gi: readonly GPUBindGroup[];
   readonly giSpatial: readonly GPUBindGroup[];
   readonly shade: readonly GPUBindGroup[];
   readonly pathTrace: readonly GPUBindGroup[];
-  readonly reference: readonly GPUBindGroup[];
   readonly temporal: readonly GPUBindGroup[];
   readonly atrous: readonly (readonly GPUBindGroup[])[];
-  readonly presentRestir: GPUBindGroup;
+};
+
+type ResolveGroups = {
+  readonly snapshot: GPUBindGroup;
+  readonly meter: GPUBindGroup;
+  readonly present: GPUBindGroup;
+  readonly illumination: GPUTextureView;
+  readonly glareSource: number;
+};
+
+/** Everything whose size depends on the render resolution. */
+type Targets = {
+  readonly glare: GlareTargets;
+  readonly lighting: {
+    readonly full: LightingGroups;
+    readonly half: LightingGroups;
+  };
+  readonly resolve: {
+    readonly full: ResolveGroups;
+    readonly half: ResolveGroups;
+  };
+  readonly halfLighting: HalfLightingTargets;
+  readonly meterReference: readonly GPUBindGroup[];
+  readonly width: number;
+  readonly height: number;
+  readonly textures: readonly GPUTexture[];
+  readonly buffers: readonly GPUBuffer[];
+  readonly gbuffer: readonly GPUBindGroup[];
+  readonly reference: readonly GPUBindGroup[];
   readonly presentReference: readonly GPUBindGroup[];
   readonly illuminationView: GPUTextureView;
-  readonly atrousView: GPUTextureView;
   readonly albedoView: GPUTextureView;
   readonly emissionView: GPUTextureView;
   readonly referenceViews: readonly GPUTextureView[];
@@ -413,7 +442,10 @@ type CaptureResources = {
   readonly bytesPerRow: number;
   readonly texture: GPUTexture;
   readonly staging: GPUBuffer;
-  readonly denoised: GPUBindGroup;
+  readonly denoised: {
+    readonly full: GPUBindGroup;
+    readonly half: GPUBindGroup;
+  };
   readonly reference: readonly GPUBindGroup[];
 };
 
@@ -441,6 +473,8 @@ type PipelineAssemblyLayouts<TLayout extends object> = {
   readonly reference: TLayout;
   readonly temporal: TLayout;
   readonly atrous: TLayout;
+  readonly lightingGbuffer: TLayout;
+  readonly upsample: TLayout;
   readonly presentRestir: TLayout;
   readonly presentReference: TLayout;
 };
@@ -488,6 +522,7 @@ const assembleTraversalPipelines = <
   compute: ComputePipelineFactory<TLayout, TCompute>,
 ): TraversalPipelines<TCompute> => {
   let pathTracePipeline: TCompute | null = null;
+  let upsamplePipeline: TCompute | null = null;
   return {
     gbuffer: compute("gbuffer", gbufferWgsl, layouts.gbuffer),
     gi: compute("restir-gi", giWgsl, layouts.resample),
@@ -507,6 +542,14 @@ const assembleTraversalPipelines = <
       return pathTracePipeline;
     },
     reference: compute("reference", referenceWgsl, layouts.reference),
+    getUpsamplePipeline: () => {
+      upsamplePipeline ??= compute(
+        "lighting-upsample",
+        upsampleWgsl,
+        layouts.upsample,
+      );
+      return upsamplePipeline;
+    },
   };
 };
 
@@ -520,8 +563,17 @@ export const assembleRendererPipelines = <
   compute: ComputePipelineFactory<TLayout, TCompute>,
   present: PresentPipelineFactory<TLayout, TRender>,
 ): RendererPipelines<TCompute, TRender> => {
+  let lightingGbufferPipeline: TCompute | null = null;
   return {
     ...assembleTraversalPipelines(layouts, compute),
+    getLightingGbufferPipeline: () => {
+      lightingGbufferPipeline ??= compute(
+        "lighting-gbuffer",
+        lightingGbufferWgsl,
+        layouts.lightingGbuffer,
+      );
+      return lightingGbufferPipeline;
+    },
     snapshot: compute("snapshot", snapshotWgsl, layouts.capture),
     meter: compute("meter", meterWgsl, layouts.meter),
     di: compute("restir-di", diWgsl, layouts.resample),
@@ -1010,6 +1062,20 @@ export class GiRenderer {
         floatTexture,
         storageTexture("rgba16float"),
         uniformBinding,
+      ]),
+      lightingGbuffer: createLayout(device, "lighting-gbuffer", compute, [
+        rawTexture,
+        floatTexture,
+        floatTexture,
+        storageTexture("r32float"),
+        storageTexture("rgba16float"),
+        storageTexture("rgba8unorm"),
+      ]),
+      upsample: createLayout(device, "lighting-upsample", compute, [
+        floatTexture,
+        rawTexture,
+        floatTexture,
+        storageTexture("rgba16float"),
       ]),
       presentUniform: createLayout(device, "present-uniform", fragment, [
         uniformBinding,
@@ -1627,9 +1693,17 @@ export class GiRenderer {
 
     const view = (t: GPUTexture): GPUTextureView => t.createView();
     const parities = [0, 1];
+    const render = { depth, normal, albedo: at(albedo, 0) };
+    const halfLighting = createHalfLightingTargets(
+      device,
+      this.layouts,
+      { width, height },
+      render,
+      at(atrous, 0),
+    );
 
-    const sourceViews = (color: GPUTexture) => ({
-      color: view(color),
+    const sourceViews = (color: GPUTextureView) => ({
+      color,
       albedo: view(at(albedo, 0)),
       emission: view(at(emission, 0)),
     });
@@ -1639,23 +1713,139 @@ export class GiRenderer {
       width,
       height,
       [
-        sourceViews(at(atrous, 0)),
-        ...parities.map((p) => sourceViews(at(reference, p))),
+        sourceViews(view(at(atrous, 0))),
+        ...parities.map((p) => sourceViews(view(at(reference, p)))),
+        sourceViews(halfLighting.upsampled),
       ],
     );
+
+    const lightingGroups = (surfaces: LightingSurfaces): LightingGroups => {
+      const depthAt = (p: number) => view(at(surfaces.depth, p));
+      const normalAt = (p: number) => view(at(surfaces.normal, p));
+      const albedoView = view(surfaces.albedo);
+      const resample = (
+        final: readonly GPUBuffer[],
+        scratch: GPUBuffer,
+      ): GPUBindGroup[] =>
+        parities.map((p) =>
+          createBindGroup(device, this.layouts.resample, [
+            depthAt(p),
+            normalAt(p),
+            albedoView,
+            depthAt(1 - p),
+            normalAt(1 - p),
+            { buffer: at(final, 1 - p) },
+            { buffer: scratch },
+          ]),
+        );
+      const spatial = (
+        scratch: GPUBuffer,
+        final: readonly GPUBuffer[],
+      ): GPUBindGroup[] =>
+        parities.map((p) =>
+          createBindGroup(device, this.layouts.spatial, [
+            depthAt(p),
+            normalAt(p),
+            albedoView,
+            { buffer: scratch },
+            { buffer: at(final, p) },
+          ]),
+        );
+      return {
+        di: resample(diFinal, diScratch),
+        diSpatial: spatial(diScratch, diFinal),
+        gi: resample(giFinal, giScratch),
+        giSpatial: spatial(giScratch, giFinal),
+        shade: parities.map((p) =>
+          createBindGroup(device, this.layouts.shade, [
+            depthAt(p),
+            normalAt(p),
+            { buffer: at(diFinal, p) },
+            { buffer: at(giFinal, p) },
+            view(at(illumination, 0)),
+          ]),
+        ),
+        pathTrace: parities.map((p) =>
+          createBindGroup(device, this.layouts.pathTrace, [
+            depthAt(p),
+            normalAt(p),
+            view(at(illumination, 0)),
+          ]),
+        ),
+        temporal: parities.map((p) =>
+          createBindGroup(device, this.layouts.temporal, [
+            view(at(illumination, 0)),
+            depthAt(p),
+            normalAt(p),
+            depthAt(1 - p),
+            normalAt(1 - p),
+            view(at(history, 1 - p)),
+            view(at(history, p)),
+            view(at(atrous, 0)),
+          ]),
+        ),
+        // Iteration 0 filters the accumulated history; the chain then ping-pongs
+        // and lands back on atrous[0].
+        atrous: parities.map((p) => {
+          const chain: readonly (readonly [GPUTexture, GPUTexture])[] = [
+            [at(history, p), at(atrous, 0)],
+            [at(atrous, 0), at(atrous, 1)],
+            [at(atrous, 1), at(atrous, 0)],
+          ];
+          return chain.map(([source, destination], iteration) =>
+            createBindGroup(device, this.layouts.atrous, [
+              view(source),
+              depthAt(p),
+              normalAt(p),
+              view(destination),
+              { buffer: at(this.atrousBuffers, iteration) },
+            ]),
+          );
+        }),
+      };
+    };
+
+    // Denoised modes leave reference targets idle, so a transition needs no
+    // additional image allocation. Switching modes cancels the transition.
+    const resolveGroups = (
+      color: GPUTextureView,
+      glareSource: number,
+    ): ResolveGroups => ({
+      snapshot: createBindGroup(device, this.layouts.capture, [
+        color,
+        view(at(albedo, 0)),
+        view(at(emission, 0)),
+        view(at(reference, 0)),
+      ]),
+      meter: createBindGroup(device, this.layouts.meter, [
+        color,
+        view(at(albedo, 0)),
+        view(at(emission, 0)),
+        { buffer: this.exposureBuffer },
+      ]),
+      present: createBindGroup(device, this.layouts.presentRestir, [
+        color,
+        view(at(albedo, 0)),
+        view(at(emission, 0)),
+        view(at(reference, 0)),
+      ]),
+      illumination: color,
+      glareSource,
+    });
 
     return {
       glare,
       width,
       height,
-      // Denoised modes leave reference targets idle, so a transition needs no
-      // additional image allocation. Switching modes cancels the transition.
-      snapshot: createBindGroup(device, this.layouts.capture, [
-        view(at(atrous, 0)),
-        view(at(albedo, 0)),
-        view(at(emission, 0)),
-        view(at(reference, 0)),
-      ]),
+      halfLighting,
+      lighting: {
+        full: lightingGroups(render),
+        half: lightingGroups(halfLighting.surfaces),
+      },
+      resolve: {
+        full: resolveGroups(view(at(atrous, 0)), 0),
+        half: resolveGroups(halfLighting.upsampled, 3),
+      },
       textures: [
         ...depth,
         ...normal,
@@ -1665,6 +1855,7 @@ export class GiRenderer {
         ...history,
         ...atrous,
         ...reference,
+        ...halfLighting.textures,
         ...glare.textures,
       ],
       buffers: [diScratch, ...diFinal, giScratch, ...giFinal, ...glare.buffers],
@@ -1676,115 +1867,17 @@ export class GiRenderer {
           view(at(emission, 0)),
         ]),
       ),
-      di: parities.map((p) =>
-        createBindGroup(device, this.layouts.resample, [
-          view(at(depth, p)),
-          view(at(normal, p)),
-          view(at(albedo, 0)),
-          view(at(depth, 1 - p)),
-          view(at(normal, 1 - p)),
-          { buffer: at(diFinal, 1 - p) },
-          { buffer: diScratch },
-        ]),
-      ),
-      diSpatial: parities.map((p) =>
-        createBindGroup(device, this.layouts.spatial, [
-          view(at(depth, p)),
-          view(at(normal, p)),
-          view(at(albedo, 0)),
-          { buffer: diScratch },
-          { buffer: at(diFinal, p) },
-        ]),
-      ),
-      gi: parities.map((p) =>
-        createBindGroup(device, this.layouts.resample, [
-          view(at(depth, p)),
-          view(at(normal, p)),
-          view(at(albedo, 0)),
-          view(at(depth, 1 - p)),
-          view(at(normal, 1 - p)),
-          { buffer: at(giFinal, 1 - p) },
-          { buffer: giScratch },
-        ]),
-      ),
-      giSpatial: parities.map((p) =>
-        createBindGroup(device, this.layouts.spatial, [
-          view(at(depth, p)),
-          view(at(normal, p)),
-          view(at(albedo, 0)),
-          { buffer: giScratch },
-          { buffer: at(giFinal, p) },
-        ]),
-      ),
-      shade: parities.map((p) =>
-        createBindGroup(device, this.layouts.shade, [
-          view(at(depth, p)),
-          view(at(normal, p)),
-          { buffer: at(diFinal, p) },
-          { buffer: at(giFinal, p) },
-          view(at(illumination, 0)),
-        ]),
-      ),
-      pathTrace: parities.map((p) =>
-        createBindGroup(device, this.layouts.pathTrace, [
-          view(at(depth, p)),
-          view(at(normal, p)),
-          view(at(illumination, 0)),
-        ]),
-      ),
       reference: parities.map((p) =>
         createBindGroup(device, this.layouts.reference, [
           view(at(reference, 1 - p)),
           view(at(reference, p)),
         ]),
       ),
-      temporal: parities.map((p) =>
-        createBindGroup(device, this.layouts.temporal, [
-          view(at(illumination, 0)),
-          view(at(depth, p)),
-          view(at(normal, p)),
-          view(at(depth, 1 - p)),
-          view(at(normal, 1 - p)),
-          view(at(history, 1 - p)),
-          view(at(history, p)),
-          view(at(atrous, 0)),
-        ]),
-      ),
-      // Iteration 0 filters the accumulated history; the chain then ping-pongs
-      // and lands back on atrous[0], which the present pass samples.
-      atrous: parities.map((p) => {
-        const chain: readonly (readonly [GPUTexture, GPUTexture])[] = [
-          [at(history, p), at(atrous, 0)],
-          [at(atrous, 0), at(atrous, 1)],
-          [at(atrous, 1), at(atrous, 0)],
-        ];
-        return chain.map(([source, destination], iteration) =>
-          createBindGroup(device, this.layouts.atrous, [
-            view(source),
-            view(at(depth, p)),
-            view(at(normal, p)),
-            view(destination),
-            { buffer: at(this.atrousBuffers, iteration) },
-          ]),
-        );
-      }),
-      presentRestir: createBindGroup(device, this.layouts.presentRestir, [
-        view(at(atrous, 0)),
-        view(at(albedo, 0)),
-        view(at(emission, 0)),
-        view(at(reference, 0)),
-      ]),
       presentReference: parities.map((p) =>
         createBindGroup(device, this.layouts.presentReference, [
           view(at(reference, p)),
         ]),
       ),
-      meterRestir: createBindGroup(device, this.layouts.meter, [
-        view(at(atrous, 0)),
-        view(at(albedo, 0)),
-        view(at(emission, 0)),
-        { buffer: this.exposureBuffer },
-      ]),
       meterReference: parities.map((p) =>
         createBindGroup(device, this.layouts.meter, [
           view(at(reference, p)),
@@ -1794,7 +1887,6 @@ export class GiRenderer {
         ]),
       ),
       illuminationView: view(at(illumination, 0)),
-      atrousView: view(at(atrous, 0)),
       albedoView: view(at(albedo, 0)),
       emissionView: view(at(emission, 0)),
       referenceViews: parities.map((p) => view(at(reference, p))),
@@ -1861,6 +1953,11 @@ export class GiRenderer {
             }
           : null;
       this.targets = resized;
+      // Not `resetAccumulation`: that would also drop the restore blend above.
+      if (halfResolutionLightingActive(this.settings)) {
+        this.accumFrames = 0;
+        this.historyFrames = 0;
+      }
       this.canvas.width = size.width;
       this.canvas.height = size.height;
       this.comparisonGeneration += 1;
@@ -2123,6 +2220,18 @@ export class GiRenderer {
     };
 
     const reference = this.settings.mode === "reference";
+    const half = halfResolutionLightingActive(this.settings);
+    const lighting = half ? targets.lighting.half : targets.lighting.full;
+    const resolve = half ? targets.resolve.half : targets.resolve.full;
+    const lightingSize = resolveLightingSize(targets, half);
+    const light = (
+      pipeline: GPUComputePipeline,
+      passBindGroup: GPUBindGroup,
+      label: string,
+      workgroupSize = WORKGROUP_SIZE,
+    ): void => {
+      dispatch(pipeline, passBindGroup, label, workgroupSize, lightingSize);
+    };
     if (reference) {
       dispatch(traversal.reference, at(targets.reference, parity), "reference");
     } else {
@@ -2130,7 +2239,7 @@ export class GiRenderer {
       if (transition?.pending === true) {
         dispatch(
           this.pipelines.snapshot,
-          targets.snapshot,
+          resolve.snapshot,
           "snapshot",
           WORKGROUP_SIZE,
           transition.size,
@@ -2138,10 +2247,17 @@ export class GiRenderer {
         transition.pending = false;
       }
       dispatch(traversal.gbuffer, at(targets.gbuffer, parity), "gbuffer");
+      if (half) {
+        light(
+          this.pipelines.getLightingGbufferPipeline(),
+          at(targets.halfLighting.gbuffer, parity),
+          "lightingGbuffer",
+        );
+      }
       if (this.settings.mode === "path-traced") {
-        dispatch(
+        light(
           traversal.getPathTracePipeline(),
-          at(targets.pathTrace, parity),
+          at(lighting.pathTrace, parity),
           "pathTrace",
         );
       } else if (this.usesBdpt()) {
@@ -2165,32 +2281,35 @@ export class GiRenderer {
             : undefined,
         );
       } else {
-        dispatch(this.pipelines.di, at(targets.di, parity), "di");
-        dispatch(
+        light(this.pipelines.di, at(lighting.di, parity), "di");
+        light(
           this.pipelines.getDiSpatialPipeline(this.settings.spatialSamples),
-          at(targets.diSpatial, parity),
+          at(lighting.diSpatial, parity),
           "diSpatial",
         );
-        dispatch(traversal.gi, at(targets.gi, parity), "gi");
-        dispatch(
+        light(traversal.gi, at(lighting.gi, parity), "gi");
+        light(
           traversal.getGiSpatialPipeline(this.settings.spatialSamples),
-          at(targets.giSpatial, parity),
+          at(lighting.giSpatial, parity),
           "giSpatial",
         );
-        dispatch(traversal.shade, at(targets.shade, parity), "shade");
+        light(traversal.shade, at(lighting.shade, parity), "shade");
       }
-      dispatch(
-        this.pipelines.temporal,
-        at(targets.temporal, parity),
-        "temporal",
-      );
-      const chain = at(targets.atrous, parity);
+      light(this.pipelines.temporal, at(lighting.temporal, parity), "temporal");
+      const chain = at(lighting.atrous, parity);
       for (let i = 0; i < ATROUS_ITERATIONS; i++) {
-        dispatch(
+        light(
           this.pipelines.atrous,
           at(chain, i),
           `atrous${String(i)}`,
           this.atrousWorkgroupSize,
+        );
+      }
+      if (half) {
+        dispatch(
+          traversal.getUpsamplePipeline(),
+          at(targets.halfLighting.upsample, parity),
+          "upsample",
         );
       }
     }
@@ -2204,9 +2323,7 @@ export class GiRenderer {
           pass.setBindGroup(0, this.sceneBindGroup);
           pass.setBindGroup(
             1,
-            reference
-              ? at(targets.meterReference, parity)
-              : targets.meterRestir,
+            reference ? at(targets.meterReference, parity) : resolve.meter,
           );
           pass.dispatchWorkgroups(1);
           pass.end();
@@ -2221,7 +2338,7 @@ export class GiRenderer {
             this.glarePipelines,
             targets.glare,
             this.settings,
-            reference ? 1 + parity : 0,
+            reference ? 1 + parity : resolve.glareSource,
             targets,
           );
           pass.end();
@@ -2250,9 +2367,7 @@ export class GiRenderer {
         renderPass.setBindGroup(2, targets.glare.present);
         renderPass.setBindGroup(
           1,
-          reference
-            ? at(targets.presentReference, parity)
-            : targets.presentRestir,
+          reference ? at(targets.presentReference, parity) : resolve.present,
         );
         renderPass.draw(3);
         renderPass.end();
@@ -2825,7 +2940,11 @@ export class GiRenderer {
     pass.setBindGroup(0, this.sceneBindGroup);
     pass.setBindGroup(
       1,
-      reference ? at(capture.reference, 1 - this.parity) : capture.denoised,
+      reference
+        ? at(capture.reference, 1 - this.parity)
+        : halfResolutionLightingActive(this.settings)
+          ? capture.denoised.half
+          : capture.denoised.full,
     );
     pass.dispatchWorkgroups(
       Math.ceil(targets.width / WORKGROUP_SIZE),
@@ -2928,12 +3047,20 @@ export class GiRenderer {
       bytesPerRow,
       texture,
       staging,
-      denoised: createBindGroup(this.device, this.layouts.capture, [
-        targets.atrousView,
-        targets.albedoView,
-        targets.emissionView,
-        view,
-      ]),
+      denoised: {
+        full: createBindGroup(this.device, this.layouts.capture, [
+          targets.resolve.full.illumination,
+          targets.albedoView,
+          targets.emissionView,
+          view,
+        ]),
+        half: createBindGroup(this.device, this.layouts.capture, [
+          targets.resolve.half.illumination,
+          targets.albedoView,
+          targets.emissionView,
+          view,
+        ]),
+      },
       reference: targets.referenceViews.map((referenceColour) =>
         createBindGroup(this.device, this.layouts.capture, [
           referenceColour,

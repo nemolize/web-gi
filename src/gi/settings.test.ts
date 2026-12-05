@@ -18,9 +18,11 @@ import {
   FLAG_GI_SPATIAL,
   FLAG_GI_TEMPORAL,
   FLAG_GLARE,
+  FLAG_HALF_LIGHTING,
   FLAG_LENS_FLARE,
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
+  halfResolutionLightingActive,
   MATRIX_ATROUS_TANGENT_SIGMAS,
   MATRIX_RESOLUTION_SCALES,
   MATRIX_SPATIAL_RADII,
@@ -760,4 +762,29 @@ it("retains only valid BDPT execution overrides in shared measurement URLs", () 
         `?bdptDispatchPixels=${value}&bdptWorkgroupSize=2`,
       ).toString(),
     ).toBe("");
+});
+
+describe("half-resolution lighting", () => {
+  const on = { ...DEFAULT_SETTINGS, halfResolutionLighting: true };
+
+  it.each([
+    [{ mode: "restir", restirMethod: "gi" }, true],
+    [{ mode: "restir", restirMethod: "pt-fallback" }, true],
+    [{ mode: "restir", restirMethod: "bdpt" }, false],
+    [{ mode: "path-traced", restirMethod: "bdpt" }, true],
+    [{ mode: "reference", restirMethod: "gi" }, false],
+  ] as const)("with %o is active: %s", (patch, active) => {
+    const settings = { ...on, ...patch };
+    expect(halfResolutionLightingActive(settings)).toBe(active);
+    expect((packFlags(settings) & FLAG_HALF_LIGHTING) !== 0).toBe(active);
+  });
+
+  it("is off by default", () => {
+    expect(halfResolutionLightingActive(DEFAULT_SETTINGS)).toBe(false);
+  });
+
+  it("resets history when toggled", () => {
+    expect(requiresAccumulationReset(DEFAULT_SETTINGS, on)).toBe(true);
+    expect(requiresAccumulationReset(on, DEFAULT_SETTINGS)).toBe(true);
+  });
 });

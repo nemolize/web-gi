@@ -53,9 +53,9 @@ Other approaches remain candidates for separate measured experiments:
 - Replacing ReSTIR with Denoised PT changes the estimator and its convergence.
   Existing renderer comparisons vary with device and condition; the motion
   policy applies to both without making a new quality-winner claim.
-- Half-resolution lighting with full-resolution geometry and edge-aware
-  upsampling could retain sharper moving silhouettes, but requires new
-  reconstruction and history correspondence across two pixel grids.
+- Half-resolution lighting with full-resolution geometry keeps silhouettes
+  sharp. It is available as an opt-in prototype; see
+  [Half-resolution lighting](#half-resolution-lighting).
 - Continuous frame-time-driven resolution could address sustained overload
   while stationary, but would need hysteresis and reliable completion timing
   to avoid repeated history resets. This change does not implement a target-FPS
@@ -65,6 +65,54 @@ The accepted cost is softer moving edges. After restoration, previously visible
 surfaces refine their inherited illumination instead of starting from a single
 sample across the entire screen. Disoccluded pixels still need new samples;
 the higher-resolution silhouette and fine detail do not become converged instantly.
+
+## Half-resolution lighting
+
+**Half-resolution lighting** in Output is off by default and applies to ReSTIR
+(not BDPT) and Denoised PT, both while still and while moving. The G-buffer,
+albedo and emission stay at the render size. DI, GI, shading, temporal
+accumulation and the à-trous filter run at half of each dimension, rounded up,
+on a copy of the top-left pixel of each 2×2 block. An upsample after the filter
+blends the neighbouring lighting pixels that lie on the same surface (material,
+normal and plane). A pixel with no such neighbour takes one path sample of its
+own, with no history.
+
+It is independent of **Smooth camera motion**: with both on, lighting is half of
+the reduced size while moving. Any change of the lighting grid resets lighting
+history and reservoirs, including the motion size switch, so using both loses
+the history that the whole-frame switch alone keeps.
+
+Known costs: contact shadows, hard sun shadows and other detail that does not
+follow geometry blur; glass blurs; the à-trous taps are twice as far apart on
+screen; features about one pixel wide are lit by their own noisy samples and can
+flicker.
+
+### Measurement
+
+Desktop Chrome on Apple Metal, ReSTIR + PT fallback, The White Room, automatic
+brightness off at exposure 3. All three configurations followed the same camera
+path (yaw ±0.12 rad, period 120 frames), awaiting
+`GPUQueue.onSubmittedWorkDone()` after every frame: 40 warm-up frames, then 120
+sampled. Medians of three runs in rotating order. _Whole frame at half_ halves
+the render size through **Resolution scale**, which dispatches the same sizes as
+**Smooth camera motion** at 50% while moving.
+
+| Configuration            | Render size | G-buffer | `di` to `shade` | Temporal + à-trous | Upsample | Frame interval |
+| ------------------------ | ----------- | -------- | --------------- | ------------------ | -------- | -------------- |
+| Full resolution          | 1095×912    | 4.5 ms   | 125 ms          | 1.5 ms             | —        | 131 ms         |
+| Whole frame at half      | 547×456     | 1.8 ms   | 35 ms           | 0.4 ms             | —        | 36 ms          |
+| Half-resolution lighting | 1095×912    | 4.5 ms   | 35 ms           | 0.4 ms             | 5.3 ms   | 45 ms          |
+
+The lighting G-buffer copy takes 0.1 ms. These are not phone measurements.
+
+Crops from the same point on the path. Rows: drawer handles, a window pull cord,
+the edge and shading of an armchair.
+
+![Full resolution, whole frame at half and half-resolution lighting compared](images/half-res-lighting-white-room.png)
+
+Half-resolution lighting keeps the full-resolution silhouettes that the
+whole-frame reduction softens, for about 9 ms more per frame here. The
+one-pixel cord breaks into dashes.
 
 ## Desktop measurement, 2026-09-10
 

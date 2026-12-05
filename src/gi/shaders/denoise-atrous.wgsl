@@ -20,7 +20,7 @@ fn prepareAtrousTile(localIndex: u32, workgroup: vec3u) {
     let tileOffset = vec2i(i32(tileIndex % TILE_WIDTH), i32(tileIndex / TILE_WIDTH));
     let source = tileOrigin + tileOffset;
     if (source.x >= 0 && source.y >= 0
-      && source.x < i32(uni.resolution.x) && source.y < i32(uni.resolution.y)) {
+      && source.x < i32(lightingResolution().x) && source.y < i32(lightingResolution().y)) {
       let sourcePixel = vec2u(source);
       let depth = textureLoad(texDepth, sourcePixel, 0).x;
       let normal = textureLoad(texNormal, sourcePixel, 0);
