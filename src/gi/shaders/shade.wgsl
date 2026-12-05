@@ -55,7 +55,7 @@ fn unreusedSkyIllumination(x: vec3f, n: vec3f) -> vec3f {
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let pixel = gid.xy;
-  if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
+  if (any(pixel >= lightingResolution())) {
     return;
   }
   let index = reservoirIndex(pixel);

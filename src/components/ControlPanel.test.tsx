@@ -115,6 +115,27 @@ describe("smooth motion controls", () => {
   });
 });
 
+describe("half-resolution lighting", () => {
+  const checkbox = () => screen.getByLabelText("Half-resolution lighting");
+
+  it("is unchecked by default and turns on", () => {
+    const updateSettings = renderPanel();
+    expect(checkbox()).not.toBeChecked();
+    fireEvent.click(checkbox());
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      halfResolutionLighting: true,
+    });
+  });
+
+  it.each([
+    { mode: "reference" },
+    { mode: "restir", restirMethod: "bdpt" },
+  ] as const)("is disabled with %o", (patch) => {
+    renderPanel({ ...DEFAULT_SETTINGS, ...patch });
+    expect(checkbox()).toBeDisabled();
+  });
+});
+
 describe("the Bistro scene", () => {
   it("is offered once published, and shows its CC BY credit only while selected", () => {
     renderPanel();

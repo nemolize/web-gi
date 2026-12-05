@@ -15,6 +15,8 @@ describe("optional renderer pipelines", () => {
       reference: { label: "reference" },
       temporal: { label: "temporal" },
       atrous: { label: "atrous" },
+      lightingGbuffer: { label: "lighting-gbuffer" },
+      upsample: { label: "lighting-upsample" },
       presentRestir: { label: "present-restir" },
       presentReference: { label: "present-reference" },
     };

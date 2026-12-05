@@ -69,7 +69,7 @@ fn neighbourhoodCeiling(pixel: vec2u, x: vec3f, n: vec3f) -> f32 {
       }
       let coord = vec2i(pixel) + vec2i(dx, dy);
       if (coord.x < 0 || coord.y < 0
-        || coord.x >= i32(uni.resolution.x) || coord.y >= i32(uni.resolution.y)) {
+        || coord.x >= i32(lightingResolution().x) || coord.y >= i32(lightingResolution().y)) {
         continue;
       }
       let tap = vec2u(coord);
@@ -99,7 +99,7 @@ fn neighbourhoodCeiling(pixel: vec2u, x: vec3f, n: vec3f) -> f32 {
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let pixel = gid.xy;
-  if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
+  if (any(pixel >= lightingResolution())) {
     return;
   }
 
@@ -124,10 +124,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         history = stored.xyz;
         historyLength = stored.w;
       } else {
-        let prevPixel = min(
-          vec2u(uv.xy * vec2f(uni.resolution)),
-          uni.resolution - vec2u(1u, 1u),
-        );
+        let prevPixel = lightingPixelAt(uv.xy, uni.resolution);
         let prevDepth = textureLoad(texPrevDepth, prevPixel, 0).x;
         let prevNormal = textureLoad(texPrevNormal, prevPixel, 0).xyz;
         let prevPosition = surfacePosition(uni.prevCam, prevPixel, prevDepth);

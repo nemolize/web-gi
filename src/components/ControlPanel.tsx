@@ -24,6 +24,7 @@ import {
   SUN_DAY_RANGE,
   SUN_HOUR_RANGE,
   sunTimePatch,
+  supportsHalfResolutionLighting,
 } from "@/gi/settings";
 
 const sceneOptions = () =>
@@ -531,6 +532,18 @@ const SettingsSections = memo(
               updateSettings({ motionRestoreDelayMs });
             }}
           />
+          <Toggle
+            label="Half-resolution lighting"
+            checked={settings.halfResolutionLighting}
+            disabled={!supportsHalfResolutionLighting(settings)}
+            onChange={(halfResolutionLighting) => {
+              updateSettings({ halfResolutionLighting });
+            }}
+          />
+          <p className="text-xs text-neutral-400">
+            Light at half of each dimension and upsample along surface edges.
+            Not used by Reference PT or BDPT.
+          </p>
           <Slider
             label="Resolution scale"
             value={settings.resolutionScale}
