@@ -14,18 +14,21 @@ const shader = [
   ),
 ].join("\n");
 
+const LIGHTING_DIVISOR_SHIFT = 16;
+
 const CASES = [
   { divisor: 1, render: 4, previous: 2, history: 7 },
   { divisor: 2, render: 8, previous: 4, history: 8.5 },
+  { divisor: 2, render: 8, previous: 3, history: 6.625 },
 ];
 
 for (const { divisor, render: renderSize, previous, history } of CASES) {
-  test(`resolution changes interpolate filtered history and reject other surfaces at lighting 1/${String(divisor)}`, async ({
+  test(`resolution changes interpolate filtered history and reject other surfaces at lighting 1/${String(divisor)}, ${String(renderSize)}px from ${String(previous)}px`, async ({
     page,
   }) => {
     await page.goto("/");
     const result = await page.evaluate(
-      async ({ code, divisor, renderSize, previous }) => {
+      async ({ code, divisor, renderSize, previous, divisorShift }) => {
         const adapter = await navigator.gpu?.requestAdapter();
         if (!adapter) return null;
         const device = await adapter.requestDevice();
@@ -43,7 +46,7 @@ for (const { divisor, render: renderSize, previous, history } of CASES) {
             );
           }
           integers.set([renderSize, renderSize, 0, 0], 32);
-          integers[42] = divisor << 16;
+          integers[42] = divisor << divisorShift;
           integers[41] = 512;
           integers.set([64, previous, previous], 49);
           const uniform = device.createBuffer({
@@ -169,7 +172,13 @@ for (const { divisor, render: renderSize, previous, history } of CASES) {
           device.destroy();
         }
       },
-      { code: shader, divisor, renderSize, previous },
+      {
+        code: shader,
+        divisor,
+        renderSize,
+        previous,
+        divisorShift: LIGHTING_DIVISOR_SHIFT,
+      },
     );
     test.skip(result === null, "requires a WebGPU adapter");
     expect(result.error).toBeNull();

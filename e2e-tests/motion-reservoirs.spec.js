@@ -60,7 +60,7 @@ const moveCameraAndSettle = async (page, smooth, divisor) => {
   );
 };
 
-for (const divisor of [1, 2]) {
+for (const divisor of [1, 2, 3, 4]) {
   test(`camera motion keeps ReSTIR accumulating across the size switch at lighting 1/${String(divisor)}`, async ({
     page,
   }) => {

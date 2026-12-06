@@ -22,10 +22,8 @@ const FIREFLY_SIGMA: f32 = 3.0;
 const NO_CEILING: f32 = 1e20;
 
 fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f) -> vec4f {
-  let divisor = lightingDivisor();
-  let previousLighting = (uni.previousResolution + vec2u(divisor - 1u)) / vec2u(divisor);
-  // A lighting pixel stands for the render pixel at its top-left corner.
-  let texel = (uv * vec2f(uni.previousResolution) - vec2f(0.5)) / f32(divisor);
+  let previousLighting = lightingResolutionOf(uni.previousResolution);
+  let texel = lightingTexelAt(uv, uni.previousResolution);
   let origin = vec2i(floor(texel));
   let fraction = fract(texel);
   var sum = vec4f(0.0);
