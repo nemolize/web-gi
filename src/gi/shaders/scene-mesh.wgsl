@@ -8,6 +8,13 @@ const MESH_ID_BASE: u32 = 0x20000000u;
 const MESH_STACK_DEPTH: u32 = 32u;
 const MESH_NO_HIT: u32 = 0xffffffffu;
 
+// A textured material's `hi.w` is `(width - 1) | (height - 1) << 8 | flags << 16`
+// and its `lo.w` the tile origin `x | y << 12`; `mesh-texture.ts` encodes both.
+const MESH_TILE_TEXTURED: u32 = 0x10000u;
+const MESH_TILE_MASKED: u32 = 0x20000u;
+// Mirrors `MESH_ALPHA_OPAQUE` in `mesh-texture.ts`.
+const MESH_ALPHA_OPAQUE: u32 = 128u;
+
 struct MeshHit {
   t: f32,
   tri: u32,
@@ -23,8 +30,65 @@ fn hasMesh() -> bool {
  */
 const MESH_EDGE_SLACK: f32 = 1e-5;
 
+
+/** One byte of the atlas, packed three to a float so no lane holds a NaN pattern. */
+fn meshAtlasByte(base: u32, offset: u32) -> u32 {
+  let lane = offset / 3u;
+  let record = clusters[base + (lane >> 3u)];
+  let slot = lane & 7u;
+  let value = select(record.hi[slot & 3u], record.lo[slot & 3u], slot < 4u);
+  return (u32(value) >> ((offset % 3u) * 8u)) & 255u;
+}
+
+/** Byte offset of the nearest texel: repeat wrap, V up as in OBJ. */
+fn meshTexelOffset(header: Cluster, material: Cluster, uv: vec2f) -> u32 {
+  let origin = u32(material.lo.w);
+  let shape = u32(material.hi.w);
+  let width = (shape & 255u) + 1u;
+  let height = ((shape >> 8u) & 255u) + 1u;
+  let x = (origin & 4095u) + min(u32(fract(uv.x) * f32(width)), width - 1u);
+  let y = (origin >> 12u) + min(u32(fract(1.0 - uv.y) * f32(height)), height - 1u);
+  return (y * u32(header.hi.z) + x) * 4u;
+}
+
+fn meshTriangleUv(header: Cluster, tri: u32, v: f32, w: f32) -> vec2f {
+  let record = clusters[u32(header.hi.x) + tri];
+  return record.lo.xy * (1.0 - v - w) + record.lo.zw * v + record.hi.xy * w;
+}
+
+fn meshSrgbToLinear(c: f32) -> f32 {
+  return select(pow((c + 0.055) / 1.055, 2.4), c / 12.92, c <= 0.04045);
+}
+
+/** False where a masked texel lets the ray through. `v` and `w` weight vertices 1 and 2. */
+fn meshOpaqueAt(tri: u32, materialId: u32, v: f32, w: f32) -> bool {
+  let header = clusters[uni.clusterCount];
+  let material = clusters[u32(header.lo.z) + materialId];
+  if ((u32(material.hi.w) & MESH_TILE_MASKED) == 0u) {
+    return true;
+  }
+  let offset = meshTexelOffset(header, material, meshTriangleUv(header, tri, v, w));
+  return meshAtlasByte(u32(header.hi.y), offset + 3u) >= MESH_ALPHA_OPAQUE;
+}
+
+fn meshTexturedAlbedo(tri: u32, material: Cluster, v: f32, w: f32) -> vec3f {
+  let header = clusters[uni.clusterCount];
+  let offset = meshTexelOffset(header, material, meshTriangleUv(header, tri, v, w));
+  let base = u32(header.hi.y);
+  let texel = vec3f(
+    f32(meshAtlasByte(base, offset)),
+    f32(meshAtlasByte(base, offset + 1u)),
+    f32(meshAtlasByte(base, offset + 2u)),
+  ) / 255.0;
+  return vec3f(
+    meshSrgbToLinear(texel.x),
+    meshSrgbToLinear(texel.y),
+    meshSrgbToLinear(texel.z),
+  );
+}
+
 /** Moller-Trumbore with the analytic primary-ray culling rule on emitters. */
-fn intersectMeshTriangle(record: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: bool) -> f32 {
+fn intersectMeshTriangle(record: u32, tri: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: bool) -> f32 {
   let first = clusters[record];
   let p0 = first.lo.xyz;
   let e1 = first.hi.xyz - p0;
@@ -46,7 +110,13 @@ fn intersectMeshTriangle(record: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: 
     return -1.0;
   }
   let t = dot(e2, q) * inv;
-  return select(-1.0, t, t > RAY_EPS && t < tMax);
+  if (!(t > RAY_EPS && t < tMax)) {
+    return -1.0;
+  }
+  if (first.lo.w >= 0.0 && !meshOpaqueAt(tri, u32(first.lo.w), u, v)) {
+    return -1.0;
+  }
+  return t;
 }
 
 fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32, primary: bool) -> MeshHit {
@@ -72,7 +142,7 @@ fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32, primary: bool) -> MeshHit
         continue;
       }
       for (var i = first; i < first + count; i = i + 1u) {
-        let t = intersectMeshTriangle(triBase + i * 2u, ro, rd, best.t, primary);
+        let t = intersectMeshTriangle(triBase + i * 2u, i, ro, rd, best.t, primary);
         if (t > 0.0) {
           best.t = t;
           best.tri = i;
@@ -108,7 +178,7 @@ fn traceMeshOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
         continue;
       }
       for (var i = first; i < first + count; i = i + 1u) {
-        if (intersectMeshTriangle(triBase + i * 2u, ro, rd, tMax, false) > 0.0) {
+        if (intersectMeshTriangle(triBase + i * 2u, i, ro, rd, tMax, false) > 0.0) {
           return true;
         }
       }
@@ -179,8 +249,21 @@ fn resolveMeshHit(tri: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
     }
   } else {
     let material = u32(header.z) + u32(a.lo.w);
-    hit.albedo = clusters[material].lo.xyz;
-    hit.emission = clusters[material].hi.xyz;
+    let record = clusters[material];
+    hit.albedo = record.lo.xyz;
+    hit.emission = record.hi.xyz;
+    if ((u32(record.hi.w) & MESH_TILE_TEXTURED) != 0u) {
+      let s = pos - p0;
+      let d11 = dot(e1, e1);
+      let d12 = dot(e1, e2);
+      let d22 = dot(e2, e2);
+      let denom = d11 * d22 - d12 * d12;
+      let d1 = dot(s, e1);
+      let d2 = dot(s, e2);
+      let v = (d22 * d1 - d12 * d2) / denom;
+      let w = (d11 * d2 - d12 * d1) / denom;
+      hit.albedo = hit.albedo * meshTexturedAlbedo(tri, record, v, w);
+    }
     hit.quadIndex = MESH_ID_BASE + tri;
   }
   hit.materialIndex = 0u;

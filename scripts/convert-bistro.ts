@@ -1,12 +1,14 @@
 import { convertObj, type Triplet } from "./convert-obj";
 
-const USAGE = `Convert the Amazon Lumberyard Bistro exterior (OBJ + MTL) into the mesh file the renderer loads.
+const USAGE = `Convert the Amazon Lumberyard Bistro exterior (OBJ + MTL + textures) into the mesh file the renderer loads.
 
   node scripts/run-ts.mjs scripts/convert-bistro.ts <exterior.obj> <exterior.mtl> <out.wgmb> [targetTriangles=250000]
 
 Prints the manifest fields (bytes, sha256) to record next to the published URL.
+The MTL's ..\\BuildingTextures, ..\\PropTextures and ..\\OtherTextures paths must resolve next to the MTL's directory.
 Bistro: Amazon Lumberyard, via the McGuire Computer Graphics Archive, CC BY 4.0. This conversion decimates
-the geometry, drops textures and gives each material an approximate colour.`;
+the geometry, packs the base colour and mask textures into one small atlas
+and gives each material without a texture an approximate colour.`;
 
 const MODEL_SPAN = 2;
 const GROUND_Y = 0;
@@ -68,4 +70,5 @@ export const main = (args: readonly string[]): Promise<void> =>
     targetTriangles: 250000,
     place: placeBistro,
     colourFor,
+    textures: true,
   });

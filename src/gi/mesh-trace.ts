@@ -2,6 +2,7 @@ import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import type { SceneMesh } from "@/gi/mesh";
 import { MESH_NODE_FLOATS } from "@/gi/mesh";
+import { MESH_ALPHA_OPAQUE, sampleMeshTexel } from "@/gi/mesh-texture";
 
 export type MeshHit = {
   readonly triangle: number;
@@ -10,6 +11,8 @@ export type MeshHit = {
 
 /** Mirrors `MESH_EDGE_SLACK` in `scene-mesh.wgsl`. */
 const EDGE_SLACK = 1e-5;
+
+const barycentric = { u: 0, v: 0 };
 
 const triangleT = (
   p: Float32Array,
@@ -42,6 +45,8 @@ const triangleT = (
   const v = (rd.x * qx + rd.y * qy + rd.z * qz) * inv;
   if (v < -EDGE_SLACK || u + v > 1 + EDGE_SLACK) return -1;
   const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+  barycentric.u = u;
+  barycentric.v = v;
   return t > tMin && t < tMax ? t : -1;
 };
 
@@ -80,8 +85,40 @@ export const orderedPositions = (sceneMesh: SceneMesh): Float32Array => {
 
 const mirrorCache = new WeakMap<
   SceneMesh,
-  { nodes: Float32Array; p: Float32Array }
+  { nodes: Float32Array; p: Float32Array; uvs: Float32Array | undefined }
 >();
+
+const orderedUvs = (sceneMesh: SceneMesh): Float32Array | undefined => {
+  const { texture } = sceneMesh.mesh;
+  if (texture === undefined) return undefined;
+  const out = new Float32Array(sceneMesh.bvh.order.length * 6);
+  sceneMesh.bvh.order.forEach((source, i) => {
+    out.set(texture.uvs.subarray(source * 6, source * 6 + 6), i * 6);
+  });
+  return out;
+};
+
+const hole = (
+  sceneMesh: SceneMesh,
+  uvs: Float32Array | undefined,
+  ordered: number,
+  u: number,
+  v: number,
+): boolean => {
+  const { texture } = sceneMesh.mesh;
+  if (texture === undefined || uvs === undefined) return false;
+  const material =
+    sceneMesh.mesh.materialIds[sceneMesh.bvh.order[ordered] ?? 0];
+  const tile = texture.tiles[material ?? 0];
+  if (tile?.masked !== true) return false;
+  const w = 1 - u - v;
+  const at = ordered * 6;
+  const tu =
+    w * (uvs[at] ?? 0) + u * (uvs[at + 2] ?? 0) + v * (uvs[at + 4] ?? 0);
+  const tv =
+    w * (uvs[at + 1] ?? 0) + u * (uvs[at + 3] ?? 0) + v * (uvs[at + 5] ?? 0);
+  return sampleMeshTexel(texture, tile, tu, tv).a < MESH_ALPHA_OPAQUE;
+};
 
 const mirrorArrays = (sceneMesh: SceneMesh) => {
   let cached = mirrorCache.get(sceneMesh);
@@ -89,6 +126,7 @@ const mirrorArrays = (sceneMesh: SceneMesh) => {
     cached = {
       nodes: new Float32Array(sceneMesh.bvh.nodes),
       p: orderedPositions(sceneMesh),
+      uvs: orderedUvs(sceneMesh),
     };
     mirrorCache.set(sceneMesh, cached);
   }
@@ -103,7 +141,7 @@ const walk = (
   tMaxStart: number,
   anyHit: boolean,
 ): MeshHit | undefined => {
-  const { nodes, p } = mirrorArrays(sceneMesh);
+  const { nodes, p, uvs } = mirrorArrays(sceneMesh);
   const inv = vec3(safeInverse(rd.x), safeInverse(rd.y), safeInverse(rd.z));
   let best: MeshHit | undefined;
   let tMax = tMaxStart;
@@ -117,7 +155,7 @@ const walk = (
     if (count > 0) {
       for (let i = first; i < first + count; i++) {
         const t = triangleT(p, i * 9, ro, rd, tMin, tMax);
-        if (t > 0) {
+        if (t > 0 && !hole(sceneMesh, uvs, i, barycentric.u, barycentric.v)) {
           best = { triangle: i, t };
           tMax = t;
           if (anyHit) return best;

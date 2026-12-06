@@ -22,7 +22,7 @@ type MeshSceneSource =
 
 export const MESH_SCENE_CREDITS: Partial<Record<MeshSceneVariant, string>> = {
   bistro:
-    "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, no textures, flat shading, approximate colours.",
+    "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, flat shading, base colour and transparency textures at reduced resolution.",
   sponza:
     "Crytek Sponza, © 2010 Frank Meinl, Crytek, based on Marko Dabrovic’s original, via the McGuire Computer Graphics Archive (CC BY 3.0). Reoriented and rescaled with flat shading, approximate colours and no textures.",
   whiteRoom:
@@ -34,10 +34,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "bistro",
     {
       name: "Bistro",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/bistro-ff2d9adb.wgmb",
-      bytes: 16426560,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/bistro-f84ba5f0.wgmb",
+      bytes: 43138352,
       sha256:
-        "ff2d9adbdd3aa7f7560f196d64cee6a92b65a64fe993d0f0b51f670ad2b9441e",
+        "f84ba5f0691d06d787f006d773c466f700bb7eea985e32e0831b243629c8e8b6",
     },
   ],
   [

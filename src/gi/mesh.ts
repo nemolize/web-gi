@@ -1,3 +1,4 @@
+import type { MeshTexture } from "@/gi/mesh-texture";
 import type { Material } from "@/gi/scene";
 
 export type TriangleMesh = {
@@ -5,6 +6,7 @@ export type TriangleMesh = {
   readonly normals?: Float32Array;
   readonly materialIds: Uint32Array;
   readonly materials: readonly Material[];
+  readonly texture?: MeshTexture;
 };
 
 export const MESH_NODE_FLOATS = 8;

@@ -4,6 +4,13 @@ import {
   MESH_TRIANGLE_RECORDS,
   triangleCount,
 } from "@/gi/mesh";
+import {
+  atlasFloatCount,
+  encodeTileOrigin,
+  encodeTileShape,
+  MESH_UV_RECORDS,
+  packAtlasBytes,
+} from "@/gi/mesh-texture";
 
 export const octEncode = (
   x: number,
@@ -27,6 +34,8 @@ export type MeshLayout = {
   readonly nodes: number;
   readonly triangles: number;
   readonly materials: number;
+  readonly uvs: number;
+  readonly atlas: number;
   readonly end: number;
 };
 
@@ -36,17 +45,23 @@ export const meshLayout = (sceneMesh: SceneMesh, start: number): MeshLayout => {
   const triangles = nodes + sceneMesh.bvh.nodeCount;
   const materials =
     triangles + triangleCount(sceneMesh.mesh) * MESH_TRIANGLE_RECORDS;
-  return {
-    header,
-    nodes,
-    triangles,
-    materials,
-    end: materials + sceneMesh.mesh.materials.length * MESH_MATERIAL_RECORDS,
-  };
+  const uvs =
+    materials + sceneMesh.mesh.materials.length * MESH_MATERIAL_RECORDS;
+  const { texture } = sceneMesh.mesh;
+  const atlas =
+    texture === undefined
+      ? uvs
+      : uvs + triangleCount(sceneMesh.mesh) * MESH_UV_RECORDS;
+  const end =
+    texture === undefined
+      ? atlas
+      : atlas + Math.ceil(atlasFloatCount(texture.atlas.length) / 8);
+  return { header, nodes, triangles, materials, uvs, atlas, end };
 };
 
 /**
- * Records after the clusters: header (offsets), nodes, triangles, materials.
+ * Records after the clusters: header (offsets), nodes, triangles, materials, then
+ * with a texture UVs and atlas (`MeshTexture`; header `hi` = their offsets, atlas side).
  * Triangle = `p0.xyz, mat, p1.xyz, n0.u, p2.xyz, n0.v, n1.uv, n2.uv` (oct normals).
  * Emissive triangles encode their packed surface index as `-(index + 1)` in mat.
  */
@@ -63,6 +78,10 @@ export const packMeshRegion = (
       layout.triangles,
       layout.materials,
       sceneMesh.mesh.normals ? 1 : 0,
+      sceneMesh.mesh.texture ? layout.uvs : 0,
+      sceneMesh.mesh.texture ? layout.atlas : 0,
+      sceneMesh.mesh.texture?.atlasSize ?? 0,
+      0,
     ],
     0,
   );
@@ -99,11 +118,35 @@ export const packMeshRegion = (
   });
   mesh.materials.forEach((material, i) => {
     const base = (layout.materials - start + i * MESH_MATERIAL_RECORDS) * 8;
-    out.set([material.albedo.x, material.albedo.y, material.albedo.z, 0], base);
+    const tile = mesh.texture?.tiles[i];
     out.set(
-      [material.emission.x, material.emission.y, material.emission.z, 0],
+      [
+        material.albedo.x,
+        material.albedo.y,
+        material.albedo.z,
+        encodeTileOrigin(tile),
+      ],
+      base,
+    );
+    out.set(
+      [
+        material.emission.x,
+        material.emission.y,
+        material.emission.z,
+        encodeTileShape(tile),
+      ],
       base + 4,
     );
   });
+  const { texture } = mesh;
+  if (texture !== undefined) {
+    bvh.order.forEach((source, i) => {
+      out.set(
+        texture.uvs.subarray(source * 6, source * 6 + 6),
+        (layout.uvs - start + i * MESH_UV_RECORDS) * 8,
+      );
+    });
+    out.set(packAtlasBytes(texture.atlas), (layout.atlas - start) * 8);
+  }
   return out;
 };
