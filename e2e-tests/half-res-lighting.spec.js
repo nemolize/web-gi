@@ -112,4 +112,6 @@ test("the stats list each buffer and the lighting size", async ({ page }) => {
   await expect(list).toContainText("lighting-depth ×2");
   await lightingResolution(page, 1);
   await expect(stats.getByTestId("stat-lighting")).toHaveCount(0);
+  await expect(list).not.toContainText("upsampled");
+  await expect(list).not.toContainText("lighting-depth");
 });

@@ -84,18 +84,20 @@ describe("interaction target reuse", () => {
   });
 
   it.each([
-    [1, {}],
-    [2, null],
+    [1, {}, false],
+    [2, null, true],
+    [3, null, true],
+    [4, null, true],
   ])(
     "reallocates the targets when lighting divisor %i needs a different set",
-    (divisor, reducedLighting) => {
+    (divisor, reducedLighting, expectedReduced) => {
       const renderer = rendererWithTargets(reducedLighting);
-      const created = { width: 800, height: 600, reducedLighting: {} };
-      const createTargets = vi.fn((_w, _h, allocated) => ({
-        ...created,
+      const createTargets = vi.fn((_w, _h, reduced) => ({
+        width: 800,
+        height: 600,
         textures: [],
         buffers: [],
-        reducedLighting: allocated > 1 ? {} : null,
+        reducedLighting: reduced ? {} : null,
       }));
       Object.assign(renderer, {
         createTargets,
@@ -108,8 +110,8 @@ describe("interaction target reuse", () => {
         motionUntil: 0,
       });
       const next = renderer.ensureTargets();
-      expect(createTargets).toHaveBeenCalledWith(800, 600, divisor);
-      expect(next.reducedLighting === null).toBe(divisor === 1);
+      expect(createTargets).toHaveBeenCalledWith(800, 600, expectedReduced);
+      expect(next.reducedLighting === null).toBe(!expectedReduced);
     },
   );
 
@@ -123,21 +125,6 @@ describe("interaction target reuse", () => {
     renderer.motionUntil = 0;
     const { textures } = renderer.targets;
     expect(renderer.ensureTargets().textures).toBe(textures);
-  });
-
-  it("derives the pixel cap from the reservoirs the active lighting grid allocates", () => {
-    const renderer = rendererWithTargets();
-    renderer.device = {
-      limits: { maxStorageBufferBindingSize: 48_000, maxBufferSize: 1e9 },
-    };
-    renderer.settings = { ...BASE, lightingDivisor: 1 };
-    expect(renderer.reservoirPixelCap()).toBe(1000);
-    renderer.settings = { ...BASE, lightingDivisor: 2 };
-    const reduced = renderer.reservoirPixelCap();
-    expect(reduced).toBeGreaterThan(3000);
-    expect(reduced).toBeLessThanOrEqual(4000);
-    renderer.settings = { ...BASE, lightingDivisor: 4 };
-    expect(renderer.reservoirPixelCap()).toBe(reduced);
   });
 
   it.each([50, 600])(

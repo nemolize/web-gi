@@ -32,11 +32,30 @@ export const resolveLightingSize = (
       }
     : size;
 
-/** The finest reduced divisor sizes the lighting-grid allocations; coarser ones use a corner of them. */
+/** Coarser divisors use a corner of the allocation sized for this one. */
 export const FINEST_REDUCED_DIVISOR = 2;
 
 export const allocatedLightingDivisor = (divisor: number): number =>
   divisor > 1 ? FINEST_REDUCED_DIVISOR : 1;
+
+/** Most render pixels whose reservoirs, allocated for `divisor`, fit one buffer. */
+export const reservoirPixelLimit = (
+  limits: Pick<
+    GPUSupportedLimits,
+    "maxStorageBufferBindingSize" | "maxBufferSize"
+  >,
+  reservoirBytes: number,
+  divisor: number,
+): number => {
+  const elements = Math.floor(
+    Math.min(limits.maxStorageBufferBindingSize, limits.maxBufferSize) /
+      reservoirBytes,
+  );
+  if (divisor === 1) return elements;
+  // Each axis rounds up, so a grid of w / d x h / d may hold up to one extra row and column.
+  const side = Math.max(1, Math.sqrt(elements) - 1);
+  return Math.floor(side * side * divisor * divisor);
+};
 
 export type RenderSizeRequest = {
   readonly cssWidth: number;
