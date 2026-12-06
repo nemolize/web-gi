@@ -19,8 +19,8 @@ const SIMPLIFY_ERROR = 0.02;
 const TEXTURED_SIMPLIFY_ERROR = 0.1;
 // Chosen empirically: only foliage-sized masked groups are worth thinning; the rest are small details.
 const MIN_THINNED_CARD_TRIANGLES = 5000;
-// The owner's choice after a preview: one card in four keeps foliage looking full.
-const CARD_KEEP_RATIO = 0.25;
+// The owner's choice after previews: one card in two keeps foliage looking full.
+const CARD_KEEP_RATIO = 0.5;
 const MAX_RETARGET_PASSES = 8;
 const TARGET_OVERSHOOT = 1.05;
 

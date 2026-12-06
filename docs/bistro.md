@@ -31,12 +31,12 @@ fails. The manifest table is in `src/gi/mesh-models.ts`.
 2. Convert (under a minute; the large Node heap is for the 2.8 M triangle OBJ):
 
    ```sh
-   node --max-old-space-size=8192 scripts/run-ts.mjs scripts/convert-bistro.ts root/Exterior/exterior.obj root/Exterior/exterior.mtl bistro.wgmb 400000
+   node --max-old-space-size=8192 scripts/run-ts.mjs scripts/convert-bistro.ts root/Exterior/exterior.obj root/Exterior/exterior.mtl bistro.wgmb 550000
    ```
 
    It prints the file's `bytes` and `sha256`. The last argument is the target
    triangle count; the result lands a little above it. Alpha-masked groups of
-   5000 triangles or more (foliage) keep one card in four, whole, instead of
+   5000 triangles or more (foliage) keep one card in two, whole, instead of
    being simplified, so a leaf never loses half of itself. A map the converter cannot read, or textures that do not fit
    the atlas, stop the conversion.
 
