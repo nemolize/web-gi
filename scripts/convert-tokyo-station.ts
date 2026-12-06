@@ -1,23 +1,20 @@
-import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-
 import { vec3 } from "@/gi/math";
+import type { SceneMesh } from "@/gi/mesh";
 import { makeSceneMesh } from "@/gi/mesh";
-import { encodeMesh } from "@/gi/mesh-file";
 import { buildMeshScene, meshSceneFitsDevice } from "@/gi/scene";
 
+import { writeMeshFile } from "./convert-obj";
 import type { Piece, Placement, Rect, SoupTriangle } from "./plateau-city";
 import {
   chooseBuildings,
   connectedPieces,
-  parseObj,
   pieceTriangles,
   placePoint,
   rectAround,
   rectHas,
   trianglesWithin,
 } from "./plateau-city";
+import { parseObj } from "./plateau-obj";
 import type { ByteSource, ZipEntry } from "./plateau-zip";
 import { fileSource, httpSource, openZip, readEntry } from "./plateau-zip";
 
@@ -25,13 +22,14 @@ import { fileSource, httpSource, openZip, readEntry } from "./plateau-zip";
 const STATION_X = -6091;
 const STATION_Y = -35369;
 const EXTENT_HALF_WIDTH = 500;
+const BUILDING_OVERHANG_METRES = 100;
 const STATION_BOX_HALF_X = 70;
 const STATION_BOX_HALF_Y = 175;
 const DEFAULT_DETAIL_HALF_WIDTH = EXTENT_HALF_WIDTH;
 const ROOF_UP_THRESHOLD = 0.35;
 const ROAD_LIFT_METRES = 0.15;
 const MODEL_SPAN = 2;
-const CENTRE = 0.5;
+const MODEL_CENTRE_XZ = 0.5;
 const GROUND_Y = 0.2;
 
 const USAGE = `Convert the area around Tokyo Station from PLATEAU into the mesh file the renderer loads.
@@ -42,8 +40,8 @@ Only the entries this scene needs are read from the archive (range requests when
 Prints the manifest fields (bytes, sha256) to record next to the published URL.
 3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism.`;
 
-export const MAX_TRIANGLES = 350_000;
-export const MAX_BYTES = 35 * 1024 * 1024;
+const MAX_TRIANGLES = 350_000;
+const MAX_BYTES = 35 * 1024 * 1024;
 
 const TILES = ["53394610", "53394611", "53394620", "53394621"] as const;
 const SECOND_MESH = "533946";
@@ -66,7 +64,7 @@ const PLACEMENT: Placement = {
   originY: STATION_Y,
   unitsPerMetre: MODEL_SPAN / (2 * EXTENT_HALF_WIDTH),
   groundY: GROUND_Y,
-  centreXZ: CENTRE,
+  centreXZ: MODEL_CENTRE_XZ,
 };
 
 type Layer = { readonly material: number; readonly triangle: SoupTriangle };
@@ -147,7 +145,7 @@ const lifted = (triangle: SoupTriangle, metres: number): SoupTriangle => {
   };
 };
 
-const meshBytes = (layers: readonly Layer[]): Uint8Array => {
+const buildSceneMesh = (layers: readonly Layer[]): SceneMesh => {
   const positions = new Float32Array(layers.length * 9);
   const materialIds = new Uint32Array(layers.length);
   layers.forEach(({ material, triangle }, t) => {
@@ -176,10 +174,7 @@ const meshBytes = (layers: readonly Layer[]): Uint8Array => {
     maxBufferSize: 256 * MiB,
   });
   if (limitError !== null) throw new Error(limitError);
-  console.info(
-    `${String(layers.length)} triangles, BVH ${String(sceneMesh.bvh.nodeCount)} nodes in ${(sceneMesh.buildMs ?? 0).toFixed(0)} ms`,
-  );
-  return new Uint8Array(encodeMesh(sceneMesh));
+  return sceneMesh;
 };
 
 export const main = async (args: readonly string[]): Promise<void> => {
@@ -198,6 +193,11 @@ export const main = async (args: readonly string[]): Promise<void> => {
   const source = await openSource(location);
   const entries = await openZip(source);
   const extent = rectAround(STATION_X, STATION_Y, EXTENT_HALF_WIDTH);
+  const groundExtent = rectAround(
+    STATION_X,
+    STATION_Y,
+    EXTENT_HALF_WIDTH + BUILDING_OVERHANG_METRES,
+  );
   const detailRect = rectAround(STATION_X, STATION_Y, detailHalfWidth);
   const station = rectAround(
     STATION_X,
@@ -217,13 +217,13 @@ export const main = async (args: readonly string[]): Promise<void> => {
       entries,
       `dem/${tile}_dem_6677.obj`,
     );
-    for (const triangle of trianglesWithin(mesh, extent)) {
+    for (const triangle of trianglesWithin(mesh, groundExtent)) {
       ground.push({ material: GROUND, triangle });
     }
   }
   const roads = trianglesWithin(
     await readObjEntry(source, entries, `tran/${SECOND_MESH}_tran_6677.obj`),
-    extent,
+    groundExtent,
   ).map((triangle): Layer => ({
     material: ROAD,
     triangle: lifted(triangle, ROAD_LIFT_METRES),
@@ -235,7 +235,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
       entries,
       `brid/${tile}_brid_6677_obj/${tile}_brid_6677.obj`,
     );
-    for (const triangle of trianglesWithin(mesh, extent)) {
+    for (const triangle of trianglesWithin(mesh, groundExtent)) {
       bridges.push({ material: BRIDGE, triangle });
     }
   }
@@ -249,23 +249,5 @@ export const main = async (args: readonly string[]): Promise<void> => {
       `Tokyo Station has ${String(layers.length)} triangles, over the ${String(MAX_TRIANGLES)} budget`,
     );
   }
-  const bytes = meshBytes(layers);
-  if (bytes.length > MAX_BYTES) {
-    throw new Error(
-      `Tokyo Station is ${String(bytes.length)} bytes, over the ${String(MAX_BYTES)} budget`,
-    );
-  }
-  await mkdir(dirname(resolve(outPath)), { recursive: true });
-  await writeFile(outPath, bytes);
-  console.info(
-    JSON.stringify(
-      {
-        bytes: bytes.length,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
-        triangles: layers.length,
-      },
-      null,
-      2,
-    ),
-  );
+  await writeMeshFile(buildSceneMesh(layers), outPath, MAX_BYTES);
 };

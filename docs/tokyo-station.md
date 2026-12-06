@@ -3,7 +3,7 @@
 `Tokyo Station` shows about one kilometre of central Tokyo around the Marunouchi
 station building: the red-brick station and its platforms, the surrounding
 towers, roads, ground and the viaducts. It opens on the default camera looking
-east from the Marunouchi side, with the station among the towers. Orbit and zoom
+north from the south end of the square, with the station among the towers. Orbit and zoom
 to explore; the time-of-day controls move the sun.
 
 Credit: 3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry
@@ -18,7 +18,7 @@ brick red).
 
 The model is not in this repository. The renderer fetches one file, checks its
 size and SHA-256 against the manifest in `src/gi/mesh-models.ts`, and keeps the
-previous scene if anything fails. The file is about 7 MiB and about 108,000
+previous scene if anything fails. The file is about 7.2 MiB and about 119,000
 triangles, far under the limits the converter enforces (350,000 triangles,
 35 MiB, and the default WebGPU buffer limits).
 
@@ -42,11 +42,12 @@ triangle or size limit.
 What it does: reads the four third-mesh tiles around the station (`53394610`,
 `53394611`, `53394620`, `53394621`) for `bldg` LOD1 and LOD2, `dem`, `brid`, and
 the second-mesh `tran` roads (`533946`); crops to a 1 km square around the
-station in EPSG:6677 metres, cutting ground, roads and bridges at the edge;
-keeps each building whole or drops it whole by its footprint centre; lifts roads
+station in EPSG:6677 metres, cutting ground, roads and bridges 100 m wider so
+that a building kept by its footprint centre never overhangs empty space; keeps
+each building whole or drops it whole by that centre; lifts roads
 15 cm above the ground so they win over it; colours up-facing faces as roofs; and
-places the result so east is `-z` and the station is at the centre of a 2-unit
-square.
+places the result in the sun's frame (east is `+x`, south is `+z`) with the
+station at the centre of a 2-unit square.
 
 ## Publish
 

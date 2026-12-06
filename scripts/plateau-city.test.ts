@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
 
+import { sunDirection } from "@/gi/scene";
+
 import type { Piece, Placement } from "./plateau-city";
 import {
   chooseBuildings,
   clipTriangle,
   connectedPieces,
-  parseObj,
   placePoint,
   rectAround,
   soupTriangle,
   trianglesWithin,
 } from "./plateau-city";
+import { parseObj } from "./plateau-obj";
 
 const area = (corners: readonly number[]): number => {
   const [ax = 0, ay = 0, , bx = 0, by = 0, , cx = 0, cy = 0] = corners;
@@ -27,23 +29,6 @@ const square = (x: number, y: number, half: number): string =>
   ].join("\n");
 
 const piecesOf = (text: string): Piece[] => connectedPieces(parseObj(text));
-
-describe("OBJ parsing", () => {
-  it("fans a polygon and reads the position of a v/vt/vn corner", () => {
-    const mesh = parseObj(
-      "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1/5/9 2/6/9 3/7/9 4/8/9\n",
-    );
-    expect(mesh.triangles).toEqual([0, 1, 2, 0, 2, 3]);
-  });
-
-  it("stops on an index past the vertex count instead of skipping it", () => {
-    expect(() => parseObj("v 0 0 0\nf 1 2 3\n")).toThrow(/out of range/);
-  });
-
-  it("stops on a vertex that is not numeric", () => {
-    expect(() => parseObj("v 0 x 0\n")).toThrow(/not numeric/);
-  });
-});
 
 describe("pieces", () => {
   it("splits triangles that share no vertex and joins ones that do", () => {
@@ -158,14 +143,30 @@ describe("placement", () => {
     expect(placePoint(placement, 100, 200, 0)).toEqual([0.5, 0.2, 0.5]);
   });
 
-  it("maps east to -z, south to +x and up to +y", () => {
+  it("maps east to +x, south to +z and up to +y", () => {
     const [eastX, , eastZ] = placePoint(placement, 600, 200, 0);
-    expect(eastX).toBeCloseTo(0.5);
-    expect(eastZ).toBeCloseTo(-0.5);
+    expect(eastX).toBeCloseTo(1.5);
+    expect(eastZ).toBeCloseTo(0.5);
     const [southX, , southZ] = placePoint(placement, 100, -300, 0);
-    expect(southX).toBeCloseTo(1.5);
-    expect(southZ).toBeCloseTo(0.5);
+    expect(southX).toBeCloseTo(0.5);
+    expect(southZ).toBeCloseTo(1.5);
     expect(placePoint(placement, 100, 200, 100)[1]).toBeCloseTo(0.4);
+  });
+
+  it("agrees with the sun's frame: east and south are where sunDirection puts them", () => {
+    const direction = (to: readonly [number, number, number]) => {
+      const [x, , z] = placePoint(placement, ...to);
+      const [ox, , oz] = placePoint(placement, 100, 200, 0);
+      return [x - ox, z - oz] as const;
+    };
+    const [eastX, eastZ] = direction([600, 200, 0]);
+    const east = sunDirection(90, 0);
+    expect(Math.sign(eastX)).toBe(Math.sign(east.x));
+    expect(eastZ).toBeCloseTo(0);
+    const [southX, southZ] = direction([100, -300, 0]);
+    const south = sunDirection(0, 0);
+    expect(southX).toBeCloseTo(0);
+    expect(Math.sign(southZ)).toBe(Math.sign(south.z));
   });
 
   it("keeps the winding: a floor facing up still faces up after placement", () => {
