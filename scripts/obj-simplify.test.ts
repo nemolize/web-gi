@@ -67,7 +67,7 @@ describe("reduceGroups", () => {
     const second = reduced.materialIds.filter((id) => id === 1).length;
     const first = reduced.materialIds.filter((id) => id === 0).length;
     expect(second).toBe(40);
-    expect(first).toBeLessThan(6000);
+    expect(first).toBeLessThanOrEqual(1600);
     expect(first).toBeGreaterThan(0);
   });
 
@@ -75,7 +75,7 @@ describe("reduceGroups", () => {
     await MeshoptSimplifier.ready;
     const reduced = reduceGroups([cards(4000)], [true], true, 800);
     expect(reduced.materialIds.length % 2).toBe(0);
-    expect(reduced.materialIds.length).toBeLessThanOrEqual(880);
+    expect(reduced.materialIds.length).toBeLessThanOrEqual(2200);
     expect(reduced.materialIds.length).toBeGreaterThan(0);
   });
 });

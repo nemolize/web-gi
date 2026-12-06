@@ -19,6 +19,8 @@ const SIMPLIFY_ERROR = 0.02;
 const TEXTURED_SIMPLIFY_ERROR = 0.1;
 // Chosen empirically: only foliage-sized masked groups are worth thinning; the rest are small details.
 const MIN_THINNED_CARD_TRIANGLES = 5000;
+// The owner's choice after a preview: one card in four keeps foliage looking full.
+const CARD_KEEP_RATIO = 0.25;
 const MAX_RETARGET_PASSES = 8;
 const TARGET_OVERSHOOT = 1.05;
 
@@ -123,7 +125,7 @@ const reduceOnce = (
   return out;
 };
 
-// A `cards` (alpha-masked) group is thinned by whole cards at the first ratio, never
+// A `cards` (alpha-masked) group is thinned by whole cards at CARD_KEEP_RATIO, never
 // decimated; the other groups retarget their ratio because UV seams stop them collapsing.
 export const reduceGroups = (
   groups: readonly Group[],
@@ -132,8 +134,8 @@ export const reduceGroups = (
   targetTriangles: number,
 ): Reduced => {
   const input = groups.reduce((n, g) => n + g.indices.length / 3, 0);
-  const cardRatio = Math.min(1, targetTriangles / input);
-  let ratio = cardRatio;
+  let ratio = Math.min(1, targetTriangles / input);
+  const cardRatio = CARD_KEEP_RATIO;
   let reduced = reduceOnce(groups, cards, textured, ratio, cardRatio);
   for (
     let pass = 0;

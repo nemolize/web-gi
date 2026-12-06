@@ -2,7 +2,7 @@ import { convertObj, type Triplet } from "./convert-obj";
 
 const USAGE = `Convert the Amazon Lumberyard Bistro exterior (OBJ + MTL + textures) into the mesh file the renderer loads.
 
-  node scripts/run-ts.mjs scripts/convert-bistro.ts <exterior.obj> <exterior.mtl> <out.wgmb> [targetTriangles=250000]
+  node scripts/run-ts.mjs scripts/convert-bistro.ts <exterior.obj> <exterior.mtl> <out.wgmb> [targetTriangles=400000]
 
 Prints the manifest fields (bytes, sha256) to record next to the published URL.
 The MTL's ..\\BuildingTextures, ..\\PropTextures and ..\\OtherTextures paths must resolve next to the MTL's directory.
@@ -67,7 +67,7 @@ const placeBistro = (positions: Float32Array): void => {
 export const main = (args: readonly string[]): Promise<void> =>
   convertObj(args, {
     usage: USAGE,
-    targetTriangles: 250000,
+    targetTriangles: 400000,
     place: placeBistro,
     colourFor,
     textures: true,
