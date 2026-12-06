@@ -115,16 +115,21 @@ describe("smooth motion controls", () => {
   });
 });
 
-describe("half-resolution lighting", () => {
-  const checkbox = () => screen.getByLabelText("Half-resolution lighting");
+describe("lighting resolution", () => {
+  const select = () => screen.getByLabelText("Lighting resolution");
 
-  it("is unchecked by default and turns on", () => {
+  it("shows half by default and offers full, 1/2, 1/3 and 1/4", () => {
+    renderPanel();
+    expect(select()).toHaveValue("2");
+    expect(
+      [...select().querySelectorAll("option")].map((o) => o.textContent),
+    ).toEqual(["Full", "1/2", "1/3", "1/4"]);
+  });
+
+  it("sets the divisor as a number", () => {
     const updateSettings = renderPanel();
-    expect(checkbox()).not.toBeChecked();
-    fireEvent.click(checkbox());
-    expect(updateSettings).toHaveBeenLastCalledWith({
-      halfResolutionLighting: true,
-    });
+    fireEvent.change(select(), { target: { value: "3" } });
+    expect(updateSettings).toHaveBeenLastCalledWith({ lightingDivisor: 3 });
   });
 
   it.each([
@@ -132,7 +137,7 @@ describe("half-resolution lighting", () => {
     { mode: "restir", restirMethod: "bdpt" },
   ] as const)("is disabled with %o", (patch) => {
     renderPanel({ ...DEFAULT_SETTINGS, ...patch });
-    expect(checkbox()).toBeDisabled();
+    expect(select()).toBeDisabled();
   });
 });
 

@@ -1,7 +1,10 @@
-// Resources that only half-resolution lighting uses: its own copy of the G-buffer
+// Resources that only reduced-resolution lighting uses: its own copy of the G-buffer
 // and the render-sized illumination the upsample writes.
 
 import { type RenderSize, resolveLightingSize } from "@/gi/render-size";
+
+/** Larger divisors use a corner of the textures this one sizes. */
+const LARGEST_LIGHTING_DIVISOR = 2;
 
 export type LightingSurfaces = {
   readonly depth: readonly GPUTexture[];
@@ -9,7 +12,7 @@ export type LightingSurfaces = {
   readonly albedo: GPUTexture;
 };
 
-export type HalfLightingTargets = {
+export type ReducedLightingTargets = {
   readonly textures: readonly GPUTexture[];
   readonly surfaces: LightingSurfaces;
   readonly upsampled: GPUTextureView;
@@ -17,18 +20,18 @@ export type HalfLightingTargets = {
   readonly upsample: readonly GPUBindGroup[];
 };
 
-type HalfLightingLayouts = {
+type ReducedLightingLayouts = {
   readonly lightingGbuffer: GPUBindGroupLayout;
   readonly upsample: GPUBindGroupLayout;
 };
 
-export const createHalfLightingTargets = (
+export const createReducedLightingTargets = (
   device: GPUDevice,
-  layouts: HalfLightingLayouts,
+  layouts: ReducedLightingLayouts,
   size: RenderSize,
   render: LightingSurfaces,
   filtered: GPUTexture,
-): HalfLightingTargets => {
+): ReducedLightingTargets => {
   const texture = (
     label: string,
     format: GPUTextureFormat,
@@ -40,7 +43,7 @@ export const createHalfLightingTargets = (
       format,
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
-  const lighting = resolveLightingSize(size, true);
+  const lighting = resolveLightingSize(size, LARGEST_LIGHTING_DIVISOR);
   const parities = [0, 1];
   const depth = parities.map((p) =>
     texture(`lighting-depth-${String(p)}`, "r32float", lighting),

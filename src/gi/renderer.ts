@@ -27,6 +27,7 @@ import {
   createBdptRuntime,
   createBdptSkyRuntime,
 } from "@/gi/bdpt/runtime";
+import { type BufferSize, summarizeBuffers } from "@/gi/buffer-sizes";
 import type { CameraBasis, OrbitCamera } from "@/gi/camera";
 import { cameraBasis } from "@/gi/camera";
 import type { LinearImage } from "@/gi/compare";
@@ -49,9 +50,9 @@ import {
   recordGlare,
 } from "@/gi/glare";
 import {
-  createHalfLightingTargets,
-  type HalfLightingTargets,
+  createReducedLightingTargets,
   type LightingSurfaces,
+  type ReducedLightingTargets,
 } from "@/gi/lighting-targets";
 import { triangleCount } from "@/gi/mesh";
 import {
@@ -90,8 +91,8 @@ import {
 } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 import {
+  activeLightingDivisor,
   displayOnlyChange,
-  halfResolutionLightingActive,
   harmlessChange,
   packFlags,
   requiresAccumulationReset,
@@ -143,6 +144,9 @@ export interface RendererActivity {
 export type RendererStats = {
   readonly width: number;
   readonly height: number;
+  readonly lightingWidth: number;
+  readonly lightingHeight: number;
+  readonly buffers: readonly BufferSize[];
   readonly accumFrames: number;
   readonly frameMs: number;
   readonly atrousVariant: AtrousVariant | null;
@@ -411,13 +415,14 @@ type Targets = {
   readonly glare: GlareTargets;
   readonly lighting: {
     readonly full: LightingGroups;
-    readonly half: LightingGroups;
+    readonly reduced: LightingGroups;
   };
   readonly resolve: {
     readonly full: ResolveGroups;
-    readonly half: ResolveGroups;
+    readonly reduced: ResolveGroups;
   };
-  readonly halfLighting: HalfLightingTargets;
+  readonly reducedLighting: ReducedLightingTargets;
+  readonly bufferSizes: readonly BufferSize[];
   readonly meterReference: readonly GPUBindGroup[];
   readonly width: number;
   readonly height: number;
@@ -444,7 +449,7 @@ type CaptureResources = {
   readonly staging: GPUBuffer;
   readonly denoised: {
     readonly full: GPUBindGroup;
-    readonly half: GPUBindGroup;
+    readonly reduced: GPUBindGroup;
   };
   readonly reference: readonly GPUBindGroup[];
 };
@@ -1426,9 +1431,16 @@ export class GiRenderer {
   }
 
   get stats(): RendererStats {
+    const lighting = resolveLightingSize(
+      this.targets ?? { width: 0, height: 0 },
+      activeLightingDivisor(this.settings),
+    );
     return {
       width: this.targets?.width ?? 0,
       height: this.targets?.height ?? 0,
+      lightingWidth: lighting.width,
+      lightingHeight: lighting.height,
+      buffers: this.targets?.bufferSizes ?? [],
       accumFrames: this.accumFrames,
       frameMs: this.lastFrameMs,
       atrousVariant: this.atrousVariant,
@@ -1694,7 +1706,7 @@ export class GiRenderer {
     const view = (t: GPUTexture): GPUTextureView => t.createView();
     const parities = [0, 1];
     const render = { depth, normal, albedo: at(albedo, 0) };
-    const halfLighting = createHalfLightingTargets(
+    const reducedLighting = createReducedLightingTargets(
       device,
       this.layouts,
       { width, height },
@@ -1715,7 +1727,7 @@ export class GiRenderer {
       [
         sourceViews(view(at(atrous, 0))),
         ...parities.map((p) => sourceViews(view(at(reference, p)))),
-        sourceViews(halfLighting.upsampled),
+        sourceViews(reducedLighting.upsampled),
       ],
     );
 
@@ -1833,32 +1845,42 @@ export class GiRenderer {
       glareSource,
     });
 
+    const allTextures = [
+      ...depth,
+      ...normal,
+      ...albedo,
+      ...emission,
+      ...illumination,
+      ...history,
+      ...atrous,
+      ...reference,
+      ...reducedLighting.textures,
+      ...glare.textures,
+    ];
+    const allBuffers = [
+      diScratch,
+      ...diFinal,
+      giScratch,
+      ...giFinal,
+      ...glare.buffers,
+    ];
+
     return {
       glare,
       width,
       height,
-      halfLighting,
+      reducedLighting,
       lighting: {
         full: lightingGroups(render),
-        half: lightingGroups(halfLighting.surfaces),
+        reduced: lightingGroups(reducedLighting.surfaces),
       },
       resolve: {
         full: resolveGroups(view(at(atrous, 0)), 0),
-        half: resolveGroups(halfLighting.upsampled, 3),
+        reduced: resolveGroups(reducedLighting.upsampled, 3),
       },
-      textures: [
-        ...depth,
-        ...normal,
-        ...albedo,
-        ...emission,
-        ...illumination,
-        ...history,
-        ...atrous,
-        ...reference,
-        ...halfLighting.textures,
-        ...glare.textures,
-      ],
-      buffers: [diScratch, ...diFinal, giScratch, ...giFinal, ...glare.buffers],
+      textures: allTextures,
+      buffers: allBuffers,
+      bufferSizes: summarizeBuffers(allTextures, allBuffers),
       gbuffer: parities.map((p) =>
         createBindGroup(device, this.layouts.gbuffer, [
           view(at(depth, p)),
@@ -1954,7 +1976,7 @@ export class GiRenderer {
           : null;
       this.targets = resized;
       // Not `resetAccumulation`: that would also drop the restore blend above.
-      if (halfResolutionLightingActive(this.settings)) {
+      if (activeLightingDivisor(this.settings) > 1) {
         this.accumFrames = 0;
         this.historyFrames = 0;
       }
@@ -2220,10 +2242,11 @@ export class GiRenderer {
     };
 
     const reference = this.settings.mode === "reference";
-    const half = halfResolutionLightingActive(this.settings);
-    const lighting = half ? targets.lighting.half : targets.lighting.full;
-    const resolve = half ? targets.resolve.half : targets.resolve.full;
-    const lightingSize = resolveLightingSize(targets, half);
+    const divisor = activeLightingDivisor(this.settings);
+    const reduced = divisor > 1;
+    const lighting = reduced ? targets.lighting.reduced : targets.lighting.full;
+    const resolve = reduced ? targets.resolve.reduced : targets.resolve.full;
+    const lightingSize = resolveLightingSize(targets, divisor);
     const light = (
       pipeline: GPUComputePipeline,
       passBindGroup: GPUBindGroup,
@@ -2247,10 +2270,10 @@ export class GiRenderer {
         transition.pending = false;
       }
       dispatch(traversal.gbuffer, at(targets.gbuffer, parity), "gbuffer");
-      if (half) {
+      if (reduced) {
         light(
           this.pipelines.getLightingGbufferPipeline(),
-          at(targets.halfLighting.gbuffer, parity),
+          at(targets.reducedLighting.gbuffer, parity),
           "lightingGbuffer",
         );
       }
@@ -2305,10 +2328,10 @@ export class GiRenderer {
           this.atrousWorkgroupSize,
         );
       }
-      if (half) {
+      if (reduced) {
         dispatch(
           traversal.getUpsamplePipeline(),
-          at(targets.halfLighting.upsample, parity),
+          at(targets.reducedLighting.upsample, parity),
           "upsample",
         );
       }
@@ -2942,8 +2965,8 @@ export class GiRenderer {
       1,
       reference
         ? at(capture.reference, 1 - this.parity)
-        : halfResolutionLightingActive(this.settings)
-          ? capture.denoised.half
+        : activeLightingDivisor(this.settings) > 1
+          ? capture.denoised.reduced
           : capture.denoised.full,
     );
     pass.dispatchWorkgroups(
@@ -3054,8 +3077,8 @@ export class GiRenderer {
           targets.emissionView,
           view,
         ]),
-        half: createBindGroup(this.device, this.layouts.capture, [
-          targets.resolve.half.illumination,
+        reduced: createBindGroup(this.device, this.layouts.capture, [
+          targets.resolve.reduced.illumination,
           targets.albedoView,
           targets.emissionView,
           view,

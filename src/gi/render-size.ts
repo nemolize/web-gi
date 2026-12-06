@@ -23,10 +23,13 @@ export const resolveInteractionSize = (
 /** Mirrored by `lightingResolution` in common.wgsl. */
 export const resolveLightingSize = (
   size: RenderSize,
-  half: boolean,
+  divisor: number,
 ): RenderSize =>
-  half
-    ? { width: Math.ceil(size.width / 2), height: Math.ceil(size.height / 2) }
+  divisor > 1
+    ? {
+        width: Math.ceil(size.width / divisor),
+        height: Math.ceil(size.height / divisor),
+      }
     : size;
 
 export type RenderSizeRequest = {

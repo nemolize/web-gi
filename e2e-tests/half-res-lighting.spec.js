@@ -26,8 +26,16 @@ const compare = (page, a, b) =>
     [a, b],
   );
 
-for (const mode of ["ReSTIR", "Denoised PT"]) {
-  test(`${mode} with half-resolution lighting matches the full-resolution image`, async ({
+const lightingResolution = (page, divisor) =>
+  page.getByLabel("Lighting resolution").selectOption(String(divisor));
+
+for (const [mode, divisor] of [
+  ["ReSTIR", 2],
+  ["Denoised PT", 2],
+  ["ReSTIR", 3],
+  ["ReSTIR", 4],
+]) {
+  test(`${mode} lit at 1/${String(divisor)} matches the full-resolution image`, async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -40,13 +48,14 @@ for (const mode of ["ReSTIR", "Denoised PT"]) {
     await requireRenderer(page, { minFrames: 1 });
     await page.getByRole("radio", { name: mode, exact: true }).click();
     await page.getByLabel("Smooth camera motion").uncheck();
+    await lightingResolution(page, 1);
     const full = await settledCapture(page);
 
-    await page.getByLabel("Half-resolution lighting").check();
-    const half = await settledCapture(page);
+    await lightingResolution(page, divisor);
+    const reduced = await settledCapture(page);
 
-    expect([half.width, half.height]).toEqual([full.width, full.height]);
-    const stats = await compare(page, half, full);
+    expect([reduced.width, reduced.height]).toEqual([full.width, full.height]);
+    const stats = await compare(page, reduced, full);
     expect(stats.meanAbsolute).toBeLessThan(MAX_MEAN_ABSOLUTE);
     expect(stats.luminanceRatio).toBeGreaterThan(0.97);
     expect(stats.luminanceRatio).toBeLessThan(1.03);
@@ -54,7 +63,7 @@ for (const mode of ["ReSTIR", "Denoised PT"]) {
   });
 }
 
-test("half-resolution lighting survives the motion size switch and restore", async ({
+test("reduced lighting survives the motion size switch and restore", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -65,7 +74,6 @@ test("half-resolution lighting survives the motion size switch and restore", asy
   });
   await page.goto("/");
   await requireRenderer(page, { minFrames: 1 });
-  await page.getByLabel("Half-resolution lighting").check();
   await expect(page.getByLabel("Smooth camera motion")).toBeChecked();
   const before = await settledCapture(page);
 
@@ -90,4 +98,18 @@ test("half-resolution lighting survives the motion size switch and restore", asy
   expect(stats.luminanceRatio).toBeGreaterThan(0.9);
   expect(stats.luminanceRatio).toBeLessThan(1.1);
   expect(errors).toEqual([]);
+});
+
+test("the stats list each buffer and the lighting size", async ({ page }) => {
+  await page.goto("/");
+  await requireRenderer(page, { minFrames: 1 });
+  const stats = page.getByRole("region", { name: "Stats" });
+  await expect(stats.getByTestId("stat-lighting")).toBeVisible();
+  await stats.getByText("buffers").click();
+  const list = stats.getByTestId("stat-buffers");
+  await expect(list).toContainText("depth ×2");
+  await expect(list).toContainText("upsampled");
+  await expect(list).toContainText("lighting-depth ×2");
+  await lightingResolution(page, 1);
+  await expect(stats.getByTestId("stat-lighting")).toHaveCount(0);
 });

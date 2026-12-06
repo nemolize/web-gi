@@ -3,11 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import { GiRenderer } from "@/gi/renderer";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 
+// These cases cover the whole-frame switch; reduced lighting resets history on its own.
+const BASE = { ...DEFAULT_SETTINGS, lightingDivisor: 1 };
+
 describe("interaction target reuse", () => {
   const rendererWithTargets = () => {
     const renderer = Object.create(GiRenderer.prototype);
     Object.assign(renderer, {
-      settings: { ...DEFAULT_SETTINGS, smoothMotion: true },
+      settings: { ...BASE, smoothMotion: true },
       scene: {
         glassShapes: [],
         sky: { atmosphere: { turbidity: 2.5 } },
@@ -58,9 +61,9 @@ describe("interaction target reuse", () => {
   it("drops history, but keeps the restore blend, when the lighting grid changes size", () => {
     const renderer = rendererWithTargets();
     renderer.settings = {
-      ...DEFAULT_SETTINGS,
+      ...BASE,
       smoothMotion: true,
-      halfResolutionLighting: true,
+      lightingDivisor: 2,
     };
     renderer.ensureTargets();
     expect(renderer.accumFrames).toBe(0);
@@ -79,7 +82,7 @@ describe("interaction target reuse", () => {
     (delay) => {
       const renderer = rendererWithTargets();
       renderer.settings = {
-        ...DEFAULT_SETTINGS,
+        ...BASE,
         smoothMotion: true,
         motionResolutionScale: 0.25,
         motionRestoreDelayMs: delay,
@@ -104,7 +107,7 @@ describe("interaction target reuse", () => {
   it("keeps BDPT at full size while the camera moves, so its history is not rebuilt on release", () => {
     const renderer = rendererWithTargets();
     renderer.settings = {
-      ...DEFAULT_SETTINGS,
+      ...BASE,
       smoothMotion: true,
       mode: "restir",
       restirMethod: "bdpt",
@@ -115,7 +118,7 @@ describe("interaction target reuse", () => {
 
   it("reduces the render size while the camera moves by default", () => {
     const renderer = rendererWithTargets();
-    renderer.settings = DEFAULT_SETTINGS;
+    renderer.settings = BASE;
     expect(renderer.ensureTargets()).toMatchObject({ width: 400, height: 300 });
     expect(renderer.accumFrames).toBe(50);
   });
@@ -173,8 +176,7 @@ describe("interaction target reuse", () => {
         pending: true,
       });
       if (reason === "motion") renderer.notifyCameraChanged();
-      if (reason === "settings")
-        renderer.setSettings({ ...DEFAULT_SETTINGS, exposure: 2 });
+      if (reason === "settings") renderer.setSettings({ ...BASE, exposure: 2 });
       if (reason === "measurement") renderer.setGpuTimingEnabled(true);
       if (reason === "reset") renderer.resetAccumulation();
       expect(renderer.presentationTransition).toBeNull();
@@ -186,8 +188,8 @@ describe("interaction target reuse", () => {
     (key) => {
       const renderer = rendererWithTargets();
       renderer.setSettings({
-        ...DEFAULT_SETTINGS,
-        [key]: DEFAULT_SETTINGS[key] + 10,
+        ...BASE,
+        [key]: BASE[key] + 10,
       });
       expect(renderer.accumFrames).toBe(0);
       expect(renderer.historyFrames).toBe(0);
@@ -196,7 +198,7 @@ describe("interaction target reuse", () => {
 
   it("keeps accumulation when the sun does not move", () => {
     const renderer = rendererWithTargets();
-    renderer.setSettings({ ...DEFAULT_SETTINGS });
+    renderer.setSettings({ ...BASE });
     expect(renderer.accumFrames).toBe(50);
   });
 
@@ -211,7 +213,7 @@ describe("interaction target reuse", () => {
     renderer.bdptFrameInvalidated = false;
     const sun = {
       ...renderer.settings,
-      sunAzimuthDeg: DEFAULT_SETTINGS.sunAzimuthDeg + 10,
+      sunAzimuthDeg: BASE.sunAzimuthDeg + 10,
     };
     renderer.setSettings(sun);
     renderer.setSettings({ ...sun, glare: false });
@@ -228,8 +230,8 @@ describe("interaction target reuse", () => {
       sun: { irradiance: { x: 0, y: 0, z: 0 } },
     };
     renderer.setSettings({
-      ...DEFAULT_SETTINGS,
-      sunAzimuthDeg: DEFAULT_SETTINGS.sunAzimuthDeg + 10,
+      ...BASE,
+      sunAzimuthDeg: BASE.sunAzimuthDeg + 10,
     });
     expect(renderer.accumFrames).toBe(50);
   });

@@ -56,6 +56,9 @@ const createFakeRenderer = (): FakeRenderer => {
   let stats: RendererStats = {
     width: 640,
     height: 480,
+    lightingWidth: 320,
+    lightingHeight: 240,
+    buffers: [],
     accumFrames: 1,
     frameMs: 16,
     atrousVariant: "fallback",

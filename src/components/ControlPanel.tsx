@@ -24,7 +24,7 @@ import {
   SUN_DAY_RANGE,
   SUN_HOUR_RANGE,
   sunTimePatch,
-  supportsHalfResolutionLighting,
+  supportsReducedLighting,
 } from "@/gi/settings";
 
 const sceneOptions = () =>
@@ -173,6 +173,7 @@ const Segmented = <T extends string>({
 
 type SelectProps<T extends string> = {
   readonly label: string;
+  readonly disabled?: boolean;
   readonly value: T;
   readonly options: readonly { readonly value: T; readonly label: string }[];
   readonly onChange: (value: T) => void;
@@ -180,6 +181,7 @@ type SelectProps<T extends string> = {
 
 const Select = <T extends string>({
   label,
+  disabled = false,
   value,
   options,
   onChange,
@@ -191,6 +193,7 @@ const Select = <T extends string>({
       // because the label wraps the select's own subtree.
       aria-label={label}
       value={value}
+      disabled={disabled}
       onChange={(event) => {
         const selected = options.find(
           (option) => option.value === event.target.value,
@@ -532,17 +535,23 @@ const SettingsSections = memo(
               updateSettings({ motionRestoreDelayMs });
             }}
           />
-          <Toggle
-            label="Half-resolution lighting"
-            checked={settings.halfResolutionLighting}
-            disabled={!supportsHalfResolutionLighting(settings)}
-            onChange={(halfResolutionLighting) => {
-              updateSettings({ halfResolutionLighting });
+          <Select<string>
+            label="Lighting resolution"
+            value={String(settings.lightingDivisor)}
+            disabled={!supportsReducedLighting(settings)}
+            options={[
+              { value: "1", label: "Full" },
+              { value: "2", label: "1/2" },
+              { value: "3", label: "1/3" },
+              { value: "4", label: "1/4" },
+            ]}
+            onChange={(divisor) => {
+              updateSettings({ lightingDivisor: Number(divisor) });
             }}
           />
           <p className="text-xs text-neutral-400">
-            Light at half of each dimension and upsample along surface edges.
-            Not used by Reference PT or BDPT.
+            Light at a fraction of each dimension and upsample along surface
+            edges. Not used by Reference PT or BDPT.
           </p>
           <Slider
             label="Resolution scale"

@@ -68,10 +68,10 @@ Reference rendering stays at full resolution, and glass scenes restart
 accumulation on motion because their radiance is view-dependent. See
 [interaction rendering](interaction-rendering.md) for the trade-offs and measurements.
 
-With **Half-resolution lighting**, a copy pass follows the G-buffer, every
-lighting and denoising pass runs at half of each dimension, and an upsample pass
-follows the à-trous filter. See
-[interaction rendering](interaction-rendering.md#half-resolution-lighting).
+With **Lighting resolution** below Full (1/2 by default), a copy pass follows
+the G-buffer, every lighting and denoising pass runs at that fraction of each
+dimension, and an upsample pass follows the à-trous filter. See
+[interaction rendering](interaction-rendering.md#reduced-resolution-lighting).
 
 ## Scene representation
 

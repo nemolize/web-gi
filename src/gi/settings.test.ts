@@ -5,6 +5,7 @@ import {
   COMPARISON_MATRIX_PROBE_BUDGET,
 } from "@/gi/comparison-matrix";
 import {
+  activeLightingDivisor,
   autoComparisonMode,
   clampSunAzimuth,
   clampSunElevation,
@@ -18,12 +19,12 @@ import {
   FLAG_GI_SPATIAL,
   FLAG_GI_TEMPORAL,
   FLAG_GLARE,
-  FLAG_HALF_LIGHTING,
   FLAG_LENS_FLARE,
   FLAG_PATH_TRACED,
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
-  halfResolutionLightingActive,
+  LIGHTING_DIVISOR_SHIFT,
+  LIGHTING_DIVISORS,
   MATRIX_ATROUS_TANGENT_SIGMAS,
   MATRIX_RESOLUTION_SCALES,
   MATRIX_SPATIAL_RADII,
@@ -572,7 +573,8 @@ describe("packFlags", () => {
         FLAG_DENOISE |
         FLAG_PT_FALLBACK |
         FLAG_GLARE |
-        FLAG_LENS_FLARE,
+        FLAG_LENS_FLARE |
+        (2 << LIGHTING_DIVISOR_SHIFT),
     );
   });
 
@@ -765,28 +767,39 @@ it("retains only valid BDPT execution overrides in shared measurement URLs", () 
     ).toBe("");
 });
 
-describe("half-resolution lighting", () => {
-  const on = { ...DEFAULT_SETTINGS, halfResolutionLighting: true };
+describe("lighting divisor", () => {
+  const with4 = { ...DEFAULT_SETTINGS, lightingDivisor: 4 };
 
   it.each([
-    [{ mode: "restir", restirMethod: "gi" }, true],
-    [{ mode: "restir", restirMethod: "pt-fallback" }, true],
-    [{ mode: "restir", restirMethod: "bdpt" }, false],
-    [{ mode: "path-traced", restirMethod: "bdpt" }, true],
-    [{ mode: "reference", restirMethod: "gi" }, false],
-  ] as const)("with %o is active: %s", (patch, active) => {
-    const settings = { ...on, ...patch };
-    expect(halfResolutionLightingActive(settings)).toBe(active);
-    expect((packFlags(settings) & FLAG_HALF_LIGHTING) !== 0).toBe(active);
+    [{ mode: "restir", restirMethod: "gi" }, 4],
+    [{ mode: "restir", restirMethod: "pt-fallback" }, 4],
+    [{ mode: "restir", restirMethod: "bdpt" }, 1],
+    [{ mode: "path-traced", restirMethod: "bdpt" }, 4],
+    [{ mode: "reference", restirMethod: "gi" }, 1],
+  ] as const)("with %o is %i", (patch, divisor) => {
+    const settings = { ...with4, ...patch };
+    expect(activeLightingDivisor(settings)).toBe(divisor);
+    expect(packFlags(settings) >>> LIGHTING_DIVISOR_SHIFT).toBe(divisor);
   });
 
-  it("is off by default", () => {
-    expect(halfResolutionLightingActive(DEFAULT_SETTINGS)).toBe(false);
+  it("is on at half by default", () => {
+    expect(DEFAULT_SETTINGS.lightingDivisor).toBe(2);
+    expect(activeLightingDivisor(DEFAULT_SETTINGS)).toBe(2);
   });
 
-  it("resets history when toggled", () => {
-    expect(requiresAccumulationReset(DEFAULT_SETTINGS, on)).toBe(true);
-    expect(requiresAccumulationReset(on, DEFAULT_SETTINGS)).toBe(true);
+  it.each([0, 1.5, 5, -2, Number.NaN])("treats %s as not reduced", (value) => {
+    expect(
+      activeLightingDivisor({ ...DEFAULT_SETTINGS, lightingDivisor: value }),
+    ).toBe(1);
+  });
+
+  it("offers divisors the three-bit flag field can carry", () => {
+    expect(Math.max(...LIGHTING_DIVISORS)).toBeLessThan(8);
+  });
+
+  it("resets history when changed", () => {
+    expect(requiresAccumulationReset(DEFAULT_SETTINGS, with4)).toBe(true);
+    expect(requiresAccumulationReset(with4, DEFAULT_SETTINGS)).toBe(true);
   });
 });
 

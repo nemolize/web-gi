@@ -59,6 +59,7 @@ test("renders the Cornell torus knot without fetching a model", async ({
   });
 
   const picker = page.getByLabel("Scene");
+  await page.getByLabel("Lighting resolution").selectOption("1");
   await page.getByLabel("Resolution scale").fill("0.5");
   await picker.selectOption("cornellKnot");
   await expect(page.getByTestId("stat-triangles")).toHaveText("3,072", {

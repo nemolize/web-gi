@@ -182,19 +182,28 @@ describe("resolveRenderSize", () => {
 });
 
 describe("lighting resolution", () => {
-  it("halves each dimension, rounding up so every render pixel is covered", () => {
-    expect(resolveLightingSize({ width: 801, height: 600 }, true)).toEqual({
-      width: 401,
-      height: 300,
-    });
-    expect(resolveLightingSize({ width: 1, height: 1 }, true)).toEqual({
+  it.each([
+    [2, { width: 401, height: 300 }],
+    [3, { width: 267, height: 200 }],
+    [4, { width: 201, height: 150 }],
+  ])(
+    "divides each dimension by %i, rounding up so every render pixel is covered",
+    (divisor, expected) => {
+      expect(resolveLightingSize({ width: 801, height: 600 }, divisor)).toEqual(
+        expected,
+      );
+    },
+  );
+
+  it("never goes below one pixel", () => {
+    expect(resolveLightingSize({ width: 1, height: 1 }, 4)).toEqual({
       width: 1,
       height: 1,
     });
   });
 
-  it("is the render size when half-resolution lighting is off", () => {
+  it("is the render size when lighting is not reduced", () => {
     const size = { width: 801, height: 601 };
-    expect(resolveLightingSize(size, false)).toEqual(size);
+    expect(resolveLightingSize(size, 1)).toEqual(size);
   });
 });

@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+
+import { formatBytes } from "@/gi/buffer-sizes";
 import type { RendererStats } from "@/gi/renderer";
 
 export type StatsOverlayProps = {
@@ -17,6 +20,18 @@ export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
         <dd className="text-right text-neutral-200">
           {stats.width}×{stats.height}
         </dd>
+        {(stats.lightingWidth !== stats.width ||
+          stats.lightingHeight !== stats.height) && (
+          <>
+            <dt>lighting</dt>
+            <dd
+              data-testid="stat-lighting"
+              className="text-right text-neutral-200"
+            >
+              {stats.lightingWidth}×{stats.lightingHeight}
+            </dd>
+          </>
+        )}
         <dt>presented</dt>
         <dd className="text-right text-neutral-200">
           {stats.frameMs.toFixed(1)} ms
@@ -44,6 +59,37 @@ export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
           </>
         )}
       </dl>
+      {stats.buffers.length > 0 && (
+        <details className="mt-1 font-mono text-xs text-neutral-400">
+          <summary className="cursor-pointer">
+            buffers{" "}
+            <span className="text-neutral-200">
+              {formatBytes(
+                stats.buffers.reduce((sum, buffer) => sum + buffer.bytes, 0),
+              )}
+            </span>
+          </summary>
+          <dl
+            data-testid="stat-buffers"
+            className="mt-1 grid grid-cols-[auto_auto_auto] gap-x-3 gap-y-0.5"
+          >
+            {stats.buffers.map((buffer) => (
+              <Fragment key={buffer.label}>
+                <dt>
+                  {buffer.label}
+                  {buffer.count > 1 ? ` ×${String(buffer.count)}` : ""}
+                </dt>
+                <dd className="text-right text-neutral-200">
+                  {buffer.dimensions ?? ""}
+                </dd>
+                <dd className="text-right text-neutral-200">
+                  {formatBytes(buffer.bytes)}
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+        </details>
+      )}
       {stats.sceneLoadFailure !== null && (
         <p role="alert" className="mt-1 max-w-xs text-xs text-red-300">
           {stats.sceneLoadFailure.message} The previous scene is still shown.

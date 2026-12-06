@@ -89,6 +89,9 @@ const createRenderer: RendererFactory = (canvas, settings, report) =>
 const EMPTY_STATS: RendererStats = {
   width: 0,
   height: 0,
+  lightingWidth: 0,
+  lightingHeight: 0,
+  buffers: [],
   accumFrames: 0,
   frameMs: 0,
   atrousVariant: null,

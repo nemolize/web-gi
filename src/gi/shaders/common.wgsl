@@ -192,8 +192,8 @@ const FLAG_REFERENCE: u32 = 1024u;
 const FLAG_GLARE: u32 = 2048u;
 const FLAG_LENS_FLARE: u32 = 4096u;
 const FLAG_HAS_MESH: u32 = 8192u;
-const FLAG_HALF_LIGHTING: u32 = 16384u;
 const FLAG_PATH_TRACED: u32 = 32768u;
+const LIGHTING_DIVISOR_SHIFT: u32 = 16u;
 
 // ---------------------------------------------------------------- RNG
 
@@ -289,7 +289,7 @@ fn surfaceDepth(cam: Camera, pos: vec3f) -> f32 {
 }
 
 fn lightingDivisor() -> u32 {
-  return select(1u, 2u, (uni.flags & FLAG_HALF_LIGHTING) != 0u);
+  return max((uni.flags >> LIGHTING_DIVISOR_SHIFT) & 7u, 1u);
 }
 
 /** Active extent of the lighting passes. Mirrored by `resolveLightingSize` in render-size.ts. */
