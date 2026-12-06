@@ -233,6 +233,45 @@ fn traceScenePrimary(ro: vec3f, rd: vec3f) -> HitInfo {
   return resolveMeshHit(mesh.tri, mesh.t, ro, rd);
 }
 
+/** Whether the primary ray's texel on triangle `tri` is opaque; the raster pass discards the rest. */
+fn meshPrimaryOpaque(tri: u32, ro: vec3f, rd: vec3f) -> bool {
+  let record = u32(clusters[uni.clusterCount].lo.y) + tri * 2u;
+  let first = clusters[record];
+  let p0 = first.lo.xyz;
+  let e1 = first.hi.xyz - p0;
+  let e2 = clusters[record + 1u].lo.xyz - p0;
+  let pv = cross(rd, e2);
+  let det = dot(e1, pv);
+  if (first.lo.w < 0.0 || abs(det) < 1e-12) {
+    return true;
+  }
+  let s = ro - p0;
+  let u = clamp(dot(s, pv) / det, 0.0, 1.0);
+  let v = clamp(dot(rd, cross(s, e1)) / det, 0.0, 1.0);
+  return meshOpaqueAt(tri, u32(first.lo.w), u, v);
+}
+
+/** The G-buffer's primary hit, the mesh part read from the raster pass (`index + 1`, 0 for none). */
+fn traceScenePrimaryRastered(ro: vec3f, rd: vec3f, rasterTriangle: u32) -> HitInfo {
+  let analytic = traceScenePrimaryAnalytic(ro, rd);
+  if (rasterTriangle == 0u || !hasMesh()) {
+    return analytic;
+  }
+  let tri = rasterTriangle - 1u;
+  let record = u32(clusters[uni.clusterCount].lo.y) + tri * 2u;
+  let p0 = clusters[record].lo.xyz;
+  let normal = cross(clusters[record].hi.xyz - p0, clusters[record + 1u].lo.xyz - p0);
+  let denominator = dot(rd, normal);
+  if (abs(denominator) < 1e-20) {
+    return analytic;
+  }
+  let t = dot(p0 - ro, normal) / denominator;
+  if (!(t > RAY_EPS) || (analytic.hit && analytic.t <= t)) {
+    return analytic;
+  }
+  return resolveMeshHit(tri, t, ro, rd);
+}
+
 fn traceOccludedClusters(ro: vec3f, rd: vec3f, tMax: f32, clusterLimit: u32) -> bool {
   return traceOccludedClustersAnalytic(ro, rd, tMax, clusterLimit)
     || (hasMesh() && traceMeshOccluded(ro, rd, tMax));

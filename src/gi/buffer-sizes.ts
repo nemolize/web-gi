@@ -8,6 +8,8 @@ export type BufferSize = {
 
 const TEXEL_BYTES: Partial<Record<GPUTextureFormat, number>> = {
   r32float: 4,
+  r32uint: 4,
+  depth32float: 4,
   rgba8unorm: 4,
   rgba16float: 8,
   rgba32float: 16,

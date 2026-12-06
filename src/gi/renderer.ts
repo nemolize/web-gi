@@ -61,6 +61,11 @@ import {
   MeshLoadError,
 } from "@/gi/mesh-loader";
 import { meshSceneSource } from "@/gi/mesh-models";
+import {
+  createMeshRasterPipeline,
+  type MeshRasterViews,
+  recordMeshRaster,
+} from "@/gi/mesh-raster";
 import type { GpuFrameSample } from "@/gi/performance";
 import type { RenderSize } from "@/gi/render-size";
 import {
@@ -104,8 +109,10 @@ import atrousCommonWgsl from "@/gi/shaders/denoise-atrous-common.wgsl?raw";
 import atrousFallbackWgsl from "@/gi/shaders/denoise-atrous-fallback.wgsl?raw";
 import temporalWgsl from "@/gi/shaders/denoise-temporal.wgsl?raw";
 import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
+import { composeRasterGbuffer } from "@/gi/shaders/gbuffer-source";
 import lightingGbufferWgsl from "@/gi/shaders/lighting-gbuffer.wgsl?raw";
 import upsampleWgsl from "@/gi/shaders/lighting-upsample.wgsl?raw";
+import meshRasterWgsl from "@/gi/shaders/mesh-raster.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import pathTraceWgsl from "@/gi/shaders/path-trace.wgsl?raw";
 import presentWgsl from "@/gi/shaders/present.wgsl?raw";
@@ -193,8 +200,8 @@ const MAX_RESERVOIR_BYTES = Math.max(DI_RESERVOIR_BYTES, GI_RESERVOIR_BYTES);
 /** Below this, shrinking further buys nothing worth looking at. */
 const MIN_PIXEL_BUDGET = 256 * 256;
 
-/** Compute passes plus the resolve; `ATROUS_ITERATIONS` rides inside it. */
-const MAX_TIMED_PASSES = 16;
+/** Compute passes, the mesh raster pass and the resolve; `ATROUS_ITERATIONS` rides inside it. */
+const MAX_TIMED_PASSES = 20;
 
 /**
  * Frames whose timings can be in flight at once. Depth grows with how far the
@@ -282,6 +289,7 @@ const rawTexture: Binding = {
   kind: "texture",
   sampleType: "unfilterable-float",
 };
+const uintTexture: Binding = { kind: "texture", sampleType: "uint" };
 const storageTexture = (format: GPUTextureFormat): Binding => ({
   kind: "storageTexture",
   format,
@@ -348,6 +356,8 @@ type Layouts = {
   readonly sceneBvh: GPUBindGroupLayout;
   readonly sceneMeshBvh: GPUBindGroupLayout;
   readonly gbuffer: GPUBindGroupLayout;
+  readonly gbufferRaster: GPUBindGroupLayout;
+  readonly meshRaster: GPUBindGroupLayout;
   readonly resample: GPUBindGroupLayout;
   readonly spatial: GPUBindGroupLayout;
   readonly shade: GPUBindGroupLayout;
@@ -366,6 +376,7 @@ type Layouts = {
 
 type TraversalPipelines<TCompute extends object> = {
   readonly gbuffer: TCompute;
+  readonly getGbufferRasterPipeline: () => TCompute;
   readonly gi: TCompute;
   readonly getGiSpatialPipeline: (samples: number) => TCompute;
   readonly shade: TCompute;
@@ -429,6 +440,8 @@ type Targets = {
   readonly textures: readonly GPUTexture[];
   readonly buffers: readonly GPUBuffer[];
   readonly gbuffer: readonly GPUBindGroup[];
+  readonly gbufferRaster: readonly GPUBindGroup[];
+  readonly meshRasterViews: MeshRasterViews;
   readonly reference: readonly GPUBindGroup[];
   readonly presentReference: readonly GPUBindGroup[];
   readonly illuminationView: GPUTextureView;
@@ -471,6 +484,7 @@ type PipelineAssemblyLayouts<TLayout extends object> = {
   readonly capture: TLayout;
   readonly meter: TLayout;
   readonly gbuffer: TLayout;
+  readonly gbufferRaster: TLayout;
   readonly resample: TLayout;
   readonly spatial: TLayout;
   readonly shade: TLayout;
@@ -528,8 +542,17 @@ const assembleTraversalPipelines = <
 ): TraversalPipelines<TCompute> => {
   let pathTracePipeline: TCompute | null = null;
   let upsamplePipeline: TCompute | null = null;
+  let gbufferRasterPipeline: TCompute | null = null;
   return {
     gbuffer: compute("gbuffer", gbufferWgsl, layouts.gbuffer),
+    getGbufferRasterPipeline: () => {
+      gbufferRasterPipeline ??= compute(
+        "gbuffer-raster",
+        composeRasterGbuffer(),
+        layouts.gbufferRaster,
+      );
+      return gbufferRasterPipeline;
+    },
     gi: compute("restir-gi", giWgsl, layouts.resample),
     getGiSpatialPipeline: assembleSpatialPipeline(
       "restir-gi-spatial",
@@ -741,6 +764,11 @@ export class GiRenderer {
   private clusterBuffer: GPUBuffer;
   private glassShapeBuffer: GPUBuffer;
   private sceneBindGroup: GPUBindGroup;
+  private meshRaster: {
+    readonly pipeline: GPURenderPipeline;
+    group: GPUBindGroup;
+    groupFor: GPUBuffer;
+  } | null = null;
   private scene: Scene;
   private targets: Targets | null = null;
   private targetCapacity: RenderSize | null = null;
@@ -1019,6 +1047,19 @@ export class GiRenderer {
         storageTexture("rgba8unorm"),
         storageTexture("rgba16float"),
       ]),
+      meshRaster: createLayout(
+        device,
+        "mesh-raster",
+        GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        SCENE_ENTRIES,
+      ),
+      gbufferRaster: createLayout(device, "gbuffer-raster", compute, [
+        storageTexture("r32float"),
+        storageTexture("rgba16float"),
+        storageTexture("rgba8unorm"),
+        storageTexture("rgba16float"),
+        uintTexture,
+      ]),
       resample: createLayout(device, "resample", compute, [
         rawTexture,
         floatTexture,
@@ -1161,6 +1202,35 @@ export class GiRenderer {
       createSceneCompute(this.device, this.layouts.scene, true),
     );
     return this.bvhPipelines;
+  }
+
+  private meshRasterResources(): {
+    readonly pipeline: GPURenderPipeline;
+    readonly group: GPUBindGroup;
+  } | null {
+    if (this.scene.mesh === undefined) return null;
+    const device = this.device;
+    const pipeline =
+      this.meshRaster?.pipeline ??
+      createMeshRasterPipeline(
+        device,
+        this.layouts.meshRaster,
+        createTracedModule(device, "mesh-raster", meshRasterWgsl),
+      );
+    if (this.meshRaster?.groupFor !== this.clusterBuffer) {
+      this.meshRaster = {
+        pipeline,
+        groupFor: this.clusterBuffer,
+        group: createBindGroup(device, this.layouts.meshRaster, [
+          { buffer: this.uniformBuffer },
+          { buffer: this.quadBuffer },
+          { buffer: this.lightBuffer },
+          { buffer: this.clusterBuffer },
+          { buffer: this.glassShapeBuffer },
+        ]),
+      };
+    }
+    return this.meshRaster;
   }
 
   private uploadScene(scene: Scene): {
@@ -1676,6 +1746,19 @@ export class GiRenderer {
     const depth = texture("depth", "r32float", 2);
     const normal = texture("normal", "rgba16float", 2);
     const albedo = texture("albedo", "rgba8unorm", 1);
+    const meshTriangle = device.createTexture({
+      label: "mesh-triangle",
+      size: { width, height },
+      format: "r32uint",
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    const meshDepth = device.createTexture({
+      label: "mesh-depth",
+      size: { width, height },
+      format: "depth32float",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    });
     const emission = texture("emission", "rgba16float", 1);
     const illumination = texture("illumination", "rgba16float", 1);
     // f32 because the accumulator is a running mean: at a long history length
@@ -1849,6 +1932,8 @@ export class GiRenderer {
       ...depth,
       ...normal,
       ...albedo,
+      meshTriangle,
+      meshDepth,
       ...emission,
       ...illumination,
       ...history,
@@ -1889,6 +1974,16 @@ export class GiRenderer {
           view(at(emission, 0)),
         ]),
       ),
+      gbufferRaster: parities.map((p) =>
+        createBindGroup(device, this.layouts.gbufferRaster, [
+          view(at(depth, p)),
+          view(at(normal, p)),
+          view(at(albedo, 0)),
+          view(at(emission, 0)),
+          view(meshTriangle),
+        ]),
+      ),
+      meshRasterViews: { triangle: view(meshTriangle), depth: view(meshDepth) },
       reference: parities.map((p) =>
         createBindGroup(device, this.layouts.reference, [
           view(at(reference, 1 - p)),
@@ -2220,6 +2315,19 @@ export class GiRenderer {
       };
     };
 
+    const meshRaster =
+      this.settings.mode === "reference" ? null : this.meshRasterResources();
+    if (meshRaster !== null && this.scene.mesh !== undefined) {
+      recordMeshRaster(
+        encoder,
+        meshRaster.pipeline,
+        meshRaster.group,
+        targets.meshRasterViews,
+        targets,
+        triangleCount(this.scene.mesh.mesh),
+        timestampWrites("meshRaster"),
+      );
+    }
     const sharedPass =
       timing || this.usesBdpt() ? null : encoder.beginComputePass();
     const dispatch = (
@@ -2269,7 +2377,15 @@ export class GiRenderer {
         );
         transition.pending = false;
       }
-      dispatch(traversal.gbuffer, at(targets.gbuffer, parity), "gbuffer");
+      if (meshRaster === null) {
+        dispatch(traversal.gbuffer, at(targets.gbuffer, parity), "gbuffer");
+      } else {
+        dispatch(
+          traversal.getGbufferRasterPipeline(),
+          at(targets.gbufferRaster, parity),
+          "gbuffer",
+        );
+      }
       if (reduced) {
         light(
           this.pipelines.getLightingGbufferPipeline(),
