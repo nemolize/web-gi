@@ -508,6 +508,12 @@ fn linearToSrgb(c: vec3f) -> vec3f {
   return select(hi, lo, c <= vec3f(0.0031308));
 }
 
+fn srgbToLinear(c: vec3f) -> vec3f {
+  let lo = c / 12.92;
+  let hi = pow((c + 0.055) / 1.055, vec3f(2.4));
+  return select(hi, lo, c <= vec3f(0.04045));
+}
+
 // Display curve, mirrored by `toneCurve` in `tone.ts` (constants pinned by
 // `tone.test.ts`). The shoulder never reaches TONE_PEAK, so the sun keeps a gradient.
 const TONE_KNEE_IN: f32 = 0.982353;

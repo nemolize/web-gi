@@ -24,7 +24,7 @@ fn hasMesh() -> bool {
 const MESH_EDGE_SLACK: f32 = 1e-5;
 
 /** Moller-Trumbore with the analytic primary-ray culling rule on emitters. */
-fn intersectMeshTriangle(record: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: bool) -> f32 {
+fn intersectMeshTriangle(record: u32, tri: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: bool) -> f32 {
   let first = clusters[record];
   let p0 = first.lo.xyz;
   let e1 = first.hi.xyz - p0;
@@ -46,7 +46,13 @@ fn intersectMeshTriangle(record: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: 
     return -1.0;
   }
   let t = dot(e2, q) * inv;
-  return select(-1.0, t, t > RAY_EPS && t < tMax);
+  if (!(t > RAY_EPS && t < tMax)) {
+    return -1.0;
+  }
+  if (first.lo.w >= 0.0 && !meshOpaqueAt(tri, u32(first.lo.w), u, v)) {
+    return -1.0;
+  }
+  return t;
 }
 
 fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32, primary: bool) -> MeshHit {
@@ -72,7 +78,7 @@ fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32, primary: bool) -> MeshHit
         continue;
       }
       for (var i = first; i < first + count; i = i + 1u) {
-        let t = intersectMeshTriangle(triBase + i * 2u, ro, rd, best.t, primary);
+        let t = intersectMeshTriangle(triBase + i * 2u, i, ro, rd, best.t, primary);
         if (t > 0.0) {
           best.t = t;
           best.tri = i;
@@ -108,7 +114,7 @@ fn traceMeshOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
         continue;
       }
       for (var i = first; i < first + count; i = i + 1u) {
-        if (intersectMeshTriangle(triBase + i * 2u, ro, rd, tMax, false) > 0.0) {
+        if (intersectMeshTriangle(triBase + i * 2u, i, ro, rd, tMax, false) > 0.0) {
           return true;
         }
       }
@@ -179,8 +185,21 @@ fn resolveMeshHit(tri: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
     }
   } else {
     let material = u32(header.z) + u32(a.lo.w);
-    hit.albedo = clusters[material].lo.xyz;
-    hit.emission = clusters[material].hi.xyz;
+    let record = clusters[material];
+    hit.albedo = record.lo.xyz;
+    hit.emission = record.hi.xyz;
+    if ((u32(record.hi.w) & MESH_TILE_TEXTURED) != 0u) {
+      let s = pos - p0;
+      let d11 = dot(e1, e1);
+      let d12 = dot(e1, e2);
+      let d22 = dot(e2, e2);
+      let denom = d11 * d22 - d12 * d12;
+      let d1 = dot(s, e1);
+      let d2 = dot(s, e2);
+      let v = (d22 * d1 - d12 * d2) / denom;
+      let w = (d11 * d2 - d12 * d1) / denom;
+      hit.albedo = hit.albedo * meshTexturedAlbedo(tri, record, v, w);
+    }
     hit.quadIndex = MESH_ID_BASE + tri;
   }
   hit.materialIndex = 0u;

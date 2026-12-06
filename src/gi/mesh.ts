@@ -1,3 +1,4 @@
+import type { MeshTexture } from "@/gi/mesh-texture";
 import type { Material } from "@/gi/scene";
 
 export type TriangleMesh = {
@@ -5,6 +6,7 @@ export type TriangleMesh = {
   readonly normals?: Float32Array;
   readonly materialIds: Uint32Array;
   readonly materials: readonly Material[];
+  readonly texture?: MeshTexture;
 };
 
 export const MESH_NODE_FLOATS = 8;
@@ -32,6 +34,21 @@ export type SceneMesh = {
   readonly mesh: TriangleMesh;
   readonly bvh: MeshBvh;
   readonly buildMs?: number;
+};
+
+export const gatherByOrder = (
+  order: Uint32Array,
+  data: Float32Array,
+  stride: number,
+): Float32Array => {
+  const out = new Float32Array(order.length * stride);
+  order.forEach((source, i) => {
+    out.set(
+      data.subarray(source * stride, source * stride + stride),
+      i * stride,
+    );
+  });
+  return out;
 };
 
 export const triangleCount = (mesh: TriangleMesh): number =>

@@ -1,69 +1,90 @@
 import { vec3 } from "@/gi/math";
 import type { MeshBvh, SceneMesh, TriangleMesh } from "@/gi/mesh";
 import {
+  gatherByOrder,
   MESH_NODE_FLOATS,
   MESH_RECORD_LIMIT,
   MESH_STACK_DEPTH,
 } from "@/gi/mesh";
+import type { MeshTexture, MeshTile } from "@/gi/mesh-texture";
+import { MESH_ATLAS_MAX, meshTileValid } from "@/gi/mesh-texture";
 
 const MAGIC = 0x424d4757;
 const VERSION = 1;
+const TEXTURED_VERSION = 2;
 const HEADER_WORDS = 8;
 const FLAG_NORMALS = 1;
+const FLAG_TEXTURE = 2;
+const TILE_WORDS = 5;
+const FILE_TILE_TEXTURED = 1;
+const FILE_TILE_MASKED = 2;
 const MAX_COUNT = MESH_RECORD_LIMIT;
 
 export class MeshFileError extends Error {}
+
+const textureWords = (
+  triangles: number,
+  materials: number,
+  atlasSide: number,
+): number => triangles * 6 + materials * TILE_WORDS + atlasSide * atlasSide;
 
 const sectionFloats = (
   triangles: number,
   nodes: number,
   materials: number,
   normals: boolean,
+  atlasSide = 0,
 ): number =>
   nodes * MESH_NODE_FLOATS +
   triangles * 9 * (normals ? 2 : 1) +
   triangles +
-  materials * 6;
+  materials * 6 +
+  (atlasSide > 0 ? textureWords(triangles, materials, atlasSide) : 0);
 
 /**
  * Little-endian: 8 header words (magic, version, triangles, nodes, materials,
- * flags, depth, 0), then nodes, positions, normals?, material ids, materials.
+ * flags, depth, atlas side), then nodes, positions, normals?, material ids,
+ * materials; version 2 adds UVs, a tile table and the atlas.
  */
 export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
   const { mesh, bvh } = sceneMesh;
   const triangles = mesh.materialIds.length;
   const normals = mesh.normals !== undefined;
+  const { texture } = mesh;
+  const atlasSide = texture?.atlasSide ?? 0;
   const words =
     HEADER_WORDS +
-    sectionFloats(triangles, bvh.nodeCount, mesh.materials.length, normals);
+    sectionFloats(
+      triangles,
+      bvh.nodeCount,
+      mesh.materials.length,
+      normals,
+      atlasSide,
+    );
   const out = new ArrayBuffer(words * 4);
   const u32 = new Uint32Array(out);
   const f32 = new Float32Array(out);
   u32.set(
     [
       MAGIC,
-      VERSION,
+      texture === undefined ? VERSION : TEXTURED_VERSION,
       triangles,
       bvh.nodeCount,
       mesh.materials.length,
-      normals ? FLAG_NORMALS : 0,
+      (normals ? FLAG_NORMALS : 0) | (texture === undefined ? 0 : FLAG_TEXTURE),
       bvh.maxDepth,
-      0,
+      atlasSide,
     ],
     0,
   );
   let at = HEADER_WORDS;
   f32.set(new Float32Array(bvh.nodes), at);
   at += bvh.nodeCount * MESH_NODE_FLOATS;
-  bvh.order.forEach((source, i) => {
-    f32.set(mesh.positions.subarray(source * 9, source * 9 + 9), at + i * 9);
-  });
+  f32.set(gatherByOrder(bvh.order, mesh.positions, 9), at);
   at += triangles * 9;
   const { normals: sourceNormals } = mesh;
   if (sourceNormals !== undefined) {
-    bvh.order.forEach((source, i) => {
-      f32.set(sourceNormals.subarray(source * 9, source * 9 + 9), at + i * 9);
-    });
+    f32.set(gatherByOrder(bvh.order, sourceNormals, 9), at);
     at += triangles * 9;
   }
   bvh.order.forEach((source, i) => {
@@ -83,11 +104,76 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
       at + i * 6,
     );
   });
+  at += mesh.materials.length * 6;
+  if (texture !== undefined) {
+    f32.set(gatherByOrder(bvh.order, texture.uvs, 6), at);
+    at += triangles * 6;
+    mesh.materials.forEach((_, i) => {
+      const tile = texture.tiles[i];
+      u32.set(
+        tile === undefined
+          ? [0, 0, 0, 0, 0]
+          : [
+              tile.x,
+              tile.y,
+              tile.width,
+              tile.height,
+              FILE_TILE_TEXTURED | (tile.masked ? FILE_TILE_MASKED : 0),
+            ],
+        at + i * TILE_WORDS,
+      );
+    });
+    at += mesh.materials.length * TILE_WORDS;
+    new Uint8Array(out, at * 4, texture.atlas.length).set(texture.atlas);
+  }
   return out;
 };
 
 const fail = (reason: string): never => {
   throw new MeshFileError(`Invalid mesh file: ${reason}`);
+};
+
+const decodeTexture = (
+  buffer: ArrayBuffer,
+  wordOffset: number,
+  triangles: number,
+  materialCount: number,
+  atlasSide: number,
+): MeshTexture => {
+  const f32 = new Float32Array(buffer);
+  const u32 = new Uint32Array(buffer);
+  const uvs = f32.slice(wordOffset, wordOffset + triangles * 6);
+  for (const value of uvs) {
+    if (!Number.isFinite(value)) fail("non-finite uv");
+  }
+  const tableAt = wordOffset + triangles * 6;
+  const tiles: (MeshTile | undefined)[] = [];
+  for (let m = 0; m < materialCount; m++) {
+    const [x = 0, y = 0, width = 0, height = 0, tileFlags = 0] = Array.from(
+      u32.subarray(tableAt + m * TILE_WORDS, tableAt + (m + 1) * TILE_WORDS),
+    );
+    if ((tileFlags & ~(FILE_TILE_TEXTURED | FILE_TILE_MASKED)) !== 0)
+      fail("tile flags");
+    if ((tileFlags & FILE_TILE_TEXTURED) === 0) {
+      if (tileFlags !== 0 || x + y + width + height !== 0) fail("unused tile");
+      tiles.push(undefined);
+      continue;
+    }
+    const tile: MeshTile = {
+      x,
+      y,
+      width,
+      height,
+      masked: (tileFlags & FILE_TILE_MASKED) !== 0,
+    };
+    if (!meshTileValid(tile, atlasSide)) fail("tile out of range");
+    tiles.push(tile);
+  }
+  const atlasAt = tableAt + materialCount * TILE_WORDS;
+  const atlas = new Uint8Array(
+    buffer.slice(atlasAt * 4, (atlasAt + atlasSide * atlasSide) * 4),
+  );
+  return { uvs, atlasSide, atlas, tiles };
 };
 
 export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
@@ -103,15 +189,30 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
   const materialCount = word(4);
   const flags = word(5);
   const depth = word(6);
+  const atlasSide = word(7);
   if (magic !== MAGIC) fail("wrong magic");
-  if (version !== VERSION) fail(`unsupported version ${String(version)}`);
+  if (version !== VERSION && version !== TEXTURED_VERSION) {
+    fail(`unsupported version ${String(version)}`);
+  }
+  const textured = version === TEXTURED_VERSION;
+  if (textured !== ((flags & FLAG_TEXTURE) !== 0)) fail("texture flag");
+  if (textured && (atlasSide < 1 || atlasSide > MESH_ATLAS_MAX)) {
+    fail("atlas size");
+  }
   if (triangles < 1 || triangles >= MAX_COUNT) fail("triangle count");
   if (nodeCount < 1 || nodeCount >= MAX_COUNT) fail("node count");
   if (materialCount < 1 || materialCount >= MAX_COUNT) fail("material count");
   if (depth >= MESH_STACK_DEPTH) fail("tree too deep for the traversal stack");
   const normals = (flags & FLAG_NORMALS) !== 0;
   const expected =
-    HEADER_WORDS + sectionFloats(triangles, nodeCount, materialCount, normals);
+    HEADER_WORDS +
+    sectionFloats(
+      triangles,
+      nodeCount,
+      materialCount,
+      normals,
+      textured ? atlasSide : 0,
+    );
   if (u32.length !== expected) fail("section sizes do not add up");
 
   const f32 = new Float32Array(buffer);
@@ -128,6 +229,10 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
   const materialIds = u32.slice(at, at + triangles);
   at += triangles;
   const materialFloats = f32.subarray(at, at + materialCount * 6);
+  at += materialCount * 6;
+  const texture = textured
+    ? decodeTexture(buffer, at, triangles, materialCount, atlasSide)
+    : undefined;
 
   for (const value of positions) {
     if (!Number.isFinite(value)) fail("non-finite position");
@@ -179,6 +284,7 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
     ...(normalData ? { normals: normalData } : {}),
     materialIds,
     materials,
+    ...(texture ? { texture } : {}),
   };
   const order = new Uint32Array(triangles);
   for (let i = 0; i < triangles; i++) order[i] = i;
