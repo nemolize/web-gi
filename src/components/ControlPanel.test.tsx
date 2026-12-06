@@ -115,6 +115,32 @@ describe("smooth motion controls", () => {
   });
 });
 
+describe("lighting resolution", () => {
+  const select = () => screen.getByLabelText("Lighting resolution");
+
+  it("shows half by default and offers full, 1/2, 1/3 and 1/4", () => {
+    renderPanel();
+    expect(select()).toHaveValue("2");
+    expect(
+      [...select().querySelectorAll("option")].map((o) => o.textContent),
+    ).toEqual(["Full", "1/2", "1/3", "1/4"]);
+  });
+
+  it("sets the divisor as a number", () => {
+    const updateSettings = renderPanel();
+    fireEvent.change(select(), { target: { value: "3" } });
+    expect(updateSettings).toHaveBeenLastCalledWith({ lightingDivisor: 3 });
+  });
+
+  it.each([
+    { mode: "reference" },
+    { mode: "restir", restirMethod: "bdpt" },
+  ] as const)("is disabled with %o", (patch) => {
+    renderPanel({ ...DEFAULT_SETTINGS, ...patch });
+    expect(select()).toBeDisabled();
+  });
+});
+
 describe("the Bistro scene", () => {
   it("is offered once published, and shows its CC BY credit only while selected", () => {
     renderPanel();

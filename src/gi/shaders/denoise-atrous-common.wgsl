@@ -40,14 +40,14 @@ fn main(
 
   // Uniform across the workgroup, so the tiled loader can bypass its barrier.
   if ((uni.flags & FLAG_DENOISE) == 0u) {
-    if (pixel.x < uni.resolution.x && pixel.y < uni.resolution.y) {
+    if (all(pixel < lightingResolution())) {
       textureStore(outColor, pixel, textureLoad(texColor, pixel, 0));
     }
     return;
   }
 
   prepareAtrousTile(localIndex, workgroup);
-  if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
+  if (any(pixel >= lightingResolution())) {
     return;
   }
 
@@ -71,7 +71,7 @@ fn main(
     for (var dx = -2; dx <= 2; dx = dx + 1) {
       let coord = vec2i(pixel) + vec2i(dx, dy) * atrous.stride;
       if (coord.x < 0 || coord.y < 0
-        || coord.x >= i32(uni.resolution.x) || coord.y >= i32(uni.resolution.y)) {
+        || coord.x >= i32(lightingResolution().x) || coord.y >= i32(lightingResolution().y)) {
         continue;
       }
       let tap = vec2u(coord);

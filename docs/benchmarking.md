@@ -7,6 +7,14 @@ builds made with `VITE_E2E_CAPTURE=1`.
 
 Equal-time figures quoted in these docs come from `preset=matrix`.
 
+The presets use the default **Lighting resolution** (1/2 of each dimension in
+ReSTIR and Denoised PT; Reference PT is unaffected), and the automatic runs start
+before the panel can be changed, so they cannot be run at Full. Figures recorded
+before it became the default were taken with lighting at the render size. Set it
+to Full in the panel and call `window.__gi.measurePerformance()` for a run at
+Full; the report reads the setting from the panel, not from
+`window.__gi.configure`.
+
 ## Presets and query strings
 
 Repeatable benchmark runs can start from short query strings:

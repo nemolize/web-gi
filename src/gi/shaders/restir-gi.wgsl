@@ -16,7 +16,7 @@ const TEMPORAL_M_CAP: f32 = 30.0;
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let pixel = gid.xy;
-  if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
+  if (any(pixel >= lightingResolution())) {
     return;
   }
   let index = reservoirIndex(pixel);
@@ -76,13 +76,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (temporal && uni.accumFrames > 0u) {
     let uv = projectToUv(uni.prevCam, x);
     if (uv.z > 0.5) {
-      let prevPixel = min(
-        vec2u(uv.xy * vec2f(uni.previousResolution)),
-        uni.previousResolution - vec2u(1u, 1u),
-      );
+      let prevPixel = lightingPixelAt(uv.xy, uni.previousResolution);
       let prevDepth = textureLoad(texPrevDepth, prevPixel, 0).x;
       let prevNormal = textureLoad(texPrevNormal, prevPixel, 0).xyz;
-      let prevPosition = surfacePositionAt(uni.prevCam, prevPixel, prevDepth, uni.previousResolution);
+      let prevPosition = surfacePositionAt(uni.prevCam, representativePixel(prevPixel), prevDepth, uni.previousResolution);
       let samePlane = abs(dot(prevPosition - x, n)) < PLANE_TOLERANCE;
       if (surfaceHit(prevDepth) && samePlane && dot(prevNormal, n) > NORMAL_TOLERANCE) {
         let prev = giReservoirCapM(

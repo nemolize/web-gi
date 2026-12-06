@@ -4,6 +4,7 @@ import type { RenderSizeRequest } from "@/gi/render-size";
 import {
   MAX_RENDER_PIXELS,
   resolveInteractionSize,
+  resolveLightingSize,
   resolveRenderSize,
 } from "@/gi/render-size";
 
@@ -177,5 +178,32 @@ describe("resolveRenderSize", () => {
     { cssWidth: 800, cssHeight: 600, maxPixels: Number.POSITIVE_INFINITY },
   ])("falls back safely for invalid or overflowing inputs", (request) => {
     expect(resolve(request)).toEqual({ width: 1, height: 1 });
+  });
+});
+
+describe("lighting resolution", () => {
+  it.each([
+    [2, { width: 401, height: 300 }],
+    [3, { width: 267, height: 200 }],
+    [4, { width: 201, height: 150 }],
+  ])(
+    "divides each dimension by %i, rounding up so every render pixel is covered",
+    (divisor, expected) => {
+      expect(resolveLightingSize({ width: 801, height: 600 }, divisor)).toEqual(
+        expected,
+      );
+    },
+  );
+
+  it("never goes below one pixel", () => {
+    expect(resolveLightingSize({ width: 1, height: 1 }, 4)).toEqual({
+      width: 1,
+      height: 1,
+    });
+  });
+
+  it("is the render size when lighting is not reduced", () => {
+    const size = { width: 801, height: 601 };
+    expect(resolveLightingSize(size, 1)).toEqual(size);
   });
 });

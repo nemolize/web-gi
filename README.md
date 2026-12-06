@@ -52,6 +52,9 @@ inverted through the sphere.</sub>
 <sub>The overlay reports resolution, frame time and how many frames have
 accumulated; the panel holds the per-stage toggles and sliders.</sub>
 
+- **Lighting resolution** (1/2 by default; Full, 1/3 and 1/4 too) lights at a
+  fraction of each dimension while keeping geometry at full resolution; see
+  [interaction rendering](docs/interaction-rendering.md#reduced-resolution-lighting).
 - **Drag** to orbit, **drag with two fingers** to pan, and **pinch** or **scroll** to zoom.
 - The panel exposes RIS candidate count, spatial neighbour count and radius, GI
   bounce depth, accumulation window, resolution scale, and exposure. Automatic

@@ -8,6 +8,7 @@ const EARLY_FRAMES = 2;
 const MAX_MEAN_ABSOLUTE = 0.01;
 
 const moveCameraAndSettle = async (page, smooth) => {
+  await page.getByLabel("Lighting resolution").selectOption("1");
   const label = page.getByLabel("Smooth camera motion");
   if (smooth) await label.check();
   else await label.uncheck();

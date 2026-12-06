@@ -20,6 +20,18 @@ export const resolveInteractionSize = (
   };
 };
 
+/** Mirrored by `lightingResolution` in common.wgsl. */
+export const resolveLightingSize = (
+  size: RenderSize,
+  divisor: number,
+): RenderSize =>
+  divisor > 1
+    ? {
+        width: Math.ceil(size.width / divisor),
+        height: Math.ceil(size.height / divisor),
+      }
+    : size;
+
 export type RenderSizeRequest = {
   readonly cssWidth: number;
   readonly cssHeight: number;

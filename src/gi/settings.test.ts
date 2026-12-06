@@ -5,6 +5,7 @@ import {
   COMPARISON_MATRIX_PROBE_BUDGET,
 } from "@/gi/comparison-matrix";
 import {
+  activeLightingDivisor,
   autoComparisonMode,
   clampSunAzimuth,
   clampSunElevation,
@@ -19,8 +20,12 @@ import {
   FLAG_GI_TEMPORAL,
   FLAG_GLARE,
   FLAG_LENS_FLARE,
+  FLAG_PATH_TRACED,
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
+  LIGHTING_DIVISOR_SHIFT,
+  LIGHTING_DIVISORS,
+  type LightingDivisor,
   MATRIX_ATROUS_TANGENT_SIGMAS,
   MATRIX_RESOLUTION_SCALES,
   MATRIX_SPATIAL_RADII,
@@ -569,7 +574,8 @@ describe("packFlags", () => {
         FLAG_DENOISE |
         FLAG_PT_FALLBACK |
         FLAG_GLARE |
-        FLAG_LENS_FLARE,
+        FLAG_LENS_FLARE |
+        (2 << LIGHTING_DIVISOR_SHIFT),
     );
   });
 
@@ -760,4 +766,47 @@ it("retains only valid BDPT execution overrides in shared measurement URLs", () 
         `?bdptDispatchPixels=${value}&bdptWorkgroupSize=2`,
       ).toString(),
     ).toBe("");
+});
+
+describe("lighting divisor", () => {
+  const four: LightingDivisor = 4;
+  const with4 = { ...DEFAULT_SETTINGS, lightingDivisor: four };
+
+  it.each([
+    [{ mode: "restir", restirMethod: "gi" }, 4],
+    [{ mode: "restir", restirMethod: "pt-fallback" }, 4],
+    [{ mode: "restir", restirMethod: "bdpt" }, 1],
+    [{ mode: "path-traced", restirMethod: "bdpt" }, 4],
+    [{ mode: "reference", restirMethod: "gi" }, 1],
+  ] as const)("with %o is %i", (patch, divisor) => {
+    const settings = { ...with4, ...patch };
+    expect(activeLightingDivisor(settings)).toBe(divisor);
+    expect(packFlags(settings) >>> LIGHTING_DIVISOR_SHIFT).toBe(divisor);
+  });
+
+  it("is on at half by default", () => {
+    expect(DEFAULT_SETTINGS.lightingDivisor).toBe(2);
+    expect(activeLightingDivisor(DEFAULT_SETTINGS)).toBe(2);
+  });
+
+  it.each([0, 1.5, 5, -2, Number.NaN])("treats %s as not reduced", (value) => {
+    expect(
+      activeLightingDivisor({ ...DEFAULT_SETTINGS, lightingDivisor: value }),
+    ).toBe(1);
+  });
+
+  it("offers divisors the three-bit flag field can carry", () => {
+    expect(Math.max(...LIGHTING_DIVISORS)).toBeLessThan(8);
+  });
+
+  it("resets history when changed", () => {
+    expect(requiresAccumulationReset(DEFAULT_SETTINGS, with4)).toBe(true);
+    expect(requiresAccumulationReset(with4, DEFAULT_SETTINGS)).toBe(true);
+  });
+});
+
+it("tells the shaders when Denoised PT is selected", () => {
+  const traced = packFlags({ ...DEFAULT_SETTINGS, mode: "path-traced" });
+  expect(traced & FLAG_PATH_TRACED).toBe(FLAG_PATH_TRACED);
+  expect(packFlags(DEFAULT_SETTINGS) & FLAG_PATH_TRACED).toBe(0);
 });

@@ -31,6 +31,7 @@ const TECHNIQUES = [
 ];
 
 const BASE = {
+  lightingDivisor: 1,
   maxBounces: 3,
   diEnabled: true,
   giEnabled: true,

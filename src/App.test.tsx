@@ -22,6 +22,9 @@ const renderApp = (status: RendererStatus): void => {
     stats: {
       width: 640,
       height: 480,
+      lightingWidth: 320,
+      lightingHeight: 240,
+      buffers: [],
       accumFrames: 7,
       frameMs: 16,
       atrousVariant: "tiled-16",

@@ -40,6 +40,8 @@ export type RenderSettings = {
   readonly smoothMotion: boolean;
   readonly motionResolutionScale: number;
   readonly motionRestoreDelayMs: number;
+  /** Render pixels per lighting pixel along each axis; 1 lights every pixel. */
+  readonly lightingDivisor: LightingDivisor;
   /** Meter the exposure from the frame; `exposure` applies only when off. */
   readonly autoExposure: boolean;
   readonly exposure: number;
@@ -125,6 +127,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   smoothMotion: true,
   motionResolutionScale: 0.5,
   motionRestoreDelayMs: 200,
+  lightingDivisor: 2,
   autoExposure: true,
   exposure: 1,
   glare: true,
@@ -371,6 +374,28 @@ export const FLAG_REFERENCE = 1 << 10;
 export const FLAG_GLARE = 1 << 11;
 export const FLAG_LENS_FLARE = 1 << 12;
 export const FLAG_HAS_MESH = 1 << 13;
+export const FLAG_PATH_TRACED = 1 << 15;
+/** The lighting divisor sits in the three bits from here up; zero reads as 1. */
+export const LIGHTING_DIVISOR_SHIFT = 16;
+export const LIGHTING_DIVISORS = [1, 2, 3, 4] as const;
+export type LightingDivisor = (typeof LIGHTING_DIVISORS)[number];
+
+export const supportsReducedLighting = (
+  settings: Pick<RenderSettings, "mode" | "restirMethod">,
+): boolean =>
+  settings.mode !== "reference" &&
+  !(settings.mode === "restir" && settings.restirMethod === "bdpt");
+
+export const activeLightingDivisor = (
+  settings: Pick<RenderSettings, "mode" | "restirMethod"> & {
+    /** Wider than the type: `window.__gi.configure` can pass any number. */
+    readonly lightingDivisor: number;
+  },
+): number =>
+  supportsReducedLighting(settings) &&
+  LIGHTING_DIVISORS.some((divisor) => divisor === settings.lightingDivisor)
+    ? settings.lightingDivisor
+    : 1;
 
 export const packFlags = (settings: RenderSettings): number =>
   (settings.diEnabled ? FLAG_DI_ENABLED : 0) |
@@ -385,8 +410,10 @@ export const packFlags = (settings: RenderSettings): number =>
     ? FLAG_BDPT
     : 0) |
   (settings.mode === "reference" ? FLAG_REFERENCE : 0) |
+  (settings.mode === "path-traced" ? FLAG_PATH_TRACED : 0) |
   (settings.glare ? FLAG_GLARE : 0) |
-  (settings.lensFlare ? FLAG_LENS_FLARE : 0);
+  (settings.lensFlare ? FLAG_LENS_FLARE : 0) |
+  (activeLightingDivisor(settings) * 2 ** LIGHTING_DIVISOR_SHIFT);
 
 const ACCUMULATION_KEYS = [
   "scene",
@@ -403,6 +430,7 @@ const ACCUMULATION_KEYS = [
   "spatialRadius",
   "maxBounces",
   "resolutionScale",
+  "lightingDivisor",
 ] as const satisfies readonly (keyof RenderSettings)[];
 
 const SUN_KEYS = [

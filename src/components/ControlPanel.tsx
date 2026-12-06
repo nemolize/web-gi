@@ -19,11 +19,13 @@ import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
 import {
   EXPOSURE_RANGE,
   LATITUDE_RANGE,
+  LIGHTING_DIVISORS,
   LONGITUDE_RANGE,
   sceneChangePatch,
   SUN_DAY_RANGE,
   SUN_HOUR_RANGE,
   sunTimePatch,
+  supportsReducedLighting,
 } from "@/gi/settings";
 
 const sceneOptions = () =>
@@ -172,6 +174,7 @@ const Segmented = <T extends string>({
 
 type SelectProps<T extends string> = {
   readonly label: string;
+  readonly disabled?: boolean;
   readonly value: T;
   readonly options: readonly { readonly value: T; readonly label: string }[];
   readonly onChange: (value: T) => void;
@@ -179,6 +182,7 @@ type SelectProps<T extends string> = {
 
 const Select = <T extends string>({
   label,
+  disabled = false,
   value,
   options,
   onChange,
@@ -190,6 +194,7 @@ const Select = <T extends string>({
       // because the label wraps the select's own subtree.
       aria-label={label}
       value={value}
+      disabled={disabled}
       onChange={(event) => {
         const selected = options.find(
           (option) => option.value === event.target.value,
@@ -531,6 +536,27 @@ const SettingsSections = memo(
               updateSettings({ motionRestoreDelayMs });
             }}
           />
+          <Select<string>
+            label="Lighting resolution"
+            value={String(settings.lightingDivisor)}
+            disabled={!supportsReducedLighting(settings)}
+            options={LIGHTING_DIVISORS.map((divisor) => ({
+              value: String(divisor),
+              label: divisor === 1 ? "Full" : `1/${String(divisor)}`,
+            }))}
+            onChange={(selected) => {
+              const lightingDivisor = LIGHTING_DIVISORS.find(
+                (divisor) => String(divisor) === selected,
+              );
+              if (lightingDivisor !== undefined) {
+                updateSettings({ lightingDivisor });
+              }
+            }}
+          />
+          <p className="text-xs text-neutral-400">
+            Light at a fraction of each dimension and upsample along surface
+            edges. Not used by Reference PT or BDPT.
+          </p>
           <Slider
             label="Resolution scale"
             value={settings.resolutionScale}
