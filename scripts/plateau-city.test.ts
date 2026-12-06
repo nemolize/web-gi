@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+
+import type { Piece, Placement } from "./plateau-city";
+import {
+  chooseBuildings,
+  clipTriangle,
+  connectedPieces,
+  parseObj,
+  placePoint,
+  rectAround,
+  soupTriangle,
+  trianglesWithin,
+} from "./plateau-city";
+
+const area = (corners: readonly number[]): number => {
+  const [ax = 0, ay = 0, , bx = 0, by = 0, , cx = 0, cy = 0] = corners;
+  return Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2;
+};
+
+const square = (x: number, y: number, half: number): string =>
+  [
+    `v ${String(x - half)} ${String(y - half)} 0`,
+    `v ${String(x + half)} ${String(y - half)} 0`,
+    `v ${String(x + half)} ${String(y + half)} 0`,
+    `v ${String(x - half)} ${String(y + half)} 0`,
+    "f 1 2 3 4",
+  ].join("\n");
+
+const piecesOf = (text: string): Piece[] => connectedPieces(parseObj(text));
+
+describe("OBJ parsing", () => {
+  it("fans a polygon and reads the position of a v/vt/vn corner", () => {
+    const mesh = parseObj(
+      "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1/5/9 2/6/9 3/7/9 4/8/9\n",
+    );
+    expect(mesh.triangles).toEqual([0, 1, 2, 0, 2, 3]);
+  });
+
+  it("stops on an index past the vertex count instead of skipping it", () => {
+    expect(() => parseObj("v 0 0 0\nf 1 2 3\n")).toThrow(/out of range/);
+  });
+
+  it("stops on a vertex that is not numeric", () => {
+    expect(() => parseObj("v 0 x 0\n")).toThrow(/not numeric/);
+  });
+});
+
+describe("pieces", () => {
+  it("splits triangles that share no vertex and joins ones that do", () => {
+    const apart = parseObj(
+      "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 5 5 0\nv 6 5 0\nv 5 6 0\nf 1 2 3\nf 4 5 6\n",
+    );
+    expect(connectedPieces(apart)).toHaveLength(2);
+    const joined = parseObj(
+      "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\nf 1 2 3\nf 2 4 3\n",
+    );
+    expect(connectedPieces(joined)).toHaveLength(1);
+  });
+
+  it("records the footprint of a piece", () => {
+    const [piece] = piecesOf(square(10, 20, 3));
+    expect(piece?.min).toEqual([7, 17]);
+    expect(piece?.max).toEqual([13, 23]);
+  });
+});
+
+describe("choosing LOD1 and LOD2 buildings", () => {
+  const extent = rectAround(0, 0, 100);
+  const detail = rectAround(0, 0, 40);
+  const lod = (text: string): Piece[] => piecesOf(text);
+
+  it("takes LOD2 inside the detail area and drops a LOD1 twin under it", () => {
+    const chosen = chooseBuildings(
+      lod(square(0, 0, 5)),
+      lod(square(0, 0, 6)),
+      extent,
+      detail,
+    );
+    expect(chosen.map(({ lod: level }) => level)).toEqual([2]);
+  });
+
+  it("keeps a LOD1 building in the detail area that no LOD2 footprint covers", () => {
+    const chosen = chooseBuildings(
+      lod(square(30, 30, 3)),
+      lod(square(0, 0, 6)),
+      extent,
+      detail,
+    );
+    expect(chosen.map(({ lod: level }) => level).sort()).toEqual([1, 2]);
+  });
+
+  it("uses LOD1 beyond the detail area and nothing beyond the extent", () => {
+    const chosen = chooseBuildings(
+      [...lod(square(70, 0, 3)), ...lod(square(300, 0, 3))],
+      lod(square(70, 0, 3)),
+      extent,
+      detail,
+    );
+    expect(chosen).toHaveLength(1);
+    expect(chosen[0]?.lod).toBe(1);
+  });
+});
+
+describe("clipping", () => {
+  const extent = rectAround(0, 0, 10);
+  const triangle = (
+    corners: readonly number[],
+  ): ReturnType<typeof soupTriangle> => soupTriangle(corners, 0, 1, 2);
+
+  it("keeps a triangle that is inside", () => {
+    const inside = triangle([0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 0]);
+    const clipped = clipTriangle(inside, extent);
+    expect(clipped).toHaveLength(1);
+    expect(area(clipped[0]?.corners ?? [])).toBeCloseTo(8);
+  });
+
+  it("cuts a triangle at the edge and keeps the area that lies inside", () => {
+    const crossing = triangle([0, 0, 0, 20, 0, 0, 0, 20, 0]);
+    const total = clipTriangle(crossing, extent).reduce(
+      (sum, { corners }) => sum + area(corners),
+      0,
+    );
+    expect(total).toBeCloseTo(100);
+  });
+
+  it("interpolates height along a cut edge", () => {
+    const sloped = triangle([0, 0, 0, 20, 0, 20, 0, 5, 0]);
+    const heights = clipTriangle(sloped, extent).flatMap(({ corners }) => [
+      corners[2],
+      corners[5],
+      corners[8],
+    ]);
+    expect(Math.max(...heights.map((z) => z ?? 0))).toBeCloseTo(10);
+  });
+
+  it("drops a triangle that misses the extent", () => {
+    const mesh = parseObj("v 50 50 0\nv 60 50 0\nv 50 60 0\nf 1 2 3\n");
+    expect(trianglesWithin(mesh, extent)).toHaveLength(0);
+  });
+
+  it("keeps the facing of a clipped triangle", () => {
+    const floor = triangle([0, 0, 0, 20, 0, 0, 0, 20, 0]);
+    expect(floor.up).toBeCloseTo(1);
+    expect(clipTriangle(floor, extent).every(({ up }) => up > 0.99)).toBe(true);
+  });
+});
+
+describe("placement", () => {
+  const placement: Placement = {
+    originX: 100,
+    originY: 200,
+    unitsPerMetre: 0.002,
+    groundY: 0.2,
+    centreXZ: 0.5,
+  };
+
+  it("puts the origin at the scene centre on the ground", () => {
+    expect(placePoint(placement, 100, 200, 0)).toEqual([0.5, 0.2, 0.5]);
+  });
+
+  it("maps east to -z, south to +x and up to +y", () => {
+    const [eastX, , eastZ] = placePoint(placement, 600, 200, 0);
+    expect(eastX).toBeCloseTo(0.5);
+    expect(eastZ).toBeCloseTo(-0.5);
+    const [southX, , southZ] = placePoint(placement, 100, -300, 0);
+    expect(southX).toBeCloseTo(1.5);
+    expect(southZ).toBeCloseTo(0.5);
+    expect(placePoint(placement, 100, 200, 100)[1]).toBeCloseTo(0.4);
+  });
+
+  it("keeps the winding: a floor facing up still faces up after placement", () => {
+    const [a, b, c] = [
+      placePoint(placement, 0, 0, 0),
+      placePoint(placement, 10, 0, 0),
+      placePoint(placement, 0, 10, 0),
+    ];
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
+    const normalY = u[2] * v[0] - u[0] * v[2];
+    expect(normalY).toBeGreaterThan(0);
+  });
+});
