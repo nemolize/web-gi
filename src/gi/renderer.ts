@@ -2101,11 +2101,6 @@ export class GiRenderer {
             }
           : null;
       this.targets = resized;
-      // Not `resetAccumulation`: that would also drop the restore blend above.
-      if (activeLightingDivisor(this.settings) > 1) {
-        this.accumFrames = 0;
-        this.historyFrames = 0;
-      }
       this.canvas.width = size.width;
       this.canvas.height = size.height;
       this.comparisonGeneration += 1;

@@ -22,7 +22,10 @@ const FIREFLY_SIGMA: f32 = 3.0;
 const NO_CEILING: f32 = 1e20;
 
 fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f) -> vec4f {
-  let texel = uv * vec2f(uni.previousResolution) - vec2f(0.5);
+  let divisor = lightingDivisor();
+  let previousLighting = (uni.previousResolution + vec2u(divisor - 1u)) / vec2u(divisor);
+  // A lighting pixel stands for the render pixel at its top-left corner.
+  let texel = (uv * vec2f(uni.previousResolution) - vec2f(0.5)) / f32(divisor);
   let origin = vec2i(floor(texel));
   let fraction = fract(texel);
   var sum = vec4f(0.0);
@@ -30,14 +33,12 @@ fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f) -> vec4f {
   for (var dy = 0; dy < 2; dy++) {
     for (var dx = 0; dx < 2; dx++) {
       let coord = origin + vec2i(dx, dy);
-      if (any(coord < vec2i(0)) || any(coord >= vec2i(uni.previousResolution))) {
+      if (any(coord < vec2i(0)) || any(coord >= vec2i(previousLighting))) {
         continue;
       }
       let depth = textureLoad(texPrevDepth, coord, 0).x;
       let normal = textureLoad(texPrevNormal, coord, 0).xyz;
-      let ndc = (vec2f(coord) + vec2f(0.5)) / vec2f(uni.previousResolution)
-        * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
-      let position = uni.prevCam.pos.xyz + viewRay(uni.prevCam, ndc) * depth;
+      let position = surfacePositionAt(uni.prevCam, representativePixel(vec2u(coord)), depth, uni.previousResolution);
       if (!surfaceHit(depth) || dot(normal, n) <= NORMAL_TOLERANCE
         || abs(dot(position - x, n)) >= PLANE_TOLERANCE) {
         continue;
