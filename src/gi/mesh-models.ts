@@ -25,6 +25,8 @@ export const MESH_SCENE_CREDITS: Partial<Record<MeshSceneVariant, string>> = {
     "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, flat shading, base colour and transparency textures at reduced resolution.",
   sponza:
     "Crytek Sponza, © 2010 Frank Meinl, Crytek, based on Marko Dabrovic’s original, via the McGuire Computer Graphics Archive (CC BY 3.0). Reoriented and rescaled with flat shading, approximate colours and no textures.",
+  tokyoStation:
+    "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around Tokyo Station, recoloured with flat colours and no textures.",
   whiteRoom:
     "The White Room by Jay-Artist, via Benedikt Bitterli’s Rendering Resources (CC BY 3.0, creativecommons.org/licenses/by/3.0/). Simplified geometry, flat diffuse colours and sun and sky lighting.",
 };
@@ -48,6 +50,16 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
       bytes: 15843024,
       sha256:
         "835210779fdc1ab1ed0f3a42f58569fceac3ea46d1cea5cb7ce52574b3cf7efe",
+    },
+  ],
+  [
+    "tokyoStation",
+    {
+      name: "Tokyo Station",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/tokyo-station-75f791dd.wgmb",
+      bytes: 7518528,
+      sha256:
+        "75f791ddc57be0993c32415ea82ef964c6b987d8c68cbddf2aad30af0745b817",
     },
   ],
   [

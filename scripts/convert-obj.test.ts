@@ -1,10 +1,19 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { parseMapPath, readMaterials, readObj } from "./convert-obj";
+import { vec3 } from "@/gi/math";
+import { makeSceneMesh } from "@/gi/mesh";
+
+import {
+  parseMapPath,
+  readMaterials,
+  readObj,
+  writeMeshFile,
+} from "./convert-obj";
 import { materialAlbedo } from "./obj-textures";
 
 const write = async (name: string, text: string): Promise<string> => {
@@ -87,5 +96,38 @@ describe("material colour", () => {
     expect(() => materialAlbedo({ name: "x" }, false, undefined)).toThrow(
       /Missing or invalid/,
     );
+  });
+});
+
+describe("writing a mesh file", () => {
+  const oneTriangle = () =>
+    makeSceneMesh({
+      positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      materialIds: Uint32Array.from([0]),
+      materials: [{ albedo: vec3(0.5, 0.5, 0.5), emission: vec3(0, 0, 0) }],
+    });
+
+  it("prints the byte count and hash of the bytes it wrote", async () => {
+    const out = join(await mkdtemp(join(tmpdir(), "write-mesh-")), "a.wgmb");
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    await writeMeshFile(oneTriangle(), out);
+    const bytes = await readFile(out);
+    const printed: unknown = JSON.parse(String(info.mock.calls.at(-1)?.[0]));
+    info.mockRestore();
+    expect(printed).toEqual({
+      bytes: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      triangles: 1,
+    });
+  });
+
+  it("refuses a file over the budget and writes nothing", async () => {
+    const out = join(await mkdtemp(join(tmpdir(), "write-mesh-")), "b.wgmb");
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    await expect(writeMeshFile(oneTriangle(), out, 10)).rejects.toThrow(
+      /over the 10 budget/,
+    );
+    info.mockRestore();
+    await expect(stat(out)).rejects.toThrow(/ENOENT/);
   });
 });
