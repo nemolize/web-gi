@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { GiRenderer } from "@/gi/renderer";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 
-// These cases cover the whole-frame switch; reduced lighting resets history on its own.
 const BASE = { ...DEFAULT_SETTINGS, lightingDivisor: 1 };
 
 describe("interaction target reuse", () => {
@@ -64,7 +63,7 @@ describe("interaction target reuse", () => {
     expect(settled.buffers).toBe(buffers);
   });
 
-  it("drops history, but keeps the restore blend, when the lighting grid changes size", () => {
+  it("keeps history and the restore blend across the size switch with reduced lighting", () => {
     const renderer = rendererWithTargets({});
     renderer.settings = {
       ...BASE,
@@ -72,14 +71,14 @@ describe("interaction target reuse", () => {
       lightingDivisor: 2,
     };
     renderer.ensureTargets();
-    expect(renderer.accumFrames).toBe(0);
-    expect(renderer.historyFrames).toBe(0);
+    expect(renderer.accumFrames).toBe(50);
+    expect(renderer.historyFrames).toBe(50);
     renderer.accumFrames = 20;
     renderer.historyFrames = 20;
     renderer.motionUntil = 0;
     renderer.ensureTargets();
-    expect(renderer.accumFrames).toBe(0);
-    expect(renderer.historyFrames).toBe(0);
+    expect(renderer.accumFrames).toBe(20);
+    expect(renderer.historyFrames).toBe(20);
     expect(renderer.presentationTransition).toMatchObject({ pending: true });
   });
 

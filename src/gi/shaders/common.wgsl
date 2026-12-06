@@ -294,8 +294,13 @@ fn lightingDivisor() -> u32 {
 
 /** Active extent of the lighting passes. Mirrored by `resolveLightingSize` in render-size.ts. */
 fn lightingResolution() -> vec2u {
+  return lightingResolutionOf(uni.resolution);
+}
+
+/** The lighting grid of a render grid of `resolution`. */
+fn lightingResolutionOf(resolution: vec2u) -> vec2u {
   let divisor = lightingDivisor();
-  return (uni.resolution + vec2u(divisor - 1u)) / vec2u(divisor);
+  return (resolution + vec2u(divisor - 1u)) / vec2u(divisor);
 }
 
 /** The render pixel whose depth, normal, albedo and view ray a lighting pixel stands for. */
@@ -308,6 +313,11 @@ fn lightingPixelAt(uv: vec2f, resolution: vec2u) -> vec2u {
   let divisor = lightingDivisor();
   let toNearest = 0.5 * f32(divisor - 1u);
   return min(vec2u(uv * vec2f(resolution) + vec2f(toNearest)), resolution - vec2u(1u, 1u)) / vec2u(divisor);
+}
+
+/** The continuous lighting-grid coordinate of `uv` on a render grid of `resolution`; a whole number is a lighting pixel's representative. */
+fn lightingTexelAt(uv: vec2f, resolution: vec2u) -> vec2f {
+  return (uv * vec2f(resolution) - vec2f(0.5)) / f32(lightingDivisor());
 }
 
 /** World position of lighting pixel `pixel`; render-grid passes use `renderSurfacePosition`. */

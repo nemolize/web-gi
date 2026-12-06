@@ -80,10 +80,11 @@ history; in ReSTIR it keeps only the terms whose **Direct light** and
 **Indirect light** toggles are on.
 
 It is independent of **Smooth camera motion**: with both on, lighting is the
-chosen fraction of the reduced size while moving. Any change of the lighting grid
-resets lighting history and reservoirs, including the motion size switch, so
-using both loses the history that the whole-frame switch alone keeps (tracked
-in #507).
+chosen fraction of the reduced size while moving. The motion size switch keeps
+lighting history and reservoirs: the reservoir reuse and the temporal pass look
+the previous frame up on its own lighting grid (the previous render size divided
+by the same fraction, rounded up). Changing **Lighting resolution** itself
+still resets them.
 
 The extra textures (the lighting G-buffer copy and the upsampled image) exist
 only below Full, and the DI and GI reservoirs are allocated at the lighting

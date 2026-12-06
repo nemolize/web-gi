@@ -7,8 +7,8 @@ const SETTLE_FRAMES = 40;
 const EARLY_FRAMES = 2;
 const MAX_MEAN_ABSOLUTE = 0.01;
 
-const moveCameraAndSettle = async (page, smooth) => {
-  await page.getByLabel("Lighting resolution").selectOption("1");
+const moveCameraAndSettle = async (page, smooth, divisor) => {
+  await page.getByLabel("Lighting resolution").selectOption(String(divisor));
   const label = page.getByLabel("Smooth camera motion");
   if (smooth) await label.check();
   else await label.uncheck();
@@ -60,57 +60,61 @@ const moveCameraAndSettle = async (page, smooth) => {
   );
 };
 
-test("camera motion keeps ReSTIR accumulating across the size switch", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
-  await requireRenderer(page, { minFrames: 31 });
+for (const divisor of [1, 2, 3, 4]) {
+  test(`camera motion keeps ReSTIR accumulating across the size switch at lighting 1/${String(divisor)}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/");
+    await requireRenderer(page, { minFrames: 31 });
 
-  const moved = await moveCameraAndSettle(page, true);
-  expect(moved.dragged.some(({ size }) => size[0] < moved.full[0])).toBe(true);
-  expect(moved.restored).toEqual(moved.full);
-  for (const { frames } of moved.dragged) {
-    expect(frames).toBeGreaterThanOrEqual(moved.before);
-  }
-  for (const frames of moved.afterRelease) {
-    expect(frames).toBeGreaterThan(moved.before);
-  }
-  expect(moved.image.data.every(Number.isFinite)).toBe(true);
+    const moved = await moveCameraAndSettle(page, true, divisor);
+    expect(moved.dragged.some(({ size }) => size[0] < moved.full[0])).toBe(
+      true,
+    );
+    expect(moved.restored).toEqual(moved.full);
+    for (const { frames } of moved.dragged) {
+      expect(frames).toBeGreaterThanOrEqual(moved.before);
+    }
+    for (const frames of moved.afterRelease) {
+      expect(frames).toBeGreaterThan(moved.before);
+    }
+    expect(moved.image.data.every(Number.isFinite)).toBe(true);
 
-  await page.reload();
-  const fixed = await moveCameraAndSettle(page, false);
-  const stats = await page.evaluate(
-    ({ a, b }) =>
-      globalThis.__gi.compare(
-        { ...a, data: new Float32Array(Object.values(a.data)) },
-        { ...b, data: new Float32Array(Object.values(b.data)) },
-      ),
-    { a: moved.image, b: fixed.image },
-  );
-  const earlyStats = await page.evaluate(
-    ({ a, b }) =>
-      globalThis.__gi.compare(
-        { ...a, data: new Float32Array(Object.values(a.data)) },
-        { ...b, data: new Float32Array(Object.values(b.data)) },
-      ),
-    { a: moved.early, b: fixed.image },
-  );
-  test.info().annotations.push({
-    type: "mean absolute difference right after release",
-    description: String(earlyStats.meanAbsolute),
+    await page.reload();
+    const fixed = await moveCameraAndSettle(page, false, divisor);
+    const stats = await page.evaluate(
+      ({ a, b }) =>
+        globalThis.__gi.compare(
+          { ...a, data: new Float32Array(Object.values(a.data)) },
+          { ...b, data: new Float32Array(Object.values(b.data)) },
+        ),
+      { a: moved.image, b: fixed.image },
+    );
+    const earlyStats = await page.evaluate(
+      ({ a, b }) =>
+        globalThis.__gi.compare(
+          { ...a, data: new Float32Array(Object.values(a.data)) },
+          { ...b, data: new Float32Array(Object.values(b.data)) },
+        ),
+      { a: moved.early, b: fixed.image },
+    );
+    test.info().annotations.push({
+      type: "mean absolute difference right after release",
+      description: String(earlyStats.meanAbsolute),
+    });
+    expect(earlyStats.meanAbsolute).toBeLessThan(MAX_MEAN_ABSOLUTE);
+    expect(earlyStats.luminanceRatio).toBeGreaterThan(0.8);
+    expect(earlyStats.luminanceRatio).toBeLessThan(1.2);
+    test.info().annotations.push({
+      type: "mean absolute difference vs fixed-size camera motion",
+      description: String(stats.meanAbsolute),
+    });
+    expect(stats.meanAbsolute).toBeLessThan(MAX_MEAN_ABSOLUTE);
+    expect(stats.luminanceRatio).toBeGreaterThan(0.9);
+    expect(stats.luminanceRatio).toBeLessThan(1.1);
+    expect(errors).toEqual([]);
   });
-  expect(earlyStats.meanAbsolute).toBeLessThan(MAX_MEAN_ABSOLUTE);
-  expect(earlyStats.luminanceRatio).toBeGreaterThan(0.8);
-  expect(earlyStats.luminanceRatio).toBeLessThan(1.2);
-  test.info().annotations.push({
-    type: "mean absolute difference vs fixed-size camera motion",
-    description: String(stats.meanAbsolute),
-  });
-  expect(stats.meanAbsolute).toBeLessThan(MAX_MEAN_ABSOLUTE);
-  expect(stats.luminanceRatio).toBeGreaterThan(0.9);
-  expect(stats.luminanceRatio).toBeLessThan(1.1);
-  expect(errors).toEqual([]);
-});
+}
