@@ -69,6 +69,7 @@ import {
 import type { GpuFrameSample } from "@/gi/performance";
 import type { RenderSize } from "@/gi/render-size";
 import {
+  allocatedLightingDivisor,
   bdptPixelLimitFromSearch,
   MAX_RENDER_PIXELS,
   resolveInteractionSize,
@@ -426,13 +427,15 @@ type Targets = {
   readonly glare: GlareTargets;
   readonly lighting: {
     readonly full: LightingGroups;
-    readonly reduced: LightingGroups;
+    readonly reduced: LightingGroups | null;
   };
   readonly resolve: {
     readonly full: ResolveGroups;
-    readonly reduced: ResolveGroups;
+    readonly reduced: ResolveGroups | null;
   };
-  readonly reducedLighting: ReducedLightingTargets;
+  readonly reducedLighting: ReducedLightingTargets | null;
+  /** Row length of the DI/GI reservoirs: the lighting grid's width, not the render's. */
+  readonly reservoirStride: number;
   readonly resourceSizes: readonly BufferSize[];
   readonly meterReference: readonly GPUBindGroup[];
   readonly width: number;
@@ -462,7 +465,7 @@ type CaptureResources = {
   readonly staging: GPUBuffer;
   readonly denoised: {
     readonly full: GPUBindGroup;
-    readonly reduced: GPUBindGroup;
+    readonly reduced: GPUBindGroup | null;
   };
   readonly reference: readonly GPUBindGroup[];
 };
@@ -470,6 +473,11 @@ type CaptureResources = {
 type CapturePipelines = {
   readonly denoised: GPUComputePipeline;
   readonly reference: GPUComputePipeline;
+};
+
+const present = <T>(item: T | null): T => {
+  if (item === null) throw new Error("Reduced lighting targets are missing.");
+  return item;
 };
 
 const at = <T>(items: readonly T[], index: number): T => {
@@ -827,13 +835,7 @@ export class GiRenderer {
     this.settings = settings;
     this.bdptDispatchPixels = bdptDispatchPixels;
     this.atrousVariant = tiledAtrous ? "tiled-16" : "fallback";
-    this.pixelBudget = Math.min(
-      GiRenderer.learnedPixelBudget,
-      Math.floor(
-        device.limits.maxStorageBufferBindingSize / MAX_RESERVOIR_BYTES,
-      ),
-      Math.floor(device.limits.maxBufferSize / MAX_RESERVOIR_BYTES),
-    );
+    this.pixelBudget = GiRenderer.learnedPixelBudget;
     this.layouts = GiRenderer.createLayouts(device);
     this.pipelines = GiRenderer.createPipelines(
       device,
@@ -1719,13 +1721,36 @@ export class GiRenderer {
               Math.floor(this.device.limits.maxStorageBufferBindingSize / 192),
               Math.floor(this.device.limits.maxBufferSize / 192),
             )
-          : this.pixelBudget,
+          : Math.min(this.pixelBudget, this.reservoirPixelCap()),
     });
   }
 
-  private createTargets(width: number, height: number): Targets {
+  private reservoirPixelCap(): number {
+    const { maxStorageBufferBindingSize, maxBufferSize } = this.device.limits;
+    const elements = Math.floor(
+      Math.min(maxStorageBufferBindingSize, maxBufferSize) /
+        MAX_RESERVOIR_BYTES,
+    );
+    const divisor = allocatedLightingDivisor(
+      activeLightingDivisor(this.settings),
+    );
+    if (divisor === 1) return elements;
+    // Each axis rounds up, so a grid of w / d x h / d may hold up to one extra row and column.
+    const side = Math.max(1, Math.sqrt(elements) - 1);
+    return Math.floor(side * side * divisor * divisor);
+  }
+
+  private createTargets(
+    width: number,
+    height: number,
+    lightingDivisor: number,
+  ): Targets {
     const device = this.device;
-    const pixels = width * height;
+    const reservoirGrid = resolveLightingSize(
+      { width, height },
+      lightingDivisor,
+    );
+    const pixels = reservoirGrid.width * reservoirGrid.height;
     const texture = (
       label: string,
       format: GPUTextureFormat,
@@ -1789,13 +1814,16 @@ export class GiRenderer {
     const view = (t: GPUTexture): GPUTextureView => t.createView();
     const parities = [0, 1];
     const render = { depth, normal, albedo: at(albedo, 0) };
-    const reducedLighting = createReducedLightingTargets(
-      device,
-      this.layouts,
-      { width, height },
-      render,
-      at(atrous, 0),
-    );
+    const reducedLighting =
+      lightingDivisor > 1
+        ? createReducedLightingTargets(
+            device,
+            this.layouts,
+            { width, height },
+            render,
+            at(atrous, 0),
+          )
+        : null;
 
     const sourceViews = (color: GPUTextureView) => ({
       color,
@@ -1810,7 +1838,9 @@ export class GiRenderer {
       [
         sourceViews(view(at(atrous, 0))),
         ...parities.map((p) => sourceViews(view(at(reference, p)))),
-        sourceViews(reducedLighting.upsampled),
+        ...(reducedLighting === null
+          ? []
+          : [sourceViews(reducedLighting.upsampled)]),
       ],
     );
 
@@ -1939,7 +1969,7 @@ export class GiRenderer {
       ...history,
       ...atrous,
       ...reference,
-      ...reducedLighting.textures,
+      ...(reducedLighting?.textures ?? []),
       ...glare.textures,
     ];
     const allBuffers = [
@@ -1955,13 +1985,20 @@ export class GiRenderer {
       width,
       height,
       reducedLighting,
+      reservoirStride: reservoirGrid.width,
       lighting: {
         full: lightingGroups(render),
-        reduced: lightingGroups(reducedLighting.surfaces),
+        reduced:
+          reducedLighting === null
+            ? null
+            : lightingGroups(reducedLighting.surfaces),
       },
       resolve: {
         full: resolveGroups(view(at(atrous, 0)), 0),
-        reduced: resolveGroups(reducedLighting.upsampled, 3),
+        reduced:
+          reducedLighting === null
+            ? null
+            : resolveGroups(reducedLighting.upsampled, 3),
       },
       textures: allTextures,
       buffers: allBuffers,
@@ -2039,6 +2076,9 @@ export class GiRenderer {
 
   private ensureTargets(): Targets {
     const capacity = this.resolveSize();
+    const lightingDivisor = allocatedLightingDivisor(
+      activeLightingDivisor(this.settings),
+    );
     const current = this.targets;
     const size = resolveInteractionSize(
       capacity,
@@ -2049,7 +2089,8 @@ export class GiRenderer {
     if (
       current !== null &&
       this.targetCapacity?.width === capacity.width &&
-      this.targetCapacity.height === capacity.height
+      this.targetCapacity.height === capacity.height &&
+      (current.reducedLighting !== null) === lightingDivisor > 1
     ) {
       if (
         this.comparisonInProgress ||
@@ -2086,7 +2127,7 @@ export class GiRenderer {
     this.device.pushErrorScope("out-of-memory");
     this.device.pushErrorScope("validation");
     const targets = {
-      ...this.createTargets(capacity.width, capacity.height),
+      ...this.createTargets(capacity.width, capacity.height, lightingDivisor),
       ...size,
     };
     this.targets = targets;
@@ -2218,11 +2259,7 @@ export class GiRenderer {
     view.setFloat32(212, transition?.size.height ?? 1, true);
     view.setFloat32(216, blend, true);
     writeSkyAndSun(view, this.scene, this.settings);
-    view.setUint32(
-      RESERVOIR_STRIDE_OFFSET,
-      this.targetCapacity?.width ?? targets.width,
-      true,
-    );
+    view.setUint32(RESERVOIR_STRIDE_OFFSET, targets.reservoirStride, true);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
   }
 
@@ -2352,8 +2389,13 @@ export class GiRenderer {
     const reference = this.settings.mode === "reference";
     const divisor = activeLightingDivisor(this.settings);
     const reduced = divisor > 1;
-    const lighting = reduced ? targets.lighting.reduced : targets.lighting.full;
-    const resolve = reduced ? targets.resolve.reduced : targets.resolve.full;
+    const reducedTargets = reduced ? targets.reducedLighting : null;
+    const lighting = reduced
+      ? present(targets.lighting.reduced)
+      : targets.lighting.full;
+    const resolve = reduced
+      ? present(targets.resolve.reduced)
+      : targets.resolve.full;
     const lightingSize = resolveLightingSize(targets, divisor);
     const light = (
       pipeline: GPUComputePipeline,
@@ -2389,7 +2431,7 @@ export class GiRenderer {
       if (reduced) {
         light(
           this.pipelines.getLightingGbufferPipeline(),
-          at(targets.reducedLighting.gbuffer, parity),
+          at(present(reducedTargets).gbuffer, parity),
           "lightingGbuffer",
         );
       }
@@ -2447,7 +2489,7 @@ export class GiRenderer {
       if (reduced) {
         dispatch(
           traversal.getUpsamplePipeline(),
-          at(targets.reducedLighting.upsample, parity),
+          at(present(reducedTargets).upsample, parity),
           "upsample",
         );
       }
@@ -3082,7 +3124,7 @@ export class GiRenderer {
       reference
         ? at(capture.reference, 1 - this.parity)
         : activeLightingDivisor(this.settings) > 1
-          ? capture.denoised.reduced
+          ? present(capture.denoised.reduced)
           : capture.denoised.full,
     );
     pass.dispatchWorkgroups(
@@ -3193,12 +3235,15 @@ export class GiRenderer {
           targets.emissionView,
           view,
         ]),
-        reduced: createBindGroup(this.device, this.layouts.capture, [
-          targets.resolve.reduced.illumination,
-          targets.albedoView,
-          targets.emissionView,
-          view,
-        ]),
+        reduced:
+          targets.resolve.reduced === null
+            ? null
+            : createBindGroup(this.device, this.layouts.capture, [
+                targets.resolve.reduced.illumination,
+                targets.albedoView,
+                targets.emissionView,
+                view,
+              ]),
       },
       reference: targets.referenceViews.map((referenceColour) =>
         createBindGroup(this.device, this.layouts.capture, [

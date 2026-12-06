@@ -32,6 +32,12 @@ export const resolveLightingSize = (
       }
     : size;
 
+/** The finest reduced divisor sizes the lighting-grid allocations; coarser ones use a corner of them. */
+export const FINEST_REDUCED_DIVISOR = 2;
+
+export const allocatedLightingDivisor = (divisor: number): number =>
+  divisor > 1 ? FINEST_REDUCED_DIVISOR : 1;
+
 export type RenderSizeRequest = {
   readonly cssWidth: number;
   readonly cssHeight: number;

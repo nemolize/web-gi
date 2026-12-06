@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RenderSizeRequest } from "@/gi/render-size";
 import {
+  allocatedLightingDivisor,
   MAX_RENDER_PIXELS,
   resolveInteractionSize,
   resolveLightingSize,
@@ -205,5 +206,16 @@ describe("lighting resolution", () => {
   it("is the render size when lighting is not reduced", () => {
     const size = { width: 801, height: 601 };
     expect(resolveLightingSize(size, 1)).toEqual(size);
+  });
+});
+
+describe("allocatedLightingDivisor", () => {
+  it.each([
+    [1, 1],
+    [2, 2],
+    [3, 2],
+    [4, 2],
+  ])("sizes allocations for divisor %i at %i", (active, allocated) => {
+    expect(allocatedLightingDivisor(active)).toBe(allocated);
   });
 });
