@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { RenderSizeRequest } from "@/gi/render-size";
 import {
+  allocatedLightingDivisor,
   MAX_RENDER_PIXELS,
+  reservoirPixelLimit,
   resolveInteractionSize,
   resolveLightingSize,
   resolveRenderSize,
@@ -205,5 +207,33 @@ describe("lighting resolution", () => {
   it("is the render size when lighting is not reduced", () => {
     const size = { width: 801, height: 601 };
     expect(resolveLightingSize(size, 1)).toEqual(size);
+  });
+});
+
+describe("allocatedLightingDivisor", () => {
+  it.each([
+    [1, 1],
+    [2, 2],
+    [3, 2],
+    [4, 2],
+  ])("sizes allocations for divisor %i at %i", (active, allocated) => {
+    expect(allocatedLightingDivisor(active)).toBe(allocated);
+  });
+});
+
+describe("reservoirPixelLimit", () => {
+  const limits = { maxStorageBufferBindingSize: 48_000, maxBufferSize: 1e9 };
+
+  it("is the element count the smaller device limit holds at full lighting", () => {
+    expect(reservoirPixelLimit(limits, 48, 1)).toBe(1000);
+    expect(
+      reservoirPixelLimit({ ...limits, maxBufferSize: 24_000 }, 48, 1),
+    ).toBe(500);
+  });
+
+  it("allows about divisor squared more pixels when the grid is reduced", () => {
+    const reduced = reservoirPixelLimit(limits, 48, 2);
+    expect(reduced).toBeGreaterThan(3000);
+    expect(reduced).toBeLessThanOrEqual(4000);
   });
 });

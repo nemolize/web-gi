@@ -1,10 +1,11 @@
 // Resources that only reduced-resolution lighting uses: its own copy of the G-buffer
 // and the render-sized illumination the upsample writes.
 
-import { type RenderSize, resolveLightingSize } from "@/gi/render-size";
-
-/** The finest reduced divisor sizes the textures; coarser ones use a corner of them. */
-const FINEST_REDUCED_DIVISOR = 2;
+import {
+  FINEST_REDUCED_DIVISOR,
+  type RenderSize,
+  resolveLightingSize,
+} from "@/gi/render-size";
 
 export type LightingSurfaces = {
   readonly depth: readonly GPUTexture[];

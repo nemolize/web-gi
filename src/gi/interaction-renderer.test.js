@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "@/gi/settings";
 const BASE = { ...DEFAULT_SETTINGS, lightingDivisor: 1 };
 
 describe("interaction target reuse", () => {
-  const rendererWithTargets = () => {
+  const rendererWithTargets = (reducedLighting = null) => {
     const renderer = Object.create(GiRenderer.prototype);
     Object.assign(renderer, {
       settings: { ...BASE, smoothMotion: true },
@@ -16,7 +16,13 @@ describe("interaction target reuse", () => {
         sky: { atmosphere: { turbidity: 2.5 } },
         sun: { irradiance: { x: 1, y: 1, z: 1 } },
       },
-      targets: { width: 800, height: 600, textures: [], buffers: [] },
+      targets: {
+        width: 800,
+        height: 600,
+        textures: [],
+        buffers: [],
+        reducedLighting,
+      },
       targetCapacity: { width: 800, height: 600 },
       canvas: { width: 800, height: 600 },
       passProbe: null,
@@ -59,7 +65,7 @@ describe("interaction target reuse", () => {
   });
 
   it("drops history, but keeps the restore blend, when the lighting grid changes size", () => {
-    const renderer = rendererWithTargets();
+    const renderer = rendererWithTargets({});
     renderer.settings = {
       ...BASE,
       smoothMotion: true,
@@ -75,6 +81,50 @@ describe("interaction target reuse", () => {
     expect(renderer.accumFrames).toBe(0);
     expect(renderer.historyFrames).toBe(0);
     expect(renderer.presentationTransition).toMatchObject({ pending: true });
+  });
+
+  it.each([
+    [1, {}, false],
+    [2, null, true],
+    [3, null, true],
+    [4, null, true],
+  ])(
+    "reallocates the targets when lighting divisor %i needs a different set",
+    (divisor, reducedLighting, expectedReduced) => {
+      const renderer = rendererWithTargets(reducedLighting);
+      const createTargets = vi.fn((_w, _h, reduced) => ({
+        width: 800,
+        height: 600,
+        textures: [],
+        buffers: [],
+        reducedLighting: reduced ? {} : null,
+      }));
+      Object.assign(renderer, {
+        createTargets,
+        device: { pushErrorScope: vi.fn() },
+        releaseBdpt: vi.fn(),
+        releaseCapture: vi.fn(),
+        watchAllocation: vi.fn(),
+        resetAccumulation: vi.fn(),
+        settings: { ...BASE, lightingDivisor: divisor },
+        motionUntil: 0,
+      });
+      const next = renderer.ensureTargets();
+      expect(createTargets).toHaveBeenCalledWith(800, 600, expectedReduced);
+      expect(next.reducedLighting === null).toBe(!expectedReduced);
+    },
+  );
+
+  it("keeps the targets across divisors that share one allocation", () => {
+    const renderer = rendererWithTargets({});
+    renderer.settings = {
+      ...BASE,
+      motionResolutionScale: 1,
+      lightingDivisor: 4,
+    };
+    renderer.motionUntil = 0;
+    const { textures } = renderer.targets;
+    expect(renderer.ensureTargets().textures).toBe(textures);
   });
 
   it.each([50, 600])(

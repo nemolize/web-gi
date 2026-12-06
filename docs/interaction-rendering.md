@@ -85,6 +85,15 @@ resets lighting history and reservoirs, including the motion size switch, so
 using both loses the history that the whole-frame switch alone keeps (tracked
 in #507).
 
+The extra textures (the lighting G-buffer copy and the upsampled image) exist
+only below Full, and the DI and GI reservoirs are allocated at the lighting
+grid, sized for 1/2 and shared by 1/3 and 1/4. Switching between Full and a
+reduced fraction therefore re-allocates the render targets. The render size cap
+follows the reservoirs that are allocated: below Full it allows a larger render
+size than the device's buffer limits would at Full, within the same
+`MAX_RENDER_PIXELS`. With the default WebGPU limits that cap never binds, so
+it only guards devices that report smaller limits.
+
 Known costs: contact shadows, hard sun shadows and other detail that does not
 follow geometry blur; glass blurs; the à-trous taps are further apart on screen
 as the fraction shrinks; features about one pixel wide are lit by their own noisy
