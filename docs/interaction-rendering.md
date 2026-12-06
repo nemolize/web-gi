@@ -148,3 +148,23 @@ GPU work, presentation submission, and completion notification. They are not
 display FPS, isolated shader timings, or smartphone measurements. No Android
 device was connected for this run. Target-phone frame pacing, thermals, and
 perceived transition quality still need device validation.
+
+## Mesh primary visibility by rasterization
+
+Bistro with its foliage alpha masks (574,731 triangles), ReSTIR + PT fallback,
+the default camera zoomed in 14 wheel steps (roofs and aerials), 893x1119,
+lighting at 1/2, Chrome on Apple Metal, GPU timestamps, median of three runs
+(`window.__gi.measurePerformance()`). The first row traced primary rays through
+the mesh BVH; the second drew the mesh with a render pass (#511). A masked texel
+is discarded in the raster pass's fragment shader, as `intersectMeshTriangle`
+rejects it for a ray.
+
+| Primary visibility | G-buffer pass | Mesh raster pass | Frame   |
+| ------------------ | ------------- | ---------------- | ------- |
+| Traced             | 3.87 ms       | -                | 15.1 ms |
+| Rasterized         | 0.07 ms       | 0.26 ms          | 11.5 ms |
+
+Settled frames of the same view differ from the traced ones in 94 of 821,040
+pixels by more than 64/255 (mean 0.28/255), aerials included. Rasterisation covers
+a pixel centre exactly where a ray accepts a sliver beyond a triangle's edge, so
+edge pixels can differ. One camera position on one machine; not a phone.

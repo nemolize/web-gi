@@ -52,6 +52,18 @@ one compute pass (`glare.ts`) builds the glare halos and the flare's sun positio
 linear image; the present pass adds them before the tone curve, so the capture and the
 reference accumulation never see them.
 
+## Mesh primary visibility
+
+In a scene with a triangle mesh, a render pass (`mesh-raster.wgsl`) draws the
+mesh once, pulling vertices from the `clusters` buffer, into a triangle-index
+target and a reverse-Z depth buffer. The G-buffer pass then reads that index
+instead of tracing primary rays through the BVH: it intersects the ray with the
+named triangle's plane, still traces the analytic shapes, and keeps the nearer
+hit (`traceScenePrimaryRastered` in `scene-mesh.wgsl`). One-sided emitters are
+culled in the vertex shader as `intersectMeshTriangle` culls them for primary
+rays. Scenes without a mesh, Reference PT and every secondary or shadow ray are
+unchanged.
+
 ## Accumulation and camera motion
 
 At a fixed resolution, ReSTIR and the denoised path tracer preserve diffuse

@@ -8,6 +8,7 @@ describe("optional renderer pipelines", () => {
       capture: { label: "capture" },
       meter: { label: "meter" },
       gbuffer: { label: "gbuffer" },
+      gbufferRaster: { label: "gbuffer-raster" },
       resample: { label: "resample" },
       spatial: { label: "spatial" },
       shade: { label: "shade" },
