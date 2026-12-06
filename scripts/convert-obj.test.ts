@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { parseMapPath, readMaterials, readObj } from "./convert-obj";
+import { materialAlbedo } from "./obj-textures";
 
 const write = async (name: string, text: string): Promise<string> => {
   const path = join(await mkdtemp(join(tmpdir(), "convert-obj-")), name);
@@ -74,5 +75,17 @@ describe("OBJ vertices", () => {
     await expect(
       readObj(await write("c.obj", bad), ["m"], true),
     ).rejects.toThrow(/out of range/);
+  });
+});
+
+describe("material colour", () => {
+  it("uses the MTL colour for a textured material and the name colour otherwise", () => {
+    const def = { name: "leaf", diffuse: [0.5, 0.5, 0.5] as const };
+    expect(materialAlbedo(def, true, () => [1, 0, 0])).toEqual([0.5, 0.5, 0.5]);
+    expect(materialAlbedo(def, false, () => [1, 0, 0])).toEqual([1, 0, 0]);
+    expect(materialAlbedo({ name: "x" }, true, undefined)).toEqual([1, 1, 1]);
+    expect(() => materialAlbedo({ name: "x" }, false, undefined)).toThrow(
+      /Missing or invalid/,
+    );
   });
 });

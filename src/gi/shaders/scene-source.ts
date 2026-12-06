@@ -1,5 +1,6 @@
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
+import sceneMeshTextureWgsl from "@/gi/shaders/scene-mesh-texture.wgsl?raw";
 import sceneSphereBvhWgsl from "@/gi/shaders/scene-sphere-bvh.wgsl?raw";
 
 const RENAMED_TRACERS = [
@@ -68,5 +69,5 @@ export const composeScene = (
     }
     source = source.replace(declaration, `fn ${name}Analytic(`);
   }
-  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\n${sceneMeshWgsl}`;
+  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\n${sceneMeshTextureWgsl}\n${sceneMeshWgsl}`;
 };

@@ -4,23 +4,17 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
-import { MeshoptSimplifier } from "meshoptimizer";
-import { PNG } from "pngjs";
-
 import { vec3 } from "@/gi/math";
 import { makeSceneMesh } from "@/gi/mesh";
-import type { AtlasSource, SourceImage } from "@/gi/mesh-atlas";
 import { buildAtlas } from "@/gi/mesh-atlas";
 import { encodeMesh } from "@/gi/mesh-file";
 
-export type Triplet = readonly [number, number, number];
+import type { Group } from "./obj-simplify";
+import { MeshoptSimplifier, reduceGroups } from "./obj-simplify";
+import type { MaterialDef, Triplet } from "./obj-textures";
+import { loadAtlasSources, materialAlbedo } from "./obj-textures";
 
-type MaterialDef = {
-  name: string;
-  diffuse?: Triplet;
-  colourMap?: string;
-  maskMap?: string;
-};
+export type { Triplet };
 
 export const parseMapPath = (
   line: string,
@@ -37,7 +31,7 @@ export const parseMapPath = (
 
 export const readMaterials = async (
   path: string,
-  withMaps: boolean,
+  textured: boolean,
 ): Promise<MaterialDef[]> => {
   const materials: MaterialDef[] = [];
   for (const line of (await readFile(path, "utf8")).split(/\r?\n/)) {
@@ -46,26 +40,20 @@ export const readMaterials = async (
       materials.push({ name });
       continue;
     }
-    const current = materials.at(-1);
-    if (current !== undefined && withMaps) {
+    const material = materials.at(-1);
+    if (material === undefined) continue;
+    if (textured) {
       const colourMap = parseMapPath(line, "map_Kd");
-      if (colourMap !== undefined) current.colourMap = colourMap;
+      if (colourMap !== undefined) material.colourMap = colourMap;
       const maskMap = parseMapPath(line, "map_d");
-      if (maskMap !== undefined) current.maskMap = maskMap;
+      if (maskMap !== undefined) material.maskMap = maskMap;
     }
     const match = /^\s*Kd\s+(\S+)\s+(\S+)\s+(\S+)\s*$/.exec(line);
-    const material = materials.at(-1);
-    if (match !== null && material !== undefined) {
+    if (match !== null) {
       material.diffuse = [Number(match[1]), Number(match[2]), Number(match[3])];
     }
   }
   return materials;
-};
-
-type Group = {
-  readonly positions: number[];
-  readonly uvs: number[];
-  readonly indices: number[];
 };
 
 const cornerIndex = (text: string | undefined, count: number): number => {
@@ -79,7 +67,7 @@ const cornerIndex = (text: string | undefined, count: number): number => {
 export const readObj = async (
   path: string,
   materialNames: readonly string[],
-  withUvs: boolean,
+  textured: boolean,
 ): Promise<Group[]> => {
   const vertices: number[] = [];
   const texcoords: number[] = [];
@@ -119,10 +107,10 @@ export const readObj = async (
           const [vertex, texcoord] = corner.split("/");
           const position = cornerIndex(vertex, vertices.length / 3);
           const uv =
-            withUvs && texcoord !== undefined && texcoord !== ""
+            textured && texcoord !== undefined && texcoord !== ""
               ? cornerIndex(texcoord, texcoords.length / 2)
               : -1;
-          const key = withUvs ? `${String(position)}/${String(uv)}` : position;
+          const key = textured ? `${String(position)}/${String(uv)}` : position;
           let local = remap.get(String(key));
           if (local === undefined) {
             local = remap.size;
@@ -149,26 +137,6 @@ export const readObj = async (
     }
   }
   return groups;
-};
-
-export const readPng = async (
-  path: string,
-  asMask: boolean,
-): Promise<SourceImage> => {
-  const png = PNG.sync.read(await readFile(path));
-  const rgba = new Uint8Array(png.data);
-  if (asMask) {
-    for (let i = 0; i < png.width * png.height; i++) {
-      rgba[i * 4 + 3] = png.alpha ? (rgba[i * 4 + 3] ?? 0) : (rgba[i * 4] ?? 0);
-    }
-  }
-  return { width: png.width, height: png.height, rgba };
-};
-
-const WHITE_PIXEL: SourceImage = {
-  width: 1,
-  height: 1,
-  rgba: Uint8Array.of(255, 255, 255, 255),
 };
 
 type ObjConversion = {
@@ -200,110 +168,36 @@ export const convertObj = async (
     `read ${String(inputTriangles)} triangles, ${String(names.length)} materials`,
   );
 
-  const simplify = (ratio: number) => {
-    const outPositions: number[] = [];
-    const outUvs: number[] = [];
-    const outMaterial: number[] = [];
-    groups.forEach((group, materialIndex) => {
-      if (group.indices.length === 0) return;
-      const positions = Float32Array.from(group.positions);
-      const uvs = Float32Array.from(group.uvs);
-      let indices = Uint32Array.from(group.indices);
-      if (ratio < 1) {
-        const wanted = Math.max(
-          3,
-          Math.floor((indices.length * ratio) / 3) * 3,
-        );
-        indices = Uint32Array.from(
-          textured
-            ? MeshoptSimplifier.simplifyWithAttributes(
-                indices,
-                positions,
-                3,
-                uvs,
-                2,
-                [1, 1],
-                null,
-                wanted,
-                0.1,
-                [],
-              )[0]
-            : MeshoptSimplifier.simplify(
-                indices,
-                positions,
-                3,
-                wanted,
-                0.02,
-                [],
-              )[0],
-        );
-      }
-      for (const index of indices) {
-        outPositions.push(
-          positions[index * 3] ?? 0,
-          positions[index * 3 + 1] ?? 0,
-          positions[index * 3 + 2] ?? 0,
-        );
-        outUvs.push(uvs[index * 2] ?? 0, uvs[index * 2 + 1] ?? 0);
-      }
-      for (let t = 0; t < indices.length / 3; t++)
-        outMaterial.push(materialIndex);
-    });
-    return { outPositions, outUvs, outMaterial };
-  };
-
-  let ratio = Math.min(1, targetTriangles / inputTriangles);
-  let kept = simplify(ratio);
-  for (let pass = 0; textured && pass < 8 && ratio < 1; pass++) {
-    const count = kept.outMaterial.length;
-    if (count <= targetTriangles * 1.05) break;
-    ratio *= targetTriangles / count;
-    kept = simplify(ratio);
-  }
-  const { outPositions, outUvs, outMaterial } = kept;
+  const {
+    positions: outPositions,
+    uvs: outUvs,
+    materialIds: outMaterial,
+  } = reduceGroups(
+    groups,
+    materialDefs.map((def) => def.maskMap !== undefined),
+    textured,
+    targetTriangles,
+  );
 
   const positions = Float32Array.from(outPositions);
   conversion.place?.(positions);
-  const sources: (AtlasSource | undefined)[] = [];
-  for (const def of materialDefs) {
-    if (
-      !textured ||
-      (def.colourMap === undefined && def.maskMap === undefined)
-    ) {
-      sources.push(undefined);
-      continue;
-    }
-    const root = dirname(resolve(mtlPath));
-    const colour =
-      def.colourMap === undefined
-        ? WHITE_PIXEL
-        : await readPng(resolve(root, def.colourMap), false);
-    const mask =
-      def.maskMap === undefined
-        ? undefined
-        : await readPng(resolve(root, def.maskMap), true);
-    sources.push({ colour, ...(mask ? { mask } : {}) });
-  }
+  const sources = textured
+    ? await loadAtlasSources(materialDefs, mtlPath)
+    : materialDefs.map(() => undefined);
   const built = sources.some((source) => source !== undefined)
     ? buildAtlas(sources)
     : undefined;
   if (built !== undefined) {
     console.info(
-      `atlas ${String(built.atlasSize)} x ${String(built.atlasSize)}, ${String(built.tiles.filter((tile) => tile !== undefined).length)} tiles`,
+      `atlas ${String(built.atlasSide)} x ${String(built.atlasSide)}, ${String(built.tiles.filter((tile) => tile !== undefined).length)} tiles`,
     );
   }
-  const materials = materialDefs.map(({ name, diffuse }, index) => {
-    const albedo =
-      sources[index] === undefined
-        ? (conversion.colourFor?.(name) ?? diffuse)
-        : (diffuse ?? [1, 1, 1]);
-    if (
-      albedo === undefined ||
-      albedo.some((value) => !Number.isFinite(value))
-    ) {
-      throw new Error(`Missing or invalid diffuse colour for ${name}`);
-    }
-    const [r, g, b] = albedo;
+  const materials = materialDefs.map((def, index) => {
+    const [r, g, b] = materialAlbedo(
+      def,
+      sources[index] !== undefined,
+      conversion.colourFor,
+    );
     return { albedo: vec3(r, g, b), emission: vec3(0, 0, 0) };
   });
   const sceneMesh = makeSceneMesh({
@@ -314,7 +208,7 @@ export const convertObj = async (
       ? {
           texture: {
             uvs: Float32Array.from(outUvs),
-            atlasSize: built.atlasSize,
+            atlasSide: built.atlasSide,
             atlas: built.atlas,
             tiles: built.tiles,
           },

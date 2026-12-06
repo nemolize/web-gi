@@ -1,6 +1,7 @@
 import { vec3 } from "@/gi/math";
 import type { MeshBvh, SceneMesh, TriangleMesh } from "@/gi/mesh";
 import {
+  gatherByOrder,
   MESH_NODE_FLOATS,
   MESH_RECORD_LIMIT,
   MESH_STACK_DEPTH,
@@ -15,8 +16,8 @@ const HEADER_WORDS = 8;
 const FLAG_NORMALS = 1;
 const FLAG_TEXTURE = 2;
 const TILE_WORDS = 5;
-const TILE_USED = 1;
-const TILE_MASKED = 2;
+const FILE_TILE_TEXTURED = 1;
+const FILE_TILE_MASKED = 2;
 const MAX_COUNT = MESH_RECORD_LIMIT;
 
 export class MeshFileError extends Error {}
@@ -24,21 +25,21 @@ export class MeshFileError extends Error {}
 const textureWords = (
   triangles: number,
   materials: number,
-  atlasSize: number,
-): number => triangles * 6 + materials * TILE_WORDS + atlasSize * atlasSize;
+  atlasSide: number,
+): number => triangles * 6 + materials * TILE_WORDS + atlasSide * atlasSide;
 
 const sectionFloats = (
   triangles: number,
   nodes: number,
   materials: number,
   normals: boolean,
-  atlasSize = 0,
+  atlasSide = 0,
 ): number =>
   nodes * MESH_NODE_FLOATS +
   triangles * 9 * (normals ? 2 : 1) +
   triangles +
   materials * 6 +
-  (atlasSize > 0 ? textureWords(triangles, materials, atlasSize) : 0);
+  (atlasSide > 0 ? textureWords(triangles, materials, atlasSide) : 0);
 
 /**
  * Little-endian: 8 header words (magic, version, triangles, nodes, materials,
@@ -50,7 +51,7 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
   const triangles = mesh.materialIds.length;
   const normals = mesh.normals !== undefined;
   const { texture } = mesh;
-  const atlasSize = texture?.atlasSize ?? 0;
+  const atlasSide = texture?.atlasSide ?? 0;
   const words =
     HEADER_WORDS +
     sectionFloats(
@@ -58,7 +59,7 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
       bvh.nodeCount,
       mesh.materials.length,
       normals,
-      atlasSize,
+      atlasSide,
     );
   const out = new ArrayBuffer(words * 4);
   const u32 = new Uint32Array(out);
@@ -72,22 +73,18 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
       mesh.materials.length,
       (normals ? FLAG_NORMALS : 0) | (texture === undefined ? 0 : FLAG_TEXTURE),
       bvh.maxDepth,
-      atlasSize,
+      atlasSide,
     ],
     0,
   );
   let at = HEADER_WORDS;
   f32.set(new Float32Array(bvh.nodes), at);
   at += bvh.nodeCount * MESH_NODE_FLOATS;
-  bvh.order.forEach((source, i) => {
-    f32.set(mesh.positions.subarray(source * 9, source * 9 + 9), at + i * 9);
-  });
+  f32.set(gatherByOrder(bvh.order, mesh.positions, 9), at);
   at += triangles * 9;
   const { normals: sourceNormals } = mesh;
   if (sourceNormals !== undefined) {
-    bvh.order.forEach((source, i) => {
-      f32.set(sourceNormals.subarray(source * 9, source * 9 + 9), at + i * 9);
-    });
+    f32.set(gatherByOrder(bvh.order, sourceNormals, 9), at);
     at += triangles * 9;
   }
   bvh.order.forEach((source, i) => {
@@ -109,9 +106,7 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
   });
   at += mesh.materials.length * 6;
   if (texture !== undefined) {
-    bvh.order.forEach((source, i) => {
-      f32.set(texture.uvs.subarray(source * 6, source * 6 + 6), at + i * 6);
-    });
+    f32.set(gatherByOrder(bvh.order, texture.uvs, 6), at);
     at += triangles * 6;
     mesh.materials.forEach((_, i) => {
       const tile = texture.tiles[i];
@@ -123,7 +118,7 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
               tile.y,
               tile.width,
               tile.height,
-              TILE_USED | (tile.masked ? TILE_MASKED : 0),
+              FILE_TILE_TEXTURED | (tile.masked ? FILE_TILE_MASKED : 0),
             ],
         at + i * TILE_WORDS,
       );
@@ -143,7 +138,7 @@ const decodeTexture = (
   wordOffset: number,
   triangles: number,
   materialCount: number,
-  atlasSize: number,
+  atlasSide: number,
 ): MeshTexture => {
   const f32 = new Float32Array(buffer);
   const u32 = new Uint32Array(buffer);
@@ -157,8 +152,9 @@ const decodeTexture = (
     const [x = 0, y = 0, width = 0, height = 0, tileFlags = 0] = Array.from(
       u32.subarray(tableAt + m * TILE_WORDS, tableAt + (m + 1) * TILE_WORDS),
     );
-    if ((tileFlags & ~(TILE_USED | TILE_MASKED)) !== 0) fail("tile flags");
-    if ((tileFlags & TILE_USED) === 0) {
+    if ((tileFlags & ~(FILE_TILE_TEXTURED | FILE_TILE_MASKED)) !== 0)
+      fail("tile flags");
+    if ((tileFlags & FILE_TILE_TEXTURED) === 0) {
       if (tileFlags !== 0 || x + y + width + height !== 0) fail("unused tile");
       tiles.push(undefined);
       continue;
@@ -168,16 +164,16 @@ const decodeTexture = (
       y,
       width,
       height,
-      masked: (tileFlags & TILE_MASKED) !== 0,
+      masked: (tileFlags & FILE_TILE_MASKED) !== 0,
     };
-    if (!meshTileValid(tile, atlasSize)) fail("tile out of range");
+    if (!meshTileValid(tile, atlasSide)) fail("tile out of range");
     tiles.push(tile);
   }
   const atlasAt = tableAt + materialCount * TILE_WORDS;
   const atlas = new Uint8Array(
-    buffer.slice(atlasAt * 4, (atlasAt + atlasSize * atlasSize) * 4),
+    buffer.slice(atlasAt * 4, (atlasAt + atlasSide * atlasSide) * 4),
   );
-  return { uvs, atlasSize, atlas, tiles };
+  return { uvs, atlasSide, atlas, tiles };
 };
 
 export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
@@ -193,14 +189,14 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
   const materialCount = word(4);
   const flags = word(5);
   const depth = word(6);
-  const atlasSize = word(7);
+  const atlasSide = word(7);
   if (magic !== MAGIC) fail("wrong magic");
   if (version !== VERSION && version !== TEXTURED_VERSION) {
     fail(`unsupported version ${String(version)}`);
   }
   const textured = version === TEXTURED_VERSION;
   if (textured !== ((flags & FLAG_TEXTURE) !== 0)) fail("texture flag");
-  if (textured && (atlasSize < 1 || atlasSize > MESH_ATLAS_MAX)) {
+  if (textured && (atlasSide < 1 || atlasSide > MESH_ATLAS_MAX)) {
     fail("atlas size");
   }
   if (triangles < 1 || triangles >= MAX_COUNT) fail("triangle count");
@@ -215,7 +211,7 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
       nodeCount,
       materialCount,
       normals,
-      textured ? atlasSize : 0,
+      textured ? atlasSide : 0,
     );
   if (u32.length !== expected) fail("section sizes do not add up");
 
@@ -235,7 +231,7 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
   const materialFloats = f32.subarray(at, at + materialCount * 6);
   at += materialCount * 6;
   const texture = textured
-    ? decodeTexture(buffer, at, triangles, materialCount, atlasSize)
+    ? decodeTexture(buffer, at, triangles, materialCount, atlasSide)
     : undefined;
 
   for (const value of positions) {

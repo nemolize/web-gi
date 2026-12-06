@@ -36,6 +36,21 @@ export type SceneMesh = {
   readonly buildMs?: number;
 };
 
+export const gatherByOrder = (
+  order: Uint32Array,
+  data: Float32Array,
+  stride: number,
+): Float32Array => {
+  const out = new Float32Array(order.length * stride);
+  order.forEach((source, i) => {
+    out.set(
+      data.subarray(source * stride, source * stride + stride),
+      i * stride,
+    );
+  });
+  return out;
+};
+
 export const triangleCount = (mesh: TriangleMesh): number =>
   mesh.materialIds.length;
 

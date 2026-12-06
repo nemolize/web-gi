@@ -80,7 +80,7 @@ export const packMeshRegion = (
       sceneMesh.mesh.normals ? 1 : 0,
       sceneMesh.mesh.texture ? layout.uvs : 0,
       sceneMesh.mesh.texture ? layout.atlas : 0,
-      sceneMesh.mesh.texture?.atlasSize ?? 0,
+      sceneMesh.mesh.texture?.atlasSide ?? 0,
       0,
     ],
     0,

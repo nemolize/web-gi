@@ -34,10 +34,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "bistro",
     {
       name: "Bistro",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/bistro-f84ba5f0.wgmb",
-      bytes: 43138352,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/bistro-30a0c796.wgmb",
+      bytes: 38776176,
       sha256:
-        "f84ba5f0691d06d787f006d773c466f700bb7eea985e32e0831b243629c8e8b6",
+        "30a0c796ded725205c00f0a0436afdf419e887a5fafc85b2f355f7982193600f",
     },
   ],
   [

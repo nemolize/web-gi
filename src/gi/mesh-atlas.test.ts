@@ -50,7 +50,7 @@ describe("buildAtlas", () => {
   });
 
   it("takes alpha from the mask and makes unmasked tiles opaque", () => {
-    const { atlas, tiles, atlasSize } = buildAtlas([
+    const { atlas, tiles, atlasSide } = buildAtlas([
       {
         colour: flat(2, 2, [200, 100, 50, 7]),
         mask: flat(2, 2, [0, 0, 0, 90]),
@@ -59,21 +59,30 @@ describe("buildAtlas", () => {
     ]);
     const alphaAt = (tile: number): number => {
       const t = tiles[tile];
-      return atlas[((t?.y ?? 0) * atlasSize + (t?.x ?? 0)) * 4 + 3] ?? -1;
+      return atlas[((t?.y ?? 0) * atlasSide + (t?.x ?? 0)) * 4 + 3] ?? -1;
     };
     expect(alphaAt(0)).toBe(90);
     expect(alphaAt(1)).toBe(255);
+  });
+
+  it("sizes a mask-only material by its mask, not by the 1 x 1 colour stand-in", () => {
+    const mask = flat(64, 64, [0, 0, 0, 255]);
+    mask.rgba.fill(0, 0, (64 * 64 * 4) / 2);
+    const { tiles } = buildAtlas([
+      { colour: flat(1, 1, [255, 255, 255, 255]), mask },
+    ]);
+    expect(tiles[0]).toMatchObject({ width: 64, height: 64, masked: true });
   });
 
   it("never overlaps tiles and stays inside the atlas", () => {
     const sources = Array.from({ length: 60 }, (_, i) => ({
       colour: flat(40 + i, 30 + (i % 7) * 10, [i, 0, 0, 255]),
     }));
-    const { tiles, atlasSize } = buildAtlas(sources);
+    const { tiles, atlasSide } = buildAtlas(sources);
     const placed = tiles.flatMap((tile) => (tile ? [tile] : []));
     for (const a of placed) {
-      expect(a.x + a.width).toBeLessThanOrEqual(atlasSize);
-      expect(a.y + a.height).toBeLessThanOrEqual(atlasSize);
+      expect(a.x + a.width).toBeLessThanOrEqual(atlasSide);
+      expect(a.y + a.height).toBeLessThanOrEqual(atlasSide);
       for (const b of placed) {
         if (a === b) continue;
         const apart =

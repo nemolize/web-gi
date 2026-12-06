@@ -1,11 +1,13 @@
 export const MESH_ATLAS_MAX = 2048;
 export const MESH_TILE_MAX = 256;
-// Mirrored by `MESH_ALPHA_OPAQUE` in `scene-mesh.wgsl`.
+const TILE_ORIGIN_STRIDE = 4096;
+const TILE_SHAPE_STRIDE = MESH_TILE_MAX;
+// Mirrored by `MESH_ALPHA_OPAQUE` in `scene-mesh-texture.wgsl`.
 export const MESH_ALPHA_OPAQUE = 128;
 export const MESH_UV_RECORDS = 1;
 
-const TILE_TEXTURED = 1 << 16;
-const TILE_MASKED = 1 << 17;
+const GPU_TILE_TEXTURED = 1 << 16;
+const GPU_TILE_MASKED = 1 << 17;
 
 export type MeshTile = {
   readonly x: number;
@@ -17,7 +19,7 @@ export type MeshTile = {
 
 export type MeshTexture = {
   readonly uvs: Float32Array;
-  readonly atlasSize: number;
+  readonly atlasSide: number;
   readonly atlas: Uint8Array;
   readonly tiles: readonly (MeshTile | undefined)[];
 };
@@ -49,18 +51,18 @@ export const unpackAtlasByte = (floats: Float32Array, offset: number): number =>
   255;
 
 export const encodeTileOrigin = (tile: MeshTile | undefined): number =>
-  tile === undefined ? 0 : tile.x + tile.y * 4096;
+  tile === undefined ? 0 : tile.x + tile.y * TILE_ORIGIN_STRIDE;
 
 export const encodeTileShape = (tile: MeshTile | undefined): number =>
   tile === undefined
     ? 0
     : tile.width -
       1 +
-      (tile.height - 1) * 256 +
-      TILE_TEXTURED +
-      (tile.masked ? TILE_MASKED : 0);
+      (tile.height - 1) * TILE_SHAPE_STRIDE +
+      GPU_TILE_TEXTURED +
+      (tile.masked ? GPU_TILE_MASKED : 0);
 
-export const meshTileValid = (tile: MeshTile, atlasSize: number): boolean =>
+export const meshTileValid = (tile: MeshTile, atlasSide: number): boolean =>
   Number.isInteger(tile.x) &&
   Number.isInteger(tile.y) &&
   Number.isInteger(tile.width) &&
@@ -71,8 +73,8 @@ export const meshTileValid = (tile: MeshTile, atlasSize: number): boolean =>
   tile.height >= 1 &&
   tile.width <= MESH_TILE_MAX &&
   tile.height <= MESH_TILE_MAX &&
-  tile.x + tile.width <= atlasSize &&
-  tile.y + tile.height <= atlasSize;
+  tile.x + tile.width <= atlasSide &&
+  tile.y + tile.height <= atlasSide;
 
 export const sampleMeshTexel = (
   texture: MeshTexture,
@@ -84,16 +86,11 @@ export const sampleMeshTexel = (
   const fv = 1 - v - Math.floor(1 - v);
   const x = tile.x + Math.min(Math.floor(fu * tile.width), tile.width - 1);
   const y = tile.y + Math.min(Math.floor(fv * tile.height), tile.height - 1);
-  const at = (y * texture.atlasSize + x) * 4;
+  const at = (y * texture.atlasSide + x) * 4;
   return {
     r: texture.atlas[at] ?? 0,
     g: texture.atlas[at + 1] ?? 0,
     b: texture.atlas[at + 2] ?? 0,
     a: texture.atlas[at + 3] ?? 0,
   };
-};
-
-export const srgbToLinear = (byte: number): number => {
-  const c = byte / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 };

@@ -35,8 +35,9 @@ fails. The manifest table is in `src/gi/mesh-models.ts`.
    ```
 
    It prints the file's `bytes` and `sha256`. The last argument is the target
-   triangle count; UV seams keep vertices from merging, so the result lands a
-   little above it. A map the converter cannot read, or textures that do not fit
+   triangle count; the result lands a little above it. Alpha-masked groups of
+   5000 triangles or more (foliage) are thinned by whole cards instead of
+   simplified, so a leaf never loses half of itself. A map the converter cannot read, or textures that do not fit
    the atlas, stop the conversion.
 
 3. Publish `bistro.wgmb` where the app can fetch it cross-origin (an R2 bucket on

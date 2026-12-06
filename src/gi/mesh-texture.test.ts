@@ -16,6 +16,7 @@ import {
   unpackAtlasByte,
 } from "@/gi/mesh-texture";
 import { traceMeshClosest, traceMeshOccluded } from "@/gi/mesh-trace";
+import textureWgsl from "@/gi/shaders/scene-mesh-texture.wgsl?raw";
 
 const MATERIAL = { albedo: vec3(0.5, 0.5, 0.5), emission: vec3(0, 0, 0) };
 
@@ -31,7 +32,7 @@ const alphaTexture = (
   });
   return {
     uvs: Float32Array.from(uvs),
-    atlasSize: 4,
+    atlasSide: 4,
     atlas,
     tiles: [
       { x: 0, y: 0, width: 2, height: 2, masked: true },
@@ -160,7 +161,7 @@ describe("a textured mesh on the GPU side", () => {
       materials: [MATERIAL],
       texture: {
         uvs,
-        atlasSize: 4,
+        atlasSide: 4,
         atlas: new Uint8Array(64),
         tiles: [{ x: 0, y: 0, width: 4, height: 4, masked: false }],
       },
@@ -182,6 +183,99 @@ describe("a textured mesh on the GPU side", () => {
       4,
     ]);
     expect(layout.end).toBeGreaterThan(layout.atlas);
+  });
+});
+
+describe("the packed region the shader reads", () => {
+  const packedTexel = (
+    packed: Float32Array,
+    materialId: number,
+    u: number,
+    v: number,
+    materialsAt: number,
+  ) => {
+    const lane = (record: number, slot: number): number =>
+      packed[record * 8 + slot] ?? 0;
+    const atlasBase = lane(0, 5);
+    const side = lane(0, 6);
+    const origin = lane(materialsAt + materialId, 3);
+    const shape = lane(materialsAt + materialId, 7);
+    const width = (shape & 255) + 1;
+    const height = ((shape >> 8) & 255) + 1;
+    const x =
+      (origin & 4095) +
+      Math.min(Math.floor((u - Math.floor(u)) * width), width - 1);
+    const fy = 1 - v - Math.floor(1 - v);
+    const y = (origin >> 12) + Math.min(Math.floor(fy * height), height - 1);
+    const byteAt = (offset: number): number => {
+      const word = Math.floor(offset / 3);
+      const value = lane(atlasBase + (word >> 3), word & 7);
+      return Math.floor(value / 2 ** (8 * (offset % 3))) & 255;
+    };
+    const at = (y * side + x) * 4;
+    return {
+      r: byteAt(at),
+      g: byteAt(at + 1),
+      b: byteAt(at + 2),
+      a: byteAt(at + 3),
+      masked: (shape & 0x20000) !== 0,
+    };
+  };
+
+  it("samples the same texels as the typed lookup", () => {
+    const sceneMesh = makeSceneMesh(cardAndWall([255, 0, 128, 127]));
+    const layout = meshLayout(sceneMesh, 0);
+    const packed = packMeshRegion(sceneMesh, 0);
+    const texture = sceneMesh.mesh.texture;
+    const tile = texture?.tiles[0];
+    if (texture === undefined || tile === undefined) throw new Error("texture");
+    for (const [u, v] of [
+      [0.25, 0.75],
+      [0.75, 0.75],
+      [0.25, 0.25],
+      [0.75, 0.25],
+      [1.25, -0.25],
+      [-0.6, 2.4],
+    ] as const) {
+      const expected = sampleMeshTexel(texture, tile, u, v);
+      const got = packedTexel(packed, 0, u, v, layout.materials);
+      expect([got.r, got.g, got.b, got.a]).toEqual([
+        expected.r,
+        expected.g,
+        expected.b,
+        expected.a,
+      ]);
+      expect(got.masked).toBe(true);
+    }
+    expect(packedTexel(packed, 1, 0.5, 0.5, layout.materials).masked).toBe(
+      false,
+    );
+  });
+});
+
+describe("the WGSL constants the tile encoding pins", () => {
+  const constant = (name: string): number => {
+    const match = new RegExp(`const ${name}: u32 = (0x[0-9a-f]+|\\d+)u;`).exec(
+      textureWgsl,
+    );
+    if (match?.[1] === undefined) throw new Error(`${name} not found`);
+    return Number(match[1]);
+  };
+  const tile = { x: 0, y: 0, width: 1, height: 1, masked: false };
+
+  it("reads the alpha threshold, flag bits and shifts the encoder writes", () => {
+    expect(constant("MESH_ALPHA_OPAQUE")).toBe(MESH_ALPHA_OPAQUE);
+    expect(constant("MESH_TILE_TEXTURED")).toBe(encodeTileShape(tile));
+    expect(constant("MESH_TILE_MASKED")).toBe(
+      encodeTileShape({ ...tile, masked: true }) - encodeTileShape(tile),
+    );
+    const sized = encodeTileShape({ ...tile, width: 3, height: 5 });
+    const mask = constant("MESH_TILE_SIDE_MASK");
+    expect((sized & mask) + 1).toBe(3);
+    expect(((sized >> constant("MESH_TILE_HEIGHT_SHIFT")) & mask) + 1).toBe(5);
+    const origin = encodeTileOrigin({ ...tile, x: 7, y: 9 });
+    expect(origin & constant("MESH_TILE_ORIGIN_MASK")).toBe(7);
+    expect(origin >> constant("MESH_TILE_ORIGIN_SHIFT")).toBe(9);
   });
 });
 

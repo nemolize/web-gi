@@ -1,8 +1,9 @@
 import type { MeshTile } from "@/gi/mesh-texture";
-import { MESH_ATLAS_MAX, srgbToLinear } from "@/gi/mesh-texture";
+import { MESH_ATLAS_MAX, MESH_TILE_MAX } from "@/gi/mesh-texture";
+import { linearToSrgb, srgbToLinear } from "@/gi/tone";
 
 export const COLOUR_TILE_SIDE = 128;
-export const MASKED_TILE_SIDE = 256;
+export const MASKED_TILE_SIDE = MESH_TILE_MAX;
 
 export type SourceImage = {
   readonly width: number;
@@ -16,19 +17,16 @@ export type AtlasSource = {
 };
 
 export type BuiltAtlas = {
-  readonly atlasSize: number;
+  readonly atlasSide: number;
   readonly atlas: Uint8Array;
   readonly tiles: readonly (MeshTile | undefined)[];
 };
 
-const linearToSrgbByte = (linear: number): number => {
-  const c =
-    linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055;
-  return Math.round(Math.min(1, Math.max(0, c)) * 255);
-};
+const linearToSrgbByte = (linear: number): number =>
+  Math.round(Math.min(1, Math.max(0, linearToSrgb(linear))) * 255);
 
 const LINEAR_OF_BYTE = Float32Array.from({ length: 256 }, (_, i) =>
-  srgbToLinear(i),
+  srgbToLinear(i / 255),
 );
 
 export const downscale = (
@@ -89,15 +87,21 @@ type Prepared = {
 
 const prepare = (source: AtlasSource, index: number): Prepared => {
   const masked = source.mask !== undefined;
+  const { mask } = source;
+  const sizing =
+    mask !== undefined &&
+    mask.width * mask.height > source.colour.width * source.colour.height
+      ? mask
+      : source.colour;
   const [width, height] = fitSide(
-    source.colour,
+    sizing,
     masked ? MASKED_TILE_SIDE : COLOUR_TILE_SIDE,
   );
   const colour = downscale(source.colour, width, height).rgba;
-  if (source.mask !== undefined) {
-    const mask = downscale(source.mask, width, height).rgba;
+  if (mask !== undefined) {
+    const maskTexels = downscale(mask, width, height).rgba;
     for (let i = 0; i < width * height; i++) {
-      colour[i * 4 + 3] = mask[i * 4 + 3] ?? 0;
+      colour[i * 4 + 3] = maskTexels[i * 4 + 3] ?? 0;
     }
   } else {
     for (let i = 0; i < width * height; i++) colour[i * 4 + 3] = 255;
@@ -134,18 +138,18 @@ export const buildAtlas = (
     source === undefined ? [] : [prepare(source, index)],
   );
   prepared.sort((a, b) => b.height - a.height || a.index - b.index);
-  let atlasSize = 64;
-  let placed = shelves(prepared, atlasSize);
+  let atlasSide = 64;
+  let placed = shelves(prepared, atlasSide);
   while (placed === undefined) {
-    if (atlasSize >= MESH_ATLAS_MAX) {
+    if (atlasSide >= MESH_ATLAS_MAX) {
       throw new Error(
         `The textures do not fit a ${String(MESH_ATLAS_MAX)} x ${String(MESH_ATLAS_MAX)} atlas`,
       );
     }
-    atlasSize *= 2;
-    placed = shelves(prepared, atlasSize);
+    atlasSide *= 2;
+    placed = shelves(prepared, atlasSide);
   }
-  const atlas = new Uint8Array(atlasSize * atlasSize * 4);
+  const atlas = new Uint8Array(atlasSide * atlasSide * 4);
   const tiles: (MeshTile | undefined)[] = sources.map(() => undefined);
   for (const tile of prepared) {
     const at = placed.get(tile.index);
@@ -153,7 +157,7 @@ export const buildAtlas = (
     for (let row = 0; row < tile.height; row++) {
       atlas.set(
         tile.rgba.subarray(row * tile.width * 4, (row + 1) * tile.width * 4),
-        ((at.y + row) * atlasSize + at.x) * 4,
+        ((at.y + row) * atlasSide + at.x) * 4,
       );
     }
     tiles[tile.index] = {
@@ -164,5 +168,5 @@ export const buildAtlas = (
       masked: tile.masked,
     };
   }
-  return { atlasSize, atlas, tiles };
+  return { atlasSide, atlas, tiles };
 };
