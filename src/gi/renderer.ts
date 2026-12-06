@@ -422,7 +422,7 @@ type Targets = {
     readonly reduced: ResolveGroups;
   };
   readonly reducedLighting: ReducedLightingTargets;
-  readonly bufferSizes: readonly BufferSize[];
+  readonly resourceSizes: readonly BufferSize[];
   readonly meterReference: readonly GPUBindGroup[];
   readonly width: number;
   readonly height: number;
@@ -1440,7 +1440,7 @@ export class GiRenderer {
       height: this.targets?.height ?? 0,
       lightingWidth: lighting.width,
       lightingHeight: lighting.height,
-      buffers: this.targets?.bufferSizes ?? [],
+      buffers: this.targets?.resourceSizes ?? [],
       accumFrames: this.accumFrames,
       frameMs: this.lastFrameMs,
       atrousVariant: this.atrousVariant,
@@ -1880,7 +1880,7 @@ export class GiRenderer {
       },
       textures: allTextures,
       buffers: allBuffers,
-      bufferSizes: summarizeBuffers(allTextures, allBuffers),
+      resourceSizes: summarizeBuffers(allTextures, allBuffers),
       gbuffer: parities.map((p) =>
         createBindGroup(device, this.layouts.gbuffer, [
           view(at(depth, p)),

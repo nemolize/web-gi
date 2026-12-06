@@ -25,6 +25,7 @@ import {
   FLAG_REFERENCE,
   LIGHTING_DIVISOR_SHIFT,
   LIGHTING_DIVISORS,
+  type LightingDivisor,
   MATRIX_ATROUS_TANGENT_SIGMAS,
   MATRIX_RESOLUTION_SCALES,
   MATRIX_SPATIAL_RADII,
@@ -768,7 +769,8 @@ it("retains only valid BDPT execution overrides in shared measurement URLs", () 
 });
 
 describe("lighting divisor", () => {
-  const with4 = { ...DEFAULT_SETTINGS, lightingDivisor: 4 };
+  const four: LightingDivisor = 4;
+  const with4 = { ...DEFAULT_SETTINGS, lightingDivisor: four };
 
   it.each([
     [{ mode: "restir", restirMethod: "gi" }, 4],

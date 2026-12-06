@@ -62,7 +62,7 @@ export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
       {stats.buffers.length > 0 && (
         <details className="mt-1 font-mono text-xs text-neutral-400">
           <summary className="cursor-pointer">
-            buffers{" "}
+            render targets{" "}
             <span className="text-neutral-200">
               {formatBytes(
                 stats.buffers.reduce((sum, buffer) => sum + buffer.bytes, 0),

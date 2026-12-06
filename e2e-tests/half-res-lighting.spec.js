@@ -105,7 +105,7 @@ test("the stats list each buffer and the lighting size", async ({ page }) => {
   await requireRenderer(page, { minFrames: 1 });
   const stats = page.getByRole("region", { name: "Stats" });
   await expect(stats.getByTestId("stat-lighting")).toBeVisible();
-  await stats.getByText("buffers").click();
+  await stats.getByText("render targets").click();
   const list = stats.getByTestId("stat-buffers");
   await expect(list).toContainText("depth ×2");
   await expect(list).toContainText("upsampled");

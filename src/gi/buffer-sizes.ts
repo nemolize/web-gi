@@ -23,6 +23,7 @@ const textureBytes = (texture: SizedTexture): number => {
   return texture.width * texture.height * texel;
 };
 
+/** A trailing `-N` on a GPU label groups numbered copies into one row. */
 const family = (label: string): string => label.replace(/-\d+$/, "");
 
 export const summarizeBuffers = (
@@ -51,7 +52,8 @@ export const summarizeBuffers = (
   return [...rows.values()];
 };
 
-export const formatBytes = (bytes: number): string =>
-  bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${(bytes / 1024).toFixed(1)} KB`;
+export const formatBytes = (bytes: number): string => {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${String(bytes)} B`;
+};

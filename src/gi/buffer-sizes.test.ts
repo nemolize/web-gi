@@ -48,7 +48,9 @@ describe("summarizeBuffers", () => {
 
 describe("formatBytes", () => {
   it.each([
-    [512, "0.5 KB"],
+    [16, "16 B"],
+    [512, "512 B"],
+    [1024, "1.0 KB"],
     [1536, "1.5 KB"],
     [3 * 1024 * 1024, "3.0 MB"],
   ])("formats %i bytes as %s", (bytes, text) => {

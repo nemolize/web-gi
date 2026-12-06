@@ -59,7 +59,7 @@ describe("StatsOverlay buffers", () => {
     expect(list).toHaveTextContent("640×480");
     expect(list).toHaveTextContent("2.3 MB");
     expect(list).toHaveTextContent("di-scratch");
-    expect(screen.getByText("buffers").parentElement).toHaveTextContent(
+    expect(screen.getByText("render targets").parentElement).toHaveTextContent(
       "3.3 MB",
     );
   });

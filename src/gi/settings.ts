@@ -41,7 +41,7 @@ export type RenderSettings = {
   readonly motionResolutionScale: number;
   readonly motionRestoreDelayMs: number;
   /** Render pixels per lighting pixel along each axis; 1 lights every pixel. */
-  readonly lightingDivisor: number;
+  readonly lightingDivisor: LightingDivisor;
   /** Meter the exposure from the frame; `exposure` applies only when off. */
   readonly autoExposure: boolean;
   readonly exposure: number;
@@ -378,6 +378,7 @@ export const FLAG_PATH_TRACED = 1 << 15;
 /** The lighting divisor sits in the three bits from here up; zero reads as 1. */
 export const LIGHTING_DIVISOR_SHIFT = 16;
 export const LIGHTING_DIVISORS = [1, 2, 3, 4] as const;
+export type LightingDivisor = (typeof LIGHTING_DIVISORS)[number];
 
 export const supportsReducedLighting = (
   settings: Pick<RenderSettings, "mode" | "restirMethod">,
@@ -386,7 +387,10 @@ export const supportsReducedLighting = (
   !(settings.mode === "restir" && settings.restirMethod === "bdpt");
 
 export const activeLightingDivisor = (
-  settings: Pick<RenderSettings, "lightingDivisor" | "mode" | "restirMethod">,
+  settings: Pick<RenderSettings, "mode" | "restirMethod"> & {
+    /** Wider than the type: `window.__gi.configure` can pass any number. */
+    readonly lightingDivisor: number;
+  },
 ): number =>
   supportsReducedLighting(settings) &&
   LIGHTING_DIVISORS.some((divisor) => divisor === settings.lightingDivisor)

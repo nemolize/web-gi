@@ -19,6 +19,7 @@ import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
 import {
   EXPOSURE_RANGE,
   LATITUDE_RANGE,
+  LIGHTING_DIVISORS,
   LONGITUDE_RANGE,
   sceneChangePatch,
   SUN_DAY_RANGE,
@@ -539,14 +540,17 @@ const SettingsSections = memo(
             label="Lighting resolution"
             value={String(settings.lightingDivisor)}
             disabled={!supportsReducedLighting(settings)}
-            options={[
-              { value: "1", label: "Full" },
-              { value: "2", label: "1/2" },
-              { value: "3", label: "1/3" },
-              { value: "4", label: "1/4" },
-            ]}
-            onChange={(divisor) => {
-              updateSettings({ lightingDivisor: Number(divisor) });
+            options={LIGHTING_DIVISORS.map((divisor) => ({
+              value: String(divisor),
+              label: divisor === 1 ? "Full" : `1/${String(divisor)}`,
+            }))}
+            onChange={(selected) => {
+              const lightingDivisor = LIGHTING_DIVISORS.find(
+                (divisor) => String(divisor) === selected,
+              );
+              if (lightingDivisor !== undefined) {
+                updateSettings({ lightingDivisor });
+              }
             }}
           />
           <p className="text-xs text-neutral-400">

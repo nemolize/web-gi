@@ -90,10 +90,16 @@ follow geometry blur; glass blurs; the à-trous taps are further apart on screen
 as the fraction shrinks; features about one pixel wide are lit by their own noisy
 samples and can flicker.
 
-The stats panel shows the lighting size beside the render size, and a **buffers**
-list with each texture and buffer's dimensions and bytes (numbered copies are one
-row with their total). The lighting textures are allocated for 1/2 and 1/3 and
-1/4 use a corner of them, so changing the fraction never reallocates.
+In ReSTIR (without the path-tracing fallback), such a pixel also carries the
+light whose first bounce hits glass, which its neighbours' reservoirs leave out,
+so in glass scenes these pixels can read slightly brighter.
+
+The stats panel shows the lighting size beside the render size, and a **render
+targets** list with each render-size texture and buffer's dimensions and bytes
+(numbered copies are one row with their total). Scene data, the BDPT runtime's
+buffers and the capture texture are not in it. The lighting textures are
+allocated for 1/2; 1/3 and 1/4 use a corner of them, so changing the fraction
+never reallocates, and the allocation exists even at Full.
 
 ### Measurement
 

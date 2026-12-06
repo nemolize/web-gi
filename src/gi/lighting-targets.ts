@@ -3,8 +3,8 @@
 
 import { type RenderSize, resolveLightingSize } from "@/gi/render-size";
 
-/** Larger divisors use a corner of the textures this one sizes. */
-const LARGEST_LIGHTING_DIVISOR = 2;
+/** The finest reduced divisor sizes the textures; coarser ones use a corner of them. */
+const FINEST_REDUCED_DIVISOR = 2;
 
 export type LightingSurfaces = {
   readonly depth: readonly GPUTexture[];
@@ -43,7 +43,7 @@ export const createReducedLightingTargets = (
       format,
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
-  const lighting = resolveLightingSize(size, LARGEST_LIGHTING_DIVISOR);
+  const lighting = resolveLightingSize(size, FINEST_REDUCED_DIVISOR);
   const parities = [0, 1];
   const depth = parities.map((p) =>
     texture(`lighting-depth-${String(p)}`, "r32float", lighting),
