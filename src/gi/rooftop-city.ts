@@ -2,8 +2,35 @@ import { vec3 } from "@/gi/math";
 import type { TriangleMesh } from "@/gi/mesh";
 import type { TriangleSink, Vertex } from "@/gi/mesh-shapes";
 import { appendQuad, appendStandingBox } from "@/gi/mesh-shapes";
+import type { Rect, Road } from "@/gi/rooftop-layout";
+import {
+  gaps,
+  makeRandom,
+  MAX_X,
+  MAX_Z,
+  MIN_X,
+  MIN_Z,
+  planRooftopCity,
+  roadRect,
+  WIDE_ROAD_WIDTH,
+} from "@/gi/rooftop-layout";
 import type { Material } from "@/gi/scene";
 import { TOKYO } from "@/gi/sky-model";
+
+export type {
+  Building,
+  Rect,
+  Road,
+  RooftopCityLayout,
+} from "@/gi/rooftop-layout";
+export {
+  HEIGHT_BANDS,
+  makeRooftopCityLayout,
+  NARROW_ROAD_WIDTH,
+  NEAR_CAMERA_RADIUS,
+  roadRect,
+  WIDE_ROAD_WIDTH,
+} from "@/gi/rooftop-layout";
 
 export const ROOFTOP_CITY_TIME = {
   ...TOKYO,
@@ -30,49 +57,90 @@ export const ACCENT_MATERIALS: readonly Material[] = [
   material(0.9, 0.75, 0.04),
 ];
 
-const STREET = material(0.5, 0.5, 0.52);
+const PAVEMENT = material(0.62, 0.62, 0.6);
+const ASPHALT = material(0.2, 0.2, 0.22);
+const LANE_PAINT = material(0.9, 0.9, 0.85);
 const WALL_COUNT = WALL_MATERIALS.length;
 const ACCENT_COUNT = ACCENT_MATERIALS.length;
-const STREET_ID = WALL_COUNT + ACCENT_COUNT;
+const PAVEMENT_ID = WALL_COUNT + ACCENT_COUNT;
+const ASPHALT_ID = PAVEMENT_ID + 1;
+const LANE_PAINT_ID = PAVEMENT_ID + 2;
 
-const PITCH = 0.5;
-const MIN_X = -8;
-const MAX_X = 9;
-const MIN_Z = -30;
-const MAX_Z = 3.5;
 const GROUND_EXTENT = 80;
-
-const makeRandom = (seed: number): (() => number) => {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 0x100000000;
-  };
-};
-
-const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+const ASPHALT_LIFT = 0.001;
+const LANE_PAINT_LIFT = 0.002;
+const LANE_DASH = 0.22;
+const LANE_PERIOD = 0.42;
+const LANE_WIDTH = 0.025;
 
 const ACCENT_BODY_SHARE = 0.14;
 const ACCENT_BAND_SHARE = 0.2;
 const TIER_SHARE = 0.35;
 const BAND_THICKNESS = 0.02;
 const BAND_OVERHANG = 0.01;
-const AVENUE_COLUMN_PERIOD = 6;
-const AVENUE_ROW_PERIOD = 7;
-const EMPTY_PLOT_SHARE = 0.05;
-const TARGET_X = 0.5;
-const TARGET_Z = 0.5;
-export const NEAR_CAMERA_RADIUS = 2.2;
-const NEAR_CAMERA_MAX_HEIGHT = 0.25;
+const TALL_BODY = 0.8;
 
-const isAvenueCell = (column: number, row: number): boolean =>
-  column % AVENUE_COLUMN_PERIOD === 3 || row % AVENUE_ROW_PERIOD === 4;
+const appendFlat = (
+  sink: TriangleSink,
+  materialId: number,
+  { x0, x1, z0, z1 }: Rect,
+  y: number,
+): void => {
+  appendQuad(
+    sink,
+    materialId,
+    [x0, y, z0],
+    [x0, y, z1],
+    [x1, y, z1],
+    [x1, y, z0],
+  );
+};
+
+const appendRoads = (sink: TriangleSink, roads: readonly Road[]): void => {
+  const columns = gaps(
+    roads.filter((road) => road.alongZ),
+    MIN_X,
+    MAX_X,
+  );
+  const rows = gaps(
+    roads.filter((road) => !road.alongZ),
+    MIN_Z,
+    MAX_Z,
+  );
+  for (const road of roads) {
+    const rect = roadRect(road);
+    const half = road.width / 2;
+    const dashes = road.width >= WIDE_ROAD_WIDTH;
+    const spans = road.alongZ ? rows : columns;
+    if (road.alongZ) appendFlat(sink, ASPHALT_ID, rect, ASPHALT_LIFT);
+    else
+      for (const [x0, x1] of columns)
+        appendFlat(sink, ASPHALT_ID, { ...rect, x0, x1 }, ASPHALT_LIFT);
+    if (!dashes) continue;
+    for (const [from, to] of spans)
+      for (let at = from + 0.1; at + LANE_DASH < to - 0.1; at += LANE_PERIOD) {
+        const dash = road.alongZ
+          ? {
+              x0: road.center - LANE_WIDTH / 2,
+              x1: road.center + LANE_WIDTH / 2,
+              z0: at,
+              z1: at + LANE_DASH,
+            }
+          : {
+              x0: at,
+              x1: at + LANE_DASH,
+              z0: road.center - LANE_WIDTH / 2,
+              z1: road.center + LANE_WIDTH / 2,
+            };
+        if (half > LANE_WIDTH)
+          appendFlat(sink, LANE_PAINT_ID, dash, LANE_PAINT_LIFT);
+      }
+  }
+};
 
 export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
   const random = makeRandom(seed);
+  const { roads, buildings } = planRooftopCity(random);
   const sink: TriangleSink = { positions: [], materialIds: [] };
   let nextAccent = 0;
   const accent = (): number => WALL_COUNT + (nextAccent++ % ACCENT_COUNT);
@@ -80,91 +148,93 @@ export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
 
   appendQuad(
     sink,
-    STREET_ID,
+    PAVEMENT_ID,
     [-GROUND_EXTENT, 0, -GROUND_EXTENT],
     [-GROUND_EXTENT, 0, GROUND_EXTENT],
     [GROUND_EXTENT, 0, GROUND_EXTENT],
     [GROUND_EXTENT, 0, -GROUND_EXTENT],
   );
+  appendRoads(sink, roads);
 
-  for (let z = MIN_Z; z < MAX_Z; z += PITCH) {
-    for (let x = MIN_X; x < MAX_X; x += PITCH) {
-      const column = Math.round((x - MIN_X) / PITCH);
-      const row = Math.round((z - MIN_Z) / PITCH);
-      if (isAvenueCell(column, row) || random() < EMPTY_PLOT_SHARE) continue;
+  for (const { footprint, bodyHeight: height } of buildings) {
+    const style = random();
+    const accentBody = style < ACCENT_BODY_SHARE;
+    const accentBand =
+      !accentBody && style < ACCENT_BODY_SHARE + ACCENT_BAND_SHARE;
+    const min: Vertex = [footprint.x0, 0, footprint.z0];
+    const max: Vertex = [footprint.x1, height, footprint.z1];
+    appendStandingBox(sink, accentBody ? accent() : wall(), min, max);
 
-      const width = 0.3 + random() * 0.12;
-      const depth = 0.3 + random() * 0.12;
-      const cx = x + PITCH / 2 + (random() - 0.5) * 0.04;
-      const cz = z + PITCH / 2 + (random() - 0.5) * 0.04;
-      const far = clamp01((1.2 - cz) / 12);
-      const tower = far > 0.3 && random() < 0.06 ? 0.5 + random() * 0.7 : 0;
-      const tall = 0.12 + random() ** 1.5 * (0.25 + 1.1 * far) + tower;
-      const nearCamera =
-        Math.hypot(cx - TARGET_X, cz - TARGET_Z) < NEAR_CAMERA_RADIUS + PITCH;
-      const height = nearCamera ? Math.min(tall, NEAR_CAMERA_MAX_HEIGHT) : tall;
-
-      const style = random();
-      const accentBody = style < ACCENT_BODY_SHARE;
-      const accentBand =
-        !accentBody && style < ACCENT_BODY_SHARE + ACCENT_BAND_SHARE;
-      const min: Vertex = [cx - width / 2, 0, cz - depth / 2];
-      const max: Vertex = [cx + width / 2, height, cz + depth / 2];
-      appendStandingBox(sink, accentBody ? accent() : wall(), min, max);
-
-      let top = height;
-      let roofMin: Vertex = min;
-      let roofMax: Vertex = max;
-      if (accentBand) {
-        appendStandingBox(
-          sink,
-          accent(),
-          [min[0] - BAND_OVERHANG, top, min[2] - BAND_OVERHANG],
-          [
-            max[0] + BAND_OVERHANG,
-            top + BAND_THICKNESS,
-            max[2] + BAND_OVERHANG,
-          ],
-        );
-        top += BAND_THICKNESS;
-      }
-      if (random() < TIER_SHARE) {
-        const tierHeight = height * (0.12 + random() * 0.2);
-        const inset = 0.05 + random() * 0.05;
-        roofMin = [min[0] + inset, 0, min[2] + inset];
-        roofMax = [max[0] - inset, 0, max[2] - inset];
-        appendStandingBox(
-          sink,
-          wall(),
-          [roofMin[0], top, roofMin[2]],
-          [roofMax[0], top + tierHeight, roofMax[2]],
-        );
-        top += tierHeight;
-      }
-      if (!accentBand && random() < 0.3) {
-        const size = Math.min(
-          0.05 + random() * 0.05,
-          Math.min(roofMax[0] - roofMin[0], roofMax[2] - roofMin[2]) / 2,
-        );
-        const px =
-          (roofMin[0] + size + roofMax[0] - size) / 2 +
-          (random() - 0.5) * (roofMax[0] - roofMin[0] - 2 * size);
-        const pz =
-          (roofMin[2] + size + roofMax[2] - size) / 2 +
-          (random() - 0.5) * (roofMax[2] - roofMin[2] - 2 * size);
-        appendStandingBox(
-          sink,
-          random() < 0.5 ? accent() : wall(),
-          [px - size, top, pz - size],
-          [px + size, top + size * 1.2, pz + size],
-        );
-      }
+    let top = height;
+    let roof = footprint;
+    if (accentBand) {
+      appendStandingBox(
+        sink,
+        accent(),
+        [footprint.x0 - BAND_OVERHANG, top, footprint.z0 - BAND_OVERHANG],
+        [
+          footprint.x1 + BAND_OVERHANG,
+          top + BAND_THICKNESS,
+          footprint.z1 + BAND_OVERHANG,
+        ],
+      );
+      top += BAND_THICKNESS;
+    }
+    const tiers = height >= TALL_BODY ? 1 + Math.floor(random() * 3) : 0;
+    for (
+      let tier = 0;
+      tier < Math.max(tiers, random() < TIER_SHARE ? 1 : 0);
+      tier++
+    ) {
+      const inset = Math.min(
+        0.05 + random() * 0.05,
+        (Math.min(roof.x1 - roof.x0, roof.z1 - roof.z0) - 0.12) / 2,
+      );
+      if (inset < 0.02) break;
+      const tierHeight = height * (0.12 + random() * 0.2);
+      roof = {
+        x0: roof.x0 + inset,
+        x1: roof.x1 - inset,
+        z0: roof.z0 + inset,
+        z1: roof.z1 - inset,
+      };
+      appendStandingBox(
+        sink,
+        wall(),
+        [roof.x0, top, roof.z0],
+        [roof.x1, top + tierHeight, roof.z1],
+      );
+      top += tierHeight;
+    }
+    if (!accentBand && random() < 0.3) {
+      const size = Math.min(
+        0.05 + random() * 0.05,
+        Math.min(roof.x1 - roof.x0, roof.z1 - roof.z0) / 2,
+      );
+      const px =
+        (roof.x0 + size + roof.x1 - size) / 2 +
+        (random() - 0.5) * (roof.x1 - roof.x0 - 2 * size);
+      const pz =
+        (roof.z0 + size + roof.z1 - size) / 2 +
+        (random() - 0.5) * (roof.z1 - roof.z0 - 2 * size);
+      appendStandingBox(
+        sink,
+        random() < 0.5 ? accent() : wall(),
+        [px - size, top, pz - size],
+        [px + size, top + size * 1.2, pz + size],
+      );
     }
   }
 
   return {
     positions: new Float32Array(sink.positions),
     materialIds: new Uint32Array(sink.materialIds),
-    materials: [...WALL_MATERIALS, ...ACCENT_MATERIALS, STREET],
+    materials: [
+      ...WALL_MATERIALS,
+      ...ACCENT_MATERIALS,
+      PAVEMENT,
+      ASPHALT,
+      LANE_PAINT,
+    ],
   };
 };
