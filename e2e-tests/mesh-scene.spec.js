@@ -235,6 +235,65 @@ test("renders Sunset dunes and lets the user move the sun", async ({
   expect(downloads).toEqual([]);
 });
 
+test.describe("Rooftop city", () => {
+  for (const technique of TECHNIQUES) {
+    test(`renders white towers with colour accents in ${technique.name}`, async ({
+      page,
+    }) => {
+      test.setTimeout(180_000);
+      await page.setViewportSize({ width: 1200, height: 680 });
+      const gpuErrors = await open(page, { needsDevModules: false });
+      const downloads = [];
+      page.on("request", (request) => {
+        if (["fetch", "xhr"].includes(request.resourceType()))
+          downloads.push(request.url());
+      });
+      await page.evaluate(
+        (patch) => globalThis.__gi.configure(patch),
+        technique.patch,
+      );
+      await page.getByLabel("Scene").selectOption("rooftopCity");
+      await expect(page.getByTestId("stat-triangles")).toHaveText("28,122", {
+        timeout: 30_000,
+      });
+      await framesAdvance(page);
+      const image = await page.evaluate(async () => {
+        let image = null;
+        const deadline = performance.now() + 60_000;
+        while (image === null && performance.now() < deadline) {
+          image = await globalThis.__gi.capture();
+          if (image === null) await new Promise((r) => setTimeout(r, 100));
+        }
+        if (image === null || !image.data.every(Number.isFinite)) return null;
+        let lit = 0;
+        let colourful = 0;
+        for (let i = 0; i < image.data.length; i += 4) {
+          const [r, g, b] = [
+            image.data[i],
+            image.data[i + 1],
+            image.data[i + 2],
+          ];
+          const max = Math.max(r, g, b);
+          if (max > 0) lit++;
+          const belowHorizon = i / 4 >= image.width * image.height * 0.55;
+          if (
+            belowHorizon &&
+            max > 0.1 &&
+            (max - Math.min(r, g, b)) / max > 0.5
+          )
+            colourful++;
+        }
+        return { lit, colourful, pixels: image.data.length / 4 };
+      });
+      expect(image?.lit).toBeGreaterThan(image.pixels / 2);
+      expect(image.colourful).toBeGreaterThan(image.pixels / 200);
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      expect(gpuErrors).toEqual([]);
+      expect(downloads).toEqual([]);
+    });
+  }
+});
+
 const serveModel = async (page, status = 200, body = "bytes") => {
   const bytes = await page.evaluate(async () => {
     const { makeSceneMesh } = await import("/src/gi/mesh.ts");

@@ -18,6 +18,8 @@ import type { MeshEmitter } from "@/gi/mesh-lights";
 import { collectMeshEmitters, emittedPower } from "@/gi/mesh-lights";
 import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
+import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
+import type { Location } from "@/gi/sky-model";
 import { DEFAULT_TURBIDITY, solarAngles } from "@/gi/sky-model";
 import { buildSphereBvh } from "@/gi/sphere-bvh";
 import {
@@ -197,6 +199,7 @@ export const MESH_SCENE_VARIANTS = [
   "meshLamps",
   "mengerSponge",
   "sunsetDunes",
+  "rooftopCity",
   "bistro",
   "sponza",
   "whiteRoom",
@@ -234,6 +237,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   whiteFurnace: "White furnace",
   mengerSponge: "Menger sponge",
   sunsetDunes: "Sunset dunes",
+  rooftopCity: "Rooftop city",
 };
 
 /**
@@ -896,16 +900,27 @@ export const buildMengerSpongeScene = (mesh: SceneMesh): Scene =>
     ],
   ]);
 
-export const buildSunsetDunesScene = (mesh: SceneMesh): Scene => {
-  const { sunDayOfYear, sunHour } = SUNSET_DUNES_TIME;
+const buildTimedDaylightScene = (
+  mesh: SceneMesh,
+  time: { sunDayOfYear: number; sunHour: number } & Location,
+): Scene => {
   const { sky, sun } = outdoorDaylight;
   return assembleScene({
     occluderGroups: [],
     sky,
-    sun: { ...sun, ...solarAngles(sunDayOfYear, sunHour, SUNSET_DUNES_TIME) },
+    sun: {
+      ...sun,
+      ...solarAngles(time.sunDayOfYear, time.sunHour, time),
+    },
     mesh,
   });
 };
+
+export const buildSunsetDunesScene = (mesh: SceneMesh): Scene =>
+  buildTimedDaylightScene(mesh, SUNSET_DUNES_TIME);
+
+export const buildRooftopCityScene = (mesh: SceneMesh): Scene =>
+  buildTimedDaylightScene(mesh, ROOFTOP_CITY_TIME);
 
 const packedQuadCount = (scene: Scene): number =>
   scene.quads.length + scene.lights.filter((light) => light.meshEmitter).length;

@@ -187,3 +187,40 @@ export const makeMeshLampsMesh = (): TriangleMesh => {
   }
   return { positions, materialIds, materials };
 };
+
+export type Vertex = readonly [number, number, number];
+
+export type TriangleSink = {
+  readonly positions: number[];
+  readonly materialIds: number[];
+};
+
+export const appendQuad = (
+  sink: TriangleSink,
+  materialId: number,
+  a: Vertex,
+  b: Vertex,
+  c: Vertex,
+  d: Vertex,
+): void => {
+  sink.positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+  sink.materialIds.push(materialId, materialId);
+};
+
+export const appendStandingBox = (
+  sink: TriangleSink,
+  materialId: number,
+  min: Vertex,
+  max: Vertex,
+): void => {
+  const [x0, y0, z0] = min;
+  const [x1, y1, z1] = max;
+  const quad = (a: Vertex, b: Vertex, c: Vertex, d: Vertex): void => {
+    appendQuad(sink, materialId, a, b, c, d);
+  };
+  quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]);
+  quad([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]);
+  quad([x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]);
+  quad([x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]);
+  quad([x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]);
+};

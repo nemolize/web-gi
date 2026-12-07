@@ -1,3 +1,4 @@
+import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { SelectableScene } from "@/gi/scene";
 import { solarAngles, TOKYO } from "@/gi/sky-model";
 import { SUNSET_DUNES_TIME } from "@/gi/sunset-dunes";
@@ -96,12 +97,17 @@ export const sunTimePatch = (
   };
 };
 
+const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
+  sunsetDunes: SUNSET_DUNES_TIME,
+  rooftopCity: ROOFTOP_CITY_TIME,
+};
+
 export const sceneChangePatch = (
   scene: SelectableScene,
   current: SunTime,
 ): Partial<RenderSettings> => ({
   scene,
-  ...sunTimePatch(current, scene === "sunsetDunes" ? SUNSET_DUNES_TIME : {}),
+  ...sunTimePatch(current, SCENE_SUN_TIMES[scene] ?? {}),
 });
 
 const DEFAULT_SUN = solarAngles(172, 15);
