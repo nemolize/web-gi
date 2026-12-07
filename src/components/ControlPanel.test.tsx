@@ -178,6 +178,12 @@ describe("anti-aliasing selector", () => {
     expect(updateSettings).toHaveBeenLastCalledWith({ antiAliasing: "smaa" });
   });
 
+  it("is disabled for ReSTIR BDPT too, which already averages jittered samples", () => {
+    renderPanel({ ...DEFAULT_SETTINGS, mode: "restir", restirMethod: "bdpt" });
+    expect(select()).toBeDisabled();
+    expect(select()).toHaveDisplayValue("Progressive sampling");
+  });
+
   it("is disabled and reads Progressive sampling in Reference mode, and keeps the choice for the way back", () => {
     renderPanel({
       ...DEFAULT_SETTINGS,

@@ -1,4 +1,4 @@
-import { AntiAliasing } from "@/gi/antialias";
+import { DisplayAntiAliasing } from "@/gi/antialias";
 import type { AtrousVariant } from "@/gi/atrous";
 import {
   ATROUS_ITERATIONS,
@@ -686,19 +686,27 @@ const writeCamera = (
   view.setFloat32(offset + 56, basis.forward.z, true);
 };
 
+const createReportedModule = (
+  device: GPUDevice,
+  label: string,
+  code: string,
+): GPUShaderModule => {
+  const module = device.createShaderModule({ label, code });
+  reportShaderDiagnostics(module, label);
+  return module;
+};
+
 const createTracedModule = (
   device: GPUDevice,
   label: string,
   body: string,
   withSphereBvh = false,
-): GPUShaderModule => {
-  const module = device.createShaderModule({
+): GPUShaderModule =>
+  createReportedModule(
+    device,
     label,
-    code: `${commonWgsl}\n${composeScene(true, withSphereBvh)}\n${body}`,
-  });
-  reportShaderDiagnostics(module, label);
-  return module;
-};
+    `${commonWgsl}\n${composeScene(true, withSphereBvh)}\n${body}`,
+  );
 
 const createSceneCompute =
   (
@@ -737,7 +745,7 @@ export class GiRenderer {
   private readonly pipelines: Pipelines;
   private bvhPipelines: TraversalPipelines<GPUComputePipeline> | null = null;
   private readonly glarePipelines: GlarePipelines;
-  private readonly antiAliasing: AntiAliasing;
+  private readonly antiAliasing: DisplayAntiAliasing;
   private readonly atrousVariant: AtrousVariant;
   private readonly atrousWorkgroupSize: number;
   private readonly uniformBuffer: GPUBuffer;
@@ -853,11 +861,9 @@ export class GiRenderer {
       this.layouts.glare,
       (label, body) => createTracedModule(device, label, body),
     );
-    this.antiAliasing = new AntiAliasing(device, format, (label, code) => {
-      const module = device.createShaderModule({ label, code });
-      reportShaderDiagnostics(module, label);
-      return module;
-    });
+    this.antiAliasing = new DisplayAntiAliasing(device, format, (label, code) =>
+      createReportedModule(device, label, code),
+    );
     this.atrousWorkgroupSize = tiledAtrous
       ? TILED_ATROUS_WORKGROUP_SIZE
       : WORKGROUP_SIZE;
@@ -1168,11 +1174,11 @@ export class GiRenderer {
     tiledAtrous: boolean,
   ): Pipelines {
     const compute = createSceneCompute(device, layouts.scene);
-    const presentModule = device.createShaderModule({
-      label: "present",
-      code: `${commonWgsl}\n${presentWgsl}`,
-    });
-    reportShaderDiagnostics(presentModule, "present");
+    const presentModule = createReportedModule(
+      device,
+      "present",
+      `${commonWgsl}\n${presentWgsl}`,
+    );
     const present = (
       label: string,
       entryPoint: string,
@@ -2556,7 +2562,7 @@ export class GiRenderer {
         if (filtered !== null) {
           this.antiAliasing.record(
             encoder,
-            filtered.mode,
+            filtered,
             targets,
             canvasView,
             (label) => timestampWrites(label)?.timestampWrites,

@@ -736,7 +736,7 @@ it("keeps accumulation when glare or lens flare is toggled, and sends each to th
   expect(bare & (FLAG_GLARE | FLAG_LENS_FLARE)).toBe(0);
 });
 
-it("treats only glare and lens flare changes as display-only", () => {
+it("treats only glare, lens flare and anti-aliasing changes as display-only", () => {
   expect(
     displayOnlyChange(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, glare: false }),
   ).toBe(true);
@@ -764,13 +764,26 @@ it("defaults anti-aliasing to FXAA and treats its change as display-only", () =>
   expect(requiresAccumulationReset(DEFAULT_SETTINGS, next)).toBe(false);
 });
 
-it("applies the chosen anti-aliasing everywhere but Reference mode", () => {
+it("applies the chosen anti-aliasing except where jittered samples are already averaged (Reference, BDPT)", () => {
   for (const mode of ["restir", "path-traced"] as const) {
-    expect(activeAntiAliasing({ mode, antiAliasing: "smaa" })).toBe("smaa");
+    expect(
+      activeAntiAliasing({ mode, restirMethod: "gi", antiAliasing: "smaa" }),
+    ).toBe("smaa");
   }
-  expect(activeAntiAliasing({ mode: "reference", antiAliasing: "smaa" })).toBe(
-    "off",
-  );
+  expect(
+    activeAntiAliasing({
+      mode: "reference",
+      restirMethod: "gi",
+      antiAliasing: "smaa",
+    }),
+  ).toBe("off");
+  expect(
+    activeAntiAliasing({
+      mode: "restir",
+      restirMethod: "bdpt",
+      antiAliasing: "smaa",
+    }),
+  ).toBe("off");
 });
 
 it("retains only valid BDPT execution overrides in shared measurement URLs", () => {

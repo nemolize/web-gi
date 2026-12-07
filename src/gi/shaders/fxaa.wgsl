@@ -1,5 +1,5 @@
-// FXAA 3.11 (Timothy Lottes), quality path with the 12-step search of preset 12,
-// on gamma-encoded colour. Luma is computed per fetch, so the source needs no alpha.
+// FXAA 3.11 (Timothy Lottes), quality path, on gamma-encoded colour. Luma is
+// computed per fetch, so the source needs no alpha.
 
 @group(0) @binding(3) var colorTex: texture_2d<f32>;
 
@@ -69,7 +69,6 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let horzSpan = edgeHorz >= edgeVert;
   let subpixA = subpixNSWE * 2.0 + subpixNWSWNESE;
 
-  // Along a horizontal span the neighbours that matter are N and S, else W and E.
   let lumaNeg = select(lumaW, lumaN, horzSpan);
   let lumaPos = select(lumaE, lumaS, horzSpan);
   var lengthSign = select(texel.x, texel.y, horzSpan);

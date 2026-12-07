@@ -1,4 +1,4 @@
-// SMAA 1x, pass 1: luma edge detection (preset "high": threshold 0.1).
+// SMAA 1x, pass 1: luma edge detection (preset "high").
 // Port of SMAA.hlsl, Copyright (C) 2013 Jorge Jimenez, Jose I. Echevarria, Belen Masia,
 // Fernando Navarro, Diego Gutierrez; MIT license, github.com/iryoku/smaa.
 // Output: x = edge on the left side of the pixel, y = edge on its top side.

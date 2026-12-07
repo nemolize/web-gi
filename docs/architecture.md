@@ -59,8 +59,8 @@ stair-step. The **Anti-aliasing** setting (`antiAliasing`: `off`, `fxaa`,
 `smaa`) filters the finished image instead, in `antialias.ts`. With a filter on,
 the resolve draws into a texture in the swap-chain format rather than the
 canvas, and FXAA (one pass) or SMAA 1x (edges, blend weights, blend: three
-passes) writes the canvas from it. Reference PT bypasses it, because its
-jittered progressive average already anti-aliases.
+passes) writes the canvas from it. Reference PT and ReSTIR BDPT bypass it,
+because their jittered averages already anti-alias.
 
 The filters run after glare and the resolution cross-fade, only in the present
 step, so the linear capture and diagnostics never see them, and changing the

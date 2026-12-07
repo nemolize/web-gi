@@ -64,8 +64,8 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   when it is off.
 - **Anti-aliasing** (`FXAA` by default; `Off` and `SMAA 1x` too) filters the
   tone-mapped image on the way to the screen, so it costs no rays and leaves
-  the accumulated lighting and the linear capture untouched. Reference PT
-  already averages jittered samples, so the selector is disabled there; see
+  the accumulated lighting and the linear capture untouched. Reference PT and
+  ReSTIR BDPT already average jittered samples, so the selector is disabled there; see
   [the display stage](docs/architecture.md#display-anti-aliasing).
 - The **Sun** section places the sun by latitude, longitude, date and time of
   day (the clock of the time zone nearest the longitude); scenes with a sun and

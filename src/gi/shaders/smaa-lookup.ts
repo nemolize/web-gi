@@ -1,6 +1,4 @@
-// SMAA lookup textures (Copyright (C) 2013 Jorge Jimenez, Jose I. Echevarria,
-// Belen Masia, Fernando Navarro, Diego Gutierrez; MIT license, github.com/iryoku/smaa).
-// `AreaTex.h` (160x560 RG8) and `SearchTex.h` (64x16 R8), deflate-compressed.
+// SMAA lookup textures from iryoku/smaa (MIT): `AreaTex.h` and `SearchTex.h`.
 
 const AREA_TEX_DEFLATED = [
   "eNrUvYd/G8eZ/z/oRCGABUAA7BQ7ARaAYAeLCIK9994pkRRJ9UIVW2fLkizJkmzHttztOE7sxHG6U+3kkku5klzucpfkct/X",
@@ -567,13 +565,41 @@ const inflate = async (base64: string): Promise<Uint8Array<ArrayBuffer>> => {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 };
 
-export const loadSmaaLookups = async (): Promise<{
-  readonly area: Uint8Array<ArrayBuffer>;
-  readonly search: Uint8Array<ArrayBuffer>;
-}> => {
+export type SmaaLookups = {
+  readonly area: GPUTexture;
+  readonly search: GPUTexture;
+};
+
+export const createSmaaLookupTextures = async (
+  device: GPUDevice,
+): Promise<SmaaLookups> => {
   const [area, search] = await Promise.all([
     inflate(AREA_TEX_DEFLATED),
     inflate(SEARCH_TEX_DEFLATED),
   ]);
-  return { area, search };
+  const upload = (
+    label: string,
+    data: Uint8Array<ArrayBuffer>,
+    size: { readonly width: number; readonly height: number },
+    format: GPUTextureFormat,
+    bytesPerTexel: number,
+  ) => {
+    const texture = device.createTexture({
+      label,
+      size,
+      format,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    device.queue.writeTexture(
+      { texture },
+      data,
+      { bytesPerRow: size.width * bytesPerTexel },
+      size,
+    );
+    return texture;
+  };
+  return {
+    area: upload("smaa-area", area, SMAA_AREA_SIZE, "rg8unorm", 2),
+    search: upload("smaa-search", search, SMAA_SEARCH_SIZE, "r8unorm", 1),
+  };
 };

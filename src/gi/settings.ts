@@ -467,10 +467,16 @@ export const sunOnlyChange = (
 
 const DISPLAY_KEYS: readonly string[] = ["glare", "lensFlare", "antiAliasing"];
 
+export const antiAliasingApplies = (
+  settings: Pick<RenderSettings, "mode" | "restirMethod">,
+): boolean =>
+  settings.mode !== "reference" &&
+  !(settings.mode === "restir" && settings.restirMethod === "bdpt");
+
 export const activeAntiAliasing = (
-  settings: Pick<RenderSettings, "mode" | "antiAliasing">,
+  settings: Pick<RenderSettings, "mode" | "restirMethod" | "antiAliasing">,
 ): AntiAliasing =>
-  settings.mode === "reference" ? "off" : settings.antiAliasing;
+  antiAliasingApplies(settings) ? settings.antiAliasing : "off";
 
 export const displayOnlyChange = (
   previous: RenderSettings,

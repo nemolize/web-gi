@@ -1,19 +1,17 @@
-// Display-only anti-aliasing. The present pass draws the tone-mapped frame into
-// `color`; FXAA or SMAA 1x then filter it into the canvas. Nothing here touches
-// the linear targets, so capture and diagnostics never see it.
+// Display-only anti-aliasing: FXAA or SMAA 1x filter the presented frame into the canvas.
 
+import type { AntiAliasing } from "@/gi/settings";
 import aaCommonWgsl from "@/gi/shaders/aa-common.wgsl?raw";
 import fxaaWgsl from "@/gi/shaders/fxaa.wgsl?raw";
 import smaaBlendWgsl from "@/gi/shaders/smaa-blend.wgsl?raw";
 import smaaEdgesWgsl from "@/gi/shaders/smaa-edges.wgsl?raw";
 import {
-  loadSmaaLookups,
-  SMAA_AREA_SIZE,
-  SMAA_SEARCH_SIZE,
+  createSmaaLookupTextures,
+  type SmaaLookups,
 } from "@/gi/shaders/smaa-lookup";
 import smaaWeightsWgsl from "@/gi/shaders/smaa-weights.wgsl?raw";
 
-export type FilterMode = "fxaa" | "smaa";
+export type FilterMode = Exclude<AntiAliasing, "off">;
 
 type Size = { readonly width: number; readonly height: number };
 
@@ -26,16 +24,15 @@ type Pipelines = {
   readonly blend: GPURenderPipeline;
 };
 
-type Lookups = { readonly area: GPUTexture; readonly search: GPUTexture };
-
 type Targets = {
   readonly capacity: Size;
   readonly color: GPUTexture;
   readonly edges: GPUTexture;
   readonly weights: GPUTexture;
+  readonly edgesView: GPUTextureView;
   readonly fxaaGroup: GPUBindGroup;
   readonly edgesGroup: GPUBindGroup;
-  readonly weightsGroup: GPUBindGroup | null;
+  weightsGroup: GPUBindGroup | null;
   readonly blendGroup: GPUBindGroup;
 };
 
@@ -44,9 +41,11 @@ const UNIFORM_BYTES = 16;
 export type PreparedAntiAliasing = {
   readonly mode: FilterMode;
   readonly color: GPUTextureView;
+  readonly targets: Targets;
+  readonly pipelines: Pipelines;
 };
 
-export class AntiAliasing {
+export class DisplayAntiAliasing {
   private readonly device: GPUDevice;
   private readonly format: GPUTextureFormat;
   private readonly createModule: (
@@ -57,7 +56,7 @@ export class AntiAliasing {
   private readonly linear: GPUSampler;
   private readonly point: GPUSampler;
   private pipelines: Pipelines | null = null;
-  private lookups: Lookups | null = null;
+  private lookups: SmaaLookups | null = null;
   private lookupLoad: Promise<void> | null = null;
   private targets: Targets | null = null;
   private destroyed = false;
@@ -91,21 +90,29 @@ export class AntiAliasing {
     const pipelines = this.ensurePipelines();
     if (requested === "smaa" && this.lookups === null) this.loadLookups();
     const targets = this.ensureTargets(pipelines, capacity);
+    if (targets.weightsGroup === null && this.lookups !== null) {
+      targets.weightsGroup = this.bindGroup(pipelines.weights, {
+        0: { buffer: this.uniform },
+        1: this.linear,
+        2: this.point,
+        3: targets.edgesView,
+        4: this.lookups.area.createView(),
+        5: this.lookups.search.createView(),
+      });
+    }
     const mode =
       requested === "smaa" && targets.weightsGroup !== null ? "smaa" : "fxaa";
-    return { mode, color: targets.color.createView() };
+    return { mode, color: targets.color.createView(), targets, pipelines };
   }
 
   record(
     encoder: GPUCommandEncoder,
-    mode: FilterMode,
+    prepared: PreparedAntiAliasing,
     active: Size,
     canvas: GPUTextureView,
     timing: Timing,
   ): void {
-    const targets = this.targets;
-    const pipelines = this.pipelines;
-    if (targets === null || pipelines === null) return;
+    const { targets, pipelines } = prepared;
     const data = new Uint32Array([
       active.width,
       active.height,
@@ -140,17 +147,11 @@ export class AntiAliasing {
       pass.end();
     };
 
-    if (mode === "fxaa") {
+    if (prepared.mode === "fxaa" || targets.weightsGroup === null) {
       draw("fxaa", pipelines.fxaa, targets.fxaaGroup, canvas);
       return;
     }
-    if (targets.weightsGroup === null) return;
-    draw(
-      "smaa-edges",
-      pipelines.edges,
-      targets.edgesGroup,
-      targets.edges.createView(),
-    );
+    draw("smaa-edges", pipelines.edges, targets.edgesGroup, targets.edgesView);
     draw(
       "smaa-weights",
       pipelines.weights,
@@ -192,35 +193,33 @@ export class AntiAliasing {
 
   private loadLookups(): void {
     if (this.lookupLoad !== null) return;
-    this.lookupLoad = loadSmaaLookups().then(({ area, search }) => {
-      if (this.destroyed) return;
-      const upload = (
-        label: string,
-        data: Uint8Array<ArrayBuffer>,
-        size: Size,
-        format: GPUTextureFormat,
-        bytesPerTexel: number,
-      ) => {
-        const texture = this.device.createTexture({
-          label,
-          size,
-          format,
-          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        });
-        this.device.queue.writeTexture(
-          { texture },
-          data,
-          { bytesPerRow: size.width * bytesPerTexel },
-          size,
+    this.lookupLoad = createSmaaLookupTextures(this.device).then(
+      (lookups) => {
+        if (this.destroyed) {
+          lookups.area.destroy();
+          lookups.search.destroy();
+          return;
+        }
+        this.lookups = lookups;
+      },
+      (error: unknown) => {
+        console.error(
+          `[web-gi] SMAA lookup tables unavailable: ${String(error)}`,
         );
-        return texture;
-      };
-      this.lookups = {
-        area: upload("smaa-area", area, SMAA_AREA_SIZE, "rg8unorm", 2),
-        search: upload("smaa-search", search, SMAA_SEARCH_SIZE, "r8unorm", 1),
-      };
-      // The cached groups of the SMAA passes were built without the tables.
-      this.releaseTargets();
+      },
+    );
+  }
+
+  private bindGroup(
+    pipeline: GPURenderPipeline,
+    resources: Readonly<Record<number, GPUBindingResource>>,
+  ): GPUBindGroup {
+    return this.device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: Object.entries(resources).map(([binding, resource]) => ({
+        binding: Number(binding),
+        resource,
+      })),
     });
   }
 
@@ -254,54 +253,32 @@ export class AntiAliasing {
     const color = texture("aa-color", this.format);
     const edges = texture("aa-edges", "rg8unorm");
     const weights = texture("aa-weights", "rgba8unorm");
-    const lookups = this.lookups;
-    const group = (
-      pipeline: GPURenderPipeline,
-      resources: Readonly<Record<number, GPUBindingResource>>,
-    ) =>
-      this.device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: Object.entries(resources).map(([binding, resource]) => ({
-          binding: Number(binding),
-          resource,
-        })),
-      });
     const uniform = { buffer: this.uniform };
     const colorView = color.createView();
     const edgesView = edges.createView();
-    const weightsView = weights.createView();
     this.targets = {
       capacity,
       color,
       edges,
       weights,
-      fxaaGroup: group(pipelines.fxaa, {
+      edgesView,
+      fxaaGroup: this.bindGroup(pipelines.fxaa, {
         0: uniform,
         1: this.linear,
         3: colorView,
       }),
-      edgesGroup: group(pipelines.edges, {
+      edgesGroup: this.bindGroup(pipelines.edges, {
         0: uniform,
         2: this.point,
         3: colorView,
       }),
-      weightsGroup:
-        lookups === null
-          ? null
-          : group(pipelines.weights, {
-              0: uniform,
-              1: this.linear,
-              2: this.point,
-              3: edgesView,
-              4: lookups.area.createView(),
-              5: lookups.search.createView(),
-            }),
-      blendGroup: group(pipelines.blend, {
+      weightsGroup: null,
+      blendGroup: this.bindGroup(pipelines.blend, {
         0: uniform,
         1: this.linear,
         2: this.point,
         3: colorView,
-        4: weightsView,
+        4: weights.createView(),
       }),
     };
     return this.targets;

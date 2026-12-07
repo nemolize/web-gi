@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { decode } from "./png";
 import { requireRenderer } from "./renderer-startup";
 
 const prepare = async (page) => {
@@ -14,17 +15,6 @@ const prepare = async (page) => {
 
 const configure = (page, settings) =>
   page.evaluate((patch) => globalThis.__gi.configure(patch), settings);
-
-const decode = (page, png) =>
-  page.evaluate(async (base64) => {
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    const bitmap = await createImageBitmap(new Blob([bytes]));
-    const surface = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = surface.getContext("2d");
-    context.drawImage(bitmap, 0, 0);
-    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-    return { width: bitmap.width, height: bitmap.height, data: [...data] };
-  }, png.toString("base64"));
 
 const shoot = async (page) =>
   decode(
@@ -75,13 +65,16 @@ test.describe("display anti-aliasing", () => {
     await settle(page);
     const off = await shoot(page);
     const area = off.width * off.height;
+    const shots = {};
     for (const antiAliasing of ["fxaa", "smaa"]) {
       await configure(page, { antiAliasing });
       await settle(page);
-      const changed = changedPixels(off, await shoot(page));
+      shots[antiAliasing] = await shoot(page);
+      const changed = changedPixels(off, shots[antiAliasing]);
       expect(changed).toBeGreaterThan(100);
       expect(changed).toBeLessThan(area * 0.1);
     }
+    expect(changedPixels(shots["fxaa"], shots["smaa"])).toBeGreaterThan(20);
   });
 
   test("switching the filter keeps accumulating", async ({ page }) => {

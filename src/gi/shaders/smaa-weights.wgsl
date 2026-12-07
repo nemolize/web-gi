@@ -1,5 +1,4 @@
-// SMAA 1x, pass 2: blending weight calculation (preset "high": 16 search steps,
-// 8 diagonal steps, corner rounding 25). Edge fetches use the linear sampler on
+// SMAA 1x, pass 2: blending weight calculation (preset "high"). Edge fetches use the linear sampler on
 // purpose: SMAA reads two neighbouring edges with one bilinear tap.
 // Port of SMAA.hlsl, Copyright (C) 2013 Jorge Jimenez, Jose I. Echevarria, Belen Masia,
 // Fernando Navarro, Diego Gutierrez; MIT license, github.com/iryoku/smaa.

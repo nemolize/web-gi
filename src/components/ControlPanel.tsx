@@ -24,6 +24,7 @@ import type {
 } from "@/gi/settings";
 import {
   ANTI_ALIASING_MODES,
+  antiAliasingApplies,
   EXPOSURE_RANGE,
   LATITUDE_RANGE,
   LIGHTING_DIVISORS,
@@ -34,6 +35,12 @@ import {
   sunTimePatch,
   supportsReducedLighting,
 } from "@/gi/settings";
+
+const ANTI_ALIASING_LABELS: Readonly<Record<AntiAliasing, string>> = {
+  off: "Off",
+  fxaa: "FXAA",
+  smaa: "SMAA 1x",
+};
 
 const sceneOptions = (active: SelectableScene) =>
   [
@@ -189,12 +196,6 @@ type SelectProps<T extends string> = {
   readonly value: T;
   readonly options: readonly { readonly value: T; readonly label: string }[];
   readonly onChange: (value: T) => void;
-};
-
-const ANTI_ALIASING_LABELS: Readonly<Record<AntiAliasing, string>> = {
-  off: "Off",
-  fxaa: "FXAA",
-  smaa: "SMAA 1x",
 };
 
 const Select = <T extends string>({
@@ -625,7 +626,7 @@ const SettingsSections = memo(
               updateSettings({ exposure });
             }}
           />
-          {denoised ? (
+          {antiAliasingApplies(settings) ? (
             <Select<AntiAliasing>
               label="Anti-aliasing"
               value={settings.antiAliasing}
