@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   cameraBasis,
@@ -9,17 +9,12 @@ import {
 import {
   applyLookStick,
   applyMoveStick,
-  defaultJoysticksVisible,
   LOOK_RADIANS_PER_SECOND,
   MOVE_UNITS_PER_SECOND,
   NEUTRAL_STICK,
   stickVector,
 } from "@/gi/joystick";
 import { dot, length, sub } from "@/gi/math";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("stickVector", () => {
   it("reads the centre and the dead zone as neutral", () => {
@@ -87,27 +82,5 @@ describe("applyLookStick", () => {
         -0.25 * LOOK_RADIANS_PER_SECOND * 0.2,
       ),
     );
-  });
-});
-
-describe("defaultJoysticksVisible", () => {
-  it("is on when the primary pointer is coarse", () => {
-    const matchMedia = vi.fn().mockReturnValue({ matches: true });
-    vi.stubGlobal("matchMedia", matchMedia);
-
-    expect(defaultJoysticksVisible()).toBe(true);
-    expect(matchMedia).toHaveBeenCalledWith("(pointer: coarse)");
-  });
-
-  it("is off when the primary pointer is fine", () => {
-    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
-
-    expect(defaultJoysticksVisible()).toBe(false);
-  });
-
-  it("is off when matchMedia is unavailable", () => {
-    vi.stubGlobal("matchMedia", undefined);
-
-    expect(defaultJoysticksVisible()).toBe(false);
   });
 });

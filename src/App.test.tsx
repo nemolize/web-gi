@@ -3,6 +3,7 @@ import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "@/App";
+import type { RendererActivity } from "@/gi/renderer";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 import type { RendererStatus, UseGiRenderer } from "@/hooks/useGiRenderer";
 
@@ -14,7 +15,10 @@ vi.mock("@/hooks/useGiRenderer", () => ({
   useGiRenderer: useGiRendererMock,
 }));
 
-const renderApp = (status: RendererStatus): void => {
+const renderApp = (
+  status: RendererStatus,
+  activity: RendererActivity | null = null,
+): void => {
   useGiRendererMock.mockReturnValue({
     canvasRef: createRef<HTMLCanvasElement>(),
     settings: DEFAULT_SETTINGS,
@@ -35,7 +39,7 @@ const renderApp = (status: RendererStatus): void => {
       meteredExposure: 1,
     },
     status,
-    activity: null,
+    activity,
     errorMessage: status === "error" ? "boom" : null,
     errorReport:
       status === "error" ? "Renderer failure report v1\nERROR boom" : null,
@@ -149,6 +153,17 @@ describe("joysticks", () => {
     fireEvent.click(screen.getByLabelText("Joysticks"));
     expect(screen.getByLabelText("Look joystick")).toBeVisible();
   });
+
+  it.each<RendererActivity["kind"]>(["rendering", "preparing", "loading"])(
+    "stay shown while the renderer reports %s",
+    (kind) => {
+      stubPointer(true);
+      renderApp("running", { kind, detail: "", startedAt: 0 });
+
+      expect(screen.getByLabelText("Move joystick")).toBeVisible();
+      expect(screen.getByLabelText("Look joystick")).toBeVisible();
+    },
+  );
 
   it.each<RendererStatus>(["unsupported", "error"])(
     "stay hidden while %s",

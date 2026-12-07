@@ -7,9 +7,9 @@ import { JoystickControls } from "@/components/JoystickControls";
 import { NavigationModeSelector } from "@/components/NavigationModeSelector";
 import { RendererProgress } from "@/components/RendererProgress";
 import { StatsOverlay } from "@/components/StatsOverlay";
-import { defaultJoysticksVisible } from "@/gi/joystick";
 import { autoComparisonMode, shouldAutoMeasure } from "@/gi/settings";
 import { useGiRenderer } from "@/hooks/useGiRenderer";
+import { defaultJoysticksVisible } from "@/utils/pointer";
 
 interface OverlayProps {
   readonly title: string;
