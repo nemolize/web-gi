@@ -5,9 +5,17 @@ import { appendStandingBox, type TriangleSink } from "@/gi/mesh-shapes";
 import {
   ACCENT_MATERIALS,
   makeRooftopCityMesh,
-  NEAR_CAMERA_RADIUS,
   WALL_MATERIALS,
 } from "@/gi/rooftop-city";
+import {
+  HEIGHT_BANDS,
+  makeRooftopCityLayout,
+  NARROW_ROAD_WIDTH,
+  NEAR_CAMERA_RADIUS,
+  type Rect,
+  roadRect,
+  WIDE_ROAD_WIDTH,
+} from "@/gi/rooftop-layout";
 import { buildRooftopCityScene, meshSceneFitsDevice } from "@/gi/scene";
 import {
   DEFAULT_SETTINGS,
@@ -48,6 +56,107 @@ describe("Rooftop city", () => {
     expect(mesh.positions).toEqual(repeat.positions);
     expect(mesh.materialIds).toEqual(repeat.materialIds);
     expect(other.positions).not.toEqual(mesh.positions);
+  });
+
+  it("lays out wide and narrow roads that no building stands on", () => {
+    for (const seed of [519, 520]) {
+      const { roads, buildings } = makeRooftopCityLayout(seed);
+      const widths = new Set(roads.map((road) => road.width));
+      expect(widths).toEqual(new Set([WIDE_ROAD_WIDTH, NARROW_ROAD_WIDTH]));
+      expect(roads.some((road) => road.alongZ)).toBe(true);
+      expect(roads.some((road) => !road.alongZ)).toBe(true);
+      const rects = roads.map(roadRect);
+      const overlapping = buildings.filter(({ footprint }) =>
+        rects.some(
+          (road) =>
+            footprint.x0 < road.x1 &&
+            footprint.x1 > road.x0 &&
+            footprint.z0 < road.z1 &&
+            footprint.z1 > road.z0,
+        ),
+      );
+      expect(overlapping, `seed ${String(seed)}`).toHaveLength(0);
+    }
+  });
+
+  it("draws the roads and lane paint as their own materials", () => {
+    const mesh = makeRooftopCityMesh();
+    const pavementId = WALL_MATERIALS.length + ACCENT_MATERIALS.length;
+    const used = new Set(mesh.materialIds);
+    expect(used.has(pavementId + 1)).toBe(true);
+    expect(used.has(pavementId + 2)).toBe(true);
+  });
+
+  it("paves every road end to end, narrow edge spans included", () => {
+    const overlap = (a: Rect, b: Rect): number =>
+      Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) *
+      Math.max(0, Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0));
+    const area = (r: Rect): number => (r.x1 - r.x0) * (r.z1 - r.z0);
+    const asphaltId = WALL_MATERIALS.length + ACCENT_MATERIALS.length + 1;
+    for (const seed of [1, 2, 3, 519, 520]) {
+      const rects = makeRooftopCityLayout(seed).roads.map((road) => ({
+        road,
+        rect: roadRect(road),
+      }));
+      const along = rects.filter(({ road }) => road.alongZ);
+      const across = rects.filter(({ road }) => !road.alongZ);
+      let expected = rects.reduce((sum, { rect }) => sum + area(rect), 0);
+      for (const a of along)
+        for (const b of across) expected -= overlap(a.rect, b.rect);
+
+      const mesh = makeRooftopCityMesh(seed);
+      let paved = 0;
+      mesh.materialIds.forEach((id, t) => {
+        if (id === asphaltId) paved += triangleArea(mesh.positions, t * 9);
+      });
+      expect(paved, `seed ${String(seed)}`).toBeCloseTo(expected, 3);
+    }
+  });
+
+  it("varies lot sizes", () => {
+    for (const seed of [519, 520]) {
+      const areas = makeRooftopCityLayout(seed)
+        .buildings.map(({ footprint: f }) => (f.x1 - f.x0) * (f.z1 - f.z0))
+        .sort((a, b) => a - b);
+      const at = (share: number): number =>
+        areas[Math.floor(share * (areas.length - 1))] ?? 0;
+      expect(at(0.9) / at(0.1), `seed ${String(seed)}`).toBeGreaterThanOrEqual(
+        4,
+      );
+    }
+  });
+
+  it("spreads the buildings over low, mid and high bands", () => {
+    for (const seed of [519, 520, 521]) {
+      const { buildings } = makeRooftopCityLayout(seed);
+      for (const { min, max } of HEIGHT_BANDS) {
+        const share =
+          buildings.filter(
+            ({ bodyHeight }) => bodyHeight >= min && bodyHeight < max,
+          ).length / buildings.length;
+        expect(
+          share,
+          `seed ${String(seed)} band ${String(min)}`,
+        ).toBeGreaterThanOrEqual(0.1);
+      }
+    }
+  });
+
+  it("keeps saturated accents off the bodies of mid and high buildings", () => {
+    const accentStart = WALL_MATERIALS.length;
+    const accentEnd = accentStart + ACCENT_MATERIALS.length;
+    for (const seed of [519, 520, 521]) {
+      const { positions, materialIds } = makeRooftopCityMesh(seed);
+      materialIds.forEach((id, t) => {
+        if (id < accentStart || id >= accentEnd) return;
+        const ys = [1, 4, 7].map((i) => positions[t * 9 + i] ?? 0);
+        const isBody = Math.min(...ys) === 0 && Math.max(...ys) > 0;
+        if (isBody)
+          expect(Math.max(...ys), `seed ${String(seed)}`).toBeLessThanOrEqual(
+            HEIGHT_BANDS[1].min,
+          );
+      });
+    }
   });
 
   it("faces every box side outward", () => {
@@ -148,13 +257,14 @@ describe("Rooftop city", () => {
     for (const seed of [519, 520, 521]) {
       const mesh = makeRooftopCityMesh(seed);
       const accentStart = WALL_MATERIALS.length;
-      const streetId = accentStart + ACCENT_MATERIALS.length;
+      const pavementId = accentStart + ACCENT_MATERIALS.length;
+      const materialCount = pavementId + 3;
       const area = new Map<number, number>();
       mesh.materialIds.forEach((id, t) => {
         area.set(id, (area.get(id) ?? 0) + triangleArea(mesh.positions, t * 9));
       });
 
-      expect(mesh.materials).toHaveLength(streetId + 1);
+      expect(mesh.materials).toHaveLength(materialCount);
       for (const wall of WALL_MATERIALS) {
         expect(saturation(wall.albedo)).toBeLessThanOrEqual(0.15);
         expect(value(wall.albedo)).toBeGreaterThanOrEqual(0.7);
@@ -167,7 +277,7 @@ describe("Rooftop city", () => {
       let accents = 0;
       area.forEach((total, id) => {
         if (id < accentStart) walls += total;
-        else if (id < streetId) accents += total;
+        else if (id < pavementId) accents += total;
       });
       expect(walls).toBeGreaterThan(accents);
       expect(
