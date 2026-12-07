@@ -1,5 +1,7 @@
 import { vec3 } from "@/gi/math";
 import type { TriangleMesh } from "@/gi/mesh";
+import type { TriangleSink, Vertex } from "@/gi/mesh-shapes";
+import { appendQuad, appendStandingBox } from "@/gi/mesh-shapes";
 import type { Material } from "@/gi/scene";
 import { TOKYO } from "@/gi/sky-model";
 
@@ -51,76 +53,23 @@ const makeRandom = (seed: number): (() => number) => {
   };
 };
 
-type Vertex = readonly [number, number, number];
-
-export type TriangleSink = {
-  readonly positions: number[];
-  readonly materialIds: number[];
-};
-
-const emitQuad = (
-  sink: TriangleSink,
-  materialId: number,
-  a: Vertex,
-  b: Vertex,
-  c: Vertex,
-  d: Vertex,
-): void => {
-  sink.positions.push(...a, ...b, ...c, ...a, ...c, ...d);
-  sink.materialIds.push(materialId, materialId);
-};
-
-export const appendBox = (
-  sink: TriangleSink,
-  materialId: number,
-  min: Vertex,
-  max: Vertex,
-): void => {
-  const [x0, y0, z0] = min;
-  const [x1, y1, z1] = max;
-  emitQuad(
-    sink,
-    materialId,
-    [x0, y1, z0],
-    [x0, y1, z1],
-    [x1, y1, z1],
-    [x1, y1, z0],
-  );
-  emitQuad(
-    sink,
-    materialId,
-    [x1, y0, z0],
-    [x1, y1, z0],
-    [x1, y1, z1],
-    [x1, y0, z1],
-  );
-  emitQuad(
-    sink,
-    materialId,
-    [x0, y0, z1],
-    [x0, y1, z1],
-    [x0, y1, z0],
-    [x0, y0, z0],
-  );
-  emitQuad(
-    sink,
-    materialId,
-    [x1, y0, z1],
-    [x1, y1, z1],
-    [x0, y1, z1],
-    [x0, y0, z1],
-  );
-  emitQuad(
-    sink,
-    materialId,
-    [x0, y0, z0],
-    [x0, y1, z0],
-    [x1, y1, z0],
-    [x1, y0, z0],
-  );
-};
-
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+
+const ACCENT_BODY_SHARE = 0.14;
+const ACCENT_BAND_SHARE = 0.2;
+const TIER_SHARE = 0.35;
+const BAND_THICKNESS = 0.02;
+const BAND_OVERHANG = 0.01;
+const AVENUE_COLUMN_PERIOD = 6;
+const AVENUE_ROW_PERIOD = 7;
+const EMPTY_PLOT_SHARE = 0.05;
+const TARGET_X = 0.5;
+const TARGET_Z = 0.5;
+export const NEAR_CAMERA_RADIUS = 2.2;
+const NEAR_CAMERA_MAX_HEIGHT = 0.25;
+
+const isAvenueCell = (column: number, row: number): boolean =>
+  column % AVENUE_COLUMN_PERIOD === 3 || row % AVENUE_ROW_PERIOD === 4;
 
 export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
   const random = makeRandom(seed);
@@ -129,7 +78,7 @@ export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
   const accent = (): number => WALL_COUNT + (nextAccent++ % ACCENT_COUNT);
   const wall = (): number => Math.floor(random() * WALL_COUNT);
 
-  emitQuad(
+  appendQuad(
     sink,
     STREET_ID,
     [-GROUND_EXTENT, 0, -GROUND_EXTENT],
@@ -142,7 +91,7 @@ export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
     for (let x = MIN_X; x < MAX_X; x += PITCH) {
       const column = Math.round((x - MIN_X) / PITCH);
       const row = Math.round((z - MIN_Z) / PITCH);
-      if (column % 6 === 3 || row % 7 === 4 || random() < 0.05) continue;
+      if (isAvenueCell(column, row) || random() < EMPTY_PLOT_SHARE) continue;
 
       const width = 0.3 + random() * 0.12;
       const depth = 0.3 + random() * 0.12;
@@ -150,38 +99,60 @@ export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
       const cz = z + PITCH / 2 + (random() - 0.5) * 0.04;
       const far = clamp01((1.2 - cz) / 12);
       const tower = far > 0.3 && random() < 0.06 ? 0.5 + random() * 0.7 : 0;
-      const height = 0.12 + random() ** 1.5 * (0.25 + 1.1 * far) + tower;
+      const tall = 0.12 + random() ** 1.5 * (0.25 + 1.1 * far) + tower;
+      const nearCamera =
+        Math.hypot(cx - TARGET_X, cz - TARGET_Z) < NEAR_CAMERA_RADIUS + PITCH;
+      const height = nearCamera ? Math.min(tall, NEAR_CAMERA_MAX_HEIGHT) : tall;
 
       const style = random();
-      const body = style < 0.14 ? accent() : wall();
+      const accentBody = style < ACCENT_BODY_SHARE;
+      const accentBand =
+        !accentBody && style < ACCENT_BODY_SHARE + ACCENT_BAND_SHARE;
       const min: Vertex = [cx - width / 2, 0, cz - depth / 2];
       const max: Vertex = [cx + width / 2, height, cz + depth / 2];
-      appendBox(sink, body, min, max);
+      appendStandingBox(sink, accentBody ? accent() : wall(), min, max);
 
       let top = height;
-      if (random() < 0.35) {
+      let roofMin: Vertex = min;
+      let roofMax: Vertex = max;
+      if (accentBand) {
+        appendStandingBox(
+          sink,
+          accent(),
+          [min[0] - BAND_OVERHANG, top, min[2] - BAND_OVERHANG],
+          [
+            max[0] + BAND_OVERHANG,
+            top + BAND_THICKNESS,
+            max[2] + BAND_OVERHANG,
+          ],
+        );
+        top += BAND_THICKNESS;
+      }
+      if (random() < TIER_SHARE) {
         const tierHeight = height * (0.12 + random() * 0.2);
         const inset = 0.05 + random() * 0.05;
-        appendBox(
+        roofMin = [min[0] + inset, 0, min[2] + inset];
+        roofMax = [max[0] - inset, 0, max[2] - inset];
+        appendStandingBox(
           sink,
           wall(),
-          [min[0] + inset, top, min[2] + inset],
-          [max[0] - inset, top + tierHeight, max[2] - inset],
+          [roofMin[0], top, roofMin[2]],
+          [roofMax[0], top + tierHeight, roofMax[2]],
         );
         top += tierHeight;
       }
-      if (style >= 0.14 && style < 0.34) {
-        appendBox(
-          sink,
-          accent(),
-          [min[0] - 0.01, top, min[2] - 0.01],
-          [max[0] + 0.01, top + 0.02, max[2] + 0.01],
+      if (!accentBand && random() < 0.3) {
+        const size = Math.min(
+          0.05 + random() * 0.05,
+          Math.min(roofMax[0] - roofMin[0], roofMax[2] - roofMin[2]) / 2,
         );
-      } else if (random() < 0.3) {
-        const size = 0.05 + random() * 0.05;
-        const px = cx + (random() - 0.5) * (width - 2 * size);
-        const pz = cz + (random() - 0.5) * (depth - 2 * size);
-        appendBox(
+        const px =
+          (roofMin[0] + size + roofMax[0] - size) / 2 +
+          (random() - 0.5) * (roofMax[0] - roofMin[0] - 2 * size);
+        const pz =
+          (roofMin[2] + size + roofMax[2] - size) / 2 +
+          (random() - 0.5) * (roofMax[2] - roofMin[2] - 2 * size);
+        appendStandingBox(
           sink,
           random() < 0.5 ? accent() : wall(),
           [px - size, top, pz - size],

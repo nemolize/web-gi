@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { makeSceneMesh } from "@/gi/mesh";
+import { appendStandingBox, type TriangleSink } from "@/gi/mesh-shapes";
 import {
   ACCENT_MATERIALS,
-  appendBox,
   makeRooftopCityMesh,
-  type TriangleSink,
+  NEAR_CAMERA_RADIUS,
   WALL_MATERIALS,
 } from "@/gi/rooftop-city";
 import { buildRooftopCityScene, meshSceneFitsDevice } from "@/gi/scene";
@@ -52,7 +52,7 @@ describe("Rooftop city", () => {
 
   it("faces every box side outward", () => {
     const sink: TriangleSink = { positions: [], materialIds: [] };
-    appendBox(sink, 0, [1, 2, 3], [2, 4, 6]);
+    appendStandingBox(sink, 0, [1, 2, 3], [2, 4, 6]);
     const center = [1.5, 3, 4.5];
     expect(sink.materialIds).toHaveLength(10);
     for (let t = 0; t < 10; t++) {
@@ -72,6 +72,75 @@ describe("Rooftop city", () => {
         0,
       );
       expect(outward).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps every roof part inside a surface that carries it", () => {
+    for (const seed of [519, 520, 521]) {
+      const { positions } = makeRooftopCityMesh(seed);
+      const tops: {
+        y: number;
+        x0: number;
+        x1: number;
+        z0: number;
+        z1: number;
+      }[] = [];
+      for (let t = 0; t < positions.length; t += 18) {
+        const at = (i: number): number => positions[t + i] ?? 0;
+        const xs = [at(0), at(3), at(6), at(9), at(12), at(15)];
+        const ys = [at(1), at(4), at(7), at(10), at(13), at(16)];
+        const zs = [at(2), at(5), at(8), at(11), at(14), at(17)];
+        if (ys.every((y) => y === ys[0])) {
+          tops.push({
+            y: ys[0] ?? 0,
+            x0: Math.min(...xs),
+            x1: Math.max(...xs),
+            z0: Math.min(...zs),
+            z1: Math.max(...zs),
+          });
+        }
+      }
+      const lip = 0.011;
+      const floating = tops.filter((top) => {
+        const cx = (top.x0 + top.x1) / 2;
+        const cz = (top.z0 + top.z1) / 2;
+        const carrier = tops
+          .filter(
+            (below) =>
+              below.y < top.y &&
+              below.x0 <= cx &&
+              below.x1 >= cx &&
+              below.z0 <= cz &&
+              below.z1 >= cz,
+          )
+          .reduce<(typeof tops)[number] | undefined>(
+            (best, below) =>
+              best === undefined || below.y > best.y ? below : best,
+            undefined,
+          );
+        return (
+          top.y > 0 &&
+          (carrier === undefined ||
+            carrier.x0 > top.x0 + lip ||
+            carrier.x1 < top.x1 - lip ||
+            carrier.z0 > top.z0 + lip ||
+            carrier.z1 < top.z1 - lip)
+        );
+      });
+      expect(floating, `seed ${String(seed)}`).toHaveLength(0);
+    }
+  });
+
+  it("keeps buildings under the default eye height near the camera target", () => {
+    for (const seed of [519, 521, 525, 527, 528]) {
+      const { positions } = makeRooftopCityMesh(seed);
+      for (let i = 0; i < positions.length; i += 3) {
+        const x = positions[i] ?? 0;
+        const y = positions[i + 1] ?? 0;
+        const z = positions[i + 2] ?? 0;
+        if (Math.hypot(x - 0.5, z - 0.5) < NEAR_CAMERA_RADIUS)
+          expect(y).toBeLessThan(0.5);
+      }
     }
   });
 

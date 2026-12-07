@@ -275,7 +275,13 @@ test.describe("Rooftop city", () => {
           ];
           const max = Math.max(r, g, b);
           if (max > 0) lit++;
-          if (max > 0.1 && (max - Math.min(r, g, b)) / max > 0.5) colourful++;
+          const belowHorizon = i / 4 >= image.width * image.height * 0.55;
+          if (
+            belowHorizon &&
+            max > 0.1 &&
+            (max - Math.min(r, g, b)) / max > 0.5
+          )
+            colourful++;
         }
         return { lit, colourful, pixels: image.data.length / 4 };
       });
