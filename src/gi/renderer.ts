@@ -1,3 +1,4 @@
+import { DisplayAntiAliasing } from "@/gi/antialias";
 import type { AtrousVariant } from "@/gi/atrous";
 import {
   ATROUS_ITERATIONS,
@@ -99,6 +100,7 @@ import {
 } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 import {
+  activeAntiAliasing,
   activeLightingDivisor,
   displayOnlyChange,
   harmlessChange,
@@ -684,19 +686,27 @@ const writeCamera = (
   view.setFloat32(offset + 56, basis.forward.z, true);
 };
 
+const createReportedModule = (
+  device: GPUDevice,
+  label: string,
+  code: string,
+): GPUShaderModule => {
+  const module = device.createShaderModule({ label, code });
+  reportShaderDiagnostics(module, label);
+  return module;
+};
+
 const createTracedModule = (
   device: GPUDevice,
   label: string,
   body: string,
   withSphereBvh = false,
-): GPUShaderModule => {
-  const module = device.createShaderModule({
+): GPUShaderModule =>
+  createReportedModule(
+    device,
     label,
-    code: `${commonWgsl}\n${composeScene(true, withSphereBvh)}\n${body}`,
-  });
-  reportShaderDiagnostics(module, label);
-  return module;
-};
+    `${commonWgsl}\n${composeScene(true, withSphereBvh)}\n${body}`,
+  );
 
 const createSceneCompute =
   (
@@ -735,6 +745,7 @@ export class GiRenderer {
   private readonly pipelines: Pipelines;
   private bvhPipelines: TraversalPipelines<GPUComputePipeline> | null = null;
   private readonly glarePipelines: GlarePipelines;
+  private readonly antiAliasing: DisplayAntiAliasing;
   private readonly atrousVariant: AtrousVariant;
   private readonly atrousWorkgroupSize: number;
   private readonly uniformBuffer: GPUBuffer;
@@ -849,6 +860,9 @@ export class GiRenderer {
       this.layouts.scene,
       this.layouts.glare,
       (label, body) => createTracedModule(device, label, body),
+    );
+    this.antiAliasing = new DisplayAntiAliasing(device, format, (label, code) =>
+      createReportedModule(device, label, code),
     );
     this.atrousWorkgroupSize = tiledAtrous
       ? TILED_ATROUS_WORKGROUP_SIZE
@@ -1160,11 +1174,11 @@ export class GiRenderer {
     tiledAtrous: boolean,
   ): Pipelines {
     const compute = createSceneCompute(device, layouts.scene);
-    const presentModule = device.createShaderModule({
-      label: "present",
-      code: `${commonWgsl}\n${presentWgsl}`,
-    });
-    reportShaderDiagnostics(presentModule, "present");
+    const presentModule = createReportedModule(
+      device,
+      "present",
+      `${commonWgsl}\n${presentWgsl}`,
+    );
     const present = (
       label: string,
       entryPoint: string,
@@ -2508,12 +2522,18 @@ export class GiRenderer {
           );
           pass.end();
         }
+        const canvasView = this.context.getCurrentTexture().createView();
+        const filter = activeAntiAliasing(this.settings);
+        const filtered =
+          filter === "off"
+            ? null
+            : this.antiAliasing.prepare(filter, this.targetCapacity ?? targets);
         // Timed too: without it the per-pass total is not the frame's GPU time.
         const presentTimestamps = timestampWrites("present");
         const renderPass = encoder.beginRenderPass({
           colorAttachments: [
             {
-              view: this.context.getCurrentTexture().createView(),
+              view: filtered?.color ?? canvasView,
               loadOp: "clear",
               storeOp: "store",
               clearValue: { r: 0, g: 0, b: 0, a: 1 },
@@ -2523,6 +2543,9 @@ export class GiRenderer {
             ? {}
             : { timestampWrites: presentTimestamps.timestampWrites }),
         });
+        if (filtered !== null) {
+          renderPass.setViewport(0, 0, targets.width, targets.height, 0, 1);
+        }
         renderPass.setPipeline(
           reference
             ? this.pipelines.presentReference
@@ -2536,6 +2559,15 @@ export class GiRenderer {
         );
         renderPass.draw(3);
         renderPass.end();
+        if (filtered !== null) {
+          this.antiAliasing.record(
+            encoder,
+            filtered,
+            targets,
+            canvasView,
+            (label) => timestampWrites(label)?.timestampWrites,
+          );
+        }
       }
     };
     if (!tiled) recordPresentation();
@@ -3263,6 +3295,7 @@ export class GiRenderer {
     this.uniformBuffer.destroy();
     this.exposureBuffer.destroy();
     this.exposureReadback.destroy();
+    this.antiAliasing.destroy();
     for (const buffer of this.atrousBuffers) buffer.destroy();
     if (this.passProbe !== null) {
       this.passProbe.querySet.destroy();

@@ -16,8 +16,15 @@ import {
   SCENE_LABELS,
   SCENE_VARIANTS,
 } from "@/gi/scene";
-import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
+import type {
+  AntiAliasing,
+  RenderMode,
+  RenderSettings,
+  RestirMethod,
+} from "@/gi/settings";
 import {
+  ANTI_ALIASING_MODES,
+  antiAliasingApplies,
   EXPOSURE_RANGE,
   LATITUDE_RANGE,
   LIGHTING_DIVISORS,
@@ -28,6 +35,12 @@ import {
   sunTimePatch,
   supportsReducedLighting,
 } from "@/gi/settings";
+
+const ANTI_ALIASING_LABELS: Readonly<Record<AntiAliasing, string>> = {
+  off: "Off",
+  fxaa: "FXAA",
+  smaa: "SMAA 1x",
+};
 
 const sceneOptions = (active: SelectableScene) =>
   [
@@ -613,6 +626,29 @@ const SettingsSections = memo(
               updateSettings({ exposure });
             }}
           />
+          {antiAliasingApplies(settings) ? (
+            <Select<AntiAliasing>
+              label="Anti-aliasing"
+              value={settings.antiAliasing}
+              options={ANTI_ALIASING_MODES.map((value) => ({
+                value,
+                label: ANTI_ALIASING_LABELS[value],
+              }))}
+              onChange={(antiAliasing) => {
+                updateSettings({ antiAliasing });
+              }}
+            />
+          ) : (
+            <Select<string>
+              label="Anti-aliasing"
+              value="progressive"
+              disabled
+              options={[
+                { value: "progressive", label: "Progressive sampling" },
+              ]}
+              onChange={() => undefined}
+            />
+          )}
           <Toggle
             label="Glare"
             checked={settings.glare}
@@ -630,8 +666,8 @@ const SettingsSections = memo(
             }}
           />
           <p className="text-xs text-neutral-400">
-            Glare and lens flare change only how the image is shown, not the
-            light that is computed.
+            Glare, lens flare and anti-aliasing change only how the image is
+            shown, not the light that is computed.
           </p>
           <button
             type="button"

@@ -163,6 +163,42 @@ describe("lighting resolution", () => {
   });
 });
 
+describe("anti-aliasing selector", () => {
+  const select = () => screen.getByLabelText("Anti-aliasing");
+
+  it("offers Off, FXAA and SMAA 1x, and sets the chosen mode", () => {
+    const updateSettings = renderPanel();
+    expect(
+      within(select())
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Off", "FXAA", "SMAA 1x"]);
+    expect(select()).toHaveValue("fxaa");
+    fireEvent.change(select(), { target: { value: "smaa" } });
+    expect(updateSettings).toHaveBeenLastCalledWith({ antiAliasing: "smaa" });
+  });
+
+  it("is disabled for ReSTIR BDPT too, which already averages jittered samples", () => {
+    renderPanel({ ...DEFAULT_SETTINGS, mode: "restir", restirMethod: "bdpt" });
+    expect(select()).toBeDisabled();
+    expect(select()).toHaveDisplayValue("Progressive sampling");
+  });
+
+  it("is disabled and reads Progressive sampling in Reference mode, and keeps the choice for the way back", () => {
+    renderPanel({
+      ...DEFAULT_SETTINGS,
+      mode: "reference",
+      antiAliasing: "smaa",
+    });
+    expect(select()).toBeDisabled();
+    expect(select()).toHaveDisplayValue("Progressive sampling");
+    cleanup();
+    renderPanel({ ...DEFAULT_SETTINGS, mode: "restir", antiAliasing: "smaa" });
+    expect(select()).toBeEnabled();
+    expect(select()).toHaveValue("smaa");
+  });
+});
+
 describe("the Bistro scene", () => {
   it("is offered once published, and shows its CC BY credit only while selected", () => {
     renderPanel();

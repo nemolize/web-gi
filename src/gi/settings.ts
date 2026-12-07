@@ -13,6 +13,9 @@ export const MATRIX_PRESETS = ["matrix", "probe"] as const;
 export type MatrixPreset = (typeof MATRIX_PRESETS)[number];
 export type AutoComparisonMode = ComparisonMode | MatrixPreset;
 
+export const ANTI_ALIASING_MODES = ["off", "fxaa", "smaa"] as const;
+export type AntiAliasing = (typeof ANTI_ALIASING_MODES)[number];
+
 export type RenderSettings = {
   readonly scene: SelectableScene;
   readonly mode: RenderMode;
@@ -48,6 +51,7 @@ export type RenderSettings = {
   readonly exposure: number;
   readonly glare: boolean;
   readonly lensFlare: boolean;
+  readonly antiAliasing: AntiAliasing;
   readonly sunAzimuthDeg: number;
   readonly sunElevationDeg: number;
   readonly sunDayOfYear: number;
@@ -138,6 +142,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   exposure: 1,
   glare: true,
   lensFlare: true,
+  antiAliasing: "fxaa",
   sunAzimuthDeg: DEFAULT_SUN.azimuthDeg,
   sunElevationDeg: DEFAULT_SUN.elevationDeg,
   sunDayOfYear: 172,
@@ -460,7 +465,18 @@ export const sunOnlyChange = (
   );
 };
 
-const DISPLAY_KEYS: readonly string[] = ["glare", "lensFlare"];
+const DISPLAY_KEYS: readonly string[] = ["glare", "lensFlare", "antiAliasing"];
+
+export const antiAliasingApplies = (
+  settings: Pick<RenderSettings, "mode" | "restirMethod">,
+): boolean =>
+  settings.mode !== "reference" &&
+  !(settings.mode === "restir" && settings.restirMethod === "bdpt");
+
+export const activeAntiAliasing = (
+  settings: Pick<RenderSettings, "mode" | "restirMethod" | "antiAliasing">,
+): AntiAliasing =>
+  antiAliasingApplies(settings) ? settings.antiAliasing : "off";
 
 export const displayOnlyChange = (
   previous: RenderSettings,
