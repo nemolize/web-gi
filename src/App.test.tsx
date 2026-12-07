@@ -43,6 +43,8 @@ const renderApp = (status: RendererStatus): void => {
     runAutomaticComparison: vi.fn(),
     runAutomaticComparisonMatrix: vi.fn(),
     resetView: vi.fn(),
+    navigationMode: "orbit",
+    setNavigationMode: vi.fn(),
     retryRenderer: vi.fn(),
   });
 
@@ -73,6 +75,29 @@ describe("stats HUD", () => {
       expect(
         screen.getByRole(status === "initializing" ? "status" : "alert"),
       ).toBeInTheDocument();
+    },
+  );
+});
+
+describe("navigation mode selector", () => {
+  it("is on the canvas, outside the controls panel", () => {
+    renderApp("running");
+
+    const selector = screen.getByRole("group", { name: "Navigation mode" });
+    expect(selector).toBeVisible();
+    expect(
+      selector.closest("[aria-label='Rendering controls']"),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each<RendererStatus>(["unsupported", "error"])(
+    "is hidden while %s so it cannot sit over the failure overlay",
+    (status) => {
+      renderApp(status);
+
+      expect(
+        screen.queryByRole("group", { name: "Navigation mode" }),
+      ).not.toBeInTheDocument();
     },
   );
 });

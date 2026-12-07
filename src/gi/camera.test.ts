@@ -5,6 +5,7 @@ import {
   cameraPosition,
   DEFAULT_CAMERA,
   dollyCamera,
+  lookAroundCamera,
   MAX_PITCH,
   MAX_RADIUS,
   MIN_RADIUS,
@@ -132,5 +133,33 @@ describe("camera controls", () => {
     expect(orbitCamera(DEFAULT_CAMERA, 1.5, 0).yaw).toBeCloseTo(
       DEFAULT_CAMERA.yaw + 1.5,
     );
+  });
+});
+
+describe("lookAroundCamera", () => {
+  const start = { ...DEFAULT_CAMERA, yaw: 0.4, pitch: 0.2 };
+
+  it("keeps the eye in place while the view direction turns", () => {
+    const turned = lookAroundCamera(start, 0.3, -0.1);
+    const before = cameraPosition(start);
+    const after = cameraPosition(turned);
+    expect(length(sub(after, before))).toBeLessThan(1e-9);
+    expect(turned.yaw).toBeCloseTo(0.7);
+    expect(turned.pitch).toBeCloseTo(0.1);
+  });
+
+  it("turns the view by the same amount as orbitCamera", () => {
+    const orbited = cameraBasis(orbitCamera(start, 0.3, -0.1), ASPECT);
+    const looked = cameraBasis(lookAroundCamera(start, 0.3, -0.1), ASPECT);
+    expect(length(sub(looked.forward, orbited.forward))).toBeLessThan(1e-9);
+    expect(length(sub(looked.up, orbited.up))).toBeLessThan(1e-9);
+  });
+
+  it("clamps pitch and still keeps the eye in place", () => {
+    const turned = lookAroundCamera(start, 0, 10);
+    expect(turned.pitch).toBe(MAX_PITCH);
+    expect(
+      length(sub(cameraPosition(turned), cameraPosition(start))),
+    ).toBeLessThan(1e-9);
   });
 });

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { OrbitCamera } from "@/gi/camera";
 import { DEFAULT_CAMERA } from "@/gi/camera";
-import { bindCameraInput } from "@/gi/camera-input";
+import type { NavigationMode } from "@/gi/camera-input";
 import {
   COMPARISON_MATRIX_CASES,
   type ComparisonMatrixProgress,
@@ -27,6 +27,7 @@ import type { ComparisonMode, RenderSettings } from "@/gi/settings";
 import { DEFAULT_SETTINGS, settingsFromSearch } from "@/gi/settings";
 import type { WakeLockSession } from "@/gi/wake-lock";
 import { createWakeLockSession } from "@/gi/wake-lock";
+import { useCameraNavigation } from "@/hooks/useCameraNavigation";
 
 export type RendererStatus =
   "initializing" | "running" | "unsupported" | "error";
@@ -55,6 +56,8 @@ export type UseGiRenderer = {
     onProgress: (progress: ComparisonMatrixProgress) => void,
   ) => Promise<LinearComparisonMatrixReport>;
   readonly resetView: () => void;
+  readonly navigationMode: NavigationMode;
+  readonly setNavigationMode: (mode: NavigationMode) => void;
   readonly retryRenderer: () => void;
 };
 
@@ -454,14 +457,16 @@ export const useGiRenderer = (
     [cancelMeasurement],
   );
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (canvas === null) return;
-
-    return bindCameraInput(canvas, (transform) => {
+  const transformCamera = useCallback(
+    (transform: (camera: OrbitCamera) => OrbitCamera): void => {
       setCamera(transform(cameraRef.current));
-    });
-  }, [setCamera]);
+    },
+    [setCamera],
+  );
+  const { navigationMode, setNavigationMode } = useCameraNavigation(
+    canvasRef,
+    transformCamera,
+  );
 
   const updateSettings = useCallback(
     (patch: Partial<RenderSettings>): void => {
@@ -699,6 +704,8 @@ export const useGiRenderer = (
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
     resetView,
+    navigationMode,
+    setNavigationMode,
     retryRenderer,
   };
 };

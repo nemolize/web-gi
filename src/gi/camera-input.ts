@@ -1,12 +1,21 @@
 import type { OrbitCamera } from "@/gi/camera";
-import { dollyCamera, orbitCamera, panCamera } from "@/gi/camera";
+import {
+  dollyCamera,
+  lookAroundCamera,
+  orbitCamera,
+  panCamera,
+} from "@/gi/camera";
 
-const ORBIT_SPEED = 0.005;
+export const NAVIGATION_MODES = ["orbit", "look-around"] as const;
+export type NavigationMode = (typeof NAVIGATION_MODES)[number];
+
+const TURN_SPEED = 0.005;
 const DOLLY_SPEED = 0.0015;
 
 export const bindCameraInput = (
   canvas: HTMLCanvasElement,
   updateCamera: (transform: (camera: OrbitCamera) => OrbitCamera) => void,
+  getMode: () => NavigationMode,
 ): (() => void) => {
   const pointers = new Map<number, PointerEvent>();
   const readGesture = () => {
@@ -76,9 +85,8 @@ export const bindCameraInput = (
     }
     const dx = event.clientX - previous.clientX;
     const dy = event.clientY - previous.clientY;
-    updateCamera((camera) =>
-      orbitCamera(camera, -dx * ORBIT_SPEED, dy * ORBIT_SPEED),
-    );
+    const turn = getMode() === "look-around" ? lookAroundCamera : orbitCamera;
+    updateCamera((camera) => turn(camera, -dx * TURN_SPEED, dy * TURN_SPEED));
   };
   const onPointerUp = (event: PointerEvent): void => {
     if (!pointers.has(event.pointerId)) return;
