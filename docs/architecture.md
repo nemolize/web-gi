@@ -69,6 +69,13 @@ motion the textures keep their full allocation, and every fetch is clamped to
 the frame's active rectangle. SMAA's two lookup tables are decoded on first use;
 until they are ready FXAA stands in.
 
+The **AA search range** (`antiAliasingRange`: `1`, `2`, `4`) multiplies how far
+the filters search along an edge: FXAA's 7 search steps (extra steps reuse the
+last 8 px stride) and SMAA's 16 orthogonal steps; SMAA's 8 diagonal steps double
+once and stop at 16 (SMAA's Ultra value, inside the diagonal area lookup's
+distance of 20). It is a display-only key, so it never resets accumulation, and it does
+not change the render size, the G-buffer or the denoiser inputs.
+
 ## Mesh primary visibility
 
 In a scene with a triangle mesh, a render pass (`mesh-raster.wgsl`) draws the

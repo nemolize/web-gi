@@ -6,7 +6,7 @@
 const EDGE_THRESHOLD: f32 = 0.125;
 const EDGE_THRESHOLD_MIN: f32 = 0.0312;
 const SUBPIX: f32 = 0.75;
-const SEARCH_STEPS: i32 = 7;
+const BASE_SEARCH_STEPS: u32 = 7u;
 
 fn fetch(uv: vec2f) -> vec3f {
   return textureSampleLevel(colorTex, linearSampler, physicalUv(uv), 0.0).rgb;
@@ -18,7 +18,7 @@ fn luma(c: vec3f) -> f32 {
 
 fn stepLength(i: i32) -> f32 {
   var steps = array<f32, 7>(1.5, 2.0, 2.0, 2.0, 2.0, 4.0, 8.0);
-  return steps[i];
+  return steps[min(i, 6)];
 }
 
 @fragment
@@ -118,7 +118,8 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     posP += offNP * stepLength(0);
   }
 
-  for (var i = 0; i < SEARCH_STEPS && !(doneN && doneP); i++) {
+  let searchSteps = i32(BASE_SEARCH_STEPS * aa.searchScale);
+  for (var i = 0; i < searchSteps && !(doneN && doneP); i++) {
     if (!doneN) {
       lumaEndN = luma(fetch(posN)) - lumaNN * 0.5;
       doneN = abs(lumaEndN) >= gradientScaled;
@@ -130,7 +131,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     if (doneN && doneP) {
       break;
     }
-    let advance = stepLength(min(i + 1, SEARCH_STEPS - 1));
+    let advance = stepLength(i + 1);
     if (!doneN) {
       posN -= offNP * advance;
     }

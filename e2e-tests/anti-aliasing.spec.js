@@ -77,6 +77,46 @@ test.describe("display anti-aliasing", () => {
     expect(changedPixels(shots["fxaa"], shots["smaa"])).toBeGreaterThan(20);
   });
 
+  test("a wider search range changes edge pixels without touching the render size", async ({
+    page,
+  }) => {
+    const errors = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    const canvasSize = () =>
+      page.evaluate(() => {
+        const canvas = document.querySelector("canvas");
+        return [canvas.width, canvas.height];
+      });
+    for (const antiAliasing of ["fxaa", "smaa"]) {
+      await configure(page, {
+        antiAliasing,
+        antiAliasingRange: 1,
+        glare: false,
+        lensFlare: false,
+      });
+      await settle(page);
+      const base = await shoot(page);
+      await settle(page);
+      const repeat = await shoot(page);
+      const noise = changedPixels(base, repeat, 0.01);
+      const size = await canvasSize();
+      const frames = await page.evaluate(() => globalThis.__gi.accumFrames());
+      for (const antiAliasingRange of [2, 4]) {
+        await configure(page, { antiAliasingRange });
+        await settle(page);
+        expect(await canvasSize()).toEqual(size);
+        const wide = await shoot(page);
+        expect(changedPixels(base, wide, 0.01)).toBeGreaterThan(noise * 2);
+      }
+      expect(
+        await page.evaluate(() => globalThis.__gi.accumFrames()),
+      ).toBeGreaterThan(frames);
+    }
+    expect(errors).toEqual([]);
+  });
+
   test("switching the filter keeps accumulating", async ({ page }) => {
     await settle(page);
     const before = await page.evaluate(() => globalThis.__gi.accumFrames());

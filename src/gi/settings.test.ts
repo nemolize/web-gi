@@ -6,6 +6,7 @@ import {
 } from "@/gi/comparison-matrix";
 import {
   activeAntiAliasing,
+  activeAntiAliasingRange,
   activeLightingDivisor,
   autoComparisonMode,
   clampSunAzimuth,
@@ -762,6 +763,27 @@ it("defaults anti-aliasing to FXAA and treats its change as display-only", () =>
   expect(displayOnlyChange(DEFAULT_SETTINGS, next)).toBe(true);
   expect(harmlessChange(DEFAULT_SETTINGS, next, true)).toBe(true);
   expect(requiresAccumulationReset(DEFAULT_SETTINGS, next)).toBe(false);
+});
+
+it("defaults the AA search range to 1x and treats its change as display-only", () => {
+  expect(DEFAULT_SETTINGS.antiAliasingRange).toBe(1);
+  for (const antiAliasingRange of [2, 4] as const) {
+    const next = { ...DEFAULT_SETTINGS, antiAliasingRange };
+    expect(displayOnlyChange(DEFAULT_SETTINGS, next)).toBe(true);
+    expect(harmlessChange(DEFAULT_SETTINGS, next, true)).toBe(true);
+    expect(requiresAccumulationReset(DEFAULT_SETTINGS, next)).toBe(false);
+  }
+});
+
+it.each([0, 3, 8, -1, 1.5, Number.NaN])(
+  "falls back to a 1x search range for %s",
+  (value) => {
+    expect(activeAntiAliasingRange({ antiAliasingRange: value })).toBe(1);
+  },
+);
+
+it.each([1, 2, 4])("keeps a valid %sx search range", (value) => {
+  expect(activeAntiAliasingRange({ antiAliasingRange: value })).toBe(value);
 });
 
 it("applies the chosen anti-aliasing except where jittered samples are already averaged (Reference, BDPT)", () => {
