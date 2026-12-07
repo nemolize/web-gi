@@ -5,6 +5,7 @@ import { appendQuad, appendStandingBox } from "@/gi/mesh-shapes";
 import type { Rect, Road } from "@/gi/rooftop-layout";
 import {
   gaps,
+  HEIGHT_BANDS,
   makeRandom,
   MAX_X,
   MAX_Z,
@@ -16,21 +17,6 @@ import {
 } from "@/gi/rooftop-layout";
 import type { Material } from "@/gi/scene";
 import { TOKYO } from "@/gi/sky-model";
-
-export type {
-  Building,
-  Rect,
-  Road,
-  RooftopCityLayout,
-} from "@/gi/rooftop-layout";
-export {
-  HEIGHT_BANDS,
-  makeRooftopCityLayout,
-  NARROW_ROAD_WIDTH,
-  NEAR_CAMERA_RADIUS,
-  roadRect,
-  WIDE_ROAD_WIDTH,
-} from "@/gi/rooftop-layout";
 
 export const ROOFTOP_CITY_TIME = {
   ...TOKYO,
@@ -72,6 +58,7 @@ const LANE_PAINT_LIFT = 0.002;
 const LANE_DASH = 0.22;
 const LANE_PERIOD = 0.42;
 const LANE_WIDTH = 0.025;
+const MIN_ASPHALT_SPAN = 0.001;
 
 const ACCENT_BODY_SHARE = 0.14;
 const ACCENT_BAND_SHARE = 0.2;
@@ -101,15 +88,16 @@ const appendRoads = (sink: TriangleSink, roads: readonly Road[]): void => {
     roads.filter((road) => road.alongZ),
     MIN_X,
     MAX_X,
+    MIN_ASPHALT_SPAN,
   );
   const rows = gaps(
     roads.filter((road) => !road.alongZ),
     MIN_Z,
     MAX_Z,
+    MIN_ASPHALT_SPAN,
   );
   for (const road of roads) {
     const rect = roadRect(road);
-    const half = road.width / 2;
     const dashes = road.width >= WIDE_ROAD_WIDTH;
     const spans = road.alongZ ? rows : columns;
     if (road.alongZ) appendFlat(sink, ASPHALT_ID, rect, ASPHALT_LIFT);
@@ -132,8 +120,7 @@ const appendRoads = (sink: TriangleSink, roads: readonly Road[]): void => {
               z0: road.center - LANE_WIDTH / 2,
               z1: road.center + LANE_WIDTH / 2,
             };
-        if (half > LANE_WIDTH)
-          appendFlat(sink, LANE_PAINT_ID, dash, LANE_PAINT_LIFT);
+        appendFlat(sink, LANE_PAINT_ID, dash, LANE_PAINT_LIFT);
       }
   }
 };
@@ -158,7 +145,8 @@ export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
 
   for (const { footprint, bodyHeight: height } of buildings) {
     const style = random();
-    const accentBody = style < ACCENT_BODY_SHARE;
+    const accentBody =
+      style < ACCENT_BODY_SHARE && height < HEIGHT_BANDS[1].min;
     const accentBand =
       !accentBody && style < ACCENT_BODY_SHARE + ACCENT_BAND_SHARE;
     const min: Vertex = [footprint.x0, 0, footprint.z0];

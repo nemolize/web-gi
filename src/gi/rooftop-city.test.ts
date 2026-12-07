@@ -4,15 +4,18 @@ import { makeSceneMesh } from "@/gi/mesh";
 import { appendStandingBox, type TriangleSink } from "@/gi/mesh-shapes";
 import {
   ACCENT_MATERIALS,
+  makeRooftopCityMesh,
+  WALL_MATERIALS,
+} from "@/gi/rooftop-city";
+import {
   HEIGHT_BANDS,
   makeRooftopCityLayout,
-  makeRooftopCityMesh,
   NARROW_ROAD_WIDTH,
   NEAR_CAMERA_RADIUS,
+  type Rect,
   roadRect,
-  WALL_MATERIALS,
   WIDE_ROAD_WIDTH,
-} from "@/gi/rooftop-city";
+} from "@/gi/rooftop-layout";
 import { buildRooftopCityScene, meshSceneFitsDevice } from "@/gi/scene";
 import {
   DEFAULT_SETTINGS,
@@ -78,10 +81,36 @@ describe("Rooftop city", () => {
 
   it("draws the roads and lane paint as their own materials", () => {
     const mesh = makeRooftopCityMesh();
-    const streetId = WALL_MATERIALS.length + ACCENT_MATERIALS.length;
+    const pavementId = WALL_MATERIALS.length + ACCENT_MATERIALS.length;
     const used = new Set(mesh.materialIds);
-    expect(used.has(streetId + 1)).toBe(true);
-    expect(used.has(streetId + 2)).toBe(true);
+    expect(used.has(pavementId + 1)).toBe(true);
+    expect(used.has(pavementId + 2)).toBe(true);
+  });
+
+  it("paves every road end to end, narrow edge spans included", () => {
+    const overlap = (a: Rect, b: Rect): number =>
+      Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) *
+      Math.max(0, Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0));
+    const area = (r: Rect): number => (r.x1 - r.x0) * (r.z1 - r.z0);
+    const asphaltId = WALL_MATERIALS.length + ACCENT_MATERIALS.length + 1;
+    for (const seed of [1, 2, 3, 519, 520]) {
+      const rects = makeRooftopCityLayout(seed).roads.map((road) => ({
+        road,
+        rect: roadRect(road),
+      }));
+      const along = rects.filter(({ road }) => road.alongZ);
+      const across = rects.filter(({ road }) => !road.alongZ);
+      let expected = rects.reduce((sum, { rect }) => sum + area(rect), 0);
+      for (const a of along)
+        for (const b of across) expected -= overlap(a.rect, b.rect);
+
+      const mesh = makeRooftopCityMesh(seed);
+      let paved = 0;
+      mesh.materialIds.forEach((id, t) => {
+        if (id === asphaltId) paved += triangleArea(mesh.positions, t * 9);
+      });
+      expect(paved, `seed ${String(seed)}`).toBeCloseTo(expected, 3);
+    }
   });
 
   it("varies lot sizes", () => {
@@ -110,6 +139,23 @@ describe("Rooftop city", () => {
           `seed ${String(seed)} band ${String(min)}`,
         ).toBeGreaterThanOrEqual(0.1);
       }
+    }
+  });
+
+  it("keeps saturated accents off the bodies of mid and high buildings", () => {
+    const accentStart = WALL_MATERIALS.length;
+    const accentEnd = accentStart + ACCENT_MATERIALS.length;
+    for (const seed of [519, 520, 521]) {
+      const { positions, materialIds } = makeRooftopCityMesh(seed);
+      materialIds.forEach((id, t) => {
+        if (id < accentStart || id >= accentEnd) return;
+        const ys = [1, 4, 7].map((i) => positions[t * 9 + i] ?? 0);
+        const isBody = Math.min(...ys) === 0 && Math.max(...ys) > 0;
+        if (isBody)
+          expect(Math.max(...ys), `seed ${String(seed)}`).toBeLessThanOrEqual(
+            HEIGHT_BANDS[1].min,
+          );
+      });
     }
   });
 
@@ -211,8 +257,8 @@ describe("Rooftop city", () => {
     for (const seed of [519, 520, 521]) {
       const mesh = makeRooftopCityMesh(seed);
       const accentStart = WALL_MATERIALS.length;
-      const streetId = accentStart + ACCENT_MATERIALS.length;
-      const materialCount = streetId + 3;
+      const pavementId = accentStart + ACCENT_MATERIALS.length;
+      const materialCount = pavementId + 3;
       const area = new Map<number, number>();
       mesh.materialIds.forEach((id, t) => {
         area.set(id, (area.get(id) ?? 0) + triangleArea(mesh.positions, t * 9));
@@ -231,7 +277,7 @@ describe("Rooftop city", () => {
       let accents = 0;
       area.forEach((total, id) => {
         if (id < accentStart) walls += total;
-        else if (id < streetId) accents += total;
+        else if (id < pavementId) accents += total;
       });
       expect(walls).toBeGreaterThan(accents);
       expect(

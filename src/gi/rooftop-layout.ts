@@ -77,17 +77,18 @@ export const gaps = (
   roads: readonly Road[],
   min: number,
   max: number,
+  minSpan = MIN_SPAN,
 ): [number, number][] => {
   const spans: [number, number][] = [];
   let from = min;
   for (const { center, width } of [...roads].sort(
     (a, b) => a.center - b.center,
   )) {
-    if (center - width / 2 - from >= MIN_SPAN)
+    if (center - width / 2 - from >= minSpan)
       spans.push([from, center - width / 2]);
     from = Math.max(from, center + width / 2);
   }
-  if (max - from >= MIN_SPAN) spans.push([from, max]);
+  if (max - from >= minSpan) spans.push([from, max]);
   return spans;
 };
 
@@ -145,6 +146,47 @@ const grainOf = (random: Random): number => {
   return 0.3 + random() * 0.2;
 };
 
+const makeSkyline = (random: Random): ((x: number, z: number) => number) => {
+  const cores = Array.from({ length: SKYLINE_CORES }, () => ({
+    x: MIN_X + 2 + random() * (MAX_X - MIN_X - 4),
+    z: -6 - random() * 20,
+    spread: 2.5 + random() * 2,
+  }));
+  return (x, z) =>
+    Math.max(
+      ...cores.map((core) =>
+        Math.exp(
+          -((x - core.x) ** 2 + (z - core.z) ** 2) / (2 * core.spread ** 2),
+        ),
+      ),
+    );
+};
+
+const bodyHeightOf = (
+  random: Random,
+  footprint: Rect,
+  skyline: (x: number, z: number) => number,
+): number => {
+  const cx = (footprint.x0 + footprint.x1) / 2;
+  const cz = (footprint.z0 + footprint.z1) / 2;
+  const area = (footprint.x1 - footprint.x0) * (footprint.z1 - footprint.z0);
+  const core = skyline(cx, cz);
+  const far = clamp01((1.2 - cz) / 12);
+  const low = 0.1 + random() ** 1.5 * 0.28 + 0.2 * far * random();
+  const tallChance = 0.1 + 0.8 * core;
+  const tall =
+    random() < tallChance
+      ? (0.5 + random() ** 1.2 * 1.6) * (0.7 + 0.5 * Math.sqrt(area))
+      : 0;
+  const nearCamera =
+    Math.hypot(
+      Math.min(Math.max(TARGET_X, footprint.x0), footprint.x1) - TARGET_X,
+      Math.min(Math.max(TARGET_Z, footprint.z0), footprint.z1) - TARGET_Z,
+    ) <
+    NEAR_CAMERA_RADIUS + 0.05;
+  return nearCamera ? Math.min(low, NEAR_CAMERA_MAX_HEIGHT) : low + tall;
+};
+
 export const planRooftopCity = (random: Random): RooftopCityLayout => {
   const roads = [
     { alongZ: true, center: AVENUE_X, width: WIDE_ROAD_WIDTH },
@@ -190,19 +232,7 @@ export const planRooftopCity = (random: Random): RooftopCityLayout => {
     MAX_Z,
   );
 
-  const cores = Array.from({ length: SKYLINE_CORES }, () => ({
-    x: MIN_X + 2 + random() * (MAX_X - MIN_X - 4),
-    z: -6 - random() * 20,
-    spread: 2.5 + random() * 2,
-  }));
-  const skyline = (x: number, z: number): number =>
-    Math.max(
-      ...cores.map((core) =>
-        Math.exp(
-          -((x - core.x) ** 2 + (z - core.z) ** 2) / (2 * core.spread ** 2),
-        ),
-      ),
-    );
+  const skyline = makeSkyline(random);
 
   const buildings: Building[] = [];
   for (const [z0, z1] of rows) {
@@ -225,27 +255,7 @@ export const planRooftopCity = (random: Random): RooftopCityLayout => {
         )
           continue;
 
-        const cx = (footprint.x0 + footprint.x1) / 2;
-        const cz = (footprint.z0 + footprint.z1) / 2;
-        const area =
-          (footprint.x1 - footprint.x0) * (footprint.z1 - footprint.z0);
-        const core = skyline(cx, cz);
-        const far = clamp01((1.2 - cz) / 12);
-        const low = 0.1 + random() ** 1.5 * 0.28 + 0.2 * far * random();
-        const tallChance = 0.1 + 0.8 * core;
-        const tall =
-          random() < tallChance
-            ? (0.5 + random() ** 1.2 * 1.6) * (0.7 + 0.5 * Math.sqrt(area))
-            : 0;
-        const nearCamera =
-          Math.hypot(
-            Math.min(Math.max(TARGET_X, footprint.x0), footprint.x1) - TARGET_X,
-            Math.min(Math.max(TARGET_Z, footprint.z0), footprint.z1) - TARGET_Z,
-          ) <
-          NEAR_CAMERA_RADIUS + 0.05;
-        const height = nearCamera
-          ? Math.min(low, NEAR_CAMERA_MAX_HEIGHT)
-          : low + tall;
+        const height = bodyHeightOf(random, footprint, skyline);
         buildings.push({ footprint, bodyHeight: height });
       }
     }

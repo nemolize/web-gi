@@ -253,7 +253,7 @@ test.describe("Rooftop city", () => {
         technique.patch,
       );
       await page.getByLabel("Scene").selectOption("rooftopCity");
-      await expect(page.getByTestId("stat-triangles")).toHaveText("24,490", {
+      await expect(page.getByTestId("stat-triangles")).toHaveText("24,810", {
         timeout: 30_000,
       });
       await framesAdvance(page);
