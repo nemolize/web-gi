@@ -9,6 +9,7 @@ import {
   MAX_PITCH,
   MAX_RADIUS,
   MIN_RADIUS,
+  moveCamera,
   orbitCamera,
   panCamera,
   primaryRayDirection,
@@ -117,6 +118,20 @@ describe("camera controls", () => {
       expect(moved.pitch).toBe(camera.pitch);
     },
   );
+
+  it("moves eye and target together along the view axes", () => {
+    const camera = orbitCamera(DEFAULT_CAMERA, 0.7, 0.2);
+    const before = cameraBasis(camera, 1);
+    const moved = moveCamera(camera, 0.3, -0.2);
+    const after = cameraBasis(moved, 1);
+    const expected = add(scale(before.forward, 0.3), scale(before.right, -0.2));
+
+    expect(sub(after.pos, before.pos).x).toBeCloseTo(expected.x);
+    expect(sub(after.pos, before.pos).y).toBeCloseTo(expected.y);
+    expect(sub(after.pos, before.pos).z).toBeCloseTo(expected.z);
+    expect(moved.radius).toBe(camera.radius);
+    expect(dot(after.forward, before.forward)).toBeCloseTo(1);
+  });
 
   it("clamps pitch to keep the eye off the poles", () => {
     const tilted = orbitCamera(DEFAULT_CAMERA, 0, 10);

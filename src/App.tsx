@@ -1,9 +1,13 @@
+import { useState } from "react";
+
 import { AutomaticRuns } from "@/components/AutomaticRuns";
 import { ControlPanel } from "@/components/ControlPanel";
 import { FailureReport } from "@/components/FailureReport";
+import { JoystickControls } from "@/components/JoystickControls";
 import { NavigationModeSelector } from "@/components/NavigationModeSelector";
 import { RendererProgress } from "@/components/RendererProgress";
 import { StatsOverlay } from "@/components/StatsOverlay";
+import { defaultJoysticksVisible } from "@/gi/joystick";
 import { autoComparisonMode, shouldAutoMeasure } from "@/gi/settings";
 import { useGiRenderer } from "@/hooks/useGiRenderer";
 
@@ -57,10 +61,14 @@ export const App = () => {
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
     resetView,
+    updateCamera,
     navigationMode,
     setNavigationMode,
     retryRenderer,
   } = useGiRenderer();
+  const [joysticksVisible, setJoysticksVisible] = useState(
+    defaultJoysticksVisible,
+  );
 
   return (
     <div className="relative flex h-svh w-screen overflow-hidden bg-neutral-900 text-neutral-100">
@@ -74,6 +82,12 @@ export const App = () => {
           <NavigationModeSelector
             mode={navigationMode}
             onChange={setNavigationMode}
+          />
+        )}
+        {joysticksVisible && status !== "unsupported" && status !== "error" && (
+          <JoystickControls
+            navigationMode={navigationMode}
+            updateCamera={updateCamera}
           />
         )}
         {status === "running" && (
@@ -114,6 +128,8 @@ export const App = () => {
         settings={settings}
         updateSettings={updateSettings}
         resetView={resetView}
+        joysticksVisible={joysticksVisible}
+        onJoysticksVisibleChange={setJoysticksVisible}
         meteredExposure={stats.meteredExposure}
       />
     </div>

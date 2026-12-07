@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -43,6 +43,7 @@ const renderApp = (status: RendererStatus): void => {
     runAutomaticComparison: vi.fn(),
     runAutomaticComparisonMatrix: vi.fn(),
     resetView: vi.fn(),
+    updateCamera: vi.fn(),
     navigationMode: "orbit",
     setNavigationMode: vi.fn(),
     retryRenderer: vi.fn(),
@@ -98,6 +99,65 @@ describe("navigation mode selector", () => {
       expect(
         screen.queryByRole("group", { name: "Navigation mode" }),
       ).not.toBeInTheDocument();
+    },
+  );
+});
+
+describe("joysticks", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const stubPointer = (coarse: boolean): void => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: coarse,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    );
+  };
+
+  it("start hidden on a fine pointer", () => {
+    stubPointer(false);
+    renderApp("running");
+
+    expect(screen.queryByLabelText("Move joystick")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Look joystick")).not.toBeInTheDocument();
+  });
+
+  it("start shown on a coarse pointer, and follow the settings checkbox", () => {
+    stubPointer(true);
+    renderApp("running");
+
+    expect(screen.getByLabelText("Move joystick")).toBeVisible();
+    expect(screen.getByLabelText("Look joystick")).toBeVisible();
+
+    fireEvent.click(screen.getByLabelText("Joysticks"));
+    expect(screen.queryByLabelText("Move joystick")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Look joystick")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Joysticks"));
+    expect(screen.getByLabelText("Move joystick")).toBeVisible();
+  });
+
+  it("can be turned on from the settings checkbox on a fine pointer", () => {
+    stubPointer(false);
+    renderApp("running");
+
+    fireEvent.click(screen.getByLabelText("Joysticks"));
+    expect(screen.getByLabelText("Look joystick")).toBeVisible();
+  });
+
+  it.each<RendererStatus>(["unsupported", "error"])(
+    "stay hidden while %s",
+    (status) => {
+      stubPointer(true);
+      renderApp(status);
+
+      expect(screen.queryByLabelText("Move joystick")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Look joystick")).not.toBeInTheDocument();
     },
   );
 });

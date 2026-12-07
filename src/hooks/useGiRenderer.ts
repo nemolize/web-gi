@@ -56,6 +56,9 @@ export type UseGiRenderer = {
     onProgress: (progress: ComparisonMatrixProgress) => void,
   ) => Promise<LinearComparisonMatrixReport>;
   readonly resetView: () => void;
+  readonly updateCamera: (
+    transform: (camera: OrbitCamera) => OrbitCamera,
+  ) => void;
   readonly navigationMode: NavigationMode;
   readonly setNavigationMode: (mode: NavigationMode) => void;
   readonly retryRenderer: () => void;
@@ -704,6 +707,7 @@ export const useGiRenderer = (
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
     resetView,
+    updateCamera: transformCamera,
     navigationMode,
     setNavigationMode,
     retryRenderer,
