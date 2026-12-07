@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ControlPanel } from "@/components/ControlPanel";
@@ -73,6 +79,22 @@ describe("sun controls", () => {
     expect(updateSettings).toHaveBeenLastCalledWith(
       sceneChangePatch("windowRoom", DEFAULT_SETTINGS),
     );
+  });
+});
+
+describe("the scene picker", () => {
+  const optionValues = () =>
+    within(screen.getByLabelText("Scene"))
+      .getAllByRole("option")
+      .map((option) => option.getAttribute("value"));
+
+  it("lists the benchmark-only 30 lights scene only while it is active", () => {
+    renderPanel();
+    expect(optionValues()).not.toContain("manyLights");
+    cleanup();
+    renderPanel({ ...DEFAULT_SETTINGS, scene: "manyLights" });
+    expect(optionValues()).toContain("manyLights");
+    expect(screen.getByLabelText("Scene")).toHaveValue("manyLights");
   });
 });
 

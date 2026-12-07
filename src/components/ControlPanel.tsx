@@ -10,6 +10,7 @@ import { clamp } from "@/gi/math";
 import { MESH_SCENE_CREDITS, meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
 import {
+  BENCHMARK_ONLY_SCENES,
   isMeshScene,
   MESH_SCENE_VARIANTS,
   SCENE_LABELS,
@@ -28,9 +29,13 @@ import {
   supportsReducedLighting,
 } from "@/gi/settings";
 
-const sceneOptions = () =>
+const sceneOptions = (active: SelectableScene) =>
   [
-    ...SCENE_VARIANTS,
+    ...SCENE_VARIANTS.filter(
+      (variant) =>
+        variant === active ||
+        !BENCHMARK_ONLY_SCENES.some((hidden) => hidden === variant),
+    ),
     ...MESH_SCENE_VARIANTS.filter(
       (variant) => meshSceneSource(variant) !== undefined,
     ),
@@ -287,7 +292,7 @@ const SettingsSections = memo(
           <Select<SelectableScene>
             label="Scene"
             value={settings.scene}
-            options={sceneOptions()}
+            options={sceneOptions(settings.scene)}
             onChange={(scene) => {
               updateSettings(sceneChangePatch(scene, settings));
             }}

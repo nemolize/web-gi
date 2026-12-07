@@ -181,22 +181,21 @@ export type Scene = {
 export const SCENE_VARIANTS = [
   "classic",
   "glassShapes",
-  "causticsStage",
   "manyLights",
   "doorway",
   "cove",
   "pillars",
   "windowRoom",
-  "sunThroughBlinds",
   "outdoor",
   "sphereField",
   "whiteFurnace",
 ] as const;
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
+export const BENCHMARK_ONLY_SCENES: readonly SceneVariant[] = ["manyLights"];
+
 export const MESH_SCENE_VARIANTS = [
   "cornellKnot",
-  "meshLamps",
   "mengerSponge",
   "sunsetDunes",
   "rooftopCity",
@@ -223,15 +222,12 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   tokyoStation: "Tokyo Station",
   classic: "Cornell box",
   cornellKnot: "Cornell torus knot",
-  meshLamps: "Mesh lamps",
   glassShapes: "Glass sphere & cuboids",
-  causticsStage: "Caustics stage",
   manyLights: "30 lights",
   doorway: "Two rooms",
   cove: "Cove light",
   pillars: "Pillars",
   windowRoom: "Window room",
-  sunThroughBlinds: "Sun through blinds",
   outdoor: "Outdoor",
   sphereField: "Sphere field",
   whiteFurnace: "White furnace",
@@ -358,11 +354,7 @@ type WallMaterials = {
   readonly right: Material;
 };
 
-const room = (
-  walls: Partial<WallMaterials> = {},
-  floorY = 0,
-  [left, right]: readonly [number, number] = [0, 1],
-): Quad[] => {
+const room = (walls: Partial<WallMaterials> = {}): Quad[] => {
   const m: WallMaterials = {
     floor: WHITE,
     ceiling: WHITE,
@@ -372,16 +364,16 @@ const room = (
     right: WHITE,
     ...walls,
   };
-  const up = vec3(0, 1 - floorY, 0);
-  const across = vec3(right - left, 0, 0);
+  const up = vec3(0, 1, 0);
+  const across = vec3(1, 0, 0);
   const depth = vec3(0, 0, 1);
   return [
-    makeQuad(vec3(left, floorY, 0), depth, across, m.floor),
-    makeQuad(vec3(left, 1, 0), across, depth, m.ceiling),
-    makeQuad(vec3(left, floorY, 0), across, up, m.back),
-    makeQuad(vec3(left, floorY, 1), up, across, m.front),
-    makeQuad(vec3(left, floorY, 0), up, depth, m.left),
-    makeQuad(vec3(right, floorY, 0), depth, up, m.right),
+    makeQuad(vec3(0, 0, 0), depth, across, m.floor),
+    makeQuad(vec3(0, 1, 0), across, depth, m.ceiling),
+    makeQuad(vec3(0, 0, 0), across, up, m.back),
+    makeQuad(vec3(0, 0, 1), up, across, m.front),
+    makeQuad(vec3(0, 0, 0), up, depth, m.left),
+    makeQuad(vec3(1, 0, 0), depth, up, m.right),
   ];
 };
 
@@ -546,36 +538,6 @@ const glassScene = (): SceneDefinition => ({
   closedWalls: room({ floor: SLATE, left: RED, right: GREEN }),
 });
 
-const causticsStage = (): SceneDefinition => {
-  const x = 0.5;
-  const z = 0.48;
-  const radius = 0.14;
-  // Raise the floor so the patch is visible from the default camera.
-  const floorY = 0.2;
-  const lightHalfSize = 0.0375;
-  return {
-    occluderGroups: [
-      [
-        ceilingLight(
-          [x - lightHalfSize, x + lightHalfSize],
-          [z - lightHalfSize, z + lightHalfSize],
-          vec3(220, 220, 220),
-        ),
-      ],
-    ],
-    glassShapes: [
-      {
-        kind: "sphere",
-        center: vec3(x, floorY + radius, z),
-        radius,
-        tint: vec3(1, 1, 1),
-        ior: 1.52,
-      },
-    ],
-    closedWalls: room({ back: SLATE }, floorY),
-  };
-};
-
 /**
  * 0.06 nearer the back wall than the classic block: at its classic place it
  * stands on the line from the room centre to the window centre.
@@ -584,18 +546,13 @@ const WINDOW_TALL_BLOCK_Z = 0.28;
 
 const WINDOW_Z: readonly [number, number] = [0.25, 0.75];
 
-const windowShell = (
-  roomX: readonly [number, number],
-  floorY: number,
-  [y0, y1]: readonly [number, number],
-): Quad[] => {
-  const [left] = roomX;
+const windowShell = ([y0, y1]: readonly [number, number]): Quad[] => {
   const [z0, z1] = WINDOW_Z;
   const strip = (ya: number, yb: number, za: number, zb: number): Quad =>
-    makeQuad(vec3(left, ya, za), vec3(0, yb - ya, 0), vec3(0, 0, zb - za), RED);
+    makeQuad(vec3(0, ya, za), vec3(0, yb - ya, 0), vec3(0, 0, zb - za), RED);
   return [
-    ...room({ right: GREEN }, floorY, roomX).filter((_, index) => index !== 4),
-    strip(floorY, y0, 0, 1),
+    ...room({ right: GREEN }).filter((_, index) => index !== 4),
+    strip(0, y0, 0, 1),
     strip(y1, 1, 0, 1),
     strip(y0, y1, 0, z0),
     strip(y0, y1, z1, 1),
@@ -620,35 +577,9 @@ const windowRoom = (): SceneDefinition => ({
   occluderGroups: [
     ...blocks(WINDOW_TALL_BLOCK_Z),
     classicLight(),
-    windowShell([0, 1], 0, [0.3, 0.8]),
+    windowShell([0.3, 0.8]),
   ],
 });
-
-const sunThroughBlinds = (): SceneDefinition => {
-  // The raised floor fits the initial camera, and the narrower room catches
-  // the upper bands on the opposite wall at the initial sun angle.
-  const roomX = [0.22, 0.72] as const;
-  const floorY = 0.22;
-  const windowY = [0.28, 0.92] as const;
-  const slatCount = 9;
-  const pitch = (windowY[1] - windowY[0]) / slatCount;
-  const slats = Array.from({ length: slatCount }, (_, index) => {
-    const y = windowY[0] + (index + 0.5) * pitch;
-    return boxBetween(
-      vec3(roomX[0] - 0.008, y - 0.016, WINDOW_Z[0]),
-      vec3(roomX[0] + 0.008, y + 0.016, WINDOW_Z[1]),
-      WHITE,
-    );
-  });
-  return {
-    ...windowRoomDaylight,
-    occluderGroups: [
-      ...slats,
-      classicLight(),
-      windowShell(roomX, floorY, windowY),
-    ],
-  };
-};
 
 const GRASS = diffuse(vec3(0.22, 0.38, 0.14));
 const STONE = diffuse(vec3(0.55, 0.53, 0.5));
@@ -777,7 +708,6 @@ const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
     closedWalls: room({ left: RED, right: GREEN }),
   }),
   glassShapes: glassScene,
-  causticsStage,
   manyLights: () => ({
     occluderGroups: [...blocks(), manyLights()],
     closedWalls: room({ left: RED, right: GREEN }),
@@ -786,7 +716,6 @@ const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
   cove,
   pillars,
   windowRoom,
-  sunThroughBlinds,
   outdoor,
   sphereField,
   whiteFurnace: () => furnaceDefinition(vec3(0.5, 0.5, 0.5), vec3(1, 1, 1)),
@@ -871,9 +800,6 @@ export const buildCornellKnotScene = (mesh: SceneMesh): Scene =>
     ],
     room({ left: RED, right: GREEN }),
   );
-
-export const buildMeshLampsScene = (mesh: SceneMesh): Scene =>
-  buildMeshScene(mesh, blocks(), room({ left: SLATE, right: SLATE }));
 
 const MENGER_GROUND_Y = 0.22;
 
