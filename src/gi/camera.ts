@@ -99,6 +99,17 @@ export const orbitCamera = (
   pitch: clamp(camera.pitch + deltaPitch, -MAX_PITCH, MAX_PITCH),
 });
 
+export const lookAroundCamera = (
+  camera: OrbitCamera,
+  deltaYaw: number,
+  deltaPitch: number,
+): OrbitCamera => {
+  const eye = cameraPosition(camera);
+  const turned = orbitCamera(camera, deltaYaw, deltaPitch);
+  const offset = sub(cameraPosition(turned), turned.target);
+  return { ...turned, target: sub(eye, offset) };
+};
+
 export const dollyCamera = (
   camera: OrbitCamera,
   factor: number,

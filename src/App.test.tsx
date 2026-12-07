@@ -43,6 +43,8 @@ const renderApp = (status: RendererStatus): void => {
     runAutomaticComparison: vi.fn(),
     runAutomaticComparisonMatrix: vi.fn(),
     resetView: vi.fn(),
+    navigationMode: "orbit",
+    setNavigationMode: vi.fn(),
     retryRenderer: vi.fn(),
   });
 
@@ -75,4 +77,16 @@ describe("stats HUD", () => {
       ).toBeInTheDocument();
     },
   );
+});
+
+describe("navigation mode selector", () => {
+  it("is on the canvas, outside the controls panel", () => {
+    renderApp("running");
+
+    const selector = screen.getByRole("group", { name: "Navigation mode" });
+    expect(selector).toBeVisible();
+    expect(
+      selector.closest("[aria-label='Rendering controls']"),
+    ).not.toBeInTheDocument();
+  });
 });

@@ -1,6 +1,7 @@
 import { AutomaticRuns } from "@/components/AutomaticRuns";
 import { ControlPanel } from "@/components/ControlPanel";
 import { FailureReport } from "@/components/FailureReport";
+import { NavigationModeSelector } from "@/components/NavigationModeSelector";
 import { RendererProgress } from "@/components/RendererProgress";
 import { StatsOverlay } from "@/components/StatsOverlay";
 import { autoComparisonMode, shouldAutoMeasure } from "@/gi/settings";
@@ -56,6 +57,8 @@ export const App = () => {
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
     resetView,
+    navigationMode,
+    setNavigationMode,
     retryRenderer,
   } = useGiRenderer();
 
@@ -66,6 +69,10 @@ export const App = () => {
           ref={canvasRef}
           aria-label="Render output"
           className="block size-full cursor-grab touch-none active:cursor-grabbing"
+        />
+        <NavigationModeSelector
+          mode={navigationMode}
+          onChange={setNavigationMode}
         />
         {status === "running" && (
           <>
