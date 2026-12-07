@@ -168,13 +168,13 @@ describe("lighting resolution", () => {
 describe("anti-aliasing selector", () => {
   const select = () => screen.getByLabelText("Anti-aliasing");
 
-  it("offers Off, FXAA and SMAA 1x, and sets the chosen mode", () => {
+  it("offers Off, FXAA and SMAA, and sets the chosen mode", () => {
     const updateSettings = renderPanel();
     expect(
       within(select())
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Off", "FXAA", "SMAA 1x"]);
+    ).toEqual(["Off", "FXAA", "SMAA"]);
     expect(select()).toHaveValue("fxaa");
     fireEvent.change(select(), { target: { value: "smaa" } });
     expect(updateSettings).toHaveBeenLastCalledWith({ antiAliasing: "smaa" });

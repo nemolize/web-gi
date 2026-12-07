@@ -54,7 +54,7 @@ test.describe("display anti-aliasing", () => {
     await prepare(page);
   });
 
-  test("FXAA and SMAA 1x change the silhouette pixels and leave the rest", async ({
+  test("FXAA and SMAA change the silhouette pixels and leave the rest", async ({
     page,
   }) => {
     await configure(page, {
