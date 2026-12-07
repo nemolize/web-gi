@@ -18,6 +18,8 @@ if (!baseURL || !baselineRef || !outputPath)
   throw Error(
     "Usage: node e2e-tests/measure-bdpt.mjs BASE_URL BASELINE_REF OUTPUT_JSON [SCENE SAMPLES BOUNCES DISPATCH_CAP BASELINE_CAPACITY]",
   );
+if (scene === "manyLights")
+  throw Error("SCENE manyLights is not in the Scene picker; use another scene");
 if (!["32", "matched"].includes(baselineCapacity))
   throw Error("BASELINE_CAPACITY must be 32 or matched");
 const paths = ["bdpt-subpath", "bdpt-mis", "bdpt-replay", "bdpt-spatial"];

@@ -114,10 +114,9 @@ const firstQuadHit = (scene: Scene, origin: Vec3, direction: Vec3) => {
 
 describe("buildScene", () => {
   it("covers every closed variant and the open ones separately", () => {
-    expect(CLOSED_VARIANTS).toHaveLength(7);
+    expect(CLOSED_VARIANTS).toHaveLength(6);
     expect(OPEN_VARIANTS).toEqual([
       "windowRoom",
-      "sunThroughBlinds",
       "outdoor",
       "sphereField",
       "whiteFurnace",
@@ -247,32 +246,10 @@ describe("buildScene", () => {
       0.005,
     );
     for (const variant of SCENE_VARIANTS.filter(
-      (candidate) =>
-        candidate !== "glassShapes" &&
-        candidate !== "causticsStage" &&
-        candidate !== "sphereField",
+      (candidate) => candidate !== "glassShapes" && candidate !== "sphereField",
     )) {
       expect(buildScene(variant).glassShapes).toEqual([]);
     }
-  });
-
-  it("rests the caustics stage sphere on a diffuse floor below its only light", () => {
-    const scene = buildScene("causticsStage");
-    expect(scene.glassShapes).toHaveLength(1);
-    expect(scene.lights).toHaveLength(1);
-    const sphere = requireAt(scene.glassShapes, 0);
-    if (sphere.kind !== "sphere") throw new Error("Expected a glass sphere");
-    const light = requireAt(scene.quads, requireAt(scene.lights, 0).quadIndex);
-    const lightCenter = centreOf(light);
-    expect(lightCenter.x).toBeCloseTo(sphere.center.x);
-    expect(lightCenter.z).toBeCloseTo(sphere.center.z);
-    expect(lightCenter.y).toBeGreaterThan(sphere.center.y + sphere.radius);
-    expect(light.normal.y).toBe(-1);
-
-    const floor = requireAt(scene.quads, scene.occluderCount);
-    expect(floor.normal.y).toBe(1);
-    expect(floor.origin.y).toBeCloseTo(sphere.center.y - sphere.radius);
-    expect(floor.material.albedo.x).toBeGreaterThan(0);
   });
 
   // The cove emitter is the one that does not face the room: it points at the
@@ -642,49 +619,6 @@ describe("windowRoom", () => {
     }
     expect(lit).toBeGreaterThan(10);
     expect(shadowed).toBeGreaterThan(lit);
-  });
-});
-
-describe("sunThroughBlinds", () => {
-  const scene = buildScene("sunThroughBlinds");
-
-  it("gives each horizontal slat its own shadow-tested cluster", () => {
-    const slats = scene.clusters.filter(
-      ({ min, max }) =>
-        max.x - min.x > 0.01 && max.x - min.x < 0.03 && max.z - min.z > 0.4,
-    );
-    expect(slats).toHaveLength(9);
-    for (const [index, slat] of slats.entries()) {
-      expect(slat.count).toBe(6);
-      expect(slat.max.y - slat.min.y).toBeLessThan(0.04);
-      expect(scene.clusters.indexOf(slat)).toBeLessThan(
-        scene.occluderClusterCount,
-      );
-      if (index > 0) {
-        expect(slat.min.y).toBeGreaterThan(requireAt(slats, index - 1).max.y);
-      }
-    }
-  });
-
-  it("alternates direct sun and shadow along the floor and opposite wall", () => {
-    const toSun = sunDirection(
-      DEFAULT_SETTINGS.sunAzimuthDeg,
-      DEFAULT_SETTINGS.sunElevationDeg,
-    );
-    const countBands = (start: Vec3, end: Vec3) => {
-      const lit = Array.from({ length: 80 }, (_, index) => {
-        const point = add(start, scale(sub(end, start), index / 79));
-        return firstQuadHit(scene, point, toSun) === null;
-      });
-      return lit.filter((visible, index) => visible && lit[index - 1] !== true)
-        .length;
-    };
-    expect(
-      countBands(vec3(0.3, 0.221, 0.5), vec3(0.7, 0.221, 0.5)),
-    ).toBeGreaterThanOrEqual(5);
-    expect(
-      countBands(vec3(0.719, 0.24, 0.5), vec3(0.719, 0.39, 0.5)),
-    ).toBeGreaterThanOrEqual(2);
   });
 });
 

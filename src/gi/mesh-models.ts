@@ -1,12 +1,11 @@
 import { buildSceneMeshInWorker } from "@/gi/mesh-build";
 import type { MeshModelManifest } from "@/gi/mesh-loader";
-import { makeCornellKnotMesh, makeMeshLampsMesh } from "@/gi/mesh-shapes";
+import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
 import { makeRooftopCityMesh } from "@/gi/rooftop-city";
 import type { MeshSceneVariant, Scene } from "@/gi/scene";
 import {
   buildCornellKnotScene,
   buildMengerSpongeScene,
-  buildMeshLampsScene,
   buildRooftopCityScene,
   buildSunsetDunesScene,
   CORNELL_KNOT_PEDESTAL_TOP,
@@ -16,7 +15,7 @@ import { makeSunsetDunesMesh } from "@/gi/sunset-dunes";
 
 type DownloadableMeshScene = Exclude<
   MeshSceneVariant,
-  "cornellKnot" | "mengerSponge" | "meshLamps" | "rooftopCity" | "sunsetDunes"
+  "cornellKnot" | "mengerSponge" | "rooftopCity" | "sunsetDunes"
 >;
 type MeshSceneSource =
   | { readonly build: (signal: AbortSignal) => Promise<Scene> }
@@ -93,13 +92,6 @@ const cornellKnotSource: MeshSceneSource = {
     ),
 };
 
-const meshLampsSource: MeshSceneSource = {
-  build: async (signal) =>
-    buildMeshLampsScene(
-      await buildSceneMeshInWorker(makeMeshLampsMesh(), signal),
-    ),
-};
-
 const sunsetDunesSource: MeshSceneSource = {
   build: async (signal) =>
     buildSunsetDunesScene(
@@ -119,7 +111,6 @@ export const meshSceneSource = (
 ): MeshSceneSource | undefined => {
   if (variant === "cornellKnot") return cornellKnotSource;
   if (variant === "mengerSponge") return mengerSpongeSource;
-  if (variant === "meshLamps") return meshLampsSource;
   if (variant === "sunsetDunes") return sunsetDunesSource;
   if (variant === "rooftopCity") return rooftopCitySource;
   const manifest = manifests.get(variant);
