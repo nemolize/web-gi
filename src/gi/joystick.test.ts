@@ -7,6 +7,7 @@ import {
   orbitCamera,
 } from "@/gi/camera";
 import {
+  applyLift,
   applyLookStick,
   applyMoveStick,
   LOOK_RADIANS_PER_SECOND,
@@ -81,6 +82,20 @@ describe("applyLookStick", () => {
         -0.5 * LOOK_RADIANS_PER_SECOND * 0.2,
         -0.25 * LOOK_RADIANS_PER_SECOND * 0.2,
       ),
+    );
+  });
+});
+
+describe("applyLift", () => {
+  it("rises and descends at the move speed", () => {
+    const rose = applyLift(DEFAULT_CAMERA, 1, 0.5);
+    const sank = applyLift(DEFAULT_CAMERA, -1, 0.5);
+
+    expect(rose.target.y - DEFAULT_CAMERA.target.y).toBeCloseTo(
+      MOVE_UNITS_PER_SECOND * 0.5,
+    );
+    expect(sank.target.y - DEFAULT_CAMERA.target.y).toBeCloseTo(
+      -MOVE_UNITS_PER_SECOND * 0.5,
     );
   });
 });

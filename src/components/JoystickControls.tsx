@@ -1,10 +1,16 @@
 import { useEffect, useRef } from "react";
 
+import { HoldButton } from "@/components/HoldButton";
 import { Joystick } from "@/components/Joystick";
 import type { OrbitCamera } from "@/gi/camera";
 import type { NavigationMode } from "@/gi/camera-input";
 import type { StickVector } from "@/gi/joystick";
-import { applyLookStick, applyMoveStick, NEUTRAL_STICK } from "@/gi/joystick";
+import {
+  applyLift,
+  applyLookStick,
+  applyMoveStick,
+  NEUTRAL_STICK,
+} from "@/gi/joystick";
 
 type JoystickControlsProps = {
   readonly navigationMode: NavigationMode;
@@ -21,6 +27,8 @@ export const JoystickControls = ({
 }: JoystickControlsProps) => {
   const moveRef = useRef<StickVector>(NEUTRAL_STICK);
   const lookRef = useRef<StickVector>(NEUTRAL_STICK);
+  const riseRef = useRef(false);
+  const descendRef = useRef(false);
   const modeRef = useRef(navigationMode);
 
   useEffect(() => {
@@ -41,12 +49,14 @@ export const JoystickControls = ({
       const look = lookRef.current;
       const moving = move.x !== 0 || move.y !== 0;
       const looking = look.x !== 0 || look.y !== 0;
-      if (seconds === 0 || (!moving && !looking)) return;
+      const lift = Number(riseRef.current) - Number(descendRef.current);
+      if (seconds === 0 || (!moving && !looking && lift === 0)) return;
       updateCamera((camera) => {
         const moved = moving ? applyMoveStick(camera, move, seconds) : camera;
+        const lifted = lift === 0 ? moved : applyLift(moved, lift, seconds);
         return looking
-          ? applyLookStick(moved, look, seconds, modeRef.current)
-          : moved;
+          ? applyLookStick(lifted, look, seconds, modeRef.current)
+          : lifted;
       });
     };
     frame = requestAnimationFrame(tick);
@@ -71,6 +81,22 @@ export const JoystickControls = ({
           lookRef.current = stick;
         }}
       />
+      <div className="absolute right-[7.25rem] bottom-16 z-20 flex flex-col gap-2">
+        <HoldButton
+          label="Rise"
+          glyph="▲"
+          onHoldChange={(held) => {
+            riseRef.current = held;
+          }}
+        />
+        <HoldButton
+          label="Descend"
+          glyph="▼"
+          onHoldChange={(held) => {
+            descendRef.current = held;
+          }}
+        />
+      </div>
     </>
   );
 };

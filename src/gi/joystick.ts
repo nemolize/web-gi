@@ -1,5 +1,10 @@
 import type { OrbitCamera } from "@/gi/camera";
-import { lookAroundCamera, moveCamera, orbitCamera } from "@/gi/camera";
+import {
+  liftCamera,
+  lookAroundCamera,
+  moveCamera,
+  orbitCamera,
+} from "@/gi/camera";
 import type { NavigationMode } from "@/gi/camera-input";
 
 export type StickVector = { readonly x: number; readonly y: number };
@@ -49,3 +54,10 @@ export const applyLookStick = (
     stick.y * LOOK_RADIANS_PER_SECOND * seconds,
   );
 };
+
+export const applyLift = (
+  camera: OrbitCamera,
+  direction: number,
+  seconds: number,
+): OrbitCamera =>
+  liftCamera(camera, direction * MOVE_UNITS_PER_SECOND * seconds);

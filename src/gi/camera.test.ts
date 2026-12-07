@@ -5,6 +5,7 @@ import {
   cameraPosition,
   DEFAULT_CAMERA,
   dollyCamera,
+  liftCamera,
   lookAroundCamera,
   MAX_PITCH,
   MAX_RADIUS,
@@ -131,6 +132,19 @@ describe("camera controls", () => {
     expect(sub(after.pos, before.pos).z).toBeCloseTo(expected.z);
     expect(moved.radius).toBe(camera.radius);
     expect(dot(after.forward, before.forward)).toBeCloseTo(1);
+  });
+
+  it("lifts eye and target straight up the world vertical", () => {
+    const camera = orbitCamera(DEFAULT_CAMERA, 0.7, 0.4);
+    const lifted = liftCamera(camera, 0.25);
+    const shift = sub(cameraPosition(lifted), cameraPosition(camera));
+
+    expect(shift.x).toBeCloseTo(0);
+    expect(shift.y).toBeCloseTo(0.25);
+    expect(shift.z).toBeCloseTo(0);
+    expect(lifted.yaw).toBe(camera.yaw);
+    expect(lifted.pitch).toBe(camera.pitch);
+    expect(lifted.radius).toBe(camera.radius);
   });
 
   it("clamps pitch to keep the eye off the poles", () => {

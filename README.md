@@ -59,7 +59,8 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   (`Look around`); switch with the selector at the bottom centre of the canvas.
   **Drag with two fingers** to pan, and **pinch** or **scroll** to zoom.
   The `Joysticks` setting adds an on-screen move stick (bottom left) and look
-  stick (bottom right), on by default on touch devices.
+  stick (bottom right) with hold buttons to rise and descend beside it, on by
+  default on touch devices.
 - The panel exposes RIS candidate count, spatial neighbour count and radius, GI
   bounce depth, accumulation window, resolution scale, and exposure. Automatic
   brightness meters the exposure from the frame; glare and lens flare (each can be turned off) only change how the image is shown; the exposure slider applies

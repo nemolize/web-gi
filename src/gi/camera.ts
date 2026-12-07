@@ -118,6 +118,14 @@ export const dollyCamera = (
   radius: clamp(camera.radius * factor, MIN_RADIUS, MAX_RADIUS),
 });
 
+export const liftCamera = (
+  camera: OrbitCamera,
+  distance: number,
+): OrbitCamera => ({
+  ...camera,
+  target: add(camera.target, scale(WORLD_UP, distance)),
+});
+
 export const moveCamera = (
   camera: OrbitCamera,
   forward: number,

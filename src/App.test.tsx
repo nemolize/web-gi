@@ -137,10 +137,14 @@ describe("joysticks", () => {
 
     expect(screen.getByLabelText("Move joystick")).toBeVisible();
     expect(screen.getByLabelText("Look joystick")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Rise" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Descend" })).toBeVisible();
 
     fireEvent.click(screen.getByLabelText("Joysticks"));
     expect(screen.queryByLabelText("Move joystick")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Look joystick")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rise" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Descend" })).toBeNull();
 
     fireEvent.click(screen.getByLabelText("Joysticks"));
     expect(screen.getByLabelText("Move joystick")).toBeVisible();
