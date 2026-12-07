@@ -278,7 +278,9 @@ test("renders finite glass-shape output when WebGPU is available", async ({
   expect(gpuErrors).toEqual([]);
 });
 
-test("offers every scene and switches between them", async ({ page }) => {
+test("offers every picker scene and switches between them", async ({
+  page,
+}) => {
   await page.goto("/");
 
   const scene = page.getByLabel("Scene");

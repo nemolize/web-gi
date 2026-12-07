@@ -22,7 +22,8 @@ Repeatable benchmark runs can start from short query strings:
 - `?preset=heavy&mode=restir&measure=auto`
 - `?preset=heavy&mode=path-traced&measure=auto`
 
-`preset=heavy` loads a deliberately demanding configuration — many lights, a
+`preset=heavy` loads a deliberately demanding configuration — many lights (the
+**30 lights** scene, which the Scene picker lists only while it is active), a
 wide DI candidate count, and several bounces — so the renderers are compared
 where the work is, not at defaults. `measure=auto` starts the standard
 three-run capture as soon as the renderer is ready. Each run first discards

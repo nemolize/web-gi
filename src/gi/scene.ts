@@ -544,9 +544,12 @@ const glassScene = (): SceneDefinition => ({
  */
 const WINDOW_TALL_BLOCK_Z = 0.28;
 
+const WINDOW_Y: readonly [number, number] = [0.3, 0.8];
+
 const WINDOW_Z: readonly [number, number] = [0.25, 0.75];
 
-const windowShell = ([y0, y1]: readonly [number, number]): Quad[] => {
+const windowShell = (): Quad[] => {
+  const [y0, y1] = WINDOW_Y;
   const [z0, z1] = WINDOW_Z;
   const strip = (ya: number, yb: number, za: number, zb: number): Quad =>
     makeQuad(vec3(0, ya, za), vec3(0, yb - ya, 0), vec3(0, 0, zb - za), RED);
@@ -559,7 +562,7 @@ const windowShell = ([y0, y1]: readonly [number, number]): Quad[] => {
   ];
 };
 
-const windowRoomDaylight = {
+const windowRoom = (): SceneDefinition => ({
   sky: {
     horizon: vec3(1.1, 1.15, 1.2),
     zenith: vec3(0.35, 0.6, 1.2),
@@ -570,14 +573,10 @@ const windowRoomDaylight = {
     azimuthDeg: -100,
     elevationDeg: 42,
   },
-};
-
-const windowRoom = (): SceneDefinition => ({
-  ...windowRoomDaylight,
   occluderGroups: [
     ...blocks(WINDOW_TALL_BLOCK_Z),
     classicLight(),
-    windowShell([0.3, 0.8]),
+    windowShell(),
   ],
 });
 
