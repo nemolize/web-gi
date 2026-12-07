@@ -70,10 +70,12 @@ export const App = () => {
           aria-label="Render output"
           className="block size-full cursor-grab touch-none active:cursor-grabbing"
         />
-        <NavigationModeSelector
-          mode={navigationMode}
-          onChange={setNavigationMode}
-        />
+        {status !== "unsupported" && status !== "error" && (
+          <NavigationModeSelector
+            mode={navigationMode}
+            onChange={setNavigationMode}
+          />
+        )}
         {status === "running" && (
           <>
             <StatsOverlay stats={stats} />

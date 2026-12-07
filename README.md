@@ -55,7 +55,9 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
 - **Lighting resolution** (1/2 by default; Full, 1/3 and 1/4 too) lights at a
   fraction of each dimension while keeping geometry at full resolution; see
   [interaction rendering](docs/interaction-rendering.md#reduced-resolution-lighting).
-- **Drag** to orbit, **drag with two fingers** to pan, and **pinch** or **scroll** to zoom.
+- **Drag** to orbit around the target (`Orbit`) or to turn the view on the spot
+  (`Look around`); switch with the selector at the bottom left of the canvas.
+  **Drag with two fingers** to pan, and **pinch** or **scroll** to zoom.
 - The panel exposes RIS candidate count, spatial neighbour count and radius, GI
   bounce depth, accumulation window, resolution scale, and exposure. Automatic
   brightness meters the exposure from the frame; glare and lens flare (each can be turned off) only change how the image is shown; the exposure slider applies

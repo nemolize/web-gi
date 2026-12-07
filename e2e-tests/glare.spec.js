@@ -61,7 +61,12 @@ const luminanceAt = ({ width, data }, x, y) => {
 };
 
 const shoot = async (page) =>
-  decode(page, await page.getByLabel("Render output").screenshot());
+  decode(
+    page,
+    await page.getByLabel("Render output").screenshot({
+      style: '[aria-label="Navigation mode"] { visibility: hidden }',
+    }),
+  );
 
 const ringMean = (image, cx, cy, inner, outer) => {
   let sum = 0;

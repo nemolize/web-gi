@@ -89,4 +89,15 @@ describe("navigation mode selector", () => {
       selector.closest("[aria-label='Rendering controls']"),
     ).not.toBeInTheDocument();
   });
+
+  it.each<RendererStatus>(["unsupported", "error"])(
+    "is hidden while %s so it cannot sit over the failure overlay",
+    (status) => {
+      renderApp(status);
+
+      expect(
+        screen.queryByRole("group", { name: "Navigation mode" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 });

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrbitCamera } from "@/gi/camera";
 import { DEFAULT_CAMERA } from "@/gi/camera";
 import type { NavigationMode } from "@/gi/camera-input";
-import { bindCameraInput } from "@/gi/camera-input";
 import {
   COMPARISON_MATRIX_CASES,
   type ComparisonMatrixProgress,
@@ -28,6 +27,7 @@ import type { ComparisonMode, RenderSettings } from "@/gi/settings";
 import { DEFAULT_SETTINGS, settingsFromSearch } from "@/gi/settings";
 import type { WakeLockSession } from "@/gi/wake-lock";
 import { createWakeLockSession } from "@/gi/wake-lock";
+import { useCameraNavigation } from "@/hooks/useCameraNavigation";
 
 export type RendererStatus =
   "initializing" | "running" | "unsupported" | "error";
@@ -136,12 +136,6 @@ export const useGiRenderer = (
   const rendererRef = useRef<RendererHandle | null>(null);
   const rendererFactoryRef = useRef<RendererFactory>(rendererFactory);
   const cameraRef = useRef<OrbitCamera>(DEFAULT_CAMERA);
-  const [navigationMode, setNavigationMode] = useState<NavigationMode>("orbit");
-  const navigationModeRef = useRef<NavigationMode>(navigationMode);
-
-  useEffect(() => {
-    navigationModeRef.current = navigationMode;
-  }, [navigationMode]);
 
   const [settings, setSettings] = useState<RenderSettings>(() =>
     settingsFromSearch(window.location.search),
@@ -463,18 +457,16 @@ export const useGiRenderer = (
     [cancelMeasurement],
   );
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (canvas === null) return;
-
-    return bindCameraInput(
-      canvas,
-      (transform) => {
-        setCamera(transform(cameraRef.current));
-      },
-      () => navigationModeRef.current,
-    );
-  }, [setCamera]);
+  const transformCamera = useCallback(
+    (transform: (camera: OrbitCamera) => OrbitCamera): void => {
+      setCamera(transform(cameraRef.current));
+    },
+    [setCamera],
+  );
+  const { navigationMode, setNavigationMode } = useCameraNavigation(
+    canvasRef,
+    transformCamera,
+  );
 
   const updateSettings = useCallback(
     (patch: Partial<RenderSettings>): void => {

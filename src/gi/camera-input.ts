@@ -9,7 +9,7 @@ import {
 export const NAVIGATION_MODES = ["orbit", "look-around"] as const;
 export type NavigationMode = (typeof NAVIGATION_MODES)[number];
 
-const ORBIT_SPEED = 0.005;
+const TURN_SPEED = 0.005;
 const DOLLY_SPEED = 0.0015;
 
 export const bindCameraInput = (
@@ -86,7 +86,7 @@ export const bindCameraInput = (
     const dx = event.clientX - previous.clientX;
     const dy = event.clientY - previous.clientY;
     const turn = getMode() === "look-around" ? lookAroundCamera : orbitCamera;
-    updateCamera((camera) => turn(camera, -dx * ORBIT_SPEED, dy * ORBIT_SPEED));
+    updateCamera((camera) => turn(camera, -dx * TURN_SPEED, dy * TURN_SPEED));
   };
   const onPointerUp = (event: PointerEvent): void => {
     if (!pointers.has(event.pointerId)) return;
