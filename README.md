@@ -62,6 +62,11 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   bounce depth, accumulation window, resolution scale, and exposure. Automatic
   brightness meters the exposure from the frame; glare and lens flare (each can be turned off) only change how the image is shown; the exposure slider applies
   when it is off.
+- **Anti-aliasing** (`FXAA` by default; `Off` and `SMAA 1x` too) filters the
+  tone-mapped image on the way to the screen, so it costs no rays and leaves
+  the accumulated lighting and the linear capture untouched. Reference PT
+  already averages jittered samples, so the selector is disabled there; see
+  [the display stage](docs/architecture.md#display-anti-aliasing).
 - The **Sun** section places the sun by latitude, longitude, date and time of
   day (the clock of the time zone nearest the longitude); scenes with a sun and
   sky respond.

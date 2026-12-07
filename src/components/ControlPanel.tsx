@@ -16,8 +16,14 @@ import {
   SCENE_LABELS,
   SCENE_VARIANTS,
 } from "@/gi/scene";
-import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
+import type {
+  AntiAliasing,
+  RenderMode,
+  RenderSettings,
+  RestirMethod,
+} from "@/gi/settings";
 import {
+  ANTI_ALIASING_MODES,
   EXPOSURE_RANGE,
   LATITUDE_RANGE,
   LIGHTING_DIVISORS,
@@ -183,6 +189,12 @@ type SelectProps<T extends string> = {
   readonly value: T;
   readonly options: readonly { readonly value: T; readonly label: string }[];
   readonly onChange: (value: T) => void;
+};
+
+const ANTI_ALIASING_LABELS: Readonly<Record<AntiAliasing, string>> = {
+  off: "Off",
+  fxaa: "FXAA",
+  smaa: "SMAA 1x",
 };
 
 const Select = <T extends string>({
@@ -613,6 +625,29 @@ const SettingsSections = memo(
               updateSettings({ exposure });
             }}
           />
+          {denoised ? (
+            <Select<AntiAliasing>
+              label="Anti-aliasing"
+              value={settings.antiAliasing}
+              options={ANTI_ALIASING_MODES.map((value) => ({
+                value,
+                label: ANTI_ALIASING_LABELS[value],
+              }))}
+              onChange={(antiAliasing) => {
+                updateSettings({ antiAliasing });
+              }}
+            />
+          ) : (
+            <Select<string>
+              label="Anti-aliasing"
+              value="progressive"
+              disabled
+              options={[
+                { value: "progressive", label: "Progressive sampling" },
+              ]}
+              onChange={() => undefined}
+            />
+          )}
           <Toggle
             label="Glare"
             checked={settings.glare}
@@ -630,8 +665,8 @@ const SettingsSections = memo(
             }}
           />
           <p className="text-xs text-neutral-400">
-            Glare and lens flare change only how the image is shown, not the
-            light that is computed.
+            Glare, lens flare and anti-aliasing change only how the image is
+            shown, not the light that is computed.
           </p>
           <button
             type="button"

@@ -5,6 +5,7 @@ import {
   COMPARISON_MATRIX_PROBE_BUDGET,
 } from "@/gi/comparison-matrix";
 import {
+  activeAntiAliasing,
   activeLightingDivisor,
   autoComparisonMode,
   clampSunAzimuth,
@@ -23,6 +24,7 @@ import {
   FLAG_PATH_TRACED,
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
+  harmlessChange,
   LIGHTING_DIVISOR_SHIFT,
   LIGHTING_DIVISORS,
   type LightingDivisor,
@@ -752,6 +754,23 @@ it("treats only glare and lens flare changes as display-only", () => {
       exposure: 2,
     }),
   ).toBe(false);
+});
+
+it("defaults anti-aliasing to FXAA and treats its change as display-only", () => {
+  expect(DEFAULT_SETTINGS.antiAliasing).toBe("fxaa");
+  const next = { ...DEFAULT_SETTINGS, antiAliasing: "smaa" } as const;
+  expect(displayOnlyChange(DEFAULT_SETTINGS, next)).toBe(true);
+  expect(harmlessChange(DEFAULT_SETTINGS, next, true)).toBe(true);
+  expect(requiresAccumulationReset(DEFAULT_SETTINGS, next)).toBe(false);
+});
+
+it("applies the chosen anti-aliasing everywhere but Reference mode", () => {
+  for (const mode of ["restir", "path-traced"] as const) {
+    expect(activeAntiAliasing({ mode, antiAliasing: "smaa" })).toBe("smaa");
+  }
+  expect(activeAntiAliasing({ mode: "reference", antiAliasing: "smaa" })).toBe(
+    "off",
+  );
 });
 
 it("retains only valid BDPT execution overrides in shared measurement URLs", () => {

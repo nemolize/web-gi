@@ -52,6 +52,23 @@ one compute pass (`glare.ts`) builds the glare halos and the flare's sun positio
 linear image; the present pass adds them before the tone curve, so the capture and the
 reference accumulation never see them.
 
+## Display anti-aliasing
+
+Primary rays are unjittered (`gbuffer.wgsl` explains why), so edges would
+stair-step. The **Anti-aliasing** setting (`antiAliasing`: `off`, `fxaa`,
+`smaa`) filters the finished image instead, in `antialias.ts`. With a filter on,
+the resolve draws into a texture in the swap-chain format rather than the
+canvas, and FXAA (one pass) or SMAA 1x (edges, blend weights, blend: three
+passes) writes the canvas from it. Reference PT bypasses it, because its
+jittered progressive average already anti-aliases.
+
+The filters run after glare and the resolution cross-fade, only in the present
+step, so the linear capture and diagnostics never see them, and changing the
+setting does not reset accumulation. While the render is reduced for camera
+motion the textures keep their full allocation, and every fetch is clamped to
+the frame's active rectangle. SMAA's two lookup tables are decoded on first use;
+until they are ready FXAA stands in.
+
 ## Mesh primary visibility
 
 In a scene with a triangle mesh, a render pass (`mesh-raster.wgsl`) draws the
