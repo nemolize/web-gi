@@ -16,6 +16,9 @@ export type AutoComparisonMode = ComparisonMode | MatrixPreset;
 export const ANTI_ALIASING_MODES = ["off", "fxaa", "smaa"] as const;
 export type AntiAliasing = (typeof ANTI_ALIASING_MODES)[number];
 
+export const ANTI_ALIASING_RANGES = [1, 2, 4] as const;
+export type AntiAliasingRange = (typeof ANTI_ALIASING_RANGES)[number];
+
 export type RenderSettings = {
   readonly scene: SelectableScene;
   readonly mode: RenderMode;
@@ -52,6 +55,7 @@ export type RenderSettings = {
   readonly glare: boolean;
   readonly lensFlare: boolean;
   readonly antiAliasing: AntiAliasing;
+  readonly antiAliasingRange: AntiAliasingRange;
   readonly sunAzimuthDeg: number;
   readonly sunElevationDeg: number;
   readonly sunDayOfYear: number;
@@ -143,6 +147,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   glare: true,
   lensFlare: true,
   antiAliasing: "fxaa",
+  antiAliasingRange: 1,
   sunAzimuthDeg: DEFAULT_SUN.azimuthDeg,
   sunElevationDeg: DEFAULT_SUN.elevationDeg,
   sunDayOfYear: 172,
@@ -465,7 +470,12 @@ export const sunOnlyChange = (
   );
 };
 
-const DISPLAY_KEYS: readonly string[] = ["glare", "lensFlare", "antiAliasing"];
+const DISPLAY_KEYS: readonly string[] = [
+  "glare",
+  "lensFlare",
+  "antiAliasing",
+  "antiAliasingRange",
+];
 
 export const antiAliasingApplies = (
   settings: Pick<RenderSettings, "mode" | "restirMethod">,
@@ -477,6 +487,13 @@ export const activeAntiAliasing = (
   settings: Pick<RenderSettings, "mode" | "restirMethod" | "antiAliasing">,
 ): AntiAliasing =>
   antiAliasingApplies(settings) ? settings.antiAliasing : "off";
+
+export const activeAntiAliasingRange = (settings: {
+  /** Wider than the type: `window.__gi.configure` can pass any number. */
+  readonly antiAliasingRange: number;
+}): AntiAliasingRange =>
+  ANTI_ALIASING_RANGES.find((range) => range === settings.antiAliasingRange) ??
+  1;
 
 export const displayOnlyChange = (
   previous: RenderSettings,

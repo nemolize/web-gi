@@ -1,6 +1,6 @@
 // Display-only anti-aliasing: FXAA or SMAA 1x filter the presented frame into the canvas.
 
-import type { AntiAliasing } from "@/gi/settings";
+import type { AntiAliasing, AntiAliasingRange } from "@/gi/settings";
 import aaCommonWgsl from "@/gi/shaders/aa-common.wgsl?raw";
 import fxaaWgsl from "@/gi/shaders/fxaa.wgsl?raw";
 import smaaBlendWgsl from "@/gi/shaders/smaa-blend.wgsl?raw";
@@ -36,7 +36,21 @@ type Targets = {
   readonly blendGroup: GPUBindGroup;
 };
 
-const UNIFORM_BYTES = 16;
+const UNIFORM_BYTES = 32;
+
+/** Field order of `AaUniform` in `aa-common.wgsl`. */
+export const filterUniform = (
+  active: Size,
+  capacity: Size,
+  searchScale: AntiAliasingRange,
+): Uint32Array<ArrayBuffer> =>
+  new Uint32Array([
+    active.width,
+    active.height,
+    capacity.width,
+    capacity.height,
+    searchScale,
+  ]);
 
 export type PreparedAntiAliasing = {
   readonly mode: FilterMode;
@@ -111,15 +125,14 @@ export class DisplayAntiAliasing {
     active: Size,
     canvas: GPUTextureView,
     timing: Timing,
+    searchScale: AntiAliasingRange,
   ): void {
     const { targets, pipelines } = prepared;
-    const data = new Uint32Array([
-      active.width,
-      active.height,
-      targets.capacity.width,
-      targets.capacity.height,
-    ]);
-    this.device.queue.writeBuffer(this.uniform, 0, data);
+    this.device.queue.writeBuffer(
+      this.uniform,
+      0,
+      filterUniform(active, targets.capacity, searchScale),
+    );
 
     const draw = (
       label: string,

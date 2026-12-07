@@ -66,7 +66,10 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   tone-mapped image on the way to the screen, so it costs no rays and leaves
   the accumulated lighting and the linear capture untouched. Reference PT and
   ReSTIR BDPT already average jittered samples, so the selector is disabled there; see
-  [the display stage](docs/architecture.md#display-anti-aliasing).
+  [the display stage](docs/architecture.md#display-anti-aliasing). **AA search
+  range** (`1x` / `2x` / `4x`) lets FXAA and SMAA search further along an edge,
+  which smooths long shallow edges; it changes neither the render resolution
+  nor the rays.
 - The **Sun** section places the sun by latitude, longitude, date and time of
   day (the clock of the time zone nearest the longitude); scenes with a sun and
   sky respond.
