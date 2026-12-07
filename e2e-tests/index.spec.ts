@@ -278,12 +278,14 @@ test("renders finite glass-shape output when WebGPU is available", async ({
   expect(gpuErrors).toEqual([]);
 });
 
-test("offers every scene and switches between them", async ({ page }) => {
+test("offers every picker scene and switches between them", async ({
+  page,
+}) => {
   await page.goto("/");
 
   const scene = page.getByLabel("Scene");
   await expect(scene).toHaveValue("classic");
-  await expect(scene.locator("option")).toHaveCount(21);
+  await expect(scene.locator("option")).toHaveCount(17);
   await expect(scene.locator('option[value="sponza"]')).toHaveText("Sponza");
   await expect(scene.locator('option[value="whiteRoom"]')).toHaveText(
     "The White Room",
@@ -291,12 +293,6 @@ test("offers every scene and switches between them", async ({ page }) => {
   await expect(scene.locator('option[value="tokyoStation"]')).toHaveText(
     "Tokyo Station",
   );
-
-  await scene.selectOption({ label: "Caustics stage" });
-  await expect(scene).toHaveValue("causticsStage");
-
-  await scene.selectOption({ label: "Sun through blinds" });
-  await expect(scene).toHaveValue("sunThroughBlinds");
 
   await scene.selectOption({ label: "Sphere field" });
   await expect(scene).toHaveValue("sphereField");
@@ -307,9 +303,6 @@ test("offers every scene and switches between them", async ({ page }) => {
   await scene.selectOption({ label: "Cornell torus knot" });
   await expect(scene).toHaveValue("cornellKnot");
   await expect(page.getByTestId("scene-credit")).toHaveCount(0);
-
-  await scene.selectOption({ label: "Mesh lamps" });
-  await expect(scene).toHaveValue("meshLamps");
 
   await scene.selectOption({ label: "Menger sponge" });
   await expect(scene).toHaveValue("mengerSponge");
