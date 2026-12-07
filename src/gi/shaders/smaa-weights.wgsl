@@ -7,10 +7,8 @@
 @group(0) @binding(4) var areaTex: texture_2d<f32>;
 @group(0) @binding(5) var searchTex: texture_2d<f32>;
 
-const BASE_SEARCH_STEPS: f32 = 16.0;
-const BASE_SEARCH_STEPS_DIAG: f32 = 8.0;
-// SMAA's Ultra preset value; it keeps diagonal distances inside AREATEX_MAX_DISTANCE_DIAG.
-const MAX_SEARCH_STEPS_DIAG_CAP: f32 = 16.0;
+const MAX_SEARCH_STEPS: f32 = 16.0;
+const MAX_SEARCH_STEPS_DIAG: f32 = 8.0;
 const CORNER_ROUNDING_NORM: f32 = 0.25;
 const AREATEX_MAX_DISTANCE: f32 = 16.0;
 const AREATEX_MAX_DISTANCE_DIAG: f32 = 20.0;
@@ -20,14 +18,6 @@ const SEARCHTEX_SIZE: vec2f = vec2f(66.0, 33.0);
 const SEARCHTEX_PACKED_SIZE: vec2f = vec2f(64.0, 16.0);
 
 var<private> metrics: vec2f;
-
-fn maxSearchSteps() -> f32 {
-  return BASE_SEARCH_STEPS * f32(aa.searchScale);
-}
-
-fn maxSearchStepsDiag() -> f32 {
-  return min(BASE_SEARCH_STEPS_DIAG * f32(aa.searchScale), MAX_SEARCH_STEPS_DIAG_CAP);
-}
 
 fn edgesAt(uv: vec2f) -> vec2f {
   return textureSampleLevel(edgesTex, linearSampler, physicalUv(uv), 0.0).rg;
@@ -51,7 +41,7 @@ fn decodeDiag4(e: vec4f) -> vec4f {
 fn searchDiag1(uv: vec2f, dir: vec2f) -> vec4f {
   var coord = vec4f(uv, -1.0, 1.0);
   var e = vec2f(0.0);
-  while (coord.z < maxSearchStepsDiag() - 1.0 && coord.w > 0.9) {
+  while (coord.z < MAX_SEARCH_STEPS_DIAG - 1.0 && coord.w > 0.9) {
     coord = vec4f(coord.xyz + vec3f(metrics, 1.0) * vec3f(dir, 1.0), coord.w);
     e = edgesAt(coord.xy);
     coord.w = dot(e, vec2f(0.5));
@@ -63,7 +53,7 @@ fn searchDiag2(uv: vec2f, dir: vec2f) -> vec4f {
   var coord = vec4f(uv, -1.0, 1.0);
   coord.x += 0.25 * metrics.x;
   var e = vec2f(0.0);
-  while (coord.z < maxSearchStepsDiag() - 1.0 && coord.w > 0.9) {
+  while (coord.z < MAX_SEARCH_STEPS_DIAG - 1.0 && coord.w > 0.9) {
     coord = vec4f(coord.xyz + vec3f(metrics, 1.0) * vec3f(dir, 1.0), coord.w);
     e = decodeDiag2(edgesAt(coord.xy));
     coord.w = dot(e, vec2f(0.5));
@@ -229,7 +219,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let offset0 = uv.xyxy + metrics.xyxy * vec4f(-0.25, -0.125, 1.25, -0.125);
   let offset1 = uv.xyxy + metrics.xyxy * vec4f(-0.125, -0.25, -0.125, 1.25);
   let offset2 = vec4f(offset0.x, offset0.z, offset1.y, offset1.w)
-    + metrics.xxyy * vec4f(-2.0, 2.0, -2.0, 2.0) * maxSearchSteps();
+    + metrics.xxyy * vec4f(-2.0, 2.0, -2.0, 2.0) * MAX_SEARCH_STEPS;
 
   var weights = vec4f(0.0);
   var e = edgesAt(uv);
