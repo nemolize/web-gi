@@ -66,10 +66,7 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   tone-mapped image on the way to the screen, so it costs no rays and leaves
   the accumulated lighting and the linear capture untouched. Reference PT and
   ReSTIR BDPT already average jittered samples, so the selector is disabled there; see
-  [the display stage](docs/architecture.md#display-anti-aliasing). **AA search
-  range** (`1x` / `2x` / `4x`) lets FXAA and SMAA search further along an edge,
-  which smooths long shallow edges; it changes neither the render resolution
-  nor the rays.
+  [the display stage](docs/architecture.md#display-anti-aliasing).
 - The **Sun** section places the sun by latitude, longitude, date and time of
   day (the clock of the time zone nearest the longitude); scenes with a sun and
   sky respond.
@@ -212,6 +209,8 @@ PR; skipping keeps that signal honest.
   presets, how a verdict is decided, and why the tie threshold is provisional.
 - [Spatial reuse is bounded in world units](docs/spatial-reuse.md) — a unit
   mismatch that let reuse reach across the room, and the fix.
+- [ADR 0001: no selectable anti-aliasing search range](docs/adr/0001-no-aa-search-range-option.md)
+  — why FXAA and SMAA keep one fixed search distance.
 
 ## Known limitations
 
