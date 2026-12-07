@@ -71,25 +71,26 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
 The closed-room scenes use diffuse walls and floors. The open scenes include a
 white furnace for checking energy conservation.
 
-| Scene                      | What it is for                                                                                |
-| -------------------------- | --------------------------------------------------------------------------------------------- |
-| **Cornell box**            | The classic single ceiling emitter and two blocks                                             |
-| **Cornell torus knot**     | A procedural triangle mesh on a plinth under the classic ceiling emitter                      |
-| **Glass sphere & cuboids** | Three clear analytic dielectrics with reflected and refracted room detail                     |
-| **Caustics stage**         | One glass sphere under a small bright ceiling light, focusing light on the diffuse floor      |
-| **30 lights**              | A grid of tinted emitters, where DI resampling has more to work with                          |
-| **Two rooms**              | A partition with one doorway: the near half is lit only through the opening and by bounce     |
-| **Cove light**             | An upward-facing emitter behind a lip: the room below it is lit by the bounce off the ceiling |
-| **Pillars**                | Nine pillars under a broad emitter — overlapping penumbrae and contact regions                |
-| **Window room**            | The Cornell room with a window: indoor light, indirect light and a sunlit patch from the sun  |
-| **Sun through blinds**     | Thin horizontal slats cast bands of sunlight across the floor and opposite wall               |
-| **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                              |
-| **Sphere field**           | 208 seeded small spheres and four larger diffuse and glass spheres under daylight             |
-| **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                       |
-| **Menger sponge**          | A procedural mesh under sun and sky with deep cavities, shadows and interreflection           |
-| **Sunset dunes**           | Seeded sand ridges under a low sun, with long shadows and an atmospheric sky                  |
-| **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                 |
-| **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))              |
+| Scene                      | What it is for                                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Cornell box**            | The classic single ceiling emitter and two blocks                                               |
+| **Cornell torus knot**     | A procedural triangle mesh on a plinth under the classic ceiling emitter                        |
+| **Glass sphere & cuboids** | Three clear analytic dielectrics with reflected and refracted room detail                       |
+| **Caustics stage**         | One glass sphere under a small bright ceiling light, focusing light on the diffuse floor        |
+| **30 lights**              | A grid of tinted emitters, where DI resampling has more to work with                            |
+| **Two rooms**              | A partition with one doorway: the near half is lit only through the opening and by bounce       |
+| **Cove light**             | An upward-facing emitter behind a lip: the room below it is lit by the bounce off the ceiling   |
+| **Pillars**                | Nine pillars under a broad emitter — overlapping penumbrae and contact regions                  |
+| **Window room**            | The Cornell room with a window: indoor light, indirect light and a sunlit patch from the sun    |
+| **Sun through blinds**     | Thin horizontal slats cast bands of sunlight across the floor and opposite wall                 |
+| **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                                |
+| **Sphere field**           | 208 seeded small spheres and four larger diffuse and glass spheres under daylight               |
+| **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                         |
+| **Menger sponge**          | A procedural mesh under sun and sky with deep cavities, shadows and interreflection             |
+| **Sunset dunes**           | Seeded sand ridges under a low sun, with long shadows and an atmospheric sky                    |
+| **Rooftop city**           | Seeded white towers with saturated red, blue, orange, green and yellow accents under a high sun |
+| **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                   |
+| **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))                |
 
 In **Caustics stage**, **ReSTIR BDPT** shows a focused patch on the floor just
 beneath the sphere. **Reference PT** resolves the same patch as samples
