@@ -2,6 +2,7 @@ import type { SoupTriangle } from "./plateau-city";
 import { soupTriangle } from "./plateau-city";
 
 export type GroundHeight = (x: number, y: number) => number | undefined;
+export type OwnHeight = (x: number, y: number, z: number) => number;
 
 const HEIGHT_CELL_METRES = 20;
 const SAMPLE_FRACTIONS = [0.25, 0.5, 0.75] as const;
@@ -56,6 +57,7 @@ export const drapeTriangles = (
   groundHeight: GroundHeight,
   lift: number,
   minEdge: number,
+  ownHeight: OwnHeight = (_x, _y, z) => z,
 ): SoupTriangle[] => {
   const tolerance = lift / 2;
   const vertices: Vertex[] = [];
@@ -69,8 +71,10 @@ export const drapeTriangles = (
     return vertices.length - 1;
   };
   const at = (id: number): Vertex => vertices[id] ?? { x: 0, y: 0, z: 0 };
-  const drapedZ = (x: number, y: number, z: number): number =>
-    Math.max(z, groundHeight(x, y) ?? z) + lift;
+  const drapedZ = (x: number, y: number, z: number): number => {
+    const own = ownHeight(x, y, z);
+    return Math.max(own, groundHeight(x, y) ?? own) + lift;
+  };
   const strays = (from: Vertex, to: Vertex, t: number): boolean => {
     const [x, y] = [from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t];
     const z = from.z + (to.z - from.z) * t;
