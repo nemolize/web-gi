@@ -59,7 +59,6 @@ const ACCENT_BAND_SHARE = 0.2;
 const TIER_SHARE = 0.35;
 const BAND_THICKNESS = 0.02;
 const BAND_OVERHANG = 0.01;
-const TALL_BODY = HEIGHT_BANDS[2].min;
 
 const appendFlat = (
   sink: TriangleSink,
@@ -170,7 +169,8 @@ export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
       );
       top += BAND_THICKNESS;
     }
-    const tiers = height >= TALL_BODY ? 1 + Math.floor(random() * 3) : 0;
+    const tiers =
+      height >= HEIGHT_BANDS[2].min ? 1 + Math.floor(random() * 3) : 0;
     for (
       let tier = 0;
       tier < Math.max(tiers, random() < TIER_SHARE ? 1 : 0);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  HEIGHT_BANDS,
   makeRooftopCityLayout,
   NARROW_ROAD_WIDTH,
   roadRect,
@@ -52,6 +53,35 @@ describe("Rooftop city layout", () => {
         ),
       );
       expect(overlapping, `seed ${String(seed)}`).toHaveLength(0);
+    }
+  });
+
+  it("varies lot sizes", () => {
+    for (const seed of [519, 520]) {
+      const areas = makeRooftopCityLayout(seed)
+        .buildings.map(({ footprint: f }) => (f.x1 - f.x0) * (f.z1 - f.z0))
+        .sort((a, b) => a - b);
+      const at = (share: number): number =>
+        areas[Math.floor(share * (areas.length - 1))] ?? 0;
+      expect(at(0.9) / at(0.1), `seed ${String(seed)}`).toBeGreaterThanOrEqual(
+        4,
+      );
+    }
+  });
+
+  it("spreads the buildings over low, mid and high bands", () => {
+    for (const seed of [519, 520, 521]) {
+      const { buildings } = makeRooftopCityLayout(seed);
+      for (const { min, max } of HEIGHT_BANDS) {
+        const share =
+          buildings.filter(
+            ({ bodyHeight }) => bodyHeight >= min && bodyHeight < max,
+          ).length / buildings.length;
+        expect(
+          share,
+          `seed ${String(seed)} band ${String(min)}`,
+        ).toBeGreaterThanOrEqual(0.1);
+      }
     }
   });
 });
