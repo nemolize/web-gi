@@ -14,10 +14,10 @@ import type {
 import {
   chooseBuildings,
   connectedPieces,
+  isLargeInBox,
   pieceTriangles,
   placePoint,
   rectAround,
-  rectHas,
   trianglesWithin,
 } from "./plateau-city";
 import { drapeTriangles, groundHeightField } from "./plateau-drape";
@@ -36,13 +36,15 @@ const EXTENT_HALF_WIDTH = 500;
 const BUILDING_OVERHANG_METRES = 100;
 const STATION_BOX_HALF_X = 70;
 const STATION_BOX_HALF_Y = 175;
+// Chosen empirically, no fixed source: of 15 pieces in the box, 3 have a bounding
+// box over 7,000 m2 and the rest under 2,500 m2.
+const STATION_MIN_BBOX_M2 = 5_000;
 const DEFAULT_DETAIL_HALF_WIDTH = EXTENT_HALF_WIDTH;
 const ROOF_UP_THRESHOLD = 0.35;
 const ROAD_LIFT_METRES = 0.15;
 const ROAD_MIN_EDGE_METRES = 3;
 // Chosen empirically, no fixed source.
 const FOOTING_MARGIN_METRES = 6;
-// 2 m leaves 0.6% of station wall area under ground; 3 m would leave 0.4%.
 const FOOTING_MAX_DROP_METRES = 2;
 const DECK_CLEARANCE_METRES = 1;
 const MODEL_SPAN = 2;
@@ -126,16 +128,12 @@ const readPieces = async (
   return pieces;
 };
 
-const buildingLayers = (
+export const buildingLayers = (
   chosen: readonly ChosenBuilding[],
   station: Rect,
 ): Layer[] =>
   chosen.flatMap(({ piece }) => {
-    const [cx, cy] = [
-      (piece.min[0] + piece.max[0]) / 2,
-      (piece.min[1] + piece.max[1]) / 2,
-    ];
-    const isStation = rectHas(station, cx, cy);
+    const isStation = isLargeInBox(piece, station, STATION_MIN_BBOX_M2);
     return pieceTriangles(piece).map((triangle): Layer => {
       const roof = triangle.up > ROOF_UP_THRESHOLD;
       return {

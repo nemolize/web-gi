@@ -7,6 +7,7 @@ import {
   chooseBuildings,
   clipTriangle,
   connectedPieces,
+  isLargeInBox,
   placePoint,
   rectAround,
   soupTriangle,
@@ -179,5 +180,22 @@ describe("placement", () => {
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
     const normalY = u[2] * v[0] - u[0] * v[2];
     expect(normalY).toBeGreaterThan(0);
+  });
+});
+
+describe("telling a large building in a box from a small one", () => {
+  const box = rectAround(0, 0, 100);
+  const [big] = piecesOf(square(0, 0, 50));
+  const [small] = piecesOf(square(10, 10, 5));
+  const [outside] = piecesOf(square(300, 0, 50));
+
+  it("takes a bounding box at or over the minimum with its centre in the box", () => {
+    expect(big && isLargeInBox(big, box, 10_000)).toBe(true);
+    expect(big && isLargeInBox(big, box, 10_001)).toBe(false);
+  });
+
+  it("leaves out a small building and one with its centre outside", () => {
+    expect(small && isLargeInBox(small, box, 10_000)).toBe(false);
+    expect(outside && isLargeInBox(outside, box, 10_000)).toBe(false);
   });
 });
