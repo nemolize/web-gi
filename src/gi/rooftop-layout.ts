@@ -2,12 +2,15 @@ export const MIN_X = -8;
 export const MAX_X = 9;
 export const MIN_Z = -30;
 export const MAX_Z = 3.5;
-const AVENUE_X = 0.5;
+const TARGET_X = 0.5;
+const TARGET_Z = 0.5;
+const AVENUE_X = TARGET_X;
 
 export const WIDE_ROAD_WIDTH = 0.9;
 export const NARROW_ROAD_WIDTH = 0.4;
 const WIDE_ROAD_SHARE = 0.3;
 const MIN_SPAN = 0.25;
+const MIN_BLOCK_SPAN = 0.001;
 const MIN_LOT_SIDE = 0.2;
 
 export type Rect = {
@@ -25,8 +28,11 @@ export type Building = {
   readonly footprint: Rect;
   readonly bodyHeight: number;
 };
+export type Span = readonly [number, number];
 export type RooftopCityLayout = {
   readonly roads: readonly Road[];
+  readonly columns: readonly Span[];
+  readonly rows: readonly Span[];
   readonly buildings: readonly Building[];
 };
 
@@ -67,19 +73,17 @@ type Random = () => number;
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
 const EMPTY_LOT_SHARE = 0.05;
-const TARGET_X = 0.5;
-const TARGET_Z = 0.5;
 export const NEAR_CAMERA_RADIUS = 2.2;
 const NEAR_CAMERA_MAX_HEIGHT = 0.22;
 const SKYLINE_CORES = 3;
 
-export const gaps = (
+const gaps = (
   roads: readonly Road[],
   min: number,
   max: number,
-  minSpan = MIN_SPAN,
-): [number, number][] => {
-  const spans: [number, number][] = [];
+  minSpan: number,
+): Span[] => {
+  const spans: Span[] = [];
   let from = min;
   for (const { center, width } of [...roads].sort(
     (a, b) => a.center - b.center,
@@ -92,19 +96,21 @@ export const gaps = (
   return spans;
 };
 
-const sweepRoads = (
-  random: Random,
-  alongZ: boolean,
-  start: number,
-  startWidth: number,
-  step: 1 | -1,
-  min: number,
-  max: number,
-  blockLength: (at: number) => number,
-): Road[] => {
+type Sweep = {
+  readonly alongZ: boolean;
+  readonly start: number;
+  readonly startWidth: number;
+  readonly step: 1 | -1;
+  readonly min: number;
+  readonly max: number;
+  readonly blockLength: (at: number) => number;
+};
+
+const sweepRoads = (random: Random, sweep: Sweep): Road[] => {
+  const { alongZ, step, min, max, blockLength } = sweep;
   const roads: Road[] = [];
-  let center = start;
-  let width = startWidth;
+  let center = sweep.start;
+  let width = sweep.startWidth;
   for (;;) {
     const next =
       random() < WIDE_ROAD_SHARE ? WIDE_ROAD_WIDTH : NARROW_ROAD_WIDTH;
@@ -114,6 +120,17 @@ const sweepRoads = (
     width = next;
   }
 };
+
+const sweepAvenues = (random: Random, step: 1 | -1): Road[] =>
+  sweepRoads(random, {
+    alongZ: true,
+    start: AVENUE_X,
+    startWidth: WIDE_ROAD_WIDTH,
+    step,
+    min: MIN_X,
+    max: MAX_X,
+    blockLength: () => 1.6 + random() * 1.6,
+  });
 
 const subdivide = (
   random: Random,
@@ -190,53 +207,31 @@ const bodyHeightOf = (
 export const planRooftopCity = (random: Random): RooftopCityLayout => {
   const roads = [
     { alongZ: true, center: AVENUE_X, width: WIDE_ROAD_WIDTH },
-    ...sweepRoads(
-      random,
-      true,
-      AVENUE_X,
-      WIDE_ROAD_WIDTH,
-      1,
-      MIN_X,
-      MAX_X,
-      () => 1.6 + random() * 1.6,
-    ),
-    ...sweepRoads(
-      random,
-      true,
-      AVENUE_X,
-      WIDE_ROAD_WIDTH,
-      -1,
-      MIN_X,
-      MAX_X,
-      () => 1.6 + random() * 1.6,
-    ),
-    ...sweepRoads(
-      random,
-      false,
-      MAX_Z,
-      0,
-      -1,
-      MIN_Z,
-      MAX_Z,
-      (z) => (1.4 + 2 * clamp01((MAX_Z - z) / 28)) * (0.8 + 0.4 * random()),
-    ),
+    ...sweepAvenues(random, 1),
+    ...sweepAvenues(random, -1),
+    ...sweepRoads(random, {
+      alongZ: false,
+      start: MAX_Z,
+      startWidth: 0,
+      step: -1,
+      min: MIN_Z,
+      max: MAX_Z,
+      blockLength: (z) =>
+        (1.4 + 2 * clamp01((MAX_Z - z) / 28)) * (0.8 + 0.4 * random()),
+    }),
   ];
-  const columns = gaps(
-    roads.filter((road) => road.alongZ),
-    MIN_X,
-    MAX_X,
-  );
-  const rows = gaps(
-    roads.filter((road) => !road.alongZ),
-    MIN_Z,
-    MAX_Z,
-  );
+  const avenues = roads.filter((road) => road.alongZ);
+  const crossStreets = roads.filter((road) => !road.alongZ);
+  const columns = gaps(avenues, MIN_X, MAX_X, MIN_BLOCK_SPAN);
+  const rows = gaps(crossStreets, MIN_Z, MAX_Z, MIN_BLOCK_SPAN);
+  const lotColumns = columns.filter(([from, to]) => to - from >= MIN_SPAN);
+  const lotRows = rows.filter(([from, to]) => to - from >= MIN_SPAN);
 
   const skyline = makeSkyline(random);
 
   const buildings: Building[] = [];
-  for (const [z0, z1] of rows) {
-    for (const [x0, x1] of columns) {
+  for (const [z0, z1] of lotRows) {
+    for (const [x0, x1] of lotColumns) {
       const lots: Rect[] = [];
       subdivide(random, { x0, x1, z0, z1 }, grainOf(random), lots);
       for (const lot of lots) {
@@ -260,7 +255,7 @@ export const planRooftopCity = (random: Random): RooftopCityLayout => {
       }
     }
   }
-  return { roads, buildings };
+  return { roads, columns, rows, buildings };
 };
 
 export const makeRooftopCityLayout = (seed = 519): RooftopCityLayout =>

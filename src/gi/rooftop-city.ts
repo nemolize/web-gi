@@ -2,15 +2,10 @@ import { vec3 } from "@/gi/math";
 import type { TriangleMesh } from "@/gi/mesh";
 import type { TriangleSink, Vertex } from "@/gi/mesh-shapes";
 import { appendQuad, appendStandingBox } from "@/gi/mesh-shapes";
-import type { Rect, Road } from "@/gi/rooftop-layout";
+import type { Rect, Road, RooftopCityLayout, Span } from "@/gi/rooftop-layout";
 import {
-  gaps,
   HEIGHT_BANDS,
   makeRandom,
-  MAX_X,
-  MAX_Z,
-  MIN_X,
-  MIN_Z,
   planRooftopCity,
   roadRect,
   WIDE_ROAD_WIDTH,
@@ -58,14 +53,13 @@ const LANE_PAINT_LIFT = 0.002;
 const LANE_DASH = 0.22;
 const LANE_PERIOD = 0.42;
 const LANE_WIDTH = 0.025;
-const MIN_ASPHALT_SPAN = 0.001;
 
 const ACCENT_BODY_SHARE = 0.14;
 const ACCENT_BAND_SHARE = 0.2;
 const TIER_SHARE = 0.35;
 const BAND_THICKNESS = 0.02;
 const BAND_OVERHANG = 0.01;
-const TALL_BODY = 0.8;
+const TALL_BODY = HEIGHT_BANDS[2].min;
 
 const appendFlat = (
   sink: TriangleSink,
@@ -83,51 +77,59 @@ const appendFlat = (
   );
 };
 
-const appendRoads = (sink: TriangleSink, roads: readonly Road[]): void => {
-  const columns = gaps(
-    roads.filter((road) => road.alongZ),
-    MIN_X,
-    MAX_X,
-    MIN_ASPHALT_SPAN,
-  );
-  const rows = gaps(
-    roads.filter((road) => !road.alongZ),
-    MIN_Z,
-    MAX_Z,
-    MIN_ASPHALT_SPAN,
-  );
+const appendWholeAvenue = (sink: TriangleSink, avenue: Road): void => {
+  appendFlat(sink, ASPHALT_ID, roadRect(avenue), ASPHALT_LIFT);
+};
+
+const appendCrossStreetBetweenAvenues = (
+  sink: TriangleSink,
+  crossStreet: Road,
+  columns: readonly Span[],
+): void => {
+  const rect = roadRect(crossStreet);
+  for (const [x0, x1] of columns)
+    appendFlat(sink, ASPHALT_ID, { ...rect, x0, x1 }, ASPHALT_LIFT);
+};
+
+const appendLaneDashes = (
+  sink: TriangleSink,
+  road: Road,
+  spans: readonly Span[],
+): void => {
+  for (const [from, to] of spans)
+    for (let at = from + 0.1; at + LANE_DASH < to - 0.1; at += LANE_PERIOD) {
+      const dash = road.alongZ
+        ? {
+            x0: road.center - LANE_WIDTH / 2,
+            x1: road.center + LANE_WIDTH / 2,
+            z0: at,
+            z1: at + LANE_DASH,
+          }
+        : {
+            x0: at,
+            x1: at + LANE_DASH,
+            z0: road.center - LANE_WIDTH / 2,
+            z1: road.center + LANE_WIDTH / 2,
+          };
+      appendFlat(sink, LANE_PAINT_ID, dash, LANE_PAINT_LIFT);
+    }
+};
+
+const appendRoads = (
+  sink: TriangleSink,
+  { roads, columns, rows }: RooftopCityLayout,
+): void => {
   for (const road of roads) {
-    const rect = roadRect(road);
-    const dashes = road.width >= WIDE_ROAD_WIDTH;
-    const spans = road.alongZ ? rows : columns;
-    if (road.alongZ) appendFlat(sink, ASPHALT_ID, rect, ASPHALT_LIFT);
-    else
-      for (const [x0, x1] of columns)
-        appendFlat(sink, ASPHALT_ID, { ...rect, x0, x1 }, ASPHALT_LIFT);
-    if (!dashes) continue;
-    for (const [from, to] of spans)
-      for (let at = from + 0.1; at + LANE_DASH < to - 0.1; at += LANE_PERIOD) {
-        const dash = road.alongZ
-          ? {
-              x0: road.center - LANE_WIDTH / 2,
-              x1: road.center + LANE_WIDTH / 2,
-              z0: at,
-              z1: at + LANE_DASH,
-            }
-          : {
-              x0: at,
-              x1: at + LANE_DASH,
-              z0: road.center - LANE_WIDTH / 2,
-              z1: road.center + LANE_WIDTH / 2,
-            };
-        appendFlat(sink, LANE_PAINT_ID, dash, LANE_PAINT_LIFT);
-      }
+    if (road.alongZ) appendWholeAvenue(sink, road);
+    else appendCrossStreetBetweenAvenues(sink, road, columns);
+    if (road.width >= WIDE_ROAD_WIDTH)
+      appendLaneDashes(sink, road, road.alongZ ? rows : columns);
   }
 };
 
 export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
   const random = makeRandom(seed);
-  const { roads, buildings } = planRooftopCity(random);
+  const layout = planRooftopCity(random);
   const sink: TriangleSink = { positions: [], materialIds: [] };
   let nextAccent = 0;
   const accent = (): number => WALL_COUNT + (nextAccent++ % ACCENT_COUNT);
@@ -141,9 +143,9 @@ export const makeRooftopCityMesh = (seed = 519): TriangleMesh => {
     [GROUND_EXTENT, 0, GROUND_EXTENT],
     [GROUND_EXTENT, 0, -GROUND_EXTENT],
   );
-  appendRoads(sink, roads);
+  appendRoads(sink, layout);
 
-  for (const { footprint, bodyHeight: height } of buildings) {
+  for (const { footprint, bodyHeight: height } of layout.buildings) {
     const style = random();
     const accentBody =
       style < ACCENT_BODY_SHARE && height < HEIGHT_BANDS[1].min;

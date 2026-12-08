@@ -58,6 +58,29 @@ describe("Rooftop city", () => {
     expect(other.positions).not.toEqual(mesh.positions);
   });
 
+  it("returns block spans that lie between the roads of their direction", () => {
+    const { roads, columns, rows } = makeRooftopCityLayout();
+    const between = (
+      spans: readonly (readonly [number, number])[],
+      alongZ: boolean,
+    ) => {
+      const rects = roads
+        .filter((road) => road.alongZ === alongZ)
+        .map(roadRect);
+      for (const [from, to] of spans) {
+        expect(to).toBeGreaterThan(from);
+        for (const rect of rects) {
+          const [lo, hi] = alongZ ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+          expect(to <= lo || from >= hi).toBe(true);
+        }
+      }
+    };
+    expect(columns.length).toBeGreaterThan(1);
+    expect(rows.length).toBeGreaterThan(1);
+    between(columns, true);
+    between(rows, false);
+  });
+
   it("lays out wide and narrow roads that no building stands on", () => {
     for (const seed of [519, 520]) {
       const { roads, buildings } = makeRooftopCityLayout(seed);
