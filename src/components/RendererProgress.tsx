@@ -24,7 +24,7 @@ export const RendererProgress = ({ activity }: RendererProgressProps) => {
     : "Starting WebGPU…";
 
   return (
-    <div className="pointer-events-none absolute inset-x-4 bottom-12 flex justify-center">
+    <div className="pointer-events-none absolute inset-x-4 bottom-44 flex justify-center">
       <div className="w-full max-w-sm rounded-xl border border-neutral-600 bg-neutral-950/95 p-4 text-center shadow-xl">
         <div role="status" aria-live="polite">
           <p className="font-medium text-neutral-100">{title}</p>
