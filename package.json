@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "lint": "run-p --continue-on-error \"lint:*\"",
     "lint:eslint": "eslint .",
-    "lint:typecheck": "run-p --continue-on-error typecheck:app typecheck:node typecheck:e2e typecheck:city-gen typecheck:city-viewer",
+    "lint:typecheck": "run-p --continue-on-error typecheck:app typecheck:node typecheck:e2e typecheck:camera typecheck:city-gen typecheck:city-viewer",
     "lint:prettier": "prettier --check .",
     "typecheck:app": "tsc --noEmit",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
@@ -23,12 +23,14 @@
     "test:e2e": "playwright test",
     "prepare": "lefthook install",
     "typecheck:e2e": "tsc --noEmit -p e2e-tests/tsconfig.json",
+    "typecheck:camera": "tsc --noEmit -p packages/camera",
     "typecheck:city-gen": "tsc --noEmit -p packages/city-gen",
     "typecheck:city-viewer": "tsc --noEmit -p packages/city-viewer",
     "dev:city-viewer": "pnpm --filter @web-gi/city-viewer run dev",
     "build:city-viewer": "pnpm --filter @web-gi/city-viewer run build"
   },
   "dependencies": {
+    "@web-gi/camera": "workspace:*",
     "@web-gi/city-gen": "workspace:*",
     "clsx": "^2.1.1",
     "react": "^19.2.5",

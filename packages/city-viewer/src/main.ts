@@ -1,6 +1,13 @@
+import type { OrbitCamera } from "@web-gi/camera";
+import {
+  bindCameraInput,
+  NAVIGATION_MODES,
+  type NavigationMode,
+} from "@web-gi/camera/input";
+import { vec3 } from "@web-gi/camera/math";
 import { type CityMesh, generateCity } from "@web-gi/city-gen";
 
-import { type OrbitView, viewProjection } from "./camera";
+import { viewProjection } from "./camera";
 
 const required = <T>(value: T | null | undefined, what: string): T => {
   if (value === null || value === undefined) throw new Error(`Missing ${what}`);
@@ -18,6 +25,10 @@ const form = required(
 const seedInput = required(
   document.querySelector<HTMLInputElement>("#seed"),
   "seed input",
+);
+const modeSelect = required(
+  document.querySelector<HTMLSelectElement>("#mode"),
+  "navigation mode select",
 );
 const stats = required(
   document.querySelector<HTMLOutputElement>("#stats"),
@@ -128,25 +139,25 @@ const regenerate = (): void => {
   stats.value = `${String(mesh.materialIds.length)} triangles, generated in ${elapsed.toFixed(1)} ms`;
 };
 
-const view: OrbitView = { yaw: 0.35, pitch: 0.55, radius: 30 };
-canvas.addEventListener("pointermove", (event) => {
-  if (event.buttons === 0) return;
-  view.yaw -= event.movementX * 0.005;
-  view.pitch = Math.min(
-    1.5,
-    Math.max(0.05, view.pitch + event.movementY * 0.005),
-  );
+let camera: OrbitCamera = {
+  target: vec3(0, 0.2, 0),
+  radius: 30,
+  yaw: 0.35,
+  pitch: 0.55,
+  fovY: (40 * Math.PI) / 180,
+};
+let mode: NavigationMode = "orbit";
+modeSelect.addEventListener("change", () => {
+  const next = NAVIGATION_MODES.find((name) => name === modeSelect.value);
+  if (next !== undefined) mode = next;
 });
-canvas.addEventListener(
-  "wheel",
-  (event) => {
-    event.preventDefault();
-    view.radius = Math.min(
-      80,
-      Math.max(4, view.radius * Math.exp(event.deltaY * 0.001)),
-    );
+bindCameraInput(
+  canvas,
+  (transform) => {
+    camera = transform(camera);
   },
-  { passive: false },
+  () => mode,
+  { dollyRange: { min: 4, max: 80 } },
 );
 
 const draw = (): void => {
@@ -164,7 +175,7 @@ const draw = (): void => {
   gl.uniformMatrix4fv(
     viewProjectionLocation,
     false,
-    viewProjection(view, width / height),
+    viewProjection(camera, width / height),
   );
   gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
   requestAnimationFrame(draw);

@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
+    "@web-gi/camera": "workspace:*",
     "@web-gi/city-gen": "workspace:*"
   },
   "devDependencies": {

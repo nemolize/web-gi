@@ -1,0 +1,11 @@
+{
+  "name": "@web-gi/camera",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./input": "./src/camera-input.ts",
+    "./math": "./src/math.ts"
+  }
+}
