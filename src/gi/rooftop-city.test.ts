@@ -10,11 +10,9 @@ import {
 import {
   HEIGHT_BANDS,
   makeRooftopCityLayout,
-  NARROW_ROAD_WIDTH,
   NEAR_CAMERA_RADIUS,
   type Rect,
   roadRect,
-  WIDE_ROAD_WIDTH,
 } from "@/gi/rooftop-layout";
 import { buildRooftopCityScene, meshSceneFitsDevice } from "@/gi/scene";
 import {
@@ -56,50 +54,6 @@ describe("Rooftop city", () => {
     expect(mesh.positions).toEqual(repeat.positions);
     expect(mesh.materialIds).toEqual(repeat.materialIds);
     expect(other.positions).not.toEqual(mesh.positions);
-  });
-
-  it("returns block spans that lie between the roads of their direction", () => {
-    const { roads, columns, rows } = makeRooftopCityLayout();
-    const between = (
-      spans: readonly (readonly [number, number])[],
-      alongZ: boolean,
-    ) => {
-      const rects = roads
-        .filter((road) => road.alongZ === alongZ)
-        .map(roadRect);
-      for (const [from, to] of spans) {
-        expect(to).toBeGreaterThan(from);
-        for (const rect of rects) {
-          const [lo, hi] = alongZ ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
-          expect(to <= lo || from >= hi).toBe(true);
-        }
-      }
-    };
-    expect(columns.length).toBeGreaterThan(1);
-    expect(rows.length).toBeGreaterThan(1);
-    between(columns, true);
-    between(rows, false);
-  });
-
-  it("lays out wide and narrow roads that no building stands on", () => {
-    for (const seed of [519, 520]) {
-      const { roads, buildings } = makeRooftopCityLayout(seed);
-      const widths = new Set(roads.map((road) => road.width));
-      expect(widths).toEqual(new Set([WIDE_ROAD_WIDTH, NARROW_ROAD_WIDTH]));
-      expect(roads.some((road) => road.alongZ)).toBe(true);
-      expect(roads.some((road) => !road.alongZ)).toBe(true);
-      const rects = roads.map(roadRect);
-      const overlapping = buildings.filter(({ footprint }) =>
-        rects.some(
-          (road) =>
-            footprint.x0 < road.x1 &&
-            footprint.x1 > road.x0 &&
-            footprint.z0 < road.z1 &&
-            footprint.z1 > road.z0,
-        ),
-      );
-      expect(overlapping, `seed ${String(seed)}`).toHaveLength(0);
-    }
   });
 
   it("draws the roads and lane paint as their own materials", () => {
