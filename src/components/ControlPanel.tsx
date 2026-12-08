@@ -24,7 +24,6 @@ import type {
 } from "@/gi/settings";
 import {
   ANTI_ALIASING_MODES,
-  ANTI_ALIASING_RANGES,
   antiAliasingApplies,
   EXPOSURE_RANGE,
   LATITUDE_RANGE,
@@ -637,37 +636,17 @@ const SettingsSections = memo(
             }}
           />
           {antiAliasingApplies(settings) ? (
-            <>
-              <Select<AntiAliasing>
-                label="Anti-aliasing"
-                value={settings.antiAliasing}
-                options={ANTI_ALIASING_MODES.map((value) => ({
-                  value,
-                  label: ANTI_ALIASING_LABELS[value],
-                }))}
-                onChange={(antiAliasing) => {
-                  updateSettings({ antiAliasing });
-                }}
-              />
-              {settings.antiAliasing === "off" ? null : (
-                <Select<string>
-                  label="AA search range"
-                  value={String(settings.antiAliasingRange)}
-                  options={ANTI_ALIASING_RANGES.map((range) => ({
-                    value: String(range),
-                    label: `${String(range)}x`,
-                  }))}
-                  onChange={(selected) => {
-                    const antiAliasingRange = ANTI_ALIASING_RANGES.find(
-                      (range) => String(range) === selected,
-                    );
-                    if (antiAliasingRange !== undefined) {
-                      updateSettings({ antiAliasingRange });
-                    }
-                  }}
-                />
-              )}
-            </>
+            <Select<AntiAliasing>
+              label="Anti-aliasing"
+              value={settings.antiAliasing}
+              options={ANTI_ALIASING_MODES.map((value) => ({
+                value,
+                label: ANTI_ALIASING_LABELS[value],
+              }))}
+              onChange={(antiAliasing) => {
+                updateSettings({ antiAliasing });
+              }}
+            />
           ) : (
             <Select<string>
               label="Anti-aliasing"

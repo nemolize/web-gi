@@ -180,30 +180,6 @@ describe("anti-aliasing selector", () => {
     expect(updateSettings).toHaveBeenLastCalledWith({ antiAliasing: "smaa" });
   });
 
-  it("offers a 1x / 2x / 4x search range and sets the chosen one", () => {
-    const updateSettings = renderPanel();
-    const range = screen.getByLabelText("AA search range");
-    expect(
-      within(range)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["1x", "2x", "4x"]);
-    expect(range).toHaveValue("1");
-    fireEvent.change(range, { target: { value: "4" } });
-    expect(updateSettings).toHaveBeenLastCalledWith({ antiAliasingRange: 4 });
-  });
-
-  it("hides the search range when the filter is off or does not apply", () => {
-    renderPanel({ ...DEFAULT_SETTINGS, antiAliasing: "off" });
-    expect(screen.queryByLabelText("AA search range")).toBeNull();
-    cleanup();
-    renderPanel({ ...DEFAULT_SETTINGS, mode: "reference" });
-    expect(screen.queryByLabelText("AA search range")).toBeNull();
-    cleanup();
-    renderPanel({ ...DEFAULT_SETTINGS, mode: "restir", restirMethod: "bdpt" });
-    expect(screen.queryByLabelText("AA search range")).toBeNull();
-  });
-
   it("is disabled for ReSTIR BDPT too, which already averages jittered samples", () => {
     renderPanel({ ...DEFAULT_SETTINGS, mode: "restir", restirMethod: "bdpt" });
     expect(select()).toBeDisabled();

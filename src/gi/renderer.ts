@@ -101,7 +101,6 @@ import {
 import type { RenderSettings } from "@/gi/settings";
 import {
   activeAntiAliasing,
-  activeAntiAliasingRange,
   activeLightingDivisor,
   displayOnlyChange,
   harmlessChange,
@@ -2567,7 +2566,6 @@ export class GiRenderer {
             targets,
             canvasView,
             (label) => timestampWrites(label)?.timestampWrites,
-            activeAntiAliasingRange(this.settings),
           );
         }
       }
