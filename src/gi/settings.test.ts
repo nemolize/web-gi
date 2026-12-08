@@ -786,6 +786,26 @@ it("applies the chosen anti-aliasing except where jittered samples are already a
   ).toBe("off");
 });
 
+it("accepts TAA as a display-only change and bypasses it with Reference and BDPT as it does the filters", () => {
+  const next = { ...DEFAULT_SETTINGS, antiAliasing: "taa" } as const;
+  expect(DEFAULT_SETTINGS.antiAliasing).toBe("fxaa");
+  expect(displayOnlyChange(DEFAULT_SETTINGS, next)).toBe(true);
+  expect(requiresAccumulationReset(DEFAULT_SETTINGS, next)).toBe(false);
+  expect(
+    activeAntiAliasing({
+      mode: "restir",
+      restirMethod: "gi",
+      antiAliasing: "taa",
+    }),
+  ).toBe("taa");
+  for (const target of [
+    { mode: "reference", restirMethod: "gi" },
+    { mode: "restir", restirMethod: "bdpt" },
+  ] as const) {
+    expect(activeAntiAliasing({ ...target, antiAliasing: "taa" })).toBe("off");
+  }
+});
+
 it("retains only valid BDPT execution overrides in shared measurement URLs", () => {
   expect(
     sanitizedRenderQueryParams(

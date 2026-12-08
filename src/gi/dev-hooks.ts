@@ -19,6 +19,7 @@ export type RendererTestControls = {
   readonly useScene: (scene: Scene) => void;
   readonly configure: (patch: Partial<RenderSettings>) => void;
   readonly accumFrames: () => number;
+  readonly captureComposited: () => Promise<LinearImage | null>;
   readonly setCamera: (camera: OrbitCamera) => void;
 };
 

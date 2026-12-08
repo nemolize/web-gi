@@ -7,7 +7,7 @@ const GLARE_STRIDE: u32 = 4u;
 
 fn exposedRadiance(pixel: vec2u) -> vec3f {
   let color = textureLoad(texColor, pixel, 0).xyz;
-  if ((uni.flags & (FLAG_REFERENCE | FLAG_BDPT)) != 0u) {
+  if ((uni.flags & (FLAG_REFERENCE | FLAG_BDPT | FLAG_COMPOSITED)) != 0u) {
     return color * uni.exposure;
   }
   return (color * textureLoad(texAlbedo, pixel, 0).xyz + textureLoad(texEmission, pixel, 0).xyz) * uni.exposure;

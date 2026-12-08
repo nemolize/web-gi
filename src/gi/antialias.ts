@@ -11,7 +11,7 @@ import {
 } from "@/gi/shaders/smaa-lookup";
 import smaaWeightsWgsl from "@/gi/shaders/smaa-weights.wgsl?raw";
 
-export type FilterMode = Exclude<AntiAliasing, "off">;
+export type FilterMode = Exclude<AntiAliasing, "off" | "taa">;
 
 type Size = { readonly width: number; readonly height: number };
 

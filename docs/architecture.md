@@ -72,6 +72,36 @@ until they are ready FXAA stands in.
 The filters' edge-search distances are fixed;
 [ADR 0001](adr/0001-no-aa-search-range-option.md) records why a selectable range was dropped.
 
+### Temporal anti-aliasing
+
+`taa` is the one option that recovers coverage no pixel-centre ray sampled.
+Lighting, ReSTIR and the denoiser keep the unjittered G-buffer, so their
+history is untouched; `taa.wgsl` runs after the resolve (and the lighting
+upsample) and before the meter, glare and present passes. For each pixel it
+traces one primary ray with a sub-pixel Halton offset (`traceScenePrimary`, the
+BVH path, also in mesh scenes), composites `illumination * albedo + emission` for
+that hit, and accumulates the result in a half-float history before exposure.
+Illumination comes from the render pixels on the hit's surface (the same
+plane, normal and material test as the upsample), or from
+`illumination-fallback.wgsl`'s path sample when none matches.
+
+The result reaches the later passes through `FLAG_COMPOSITED`: like
+`FLAG_BDPT`, it tells them the colour target already holds composited radiance.
+`taa.ts` decides per frame (`taaMode`) whether history may be used: `still`
+(camera unchanged; accumulate, 32 samples at equal weight, then 1/32), `moving`
+(reproject only pixels whose four neighbours lie on the same surface; silhouette
+pixels fall back to the centre sample) or `fresh` (no history). Fresh covers the
+first frame, TAA being off on the previous frame, a change of render size, and
+any accumulation reset (scene, allocation, a radiance-changing setting, a glass
+scene's camera move). Exposure is not an input, because the history holds
+radiance before exposure. While the render size is restored after motion, the
+cross-fade shows the previous TAA result and never feeds back into history.
+
+The linear capture ignores TAA like it ignores the filters; `__gi.captureComposited()`
+reads the TAA output before exposure for tests. Reference PT and ReSTIR BDPT
+bypass it as they bypass the filters. Silhouettes and reflected or refracted
+images are not integrated over time while the camera moves.
+
 ## Mesh primary visibility
 
 In a scene with a triangle mesh, a render pass (`mesh-raster.wgsl`) draws the

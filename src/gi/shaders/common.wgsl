@@ -192,6 +192,8 @@ const FLAG_REFERENCE: u32 = 1024u;
 const FLAG_GLARE: u32 = 2048u;
 const FLAG_LENS_FLARE: u32 = 4096u;
 const FLAG_HAS_MESH: u32 = 8192u;
+/** The colour target already holds composited radiance (TAA output), not illumination. */
+const FLAG_COMPOSITED: u32 = 16384u;
 const FLAG_PATH_TRACED: u32 = 32768u;
 const LIGHTING_DIVISOR_SHIFT: u32 = 16u;
 
