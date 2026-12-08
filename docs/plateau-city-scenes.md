@@ -18,15 +18,23 @@ here) match what the converter reads.
    or read a nearby building's coordinates from the tile's OBJ file. Check the
    result before going on: convert once, then look at the file from above; the
    landmark belongs in the middle.
-2. **Find the tiles.** The square is 1 km wide, so it touches up to four
-   third-mesh tiles (about 1 km by 1.25 km each, an 8-digit code such as
-   `53393586`). The code of a point is the standard JIS X 0410 mesh code:
-   latitude times 1.5 gives the first two digits; the remainder times 8 and
-   then times 10 give the next two single digits; the longitude minus 100 gives
-   the next two, then the remainders times 8 and times 10 give the last two.
-   Take every tile the square reaches, and the second-mesh code (the first six
-   digits) that holds the `tran` roads. A tile with no entry in the archive stops
-   the conversion with `Expected one archive entry ending in ...`.
+2. **Find the tiles.** The converter reads a square 1.2 km wide (the 1 km
+   scene plus a 100 m margin on every side), and a third-mesh tile (an 8-digit
+   code such as `53393586`) is about 0.9 km by 1.1 km here, so the square can
+   reach up to nine tiles. The code of a point is the standard JIS X 0410 mesh code, its
+   digits interleaved. Let `a` = latitude x 1.5 and `b` = longitude - 100. The
+   code is the whole part of `a` and of `b` (two digits each); then the whole
+   part of `a2` and of `b2` (one digit each), where `a2` and `b2` are the
+   fractional parts of `a` and `b` times 8; then the whole part of the
+   fractional part of `a2` times 10 and of `b2` times 10 (one digit each). The Scramble
+   Crossing (35.6595 N, 139.7005 E) gives `53` `39` `3` `5` `9` `6`, so
+   `53393596`. Take the code of the south-west and of the north-east corner of
+   the 1.2 km square: the tiles are every code in the grid between them (a
+   square spanning three rows or columns also needs the middle one), and both
+   corners must share one second-mesh code (the first six digits), which holds
+   the `tran` roads. A tile with no entry in the archive stops the
+   conversion with `Expected one archive entry ending in ...`; a tile left out of
+   the list is not noticed, and the model comes out with a hole there.
 3. **Write the config.** Copy `scripts/convert-shibuya.ts`: the name, the
    script path, the archive name, the centre, the tiles and the second-mesh
    code. A `landmark` box gives the buildings in it their own colours (Tokyo

@@ -17,13 +17,14 @@ the same terms as [Tokyo Station](tokyo-station.md).
 
 The model is not in this repository. The renderer fetches one file, checks its
 size and SHA-256 against the manifest in `src/gi/mesh-models.ts`, and keeps the
-previous scene if anything fails. The file is about 19.4 MiB and 323,076
+previous scene if anything fails. The file is about 20.5 MiB and 341,471
 triangles, under the limits the converter enforces (350,000 triangles, 35 MiB,
 and the default WebGPU buffer limits). It is thinned once: with LOD2 roof shapes
 over the whole square the file would have 351,441 triangles, 1,441 over the
-limit, so LOD2 is kept within 450 m of the crossing and the outer ring is LOD1
-boxes. That cuts the building triangles from 221,366 to 192,964; the rest is
-40,707 ground, 76,442 road and 12,963 bridge triangles.
+limit, so LOD2 is kept within 480 m of the crossing and the outer 20 m ring is
+LOD1 boxes (495 m also fits, with 1,262 triangles to spare; 480 m leaves room
+for later converter changes). That cuts the building triangles from 221,366 to
+211,402; the rest is 40,707 ground, 76,399 road and 12,963 bridge triangles.
 
 ## Rebuild the file
 
@@ -41,7 +42,7 @@ node --max-old-space-size=8192 scripts/run-ts.mjs scripts/convert-shibuya.ts \
 
 It prints the file's `bytes` and `sha256` for the manifest. An optional last
 argument sets the LOD2 half width in metres around the centre; Shibuya's
-default is 450 and the whole square is 500. The converter stops if the result exceeds the
+default is 480 and the whole square is 500. The converter stops if the result exceeds the
 triangle or size limit.
 
 What it does: reads the four third-mesh tiles around the crossing (`53393585`,

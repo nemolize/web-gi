@@ -49,7 +49,8 @@ that a building kept by its footprint centre never overhangs empty space; keeps
 each building whole or drops it whole by that centre; lifts roads
 15 cm above the ground, or above their own height where that is higher, and
 splits road edges where the straight chord would dip under the ground or hover
-over it, so roads win over the ground; colours up-facing faces as roofs; and
+over it, so roads win over the ground; lowers the ground at building
+footings so walls are not buried; colours up-facing faces as roofs; and
 places the result in the sun's frame (east is `+x`, south is `+z`) with the
 station at the centre of a 2-unit square.
 

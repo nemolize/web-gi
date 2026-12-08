@@ -69,10 +69,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "shibuya",
     {
       name: "Shibuya",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shibuya-56db627b.wgmb",
-      bytes: 20353816,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shibuya-b3f1e3ba.wgmb",
+      bytes: 21520080,
       sha256:
-        "56db627bd7309a896151c879942c0560f094f29f9467fe100f04603bab692213",
+        "b3f1e3ba83ad21f24150c04694adf6b83d90decc22890cd8d157ef2a12a6a76f",
     },
   ],
   [
