@@ -1,5 +1,7 @@
 import { type CityMesh, generateCity } from "@web-gi/city-gen";
 
+import { type OrbitView, viewProjection } from "./camera";
+
 const required = <T>(value: T | null | undefined, what: string): T => {
   if (value === null || value === undefined) throw new Error(`Missing ${what}`);
   return value;
@@ -82,13 +84,19 @@ const viewProjectionLocation = required(
 
 const vao = required(gl.createVertexArray(), "vertex array");
 gl.bindVertexArray(vao);
+const buffers = new Map<string, WebGLBuffer>();
 const upload = (name: string, data: Float32Array): void => {
-  const buffer = required(gl.createBuffer(), "buffer");
+  let buffer = buffers.get(name);
+  if (buffer === undefined) {
+    buffer = required(gl.createBuffer(), "buffer");
+    buffers.set(name, buffer);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    const location = gl.getAttribLocation(program, name);
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 0, 0);
+  }
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-  const location = gl.getAttribLocation(program, name);
-  gl.enableVertexAttribArray(location);
-  gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 0, 0);
 };
 
 let vertexCount = 0;
@@ -108,13 +116,19 @@ const show = (mesh: CityMesh): void => {
 
 const regenerate = (): void => {
   const started = performance.now();
-  const mesh = generateCity({ seed: seedInput.valueAsNumber });
+  let mesh: CityMesh;
+  try {
+    mesh = generateCity({ seed: seedInput.valueAsNumber });
+  } catch (error) {
+    stats.value = error instanceof Error ? error.message : String(error);
+    return;
+  }
   const elapsed = performance.now() - started;
   show(mesh);
   stats.value = `${String(mesh.materialIds.length)} triangles, generated in ${elapsed.toFixed(1)} ms`;
 };
 
-const view = { yaw: 0.35, pitch: 0.55, radius: 30 };
+const view: OrbitView = { yaw: 0.35, pitch: 0.55, radius: 30 };
 canvas.addEventListener("pointermove", (event) => {
   if (event.buttons === 0) return;
   view.yaw -= event.movementX * 0.005;
@@ -135,50 +149,6 @@ canvas.addEventListener(
   { passive: false },
 );
 
-const normalise = (v: readonly number[]): number[] => {
-  const length = Math.hypot(...v);
-  return v.map((c) => c / length);
-};
-
-const viewProjection = (aspect: number): Float32Array => {
-  const cosPitch = Math.cos(view.pitch);
-  const eye = [
-    Math.sin(view.yaw) * cosPitch * view.radius,
-    Math.sin(view.pitch) * view.radius,
-    Math.cos(view.yaw) * cosPitch * view.radius,
-  ];
-  const [fx = 0, fy = 0, fz = 0] = normalise(eye.map((c) => -c));
-  const [sx = 0, sy = 0, sz = 0] = normalise([-fz, 0, fx]);
-  const ux = sy * fz - sz * fy;
-  const uy = sz * fx - sx * fz;
-  const uz = sx * fy - sy * fx;
-  const [ex = 0, ey = 0, ez = 0] = eye;
-  const near = 0.1;
-  const far = 200;
-  const f = 1 / Math.tan(0.4);
-  const depth = (far + near) / (near - far);
-  const m = new Float32Array(16);
-  m.set([
-    (f / aspect) * sx,
-    f * ux,
-    depth * -fx,
-    fx,
-    (f / aspect) * sy,
-    f * uy,
-    depth * -fy,
-    fy,
-    (f / aspect) * sz,
-    f * uz,
-    depth * -fz,
-    fz,
-    -(f / aspect) * (sx * ex + sy * ey + sz * ez),
-    -f * (ux * ex + uy * ey + uz * ez),
-    depth * (fx * ex + fy * ey + fz * ez) + (2 * far * near) / (near - far),
-    -(fx * ex + fy * ey + fz * ez),
-  ]);
-  return m;
-};
-
 const draw = (): void => {
   const scale = window.devicePixelRatio;
   const width = Math.round(canvas.clientWidth * scale);
@@ -194,7 +164,7 @@ const draw = (): void => {
   gl.uniformMatrix4fv(
     viewProjectionLocation,
     false,
-    viewProjection(width / height),
+    viewProjection(view, width / height),
   );
   gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
   requestAnimationFrame(draw);

@@ -1,4 +1,4 @@
-import { makeCityTerrainMesh } from "@/gi/city-terrain";
+import { makeGeneratedTerrainMesh } from "@/gi/generated-terrain";
 import { buildSceneMeshInWorker } from "@/gi/mesh-build";
 import type { MeshModelManifest } from "@/gi/mesh-loader";
 import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
@@ -115,7 +115,7 @@ const rooftopCitySource: MeshSceneSource = {
 const generatedTerrainSource: MeshSceneSource = {
   build: async (signal) =>
     buildGeneratedTerrainScene(
-      await buildSceneMeshInWorker(makeCityTerrainMesh(), signal),
+      await buildSceneMeshInWorker(makeGeneratedTerrainMesh(), signal),
     ),
 };
 

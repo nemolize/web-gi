@@ -1,4 +1,4 @@
-import { CITY_TERRAIN_TIME } from "@/gi/city-terrain";
+import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
 import type { Vec3 } from "@/gi/math";
 import {
   add,
@@ -861,7 +861,7 @@ export const buildRooftopCityScene = (mesh: SceneMesh): Scene =>
   buildTimedDaylightScene(mesh, ROOFTOP_CITY_TIME);
 
 export const buildGeneratedTerrainScene = (mesh: SceneMesh): Scene =>
-  buildTimedDaylightScene(mesh, CITY_TERRAIN_TIME);
+  buildTimedDaylightScene(mesh, GENERATED_TERRAIN_TIME);
 
 const packedQuadCount = (scene: Scene): number =>
   scene.quads.length + scene.lights.filter((light) => light.meshEmitter).length;

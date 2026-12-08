@@ -9,7 +9,6 @@ export type CityMaterial = {
   readonly emission: CityVec3;
 };
 
-/** Structurally the same as web-gi's `TriangleMesh`, minus its texture. */
 export type CityMesh = {
   readonly positions: Float32Array;
   readonly normals?: Float32Array;

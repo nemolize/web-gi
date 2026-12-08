@@ -4,10 +4,15 @@ import {
   DEFAULT_OPTIONS,
   generateCity,
   generateTerrain,
+  GRASS_ID,
   landNeighbourHeights,
   MAX_CELLS,
+  MAX_EXTENT,
   MAX_TRIANGLES,
+  MIN_CELLS,
+  SAND_ID,
   SEA_LEVEL,
+  triangleMaterial,
   WATER_ID,
 } from "./index";
 
@@ -60,23 +65,55 @@ describe("generateCity", () => {
     expect(() =>
       generateCity({ seed: SEED, options: { cells: MAX_CELLS + 1 } }),
     ).toThrow(RangeError);
-    expect(() => generateCity({ seed: SEED, options: { cells: 1 } })).toThrow(
-      RangeError,
-    );
+    expect(() =>
+      generateCity({ seed: SEED, options: { cells: MIN_CELLS - 1 } }),
+    ).toThrow(RangeError);
     expect(() =>
       generateCity({ seed: SEED, options: { width: Number.NaN } }),
     ).toThrow(RangeError);
     expect(() =>
       generateCity({ seed: SEED, options: { riverWidth: 0.001 } }),
     ).toThrow(RangeError);
+    for (const key of ["width", "depth"] as const) {
+      expect(() =>
+        generateCity({ seed: SEED, options: { [key]: MAX_EXTENT + 1 } }),
+      ).toThrow(RangeError);
+      expect(() =>
+        generateCity({ seed: SEED, options: { [key]: 1e39 } }),
+      ).toThrow(RangeError);
+    }
     expect(() => generateCity({ seed: -1 })).toThrow(RangeError);
     expect(() => generateCity({ seed: 1.5 })).toThrow(RangeError);
+  });
+
+  it("accepts the extent limit and builds a river at every small grid", () => {
+    for (const extent of [MAX_EXTENT, 1e-3]) {
+      const { positions } = generateCity({
+        seed: SEED,
+        options: { width: extent, depth: extent },
+      });
+      expect(positions.every(Number.isFinite)).toBe(true);
+    }
+    for (let cells = MIN_CELLS; cells <= 20; cells++) {
+      const terrain = generateTerrain(SEED, { cells });
+      expect(terrain.river.some((flag) => flag === 1)).toBe(true);
+    }
   });
 
   it("paints some triangles as water and some as land", () => {
     const { materialIds } = generateCity({ seed: SEED });
     expect(materialIds.some((id) => id === WATER_ID)).toBe(true);
     expect(materialIds.some((id) => id !== WATER_ID)).toBe(true);
+  });
+});
+
+describe("triangleMaterial", () => {
+  it("picks water, sand or grass from wet corners and the lowest height", () => {
+    expect(triangleMaterial(3, 0.5)).toBe(WATER_ID);
+    expect(triangleMaterial(2, 0.5)).toBe(WATER_ID);
+    expect(triangleMaterial(1, 0.03)).toBe(SAND_ID);
+    expect(triangleMaterial(0, 0.03)).toBe(SAND_ID);
+    expect(triangleMaterial(0, 0.05)).toBe(GRASS_ID);
   });
 });
 
@@ -107,11 +144,43 @@ describe("generateTerrain", () => {
     },
   );
 
-  it("reaches the sea edge on row 0 and keeps the river off the grid border", () => {
+  it("keeps every river vertex below the banks on both sides of its row", () => {
+    const { side, river, sea, heights } = generateTerrain(SEED);
+    let checked = 0;
+    for (let row = 0; row < side; row++) {
+      for (let column = 0; column < side; column++) {
+        if (river[row * side + column] !== 1) continue;
+        const here = heights[row * side + column] ?? 0;
+        for (const step of [-1, 1]) {
+          let bank = column + step;
+          while (river[row * side + bank] === 1) bank += step;
+          if (sea[row * side + bank] === 0) {
+            expect(here).toBeLessThan(heights[row * side + bank] ?? 0);
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it("ends the river in the sea and keeps it off the grid border", () => {
     const { side, sea, river } = generateTerrain(SEED);
     for (let column = 0; column < side; column++) {
       expect(sea[column]).toBe(1);
     }
+    let mouths = 0;
+    for (let row = 1; row < side; row++) {
+      for (let column = 0; column < side; column++) {
+        if (
+          river[row * side + column] === 1 &&
+          sea[(row - 1) * side + column] === 1
+        ) {
+          mouths++;
+        }
+      }
+    }
+    expect(mouths).toBeGreaterThan(0);
     for (let row = 0; row < side; row++) {
       expect(river[row * side]).toBe(0);
       expect(river[row * side + side - 1]).toBe(0);

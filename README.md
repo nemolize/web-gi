@@ -115,9 +115,9 @@ pnpm run dev
 
 `pnpm run` lists the rest — build, test, `test:e2e`, lint and fix.
 
-Vitest 5 runs source tests in the `dom` project (happy-dom), the `city-gen`
-package's tests in the `city-gen` project and root tooling tests in the `node`
-project. Run one with `pnpm run test --project dom`, `--project city-gen` or
+Vitest 5 runs source tests in the `dom` project (happy-dom), the workspace
+packages' tests in the `packages` project and root tooling tests in the `node`
+project. Run one with `pnpm run test --project dom`, `--project packages` or
 `--project node`. Test APIs are imported from `vitest` explicitly.
 
 `packages/city-gen` is the private workspace package that generates the terrain

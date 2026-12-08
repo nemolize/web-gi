@@ -16,7 +16,7 @@ export default defineConfig({
       },
       {
         test: {
-          name: "city-gen",
+          name: "packages",
           environment: "node",
           include: ["packages/*/src/**/*.{test,spec}.ts"],
         },

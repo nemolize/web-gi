@@ -41,7 +41,15 @@
     <canvas id="view"></canvas>
     <form id="controls">
       <label
-        >Seed <input id="seed" type="number" min="0" step="1" value="541"
+        >Seed
+        <input
+          id="seed"
+          type="number"
+          min="0"
+          max="4294967295"
+          step="1"
+          required
+          value="541"
       /></label>
       <button type="submit">Generate</button>
       <output id="stats"></output>

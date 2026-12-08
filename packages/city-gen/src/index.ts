@@ -4,13 +4,16 @@ export {
   GRASS_ID,
   SAND_ID,
   terrainToMesh,
+  triangleMaterial,
   WATER_ID,
 } from "./generate";
 export {
   DEFAULT_OPTIONS,
   MAX_CELLS,
+  MAX_EXTENT,
   MAX_SEED,
   MAX_TRIANGLES,
+  MIN_CELLS,
   resolveOptions,
 } from "./options";
 export {

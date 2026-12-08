@@ -45,9 +45,11 @@ export const generateTerrain = (
 
   const halfWidthCells = riverWidth / 2 / (width / cells);
   const river = new Uint8Array(side * side);
+  const centres = new Float64Array(side);
   for (let row = 0; row < side; row++) {
     const centre =
       cells * (0.5 + 0.2 * valueNoise((row / cells) * 3, 0.5, seed + 21));
+    centres[row] = centre;
     for (let column = 0; column < side; column++) {
       const index = row * side + column;
       if (
@@ -59,13 +61,26 @@ export const generateTerrain = (
     }
   }
 
+  const rowBanks = new Float64Array(side).fill(Infinity);
+  for (let row = 0; row < side; row++) {
+    for (let column = 0; column < side; column++) {
+      const index = row * side + column;
+      if (
+        river[index] === 0 &&
+        Math.abs(column - (centres[row] ?? 0)) <= halfWidthCells + 1.5
+      ) {
+        rowBanks[row] = Math.min(rowBanks[row] ?? Infinity, base[index] ?? 0);
+      }
+    }
+  }
+
   const heights = new Float32Array(base);
   const sea = new Uint8Array(side * side);
   for (let row = 0; row < side; row++) {
     for (let column = 0; column < side; column++) {
       const index = row * side + column;
       if (river[index] === 1) {
-        let bank = base[index] ?? 0;
+        let bank = Math.min(base[index] ?? 0, rowBanks[row] ?? Infinity);
         forEachNeighbour(side, column, row, (neighbour) => {
           if (river[neighbour] === 0)
             bank = Math.min(bank, base[neighbour] ?? 0);

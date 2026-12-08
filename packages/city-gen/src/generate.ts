@@ -20,6 +20,9 @@ const BEACH_HEIGHT = 0.04;
 const wet = (terrain: Terrain, index: number): boolean =>
   terrain.river[index] === 1 || terrain.sea[index] === 1;
 
+export const triangleMaterial = (wetCorners: number, lowest: number): number =>
+  wetCorners >= 2 ? WATER_ID : lowest < BEACH_HEIGHT ? SAND_ID : GRASS_ID;
+
 export const terrainToMesh = (terrain: Terrain): CityMesh => {
   const { cells, side, width, depth, heights } = terrain;
   const stepX = width / cells;
@@ -70,8 +73,7 @@ export const terrainToMesh = (terrain: Terrain): CityMesh => {
       if (wet(terrain, index)) wetCount++;
       lowest = Math.min(lowest, heights[index] ?? 0);
     }
-    materialIds[triangle++] =
-      wetCount >= 2 ? WATER_ID : lowest < BEACH_HEIGHT ? SAND_ID : GRASS_ID;
+    materialIds[triangle++] = triangleMaterial(wetCount, lowest);
   };
   for (let row = 0; row < cells; row++) {
     for (let column = 0; column < cells; column++) {

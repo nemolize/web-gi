@@ -1,4 +1,4 @@
-import { CITY_TERRAIN_TIME } from "@/gi/city-terrain";
+import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
 import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { SelectableScene } from "@/gi/scene";
 import { solarAngles, TOKYO } from "@/gi/sky-model";
@@ -105,7 +105,7 @@ export const sunTimePatch = (
 const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
   sunsetDunes: SUNSET_DUNES_TIME,
   rooftopCity: ROOFTOP_CITY_TIME,
-  generatedTerrain: CITY_TERRAIN_TIME,
+  generatedTerrain: GENERATED_TERRAIN_TIME,
 };
 
 export const sceneChangePatch = (
