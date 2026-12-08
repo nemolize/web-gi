@@ -297,3 +297,24 @@ export const placePoint = (
   placement.groundY + z * placement.unitsPerMetre,
   placement.centreXZ - (y - placement.originY) * placement.unitsPerMetre,
 ];
+
+const CENTIMETRES = 100;
+
+const triangleKey = (triangle: SoupTriangle): string => {
+  const k = triangle.corners;
+  const corners = [0, 3, 6].map((i) =>
+    [k[i], k[i + 1], k[i + 2]]
+      .map((v) => String(Math.round((v ?? 0) * CENTIMETRES)))
+      .join(","),
+  );
+  return corners.sort().join("|");
+};
+
+/** Drops each candidate that has the same three corners, to 1 cm, as a triangle in `kept`. */
+export const withoutCoincidentTriangles = (
+  candidates: readonly SoupTriangle[],
+  kept: readonly SoupTriangle[],
+): SoupTriangle[] => {
+  const taken = new Set(kept.map(triangleKey));
+  return candidates.filter((triangle) => !taken.has(triangleKey(triangle)));
+};

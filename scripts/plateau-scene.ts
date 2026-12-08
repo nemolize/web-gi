@@ -19,6 +19,7 @@ import {
   rectAround,
   rectHas,
   trianglesWithin,
+  withoutCoincidentTriangles,
 } from "./plateau-city";
 import { drapeTriangles, groundHeightField } from "./plateau-drape";
 import {
@@ -313,7 +314,11 @@ export const convertPlateauCity = async (
       entries,
       `brid/${tile}_brid_6677_obj/${tile}_brid_6677.obj`,
     );
-    for (const triangle of trianglesWithin(mesh, groundExtent)) {
+    const deck = withoutCoincidentTriangles(
+      trianglesWithin(mesh, groundExtent),
+      buildings.map(({ triangle }) => triangle),
+    );
+    for (const triangle of deck) {
       bridges.push({ material: slots.bridge, triangle });
     }
   }

@@ -11,6 +11,7 @@ import {
   rectAround,
   soupTriangle,
   trianglesWithin,
+  withoutCoincidentTriangles,
 } from "./plateau-city";
 import { parseObj } from "./plateau-obj";
 
@@ -179,5 +180,24 @@ describe("placement", () => {
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
     const normalY = u[2] * v[0] - u[0] * v[2];
     expect(normalY).toBeGreaterThan(0);
+  });
+});
+
+describe("withoutCoincidentTriangles", () => {
+  const triangle = (x: number) =>
+    soupTriangle([x, 0, 0, x + 10, 0, 0, x, 10, 0], 0, 1, 2);
+
+  it("drops a candidate whose corners match a kept triangle, in any order and to 1 cm", () => {
+    const kept = [triangle(0)];
+    const reordered = soupTriangle([0, 10, 0.004, 0, 0, 0, 10, 0, 0], 0, 1, 2);
+    expect(withoutCoincidentTriangles([reordered], kept)).toEqual([]);
+  });
+
+  it("keeps a candidate that differs by more than a centimetre, and a different triangle", () => {
+    const shifted = soupTriangle([0, 0, 0.02, 10, 0, 0, 0, 10, 0], 0, 1, 2);
+    const other = triangle(50);
+    expect(withoutCoincidentTriangles([shifted, other], [triangle(0)])).toEqual(
+      [shifted, other],
+    );
   });
 });
