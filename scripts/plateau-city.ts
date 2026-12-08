@@ -27,7 +27,7 @@ export const rectAround = (
   maxY: y + halfY,
 });
 
-export const rectHas = (rect: Rect, x: number, y: number): boolean =>
+const rectHas = (rect: Rect, x: number, y: number): boolean =>
   x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY;
 
 export const connectedPieces = (mesh: ObjMesh): Piece[] => {
@@ -79,6 +79,16 @@ const centreOf = (piece: Piece): readonly [number, number] => [
   (piece.min[0] + piece.max[0]) / 2,
   (piece.min[1] + piece.max[1]) / 2,
 ];
+
+export const isLargeInBox = (
+  piece: Piece,
+  box: Rect,
+  minBboxArea: number,
+): boolean => {
+  const [x, y] = centreOf(piece);
+  const area = (piece.max[0] - piece.min[0]) * (piece.max[1] - piece.min[1]);
+  return rectHas(box, x, y) && area >= minBboxArea;
+};
 
 export type ChosenBuilding = { readonly piece: Piece; readonly lod: 1 | 2 };
 
