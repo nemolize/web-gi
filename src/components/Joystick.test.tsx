@@ -39,6 +39,19 @@ describe("Joystick", () => {
     expect(onChange).toHaveBeenLastCalledWith(NEUTRAL_STICK);
   });
 
+  it("ignores a press of a non-primary mouse button", () => {
+    const { stick, onChange } = renderStick();
+
+    fireEvent.pointerDown(stick, {
+      pointerId: 1,
+      button: 2,
+      clientX: 76,
+      clientY: 48,
+    });
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("ignores a second finger and moves of a pointer it does not hold", () => {
     const { stick, onChange } = renderStick();
 

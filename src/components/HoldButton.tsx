@@ -21,7 +21,7 @@ export const HoldButton = ({ label, glyph, onHoldChange }: HoldButtonProps) => {
       type="button"
       aria-label={label}
       onPointerDown={(event) => {
-        if (pointerRef.current !== null) return;
+        if (event.button !== 0 || pointerRef.current !== null) return;
         pointerRef.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
         onHoldChange(true);

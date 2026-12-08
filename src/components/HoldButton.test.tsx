@@ -36,6 +36,14 @@ describe("HoldButton", () => {
     },
   );
 
+  it("ignores a press of a non-primary mouse button", () => {
+    const { button, onHoldChange } = renderButton();
+
+    fireEvent.pointerDown(button, { pointerId: 1, button: 2 });
+
+    expect(onHoldChange).not.toHaveBeenCalled();
+  });
+
   it("ignores a second finger", () => {
     const { button, onHoldChange } = renderButton();
 
