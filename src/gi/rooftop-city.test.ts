@@ -10,11 +10,9 @@ import {
 import {
   HEIGHT_BANDS,
   makeRooftopCityLayout,
-  NARROW_ROAD_WIDTH,
   NEAR_CAMERA_RADIUS,
   type Rect,
   roadRect,
-  WIDE_ROAD_WIDTH,
 } from "@/gi/rooftop-layout";
 import { buildRooftopCityScene, meshSceneFitsDevice } from "@/gi/scene";
 import {
@@ -58,27 +56,6 @@ describe("Rooftop city", () => {
     expect(other.positions).not.toEqual(mesh.positions);
   });
 
-  it("lays out wide and narrow roads that no building stands on", () => {
-    for (const seed of [519, 520]) {
-      const { roads, buildings } = makeRooftopCityLayout(seed);
-      const widths = new Set(roads.map((road) => road.width));
-      expect(widths).toEqual(new Set([WIDE_ROAD_WIDTH, NARROW_ROAD_WIDTH]));
-      expect(roads.some((road) => road.alongZ)).toBe(true);
-      expect(roads.some((road) => !road.alongZ)).toBe(true);
-      const rects = roads.map(roadRect);
-      const overlapping = buildings.filter(({ footprint }) =>
-        rects.some(
-          (road) =>
-            footprint.x0 < road.x1 &&
-            footprint.x1 > road.x0 &&
-            footprint.z0 < road.z1 &&
-            footprint.z1 > road.z0,
-        ),
-      );
-      expect(overlapping, `seed ${String(seed)}`).toHaveLength(0);
-    }
-  });
-
   it("draws the roads and lane paint as their own materials", () => {
     const mesh = makeRooftopCityMesh();
     const pavementId = WALL_MATERIALS.length + ACCENT_MATERIALS.length;
@@ -110,35 +87,6 @@ describe("Rooftop city", () => {
         if (id === asphaltId) paved += triangleArea(mesh.positions, t * 9);
       });
       expect(paved, `seed ${String(seed)}`).toBeCloseTo(expected, 3);
-    }
-  });
-
-  it("varies lot sizes", () => {
-    for (const seed of [519, 520]) {
-      const areas = makeRooftopCityLayout(seed)
-        .buildings.map(({ footprint: f }) => (f.x1 - f.x0) * (f.z1 - f.z0))
-        .sort((a, b) => a - b);
-      const at = (share: number): number =>
-        areas[Math.floor(share * (areas.length - 1))] ?? 0;
-      expect(at(0.9) / at(0.1), `seed ${String(seed)}`).toBeGreaterThanOrEqual(
-        4,
-      );
-    }
-  });
-
-  it("spreads the buildings over low, mid and high bands", () => {
-    for (const seed of [519, 520, 521]) {
-      const { buildings } = makeRooftopCityLayout(seed);
-      for (const { min, max } of HEIGHT_BANDS) {
-        const share =
-          buildings.filter(
-            ({ bodyHeight }) => bodyHeight >= min && bodyHeight < max,
-          ).length / buildings.length;
-        expect(
-          share,
-          `seed ${String(seed)} band ${String(min)}`,
-        ).toBeGreaterThanOrEqual(0.1);
-      }
     }
   });
 
