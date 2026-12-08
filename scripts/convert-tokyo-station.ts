@@ -4,7 +4,13 @@ import { makeSceneMesh } from "@/gi/mesh";
 import { buildMeshScene, meshSceneFitsDevice } from "@/gi/scene";
 
 import { writeMeshFile } from "./convert-obj";
-import type { Piece, Placement, Rect, SoupTriangle } from "./plateau-city";
+import type {
+  ChosenBuilding,
+  Piece,
+  Placement,
+  Rect,
+  SoupTriangle,
+} from "./plateau-city";
 import {
   chooseBuildings,
   connectedPieces,
@@ -15,6 +21,10 @@ import {
   trianglesWithin,
 } from "./plateau-city";
 import { drapeTriangles, groundHeightField } from "./plateau-drape";
+import {
+  followingLoweredGround,
+  lowerGroundAtFootings,
+} from "./plateau-footing";
 import { parseObj } from "./plateau-obj";
 import type { ByteSource, ZipEntry } from "./plateau-zip";
 import { fileSource, httpSource, openZip, readEntry } from "./plateau-zip";
@@ -30,6 +40,11 @@ const DEFAULT_DETAIL_HALF_WIDTH = EXTENT_HALF_WIDTH;
 const ROOF_UP_THRESHOLD = 0.35;
 const ROAD_LIFT_METRES = 0.15;
 const ROAD_MIN_EDGE_METRES = 3;
+// Chosen empirically, no fixed source.
+const FOOTING_MARGIN_METRES = 6;
+// 2 m leaves 0.6% of station wall area under ground; 3 m would leave 0.4%.
+const FOOTING_MAX_DROP_METRES = 2;
+const DECK_CLEARANCE_METRES = 1;
 const MODEL_SPAN = 2;
 const MODEL_CENTRE_XZ = 0.5;
 const GROUND_Y = 0.2;
@@ -112,13 +127,10 @@ const readPieces = async (
 };
 
 const buildingLayers = (
-  lod1: readonly Piece[],
-  lod2: readonly Piece[],
-  extent: Rect,
-  detail: Rect,
+  chosen: readonly ChosenBuilding[],
   station: Rect,
 ): Layer[] =>
-  chooseBuildings(lod1, lod2, extent, detail).flatMap(({ piece }) => {
+  chosen.flatMap(({ piece }) => {
     const [cx, cy] = [
       (piece.min[0] + piece.max[0]) / 2,
       (piece.min[1] + piece.max[1]) / 2,
@@ -202,27 +214,42 @@ export const main = async (args: readonly string[]): Promise<void> => {
 
   const lod1 = await readPieces(source, entries, 1);
   const lod2 = await readPieces(source, entries, 2);
-  const buildings = buildingLayers(lod1, lod2, extent, detailRect, station);
+  const chosen = chooseBuildings(lod1, lod2, extent, detailRect);
+  const buildings = buildingLayers(chosen, station);
 
-  const ground: Layer[] = [];
+  const dem: SoupTriangle[] = [];
   for (const tile of TILES) {
     const mesh = await readObjEntry(
       source,
       entries,
       `dem/${tile}_dem_6677.obj`,
     );
-    for (const triangle of trianglesWithin(mesh, groundExtent)) {
-      ground.push({ material: GROUND, triangle });
-    }
+    dem.push(...trianglesWithin(mesh, groundExtent));
   }
+  const loweredDem = lowerGroundAtFootings(
+    dem,
+    chosen.map(({ piece }) => piece),
+    FOOTING_MARGIN_METRES,
+    FOOTING_MAX_DROP_METRES,
+  );
+  const ground = loweredDem.map((triangle): Layer => ({
+    material: GROUND,
+    triangle,
+  }));
+  const loweredHeight = groundHeightField(loweredDem);
   const roads = drapeTriangles(
     trianglesWithin(
       await readObjEntry(source, entries, `tran/${SECOND_MESH}_tran_6677.obj`),
       groundExtent,
     ),
-    groundHeightField(ground.map(({ triangle }) => triangle)),
+    loweredHeight,
     ROAD_LIFT_METRES,
     ROAD_MIN_EDGE_METRES,
+    followingLoweredGround(
+      groundHeightField(dem),
+      loweredHeight,
+      DECK_CLEARANCE_METRES,
+    ),
   ).map((triangle): Layer => ({ material: ROAD, triangle }));
   const bridges: Layer[] = [];
   for (const tile of TILES) {
