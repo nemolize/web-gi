@@ -18,7 +18,7 @@ brick red).
 
 The model is not in this repository. The renderer fetches one file, checks its
 size and SHA-256 against the manifest in `src/gi/mesh-models.ts`, and keeps the
-previous scene if anything fails. The file is about 7.2 MiB and about 119,000
+previous scene if anything fails. The file is about 8.5 MiB and about 142,000
 triangles, far under the limits the converter enforces (350,000 triangles,
 35 MiB, and the default WebGPU buffer limits).
 
@@ -45,7 +45,9 @@ the second-mesh `tran` roads (`533946`); crops to a 1 km square around the
 station in EPSG:6677 metres, cutting ground, roads and bridges 100 m wider so
 that a building kept by its footprint centre never overhangs empty space; keeps
 each building whole or drops it whole by that centre; lifts roads
-15 cm above the ground so they win over it; colours up-facing faces as roofs; and
+15 cm above the ground, or above their own height where that is higher, and
+splits road edges where the straight chord would dip under the ground or hover
+over it, so roads win over the ground; colours up-facing faces as roofs; and
 places the result in the sun's frame (east is `+x`, south is `+z`) with the
 station at the centre of a 2-unit square.
 
