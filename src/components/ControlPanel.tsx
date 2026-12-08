@@ -254,11 +254,18 @@ export type ControlPanelProps = {
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly resetView: () => void;
   readonly meteredExposure: number;
+  readonly joysticksVisible: boolean;
+  readonly onJoysticksVisibleChange: (visible: boolean) => void;
 };
 
 type SettingsSectionsProps = Pick<
   ControlPanelProps,
-  "settings" | "updateSettings" | "resetView" | "meteredExposure"
+  | "settings"
+  | "updateSettings"
+  | "resetView"
+  | "meteredExposure"
+  | "joysticksVisible"
+  | "onJoysticksVisibleChange"
 >;
 
 const SettingsSections = memo(
@@ -267,6 +274,8 @@ const SettingsSections = memo(
     updateSettings,
     resetView,
     meteredExposure,
+    joysticksVisible,
+    onJoysticksVisibleChange,
   }: SettingsSectionsProps) => {
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
@@ -670,6 +679,12 @@ const SettingsSections = memo(
             Glare, lens flare and anti-aliasing change only how the image is
             shown, not the light that is computed.
           </p>
+          <Toggle
+            label="Joysticks"
+            checked={joysticksVisible}
+            disabled={false}
+            onChange={onJoysticksVisibleChange}
+          />
           <button
             type="button"
             onClick={resetView}
@@ -688,6 +703,8 @@ export const ControlPanel = ({
   updateSettings,
   resetView,
   meteredExposure,
+  joysticksVisible,
+  onJoysticksVisibleChange,
 }: ControlPanelProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const openButtonRef = useRef<HTMLButtonElement>(null);
@@ -855,6 +872,8 @@ export const ControlPanel = ({
           updateSettings={updateSettings}
           resetView={resetView}
           meteredExposure={meteredExposure}
+          joysticksVisible={joysticksVisible}
+          onJoysticksVisibleChange={onJoysticksVisibleChange}
         />
         <a
           href="/?diagnostics=core"

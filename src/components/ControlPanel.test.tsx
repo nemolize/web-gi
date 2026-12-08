@@ -39,6 +39,8 @@ const renderPanel = (settings = DEFAULT_SETTINGS) => {
       updateSettings={updateSettings}
       resetView={vi.fn()}
       meteredExposure={1}
+      joysticksVisible={false}
+      onJoysticksVisibleChange={vi.fn()}
     />,
   );
   return updateSettings;
@@ -229,6 +231,8 @@ describe("exposure control", () => {
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={2.5}
+        joysticksVisible={false}
+        onJoysticksVisibleChange={vi.fn()}
       />,
     );
     const slider = screen.getByLabelText(/Exposure/);
@@ -243,6 +247,8 @@ describe("exposure control", () => {
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={12.5}
+        joysticksVisible={false}
+        onJoysticksVisibleChange={vi.fn()}
       />,
     );
     expect(screen.getByText("12.50")).toBeInTheDocument();
@@ -257,6 +263,8 @@ describe("exposure control", () => {
         updateSettings={updateSettings}
         resetView={vi.fn()}
         meteredExposure={2.5}
+        joysticksVisible={false}
+        onJoysticksVisibleChange={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByLabelText(/Automatic brightness/));
@@ -279,6 +287,8 @@ describe("exposure control", () => {
           updateSettings={updateSettings}
           resetView={vi.fn()}
           meteredExposure={metered}
+          joysticksVisible={false}
+          onJoysticksVisibleChange={vi.fn()}
         />,
       );
       fireEvent.click(screen.getByLabelText(/Automatic brightness/));
@@ -299,5 +309,26 @@ describe("exposure control", () => {
     expect(slider).toBeEnabled();
     fireEvent.change(slider, { target: { value: "2" } });
     expect(updateSettings).toHaveBeenLastCalledWith({ exposure: 2 });
+  });
+});
+
+describe("joysticks toggle", () => {
+  it.each([true, false])("reports a change from %s", (visible) => {
+    const onJoysticksVisibleChange = vi.fn();
+    render(
+      <ControlPanel
+        settings={DEFAULT_SETTINGS}
+        updateSettings={vi.fn()}
+        resetView={vi.fn()}
+        meteredExposure={1}
+        joysticksVisible={visible}
+        onJoysticksVisibleChange={onJoysticksVisibleChange}
+      />,
+    );
+    const toggle = screen.getByLabelText("Joysticks");
+
+    expect(toggle).toHaveProperty("checked", visible);
+    fireEvent.click(toggle);
+    expect(onJoysticksVisibleChange).toHaveBeenCalledWith(!visible);
   });
 });

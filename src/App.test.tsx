@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "@/App";
+import type { RendererActivity } from "@/gi/renderer";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 import type { RendererStatus, UseGiRenderer } from "@/hooks/useGiRenderer";
 
@@ -14,7 +15,10 @@ vi.mock("@/hooks/useGiRenderer", () => ({
   useGiRenderer: useGiRendererMock,
 }));
 
-const renderApp = (status: RendererStatus): void => {
+const renderApp = (
+  status: RendererStatus,
+  activity: RendererActivity | null = null,
+): void => {
   useGiRendererMock.mockReturnValue({
     canvasRef: createRef<HTMLCanvasElement>(),
     settings: DEFAULT_SETTINGS,
@@ -35,7 +39,7 @@ const renderApp = (status: RendererStatus): void => {
       meteredExposure: 1,
     },
     status,
-    activity: null,
+    activity,
     errorMessage: status === "error" ? "boom" : null,
     errorReport:
       status === "error" ? "Renderer failure report v1\nERROR boom" : null,
@@ -43,6 +47,7 @@ const renderApp = (status: RendererStatus): void => {
     runAutomaticComparison: vi.fn(),
     runAutomaticComparisonMatrix: vi.fn(),
     resetView: vi.fn(),
+    updateCamera: vi.fn(),
     navigationMode: "orbit",
     setNavigationMode: vi.fn(),
     retryRenderer: vi.fn(),
@@ -98,6 +103,80 @@ describe("navigation mode selector", () => {
       expect(
         screen.queryByRole("group", { name: "Navigation mode" }),
       ).not.toBeInTheDocument();
+    },
+  );
+});
+
+describe("joysticks", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const stubPointer = (coarse: boolean): void => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: coarse,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    );
+  };
+
+  it("start hidden on a fine pointer", () => {
+    stubPointer(false);
+    renderApp("running");
+
+    expect(screen.queryByLabelText("Move joystick")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Look joystick")).not.toBeInTheDocument();
+  });
+
+  it("start shown on a coarse pointer, and follow the settings checkbox", () => {
+    stubPointer(true);
+    renderApp("running");
+
+    expect(screen.getByLabelText("Move joystick")).toBeVisible();
+    expect(screen.getByLabelText("Look joystick")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Rise" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Descend" })).toBeVisible();
+
+    fireEvent.click(screen.getByLabelText("Joysticks"));
+    expect(screen.queryByLabelText("Move joystick")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Look joystick")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rise" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Descend" })).toBeNull();
+
+    fireEvent.click(screen.getByLabelText("Joysticks"));
+    expect(screen.getByLabelText("Move joystick")).toBeVisible();
+  });
+
+  it("can be turned on from the settings checkbox on a fine pointer", () => {
+    stubPointer(false);
+    renderApp("running");
+
+    fireEvent.click(screen.getByLabelText("Joysticks"));
+    expect(screen.getByLabelText("Look joystick")).toBeVisible();
+  });
+
+  it.each<RendererActivity["kind"]>(["rendering", "preparing", "loading"])(
+    "stay shown while the renderer reports %s",
+    (kind) => {
+      stubPointer(true);
+      renderApp("running", { kind, detail: "", startedAt: 0 });
+
+      expect(screen.getByLabelText("Move joystick")).toBeVisible();
+      expect(screen.getByLabelText("Look joystick")).toBeVisible();
+    },
+  );
+
+  it.each<RendererStatus>(["unsupported", "error"])(
+    "stay hidden while %s",
+    (status) => {
+      stubPointer(true);
+      renderApp(status);
+
+      expect(screen.queryByLabelText("Move joystick")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Look joystick")).not.toBeInTheDocument();
     },
   );
 });
