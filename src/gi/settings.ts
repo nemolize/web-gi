@@ -1,4 +1,7 @@
-import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
+import {
+  DEFAULT_TERRAIN_PARAMS,
+  GENERATED_TERRAIN_TIME,
+} from "@/gi/generated-terrain";
 import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { SelectableScene } from "@/gi/scene";
 import { solarAngles, TOKYO } from "@/gi/sky-model";
@@ -59,6 +62,9 @@ export type RenderSettings = {
   readonly sunHour: number;
   readonly latitudeDeg: number;
   readonly longitudeDeg: number;
+  readonly terrainSeed: number;
+  readonly terrainCells: number;
+  readonly terrainRiverWidth: number;
 };
 
 export const SUN_AZIMUTH_RANGE = { min: -180, max: 180 } as const;
@@ -151,6 +157,9 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   sunHour: 15,
   latitudeDeg: TOKYO.latitudeDeg,
   longitudeDeg: TOKYO.longitudeDeg,
+  terrainSeed: DEFAULT_TERRAIN_PARAMS.seed,
+  terrainCells: DEFAULT_TERRAIN_PARAMS.cells,
+  terrainRiverWidth: DEFAULT_TERRAIN_PARAMS.riverWidth,
 };
 
 const HEAVY_SETTINGS: Partial<RenderSettings> = {
@@ -445,6 +454,9 @@ const ACCUMULATION_KEYS = [
   "maxBounces",
   "resolutionScale",
   "lightingDivisor",
+  "terrainSeed",
+  "terrainCells",
+  "terrainRiverWidth",
 ] as const satisfies readonly (keyof RenderSettings)[];
 
 const SUN_KEYS = [
@@ -531,3 +543,11 @@ export const requiresAccumulationReset = (
   [...ACCUMULATION_KEYS, ...(sunMatters ? SUN_KEYS : [])].some(
     (key) => previous[key] !== next[key],
   );
+
+export const terrainParamsChanged = (
+  previous: RenderSettings,
+  next: RenderSettings,
+): boolean =>
+  previous.terrainSeed !== next.terrainSeed ||
+  previous.terrainCells !== next.terrainCells ||
+  previous.terrainRiverWidth !== next.terrainRiverWidth;

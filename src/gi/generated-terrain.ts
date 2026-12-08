@@ -1,4 +1,10 @@
-import { type CityMesh, DEFAULT_OPTIONS, generateCity } from "@web-gi/city-gen";
+import {
+  type CityMesh,
+  DEFAULT_OPTIONS,
+  generateCity,
+  MAX_CELLS,
+  MAX_SEED,
+} from "@web-gi/city-gen";
 
 import { DEFAULT_CAMERA } from "@/gi/camera";
 import type { TriangleMesh } from "@/gi/mesh";
@@ -27,6 +33,30 @@ export const cityMeshToTriangleMesh = (city: CityMesh): TriangleMesh => {
   return { ...city, positions };
 };
 
-export const makeGeneratedTerrainMesh = (
-  seed = GENERATED_TERRAIN_SEED,
-): TriangleMesh => cityMeshToTriangleMesh(generateCity({ seed }));
+export type TerrainParams = {
+  readonly seed: number;
+  readonly cells: number;
+  readonly riverWidth: number;
+};
+
+export const DEFAULT_TERRAIN_PARAMS: TerrainParams = {
+  seed: GENERATED_TERRAIN_SEED,
+  cells: DEFAULT_OPTIONS.cells,
+  riverWidth: DEFAULT_OPTIONS.riverWidth,
+};
+
+export const TERRAIN_CELLS_RANGE = { min: 32, max: MAX_CELLS } as const;
+export const TERRAIN_RIVER_WIDTH_RANGE = {
+  min: 0.8,
+  max: DEFAULT_OPTIONS.width / 4,
+} as const;
+export const TERRAIN_SEED_MAX = MAX_SEED;
+
+export const makeGeneratedTerrainMesh = ({
+  seed,
+  cells,
+  riverWidth,
+}: TerrainParams = DEFAULT_TERRAIN_PARAMS): TriangleMesh =>
+  cityMeshToTriangleMesh(
+    generateCity({ seed, options: { cells, riverWidth } }),
+  );

@@ -4,9 +4,12 @@ import { describe, expect, it } from "vitest";
 import { cameraPosition, DEFAULT_CAMERA } from "@/gi/camera";
 import {
   cityMeshToTriangleMesh,
+  DEFAULT_TERRAIN_PARAMS,
   GENERATED_TERRAIN_SEED,
   GENERATED_TERRAIN_TIME,
   makeGeneratedTerrainMesh,
+  TERRAIN_CELLS_RANGE,
+  TERRAIN_RIVER_WIDTH_RANGE,
 } from "@/gi/generated-terrain";
 import { makeSceneMesh } from "@/gi/mesh";
 import { buildGeneratedTerrainScene, meshSceneFitsDevice } from "@/gi/scene";
@@ -14,6 +17,7 @@ import {
   DEFAULT_SETTINGS,
   sceneChangePatch,
   sunTimePatch,
+  terrainParamsChanged,
 } from "@/gi/settings";
 
 describe("Generated terrain", () => {
@@ -54,5 +58,47 @@ describe("Generated terrain", () => {
     expect(patch).toMatchObject(
       sunTimePatch(DEFAULT_SETTINGS, GENERATED_TERRAIN_TIME),
     );
+  });
+
+  it("builds the mesh from the given grid size, river width and seed", () => {
+    const small = makeGeneratedTerrainMesh({
+      seed: 3,
+      cells: TERRAIN_CELLS_RANGE.min,
+      riverWidth: TERRAIN_RIVER_WIDTH_RANGE.min,
+    });
+    expect(small.materialIds.length).toBe(2 * TERRAIN_CELLS_RANGE.min ** 2);
+    const largest = makeGeneratedTerrainMesh({
+      seed: 3,
+      cells: TERRAIN_CELLS_RANGE.max,
+      riverWidth: TERRAIN_RIVER_WIDTH_RANGE.max,
+    });
+    expect(largest.materialIds.length).toBeLessThanOrEqual(MAX_TRIANGLES);
+    expect(makeGeneratedTerrainMesh().materialIds.length).toBe(
+      2 * DEFAULT_TERRAIN_PARAMS.cells ** 2,
+    );
+  });
+
+  it("reports a change of any terrain setting, and nothing else", () => {
+    expect(terrainParamsChanged(DEFAULT_SETTINGS, DEFAULT_SETTINGS)).toBe(
+      false,
+    );
+    expect(
+      terrainParamsChanged(DEFAULT_SETTINGS, {
+        ...DEFAULT_SETTINGS,
+        exposure: 2,
+      }),
+    ).toBe(false);
+    for (const change of [
+      { terrainSeed: 1 },
+      { terrainCells: 64 },
+      { terrainRiverWidth: 2 },
+    ]) {
+      expect(
+        terrainParamsChanged(DEFAULT_SETTINGS, {
+          ...DEFAULT_SETTINGS,
+          ...change,
+        }),
+      ).toBe(true);
+    }
   });
 });

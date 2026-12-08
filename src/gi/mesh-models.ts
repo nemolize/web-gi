@@ -13,6 +13,7 @@ import {
   CORNELL_KNOT_PEDESTAL_TOP,
   makeMengerSpongeMesh,
 } from "@/gi/scene";
+import type { RenderSettings } from "@/gi/settings";
 import { makeSunsetDunesMesh } from "@/gi/sunset-dunes";
 
 type DownloadableMeshScene = Exclude<
@@ -24,7 +25,12 @@ type DownloadableMeshScene = Exclude<
   | "sunsetDunes"
 >;
 type MeshSceneSource =
-  | { readonly build: (signal: AbortSignal) => Promise<Scene> }
+  | {
+      readonly build: (
+        signal: AbortSignal,
+        settings: RenderSettings,
+      ) => Promise<Scene>;
+    }
   | { readonly manifest: MeshModelManifest };
 
 export const MESH_SCENE_CREDITS: Partial<Record<MeshSceneVariant, string>> = {
@@ -113,9 +119,16 @@ const rooftopCitySource: MeshSceneSource = {
 };
 
 const generatedTerrainSource: MeshSceneSource = {
-  build: async (signal) =>
+  build: async (signal, settings) =>
     buildGeneratedTerrainScene(
-      await buildSceneMeshInWorker(makeGeneratedTerrainMesh(), signal),
+      await buildSceneMeshInWorker(
+        makeGeneratedTerrainMesh({
+          seed: settings.terrainSeed,
+          cells: settings.terrainCells,
+          riverWidth: settings.terrainRiverWidth,
+        }),
+        signal,
+      ),
     ),
 };
 
