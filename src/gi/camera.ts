@@ -1,21 +1,33 @@
-import type { CameraBasis, OrbitCamera } from "@web-gi/camera";
-import type { Vec3 } from "@web-gi/camera/math";
-import { add, dot, normalize, scale, sub, vec3 } from "@web-gi/camera/math";
+import type { Vec3 } from "@/gi/math";
+import { add, clamp, cross, dot, normalize, scale, sub, vec3 } from "@/gi/math";
 
-export type { CameraBasis, OrbitCamera } from "@web-gi/camera";
-export {
-  cameraBasis,
-  cameraPosition,
-  dollyCamera,
-  liftCamera,
-  lookAroundCamera,
-  MAX_PITCH,
-  MAX_RADIUS,
-  MIN_RADIUS,
-  moveCamera,
-  orbitCamera,
-  panCamera,
-} from "@web-gi/camera";
+/**
+ * Orbit camera with a pannable target and a dolly range clamped to
+ * `[MIN_RADIUS, MAX_RADIUS]`.
+ */
+export type OrbitCamera = {
+  readonly target: Vec3;
+  readonly radius: number;
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly fovY: number;
+};
+
+/** Orthonormal camera frame, laid out the way the shaders consume it. */
+export type CameraBasis = {
+  readonly pos: Vec3;
+  readonly forward: Vec3;
+  readonly right: Vec3;
+  readonly up: Vec3;
+  readonly tanHalfFov: number;
+  readonly aspect: number;
+};
+
+export const MIN_RADIUS = 0.15;
+export const MAX_RADIUS = 3.5;
+export const MAX_PITCH = (75 * Math.PI) / 180;
+
+const WORLD_UP: Vec3 = vec3(0, 1, 0);
 
 /**
  * Framing matches the canonical Cornell box: the eye sits outside the room and
@@ -28,6 +40,120 @@ export const DEFAULT_CAMERA: OrbitCamera = {
   yaw: 0,
   pitch: 0,
   fovY: (29 * Math.PI) / 180,
+};
+
+export const cameraPosition = (camera: OrbitCamera): Vec3 => {
+  const cosPitch = Math.cos(camera.pitch);
+  return add(
+    camera.target,
+    scale(
+      vec3(
+        Math.sin(camera.yaw) * cosPitch,
+        Math.sin(camera.pitch),
+        Math.cos(camera.yaw) * cosPitch,
+      ),
+      camera.radius,
+    ),
+  );
+};
+
+/**
+ * `fovY` frames the room on a viewport at least as wide as it is tall. Below
+ * that, the horizontal half-extent (`tanHalfFov * aspect`) keeps shrinking with
+ * the aspect ratio, which crops a phone's portrait view down to a patch of the
+ * back wall. Widening the vertical field of view instead holds the horizontal
+ * extent at its square-viewport value.
+ */
+const resolveTanHalfFov = (camera: OrbitCamera, aspect: number): number => {
+  const tanHalf = Math.tan(camera.fovY / 2);
+  return Number.isFinite(aspect) && aspect > 0 && aspect < 1
+    ? tanHalf / aspect
+    : tanHalf;
+};
+
+export const cameraBasis = (
+  camera: OrbitCamera,
+  aspect: number,
+): CameraBasis => {
+  const pos = cameraPosition(camera);
+  const forward = normalize(sub(camera.target, pos));
+  const right = normalize(cross(forward, WORLD_UP));
+  const up = cross(right, forward);
+  return {
+    pos,
+    forward,
+    right,
+    up,
+    tanHalfFov: resolveTanHalfFov(camera, aspect),
+    aspect,
+  };
+};
+
+export const orbitCamera = (
+  camera: OrbitCamera,
+  deltaYaw: number,
+  deltaPitch: number,
+): OrbitCamera => ({
+  ...camera,
+  yaw: camera.yaw + deltaYaw,
+  pitch: clamp(camera.pitch + deltaPitch, -MAX_PITCH, MAX_PITCH),
+});
+
+export const lookAroundCamera = (
+  camera: OrbitCamera,
+  deltaYaw: number,
+  deltaPitch: number,
+): OrbitCamera => {
+  const eye = cameraPosition(camera);
+  const turned = orbitCamera(camera, deltaYaw, deltaPitch);
+  const offset = sub(cameraPosition(turned), turned.target);
+  return { ...turned, target: sub(eye, offset) };
+};
+
+export const dollyCamera = (
+  camera: OrbitCamera,
+  factor: number,
+): OrbitCamera => ({
+  ...camera,
+  radius: clamp(camera.radius * factor, MIN_RADIUS, MAX_RADIUS),
+});
+
+export const liftCamera = (
+  camera: OrbitCamera,
+  distance: number,
+): OrbitCamera => ({
+  ...camera,
+  target: add(camera.target, scale(WORLD_UP, distance)),
+});
+
+export const moveCamera = (
+  camera: OrbitCamera,
+  forward: number,
+  right: number,
+): OrbitCamera => {
+  const basis = cameraBasis(camera, 1);
+  return {
+    ...camera,
+    target: add(
+      camera.target,
+      add(scale(basis.forward, forward), scale(basis.right, right)),
+    ),
+  };
+};
+
+export const panCamera = (
+  camera: OrbitCamera,
+  deltaNdcX: number,
+  deltaNdcY: number,
+  aspect: number,
+): OrbitCamera => {
+  const { right, up, tanHalfFov } = cameraBasis(camera, aspect);
+  const halfHeight = camera.radius * tanHalfFov;
+  const displacement = add(
+    scale(right, -deltaNdcX * halfHeight * aspect),
+    scale(up, -deltaNdcY * halfHeight),
+  );
+  return { ...camera, target: add(camera.target, displacement) };
 };
 
 /** Mirrors `primaryRayDir` in common.wgsl. `ndc` is y-up, in [-1, 1]. */
