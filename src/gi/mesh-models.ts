@@ -57,10 +57,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "tokyoStation",
     {
       name: "Tokyo Station",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/tokyo-station-d19b858c.wgmb",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/tokyo-station-edd080cc.wgmb",
       bytes: 9399912,
       sha256:
-        "d19b858cb6d8e69a125947ea09c4addf2d32f0d9aacbf465c03a2e20e7846ad4",
+        "edd080cc5da9707ff0cefc259e85837c54e6a6886e47c49611d8d935c2a1f686",
     },
   ],
   [
