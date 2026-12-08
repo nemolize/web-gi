@@ -4,5 +4,5 @@
     "types": [],
     "paths": {}
   },
-  "include": ["src"]
+  "include": ["src", "vite.config.ts"]
 }

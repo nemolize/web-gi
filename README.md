@@ -122,7 +122,7 @@ project. Run one with `pnpm run test --project dom`, `--project packages` or
 
 `packages/city-gen` is the private workspace package that generates the terrain
 behind **Generated terrain**; `packages/city-viewer` shows the same mesh without
-global illumination (`pnpm run dev:city-viewer`).
+global illumination (`pnpm run dev:city-viewer`); it is deployed with the app at `/city-viewer/`.
 
 Install Chromium once before running local E2Es: `pnpm exec playwright install chromium`.
 CI provides Chromium through its Playwright container and retains failure traces

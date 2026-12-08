@@ -57,7 +57,6 @@ jobs:
           persist-credentials: false
       - uses: nemolize/actions/setup@v1.5.0
       - run: pnpm run build
-      - run: pnpm run build:city-viewer
 
   E2ETests:
     runs-on: ubuntu-26.04
