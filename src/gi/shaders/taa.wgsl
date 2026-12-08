@@ -1,7 +1,4 @@
-// Temporal anti-aliasing. Traces one sub-pixel-jittered primary ray per pixel, composites
-// `illumination * albedo + emission` for it, and accumulates the result. Lighting and its
-// history keep the unjittered G-buffer; only this composite sees the jitter.
-// Needs `illumination-fallback.wgsl` prepended.
+// Temporal anti-aliasing resolve; see docs/architecture.md. Needs `illumination-fallback.wgsl` prepended.
 
 @group(1) @binding(0) var texIllumination: texture_2d<f32>;
 @group(1) @binding(1) var texDepth: texture_2d<f32>;
@@ -11,19 +8,22 @@
 @group(1) @binding(5) var texHistory: texture_2d<f32>;
 @group(1) @binding(6) var outHistory: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(7) var outColor: texture_storage_2d<rgba16float, write>;
-/** x = TAA_FRESH, TAA_STILL or TAA_MOVING. */
-@group(1) @binding(8) var<uniform> taa: vec4u;
+struct TaaParams {
+  mode: u32,
+  padding0: u32,
+  padding1: u32,
+  padding2: u32,
+}
+@group(1) @binding(8) var<uniform> taaParams: TaaParams;
 
 const TAA_FRESH: u32 = 0u;
 const TAA_STILL: u32 = 1u;
 const TAA_MOVING: u32 = 2u;
 
-/** Samples averaged with equal weight; later ones blend at 1 / this. */
 const TAA_MAX_FRAMES: f32 = 32.0;
-/** Length of the Halton jitter sequence; it matches `TAA_MAX_FRAMES`. */
-const TAA_SEQUENCE: u32 = 32u;
-/** The sample counter in the history's alpha wraps here, below where half floats stop holding integers. */
-const TAA_COUNTER_WRAP: f32 = 1024.0;
+/** Most samples a moving frame carries over, which bounds how long a drifted history trails. */
+const TAA_MOVING_FRAMES: f32 = 4.0;
+const TAA_SEQUENCE: u32 = u32(TAA_MAX_FRAMES);
 /** Below the half-float maximum, so a bright sample cannot overflow the history. */
 const TAA_MAX_RADIANCE: f32 = 60000.0;
 const PLANE_TOLERANCE: f32 = 0.02;
@@ -44,9 +44,9 @@ fn radicalInverse(index: u32, base: u32) -> f32 {
   return result;
 }
 
-/** Sub-pixel offset in [-0.5, 0.5) for the `count`-th sample of a pixel. */
-fn jitterOf(count: f32) -> vec2f {
-  let index = u32(count) % TAA_SEQUENCE + 1u;
+/** Sub-pixel offset in [-0.5, 0.5) for frame `frame`; any 32 consecutive frames cover the sequence. */
+fn jitterOf(frame: u32) -> vec2f {
+  let index = frame % TAA_SEQUENCE + 1u;
   return vec2f(radicalInverse(index, 2u), radicalInverse(index, 3u)) - vec2f(0.5);
 }
 
@@ -99,7 +99,7 @@ fn illuminationAt(position: vec2f, x: vec3f, n: vec3f, marker: f32) -> vec4f {
 
 /** The previous frame's accumulated composite for a pixel on the same surface; w (the sample count) is 0 when there is none. */
 fn reprojected(pixel: vec2u, x: vec3f, n: vec3f) -> vec4f {
-  if (taa.x == TAA_STILL) {
+  if (taaParams.mode == TAA_STILL) {
     return textureLoad(texHistory, pixel, 0);
   }
   let uv = projectToUv(uni.prevCam, x);
@@ -131,14 +131,18 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // While the camera moves a silhouette pixel cannot reuse history, so it keeps the centre
   // sample and re-accumulates once the camera stops.
   var history = vec4f(0.0);
-  var settled = taa.x != TAA_FRESH;
-  if (taa.x == TAA_MOVING && centreSurface) {
-    settled = interior(pixel, centrePosition, centre.xyz, centre.w);
+  var settled = taaParams.mode == TAA_STILL;
+  if (taaParams.mode == TAA_MOVING) {
+    settled = centreSurface && interior(pixel, centrePosition, centre.xyz, centre.w);
   }
-  if (settled && (centreSurface || taa.x == TAA_STILL)) {
+  if (settled && (centreSurface || taaParams.mode == TAA_STILL)) {
     history = reprojected(pixel, centrePosition, centre.xyz);
   }
-  let offset = select(vec2f(0.0), jitterOf(history.w), settled);
+  // Nearest-pixel reprojection drifts under a slow pan, so a moving frame trusts history little.
+  if (taaParams.mode == TAA_MOVING) {
+    history.w = min(history.w, TAA_MOVING_FRAMES);
+  }
+  let offset = select(vec2f(0.0), jitterOf(uni.frame), settled);
 
   let position = vec2f(pixel) + vec2f(0.5) + offset;
   let uv = position / vec2f(uni.resolution);
@@ -160,10 +164,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
   radiance = clamp(radiance, vec3f(0.0), vec3f(TAA_MAX_RADIANCE));
 
-  let samples = history.w + 1.0;
-  let blended = select(radiance, mix(history.xyz, radiance, 1.0 / min(samples, TAA_MAX_FRAMES)), history.w > 0.0);
-  // The wrap is a multiple of the sequence, so the jitter phase carries on.
-  let counter = select(samples, samples - (TAA_COUNTER_WRAP - TAA_MAX_FRAMES), samples >= TAA_COUNTER_WRAP);
-  textureStore(outHistory, pixel, vec4f(blended, counter));
+  let count = min(history.w + 1.0, TAA_MAX_FRAMES);
+  let blended = select(radiance, mix(history.xyz, radiance, 1.0 / count), history.w > 0.0);
+  textureStore(outHistory, pixel, vec4f(blended, count));
   textureStore(outColor, pixel, vec4f(blended, 1.0));
 }

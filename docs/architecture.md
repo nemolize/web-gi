@@ -89,7 +89,7 @@ The result reaches the later passes through `FLAG_COMPOSITED`: like
 `FLAG_BDPT`, it tells them the colour target already holds composited radiance.
 `taa.ts` decides per frame (`taaMode`) whether history may be used: `still`
 (camera unchanged; accumulate, 32 samples at equal weight, then 1/32), `moving`
-(reproject only pixels whose four neighbours lie on the same surface; silhouette
+(reproject only pixels whose four neighbours lie on the same surface, carrying at most 4 samples; silhouette
 pixels fall back to the centre sample) or `fresh` (no history). Fresh covers the
 first frame, TAA being off on the previous frame, a change of render size, and
 any accumulation reset (scene, allocation, a radiance-changing setting, a glass
@@ -97,7 +97,9 @@ scene's camera move). Exposure is not an input, because the history holds
 radiance before exposure. While the render size is restored after motion, the
 cross-fade shows the previous TAA result and never feeds back into history.
 
-The linear capture ignores TAA like it ignores the filters; `__gi.captureComposited()`
+Because the history holds the composite, TAA also averages the lighting over
+about 32 still frames, so lighting that is still converging shows up over that
+window while it is selected. The linear capture ignores TAA like it ignores the filters; `__gi.captureComposited()`
 reads the TAA output before exposure for tests. Reference PT and ReSTIR BDPT
 bypass it as they bypass the filters. Silhouettes and reflected or refracted
 images are not integrated over time while the camera moves.

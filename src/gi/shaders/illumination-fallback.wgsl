@@ -1,5 +1,4 @@
 // One path sample of illumination for a surface the lighting grid cannot stand in for.
-// Prepended to the passes that need it (`lighting-upsample.wgsl`, `taa.wgsl`).
 
 /** ReSTIR's neighbours carry only the enabled terms; glass and Denoised PT ignore the toggles. */
 fn fallbackRadiance(pixel: vec2u, x: vec3f, packedNormal: vec4f) -> vec3f {

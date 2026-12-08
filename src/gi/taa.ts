@@ -1,7 +1,7 @@
 // Temporal anti-aliasing: the history it keeps and the rule for when that history may be used.
-// The pass itself is `shaders/taa.wgsl`; the renderer records it between the resolve and the meter.
 
 import type { CameraBasis } from "@/gi/camera";
+import type { Vec3 } from "@/gi/math";
 
 export const TAA_FRESH = 0;
 export const TAA_STILL = 1;
@@ -23,18 +23,16 @@ export const taaMode = (state: TaaFrameState): TaaMode => {
   return state.cameraStill ? TAA_STILL : TAA_MOVING;
 };
 
-export const camerasMatch = (a: CameraBasis, b: CameraBasis): boolean =>
+const vec3Equal = (a: Vec3, b: Vec3): boolean =>
+  a.x === b.x && a.y === b.y && a.z === b.z;
+
+export const cameraBasesEqual = (a: CameraBasis, b: CameraBasis): boolean =>
   a.tanHalfFov === b.tanHalfFov &&
   a.aspect === b.aspect &&
-  [a.pos, a.forward, a.right, a.up].every((vector, i) => {
-    const other = [b.pos, b.forward, b.right, b.up][i];
-    return (
-      other !== undefined &&
-      vector.x === other.x &&
-      vector.y === other.y &&
-      vector.z === other.z
-    );
-  });
+  vec3Equal(a.pos, b.pos) &&
+  vec3Equal(a.forward, b.forward) &&
+  vec3Equal(a.right, b.right) &&
+  vec3Equal(a.up, b.up);
 
 type Size = { readonly width: number; readonly height: number };
 
@@ -115,4 +113,56 @@ export const writeTaaMode = (
   mode: TaaMode,
 ): void => {
   device.queue.writeBuffer(targets.mode, 0, new Uint32Array([mode, 0, 0, 0]));
+};
+
+const WORKGROUP = 8;
+
+export const createTaaLayout = (device: GPUDevice): GPUBindGroupLayout => {
+  const compute = GPUShaderStage.COMPUTE;
+  const texture = (
+    binding: number,
+    sampleType: GPUTextureSampleType,
+  ): GPUBindGroupLayoutEntry => ({
+    binding,
+    visibility: compute,
+    texture: { sampleType },
+  });
+  const storage = (binding: number): GPUBindGroupLayoutEntry => ({
+    binding,
+    visibility: compute,
+    storageTexture: { access: "write-only", format: "rgba16float" },
+  });
+  return device.createBindGroupLayout({
+    label: "taa",
+    entries: [
+      texture(0, "float"),
+      texture(1, "unfilterable-float"),
+      texture(2, "float"),
+      texture(3, "unfilterable-float"),
+      texture(4, "float"),
+      texture(5, "float"),
+      storage(6),
+      storage(7),
+      { binding: 8, visibility: compute, buffer: { type: "uniform" } },
+    ],
+  });
+};
+
+export const recordTaa = (
+  encoder: GPUCommandEncoder,
+  pipeline: GPUComputePipeline,
+  sceneGroup: GPUBindGroup,
+  group: GPUBindGroup,
+  size: Size,
+  descriptor?: GPUComputePassDescriptor,
+): void => {
+  const pass = encoder.beginComputePass(descriptor);
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, sceneGroup);
+  pass.setBindGroup(1, group);
+  pass.dispatchWorkgroups(
+    Math.ceil(size.width / WORKGROUP),
+    Math.ceil(size.height / WORKGROUP),
+  );
+  pass.end();
 };

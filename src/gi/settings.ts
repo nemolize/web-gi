@@ -479,6 +479,23 @@ export const activeAntiAliasing = (
 ): AntiAliasing =>
   antiAliasingApplies(settings) ? settings.antiAliasing : "off";
 
+const TAA_KEEPING_KEYS: readonly string[] = [
+  ...DISPLAY_KEYS,
+  "exposure",
+  "autoExposure",
+];
+
+/** Any change but display and exposure ones alters the composite TAA has accumulated. */
+export const taaHistoryInvalidated = (
+  previous: RenderSettings,
+  next: RenderSettings,
+): boolean =>
+  Object.keys(next).some(
+    (key) =>
+      !TAA_KEEPING_KEYS.includes(key) &&
+      Reflect.get(previous, key) !== Reflect.get(next, key),
+  );
+
 export const displayOnlyChange = (
   previous: RenderSettings,
   next: RenderSettings,

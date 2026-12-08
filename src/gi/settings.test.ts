@@ -42,6 +42,7 @@ import {
   SUN_ELEVATION_RANGE,
   sunOnlyChange,
   sunTimePatch,
+  taaHistoryInvalidated,
 } from "@/gi/settings";
 import { solarAngles } from "@/gi/sky-model";
 
@@ -803,6 +804,25 @@ it("accepts TAA as a display-only change and bypasses it with Reference and BDPT
     { mode: "restir", restirMethod: "bdpt" },
   ] as const) {
     expect(activeAntiAliasing({ ...target, antiAliasing: "taa" })).toBe("off");
+  }
+});
+
+it("invalidates TAA history on a denoiser change, which does not reset lighting accumulation, but not on exposure or display changes", () => {
+  const denoise = { ...DEFAULT_SETTINGS, denoise: !DEFAULT_SETTINGS.denoise };
+  expect(requiresAccumulationReset(DEFAULT_SETTINGS, denoise)).toBe(false);
+  expect(taaHistoryInvalidated(DEFAULT_SETTINGS, denoise)).toBe(true);
+  for (const patch of [
+    { exposure: 2 },
+    { autoExposure: !DEFAULT_SETTINGS.autoExposure },
+    { glare: !DEFAULT_SETTINGS.glare },
+    { antiAliasing: "taa" },
+  ] as const) {
+    expect(
+      taaHistoryInvalidated(DEFAULT_SETTINGS, {
+        ...DEFAULT_SETTINGS,
+        ...patch,
+      }),
+    ).toBe(false);
   }
 });
 

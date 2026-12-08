@@ -70,7 +70,6 @@ fn reference(@builtin(global_invocation_id) gid: vec3u) {
   textureStore(outLinear, pixel, vec4f(textureLoad(texColor, pixel, 0).xyz, diagnosticMask));
 }
 
-/** The TAA output: `texColor` already holds composited radiance. */
 @compute @workgroup_size(8, 8)
 fn composited(@builtin(global_invocation_id) gid: vec3u) {
   let pixel = gid.xy;

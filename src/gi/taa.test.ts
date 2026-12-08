@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cameraBasis, DEFAULT_CAMERA, orbitCamera } from "@/gi/camera";
 import {
-  camerasMatch,
+  cameraBasesEqual,
   TAA_FRESH,
   TAA_MOVING,
   TAA_STILL,
@@ -33,17 +33,21 @@ describe("taaMode", () => {
   });
 });
 
-describe("camerasMatch", () => {
+describe("cameraBasesEqual", () => {
   const basis = cameraBasis(DEFAULT_CAMERA, 16 / 9);
 
   it("matches an identical basis and rejects a moved eye, a turn or a new aspect", () => {
-    expect(camerasMatch(basis, cameraBasis(DEFAULT_CAMERA, 16 / 9))).toBe(true);
+    expect(cameraBasesEqual(basis, cameraBasis(DEFAULT_CAMERA, 16 / 9))).toBe(
+      true,
+    );
     expect(
-      camerasMatch(
+      cameraBasesEqual(
         basis,
         cameraBasis(orbitCamera(DEFAULT_CAMERA, 0.01, 0), 16 / 9),
       ),
     ).toBe(false);
-    expect(camerasMatch(basis, cameraBasis(DEFAULT_CAMERA, 4 / 3))).toBe(false);
+    expect(cameraBasesEqual(basis, cameraBasis(DEFAULT_CAMERA, 4 / 3))).toBe(
+      false,
+    );
   });
 });

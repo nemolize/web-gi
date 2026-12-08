@@ -107,6 +107,7 @@ import {
   harmlessChange,
   packFlags,
   requiresAccumulationReset,
+  taaHistoryInvalidated,
 } from "@/gi/settings";
 import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
@@ -134,8 +135,10 @@ import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
 import taaWgsl from "@/gi/shaders/taa.wgsl?raw";
 import { usesSphereBvh } from "@/gi/sphere-bvh";
 import {
-  camerasMatch,
+  cameraBasesEqual,
+  createTaaLayout,
   createTaaTargets,
+  recordTaa,
   TAA_FRESH,
   type TaaMode,
   taaMode,
@@ -1170,17 +1173,7 @@ export class GiRenderer {
         floatTexture,
         storageTexture("rgba16float"),
       ]),
-      taa: createLayout(device, "taa", compute, [
-        floatTexture,
-        rawTexture,
-        floatTexture,
-        rawTexture,
-        floatTexture,
-        floatTexture,
-        storageTexture("rgba16float"),
-        storageTexture("rgba16float"),
-        uniformBinding,
-      ]),
+      taa: createTaaLayout(device),
       presentUniform: createLayout(device, "present-uniform", fragment, [
         uniformBinding,
       ]),
@@ -1376,6 +1369,7 @@ export class GiRenderer {
       this.abortComparison("Render settings changed during the comparison.");
     }
     this.settings = next;
+    if (taaHistoryInvalidated(previous, next)) this.taaPreviousRecorded = false;
     if (
       (previous.scene !== next.scene ||
         previous.maxBounces !== next.maxBounces) &&
@@ -2384,7 +2378,7 @@ export class GiRenderer {
           historyFrames: this.historyFrames,
           cameraStill:
             this.previousBasis !== null &&
-            camerasMatch(basis, this.previousBasis),
+            cameraBasesEqual(basis, this.previousBasis),
         })
       : TAA_FRESH;
     if (taaActive && !this.taaPreviousRecorded) {
@@ -2579,21 +2573,17 @@ export class GiRenderer {
       if (output === "present") {
         if (taaActive) {
           writeTaaMode(this.device, targets.taa, taaFrameMode);
-          const pass = encoder.beginComputePass(timestampWrites("taa"));
-          pass.setPipeline(traversal.getTaaPipeline());
-          pass.setBindGroup(0, this.sceneBindGroup);
-          pass.setBindGroup(
-            1,
+          recordTaa(
+            encoder,
+            traversal.getTaaPipeline(),
+            this.sceneBindGroup,
             at(
               reduced ? requireReduced(targets.taa.reduced) : targets.taa.full,
               parity,
             ),
+            targets,
+            timestampWrites("taa"),
           );
-          pass.dispatchWorkgroups(
-            Math.ceil(targets.width / WORKGROUP_SIZE),
-            Math.ceil(targets.height / WORKGROUP_SIZE),
-          );
-          pass.end();
         }
         if (this.settings.autoExposure) {
           const pass = encoder.beginComputePass(timestampWrites("meter"));

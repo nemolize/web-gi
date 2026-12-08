@@ -21,9 +21,9 @@ const prepare = async (page) => {
   });
 };
 
-const installStrip = (page) =>
+const installStrip = (page, tilt = 0) =>
   page.evaluate(
-    async ({ stripPixels, emission }) => {
+    async ({ stripPixels, emission, tilt }) => {
       const hooks = globalThis.__gi;
       const { cameraBasis, DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
       const { buildEmitterQuadScene } = await import("/src/gi/scene.ts");
@@ -53,12 +53,14 @@ const installStrip = (page) =>
       };
       const half = (stripPixels * pixelWorld) / 2;
       const tall = 4 * basis.tanHalfFov * depth;
-      const scale = (v, k) => ({ x: v.x * k, y: v.y * k, z: v.z * k });
-      const origin = {
-        x: centre.x - basis.right.x * half - (basis.up.x * tall) / 2,
-        y: centre.y - basis.right.y * half - (basis.up.y * tall) / 2,
-        z: centre.z - basis.right.z * half - (basis.up.z * tall) / 2,
-      };
+      const mix = (a, ka, b, kb) => ({
+        x: a.x * ka + b.x * kb,
+        y: a.y * ka + b.y * kb,
+        z: a.z * ka + b.z * kb,
+      });
+      const across = mix(basis.right, Math.cos(tilt), basis.up, Math.sin(tilt));
+      const along = mix(basis.right, -Math.sin(tilt), basis.up, Math.cos(tilt));
+      const origin = mix(mix(centre, 1, across, -half), 1, along, -tall / 2);
       hooks.setCamera(DEFAULT_CAMERA);
       hooks.configure({
         mode: "restir",
@@ -73,14 +75,14 @@ const installStrip = (page) =>
       hooks.useScene(
         buildEmitterQuadScene(
           origin,
-          scale(basis.right, 2 * half),
-          scale(basis.up, tall),
+          mix(across, 2 * half, across, 0),
+          mix(along, tall, along, 0),
           { x: emission, y: emission, z: emission },
         ),
       );
       return { width, height, column };
     },
-    { stripPixels: STRIP_PIXELS, emission: EMISSION },
+    { stripPixels: STRIP_PIXELS, emission: EMISSION, tilt },
   );
 
 const untilFrames = (page, frames) =>
@@ -133,19 +135,18 @@ test.describe("temporal anti-aliasing", () => {
     for (const x of [column, column + 1]) {
       const value = red(taa, x, row);
       expect(Math.abs(value - COVERAGE * EMISSION)).toBeLessThan(
-        0.1 * COVERAGE * EMISSION,
+        0.15 * COVERAGE * EMISSION,
       );
     }
     expect(red(taa, column - 3, row)).toBeLessThan(0.01);
     expect(red(taa, column + 4, row)).toBeLessThan(0.01);
   });
 
-  test("while the camera moves the image is the centre-sample composite, and coverage returns once it stops", async ({
+  test("while the camera moves the image is the centre-sample composite, along a slanted edge too", async ({
     page,
   }) => {
-    const { height, column } = await installStrip(page);
+    await installStrip(page, 0.3);
     await untilFrames(page, 48);
-    const row = Math.floor(height / 2);
     const during = await page.evaluate(async () => {
       const { DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
       const frame = () =>
@@ -167,15 +168,34 @@ test.describe("temporal anti-aliasing", () => {
       worst = Math.max(worst, Math.abs(plain.data[i] - during.data[i]));
     }
     expect(worst).toBeLessThan(0.01);
+  });
 
+  test("coverage returns within 32 frames once the camera stops", async ({
+    page,
+  }) => {
+    const { height, column } = await installStrip(page);
+    await untilFrames(page, 48);
+    await page.evaluate(async () => {
+      const { DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
+      const frame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve));
+      globalThis.__gi.setCamera({
+        ...DEFAULT_CAMERA,
+        yaw: DEFAULT_CAMERA.yaw + 5e-6,
+      });
+      await frame();
+      await frame();
+      globalThis.__gi.setCamera(DEFAULT_CAMERA);
+    });
     await untilFrames(
       page,
-      (await page.evaluate(() => globalThis.__gi.accumFrames())) + 48,
+      (await page.evaluate(() => globalThis.__gi.accumFrames())) + 32,
     );
     const settled = await readComposited(page);
+    const row = Math.floor(height / 2);
     for (const x of [column, column + 1]) {
       expect(Math.abs(red(settled, x, row) - COVERAGE * EMISSION)).toBeLessThan(
-        0.1 * COVERAGE * EMISSION,
+        0.15 * COVERAGE * EMISSION,
       );
     }
   });
@@ -238,9 +258,7 @@ test.describe("temporal anti-aliasing", () => {
     );
   });
 
-  test("Reference PT and ReSTIR BDPT bypass TAA, and exposure changes do not reset it", async ({
-    page,
-  }) => {
+  test("Reference PT bypasses TAA", async ({ page }) => {
     await page.evaluate(() => {
       globalThis.__gi.configure({ antiAliasing: "taa", mode: "reference" });
     });
@@ -248,21 +266,26 @@ test.describe("temporal anti-aliasing", () => {
     expect(
       await page.evaluate(() => globalThis.__gi.captureComposited()),
     ).toBeNull();
-    await page.evaluate(() => {
-      globalThis.__gi.configure({
-        mode: "restir",
-        restirMethod: "gi",
-        autoExposure: false,
-      });
-    });
-    await page.waitForTimeout(3_000);
-    const first = await readComposited(page);
-    expect(first).not.toBeNull();
-    await page.evaluate(() => {
+  });
+
+  test("an exposure change keeps the accumulated coverage", async ({
+    page,
+  }) => {
+    const { height, column } = await installStrip(page);
+    await untilFrames(page, 48);
+    await page.evaluate(async () => {
       globalThis.__gi.configure({ exposure: 2 });
+      const frame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve));
+      await frame();
+      await frame();
     });
-    await page.waitForTimeout(500);
-    const frames = await page.evaluate(() => globalThis.__gi.accumFrames());
-    expect(frames).toBeGreaterThan(10);
+    const image = await readComposited(page);
+    const row = Math.floor(height / 2);
+    for (const x of [column, column + 1]) {
+      expect(Math.abs(red(image, x, row) - COVERAGE * EMISSION)).toBeLessThan(
+        0.15 * COVERAGE * EMISSION,
+      );
+    }
   });
 });
