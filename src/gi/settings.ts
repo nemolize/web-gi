@@ -13,7 +13,7 @@ export const MATRIX_PRESETS = ["matrix", "probe"] as const;
 export type MatrixPreset = (typeof MATRIX_PRESETS)[number];
 export type AutoComparisonMode = ComparisonMode | MatrixPreset;
 
-export const ANTI_ALIASING_MODES = ["off", "fxaa", "smaa"] as const;
+export const ANTI_ALIASING_MODES = ["off", "fxaa", "smaa", "taa"] as const;
 export type AntiAliasing = (typeof ANTI_ALIASING_MODES)[number];
 
 export type RenderSettings = {
@@ -385,6 +385,7 @@ export const FLAG_REFERENCE = 1 << 10;
 export const FLAG_GLARE = 1 << 11;
 export const FLAG_LENS_FLARE = 1 << 12;
 export const FLAG_HAS_MESH = 1 << 13;
+export const FLAG_COMPOSITED = 1 << 14;
 export const FLAG_PATH_TRACED = 1 << 15;
 /** The lighting divisor sits in the three bits from here up; zero reads as 1. */
 export const LIGHTING_DIVISOR_SHIFT = 16;
@@ -477,6 +478,23 @@ export const activeAntiAliasing = (
   settings: Pick<RenderSettings, "mode" | "restirMethod" | "antiAliasing">,
 ): AntiAliasing =>
   antiAliasingApplies(settings) ? settings.antiAliasing : "off";
+
+const TAA_KEEPING_KEYS: readonly string[] = [
+  ...DISPLAY_KEYS,
+  "exposure",
+  "autoExposure",
+];
+
+/** Any change but display and exposure ones alters the composite TAA has accumulated. */
+export const taaHistoryInvalidated = (
+  previous: RenderSettings,
+  next: RenderSettings,
+): boolean =>
+  Object.keys(next).some(
+    (key) =>
+      !TAA_KEEPING_KEYS.includes(key) &&
+      Reflect.get(previous, key) !== Reflect.get(next, key),
+  );
 
 export const displayOnlyChange = (
   previous: RenderSettings,

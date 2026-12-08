@@ -17,6 +17,7 @@ const shader = [
   `fn pathRadiance(p: vec3f, n: vec3f, a: vec3f, m: u32, f: bool, i: vec3f, b: u32) -> vec3f {
     return vec3f(10.0);
   }`,
+  source("illumination-fallback"),
   source("lighting-upsample").replace("rgba16float", "rgba32float"),
 ].join("\n");
 

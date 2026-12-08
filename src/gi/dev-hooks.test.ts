@@ -63,6 +63,7 @@ const installComparisonHooks = (
     configure: vi.fn(),
     setCamera: vi.fn(),
     accumFrames: vi.fn(),
+    captureComposited: vi.fn(),
   });
 };
 

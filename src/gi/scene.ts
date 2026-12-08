@@ -761,6 +761,16 @@ const assembleScene = ({
 export const buildFurnaceScene = (albedo: Vec3, skyColor: Vec3): Scene =>
   assembleScene(furnaceDefinition(albedo, skyColor));
 
+export const buildEmitterQuadScene = (
+  origin: Vec3,
+  u: Vec3,
+  v: Vec3,
+  emission: Vec3,
+): Scene =>
+  assembleScene({
+    occluderGroups: [[makeQuad(origin, u, v, emitter(emission))]],
+  });
+
 export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene =>
   assembleScene({
     occluderGroups: [],

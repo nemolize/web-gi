@@ -24,7 +24,7 @@ var<workgroup> weights: array<f32, METER_SLOTS>;
 
 fn meteredRadiance(pixel: vec2u) -> vec3f {
   let color = textureLoad(texColor, pixel, 0).xyz;
-  if ((uni.flags & (FLAG_REFERENCE | FLAG_BDPT)) != 0u) {
+  if ((uni.flags & FLAG_REFERENCE) != 0u || colorIsComposited()) {
     return color;
   }
   return color * textureLoad(texAlbedo, pixel, 0).xyz + textureLoad(texEmission, pixel, 0).xyz;

@@ -168,16 +168,18 @@ describe("lighting resolution", () => {
 describe("anti-aliasing selector", () => {
   const select = () => screen.getByLabelText("Anti-aliasing");
 
-  it("offers Off, FXAA and SMAA, and sets the chosen mode", () => {
+  it("offers Off, FXAA, SMAA and TAA, and sets the chosen mode", () => {
     const updateSettings = renderPanel();
     expect(
       within(select())
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Off", "FXAA", "SMAA"]);
+    ).toEqual(["Off", "FXAA", "SMAA", "TAA"]);
     expect(select()).toHaveValue("fxaa");
     fireEvent.change(select(), { target: { value: "smaa" } });
     expect(updateSettings).toHaveBeenLastCalledWith({ antiAliasing: "smaa" });
+    fireEvent.change(select(), { target: { value: "taa" } });
+    expect(updateSettings).toHaveBeenLastCalledWith({ antiAliasing: "taa" });
   });
 
   it("is disabled for ReSTIR BDPT too, which already averages jittered samples", () => {

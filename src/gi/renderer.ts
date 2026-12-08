@@ -103,9 +103,11 @@ import {
   activeAntiAliasing,
   activeLightingDivisor,
   displayOnlyChange,
+  FLAG_COMPOSITED,
   harmlessChange,
   packFlags,
   requiresAccumulationReset,
+  taaHistoryInvalidated,
 } from "@/gi/settings";
 import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
@@ -115,6 +117,7 @@ import atrousFallbackWgsl from "@/gi/shaders/denoise-atrous-fallback.wgsl?raw";
 import temporalWgsl from "@/gi/shaders/denoise-temporal.wgsl?raw";
 import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
 import { composeRasterGbuffer } from "@/gi/shaders/gbuffer-source";
+import illuminationFallbackWgsl from "@/gi/shaders/illumination-fallback.wgsl?raw";
 import lightingGbufferWgsl from "@/gi/shaders/lighting-gbuffer.wgsl?raw";
 import upsampleWgsl from "@/gi/shaders/lighting-upsample.wgsl?raw";
 import meshRasterWgsl from "@/gi/shaders/mesh-raster.wgsl?raw";
@@ -129,7 +132,19 @@ import giSpatialWgsl from "@/gi/shaders/restir-gi-spatial.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
+import taaWgsl from "@/gi/shaders/taa.wgsl?raw";
 import { usesSphereBvh } from "@/gi/sphere-bvh";
+import {
+  cameraBasesEqual,
+  createTaaLayout,
+  createTaaTargets,
+  recordTaa,
+  TAA_FRESH,
+  type TaaMode,
+  taaMode,
+  type TaaTargets,
+  writeTaaMode,
+} from "@/gi/taa";
 import {
   createUniformData,
   RESERVOIR_STRIDE_OFFSET,
@@ -372,6 +387,7 @@ type Layouts = {
   readonly atrous: GPUBindGroupLayout;
   readonly lightingGbuffer: GPUBindGroupLayout;
   readonly upsample: GPUBindGroupLayout;
+  readonly taa: GPUBindGroupLayout;
   readonly presentUniform: GPUBindGroupLayout;
   readonly presentRestir: GPUBindGroupLayout;
   readonly presentReference: GPUBindGroupLayout;
@@ -388,6 +404,7 @@ type TraversalPipelines<TCompute extends object> = {
   readonly getPathTracePipeline: () => TCompute;
   readonly reference: TCompute;
   readonly getUpsamplePipeline: () => TCompute;
+  readonly getTaaPipeline: () => TCompute;
 };
 
 type RendererPipelines<
@@ -436,7 +453,9 @@ type Targets = {
   readonly resolve: {
     readonly full: ResolveGroups;
     readonly reduced: ResolveGroups | null;
+    readonly taa: ResolveGroups;
   };
+  readonly taa: TaaTargets;
   readonly reducedLighting: ReducedLightingTargets | null;
   readonly reservoirStride: number;
   readonly resourceSizes: readonly BufferSize[];
@@ -471,11 +490,13 @@ type CaptureResources = {
     readonly reduced: GPUBindGroup | null;
   };
   readonly reference: readonly GPUBindGroup[];
+  readonly composited: GPUBindGroup;
 };
 
 type CapturePipelines = {
   readonly denoised: GPUComputePipeline;
   readonly reference: GPUComputePipeline;
+  readonly composited: GPUComputePipeline;
 };
 
 const requireReduced = <T>(item: T | null): T => {
@@ -505,6 +526,7 @@ type PipelineAssemblyLayouts<TLayout extends object> = {
   readonly atrous: TLayout;
   readonly lightingGbuffer: TLayout;
   readonly upsample: TLayout;
+  readonly taa: TLayout;
   readonly presentRestir: TLayout;
   readonly presentReference: TLayout;
 };
@@ -553,6 +575,7 @@ const assembleTraversalPipelines = <
 ): TraversalPipelines<TCompute> => {
   let pathTracePipeline: TCompute | null = null;
   let upsamplePipeline: TCompute | null = null;
+  let taaPipeline: TCompute | null = null;
   let gbufferRasterPipeline: TCompute | null = null;
   return {
     gbuffer: compute("gbuffer", gbufferWgsl, layouts.gbuffer),
@@ -584,10 +607,18 @@ const assembleTraversalPipelines = <
     getUpsamplePipeline: () => {
       upsamplePipeline ??= compute(
         "lighting-upsample",
-        upsampleWgsl,
+        `${illuminationFallbackWgsl}\n${upsampleWgsl}`,
         layouts.upsample,
       );
       return upsamplePipeline;
+    },
+    getTaaPipeline: () => {
+      taaPipeline ??= compute(
+        "taa",
+        `${illuminationFallbackWgsl}\n${taaWgsl}`,
+        layouts.taa,
+      );
+      return taaPipeline;
     },
   };
 };
@@ -811,6 +842,7 @@ export class GiRenderer {
   private previousResolution: RenderSize | null = null;
   private parity = 0;
   private previousBasis: CameraBasis | null = null;
+  private taaPreviousRecorded = false;
   private lastCamera: OrbitCamera | null = null;
   private testCamera: OrbitCamera | null = null;
   private comparisonInProgress = false;
@@ -940,6 +972,7 @@ export class GiRenderer {
         this.configureForTest(patch);
       },
       accumFrames: () => this.accumFrames,
+      captureComposited: () => this.captureLinearImage(true),
       setCamera: (camera) => {
         this.testCamera = camera;
       },
@@ -1140,6 +1173,7 @@ export class GiRenderer {
         floatTexture,
         storageTexture("rgba16float"),
       ]),
+      taa: createTaaLayout(device),
       presentUniform: createLayout(device, "present-uniform", fragment, [
         uniformBinding,
       ]),
@@ -1335,6 +1369,7 @@ export class GiRenderer {
       this.abortComparison("Render settings changed during the comparison.");
     }
     this.settings = next;
+    if (taaHistoryInvalidated(previous, next)) this.taaPreviousRecorded = false;
     if (
       (previous.scene !== next.scene ||
         previous.maxBounces !== next.maxBounces) &&
@@ -1831,6 +1866,16 @@ export class GiRenderer {
         )
       : null;
 
+    const taa = createTaaTargets(
+      device,
+      this.layouts.taa,
+      { width, height },
+      { depth, normal },
+      {
+        full: view(at(atrous, 0)),
+        reduced: reducedLighting?.upsampled ?? null,
+      },
+    );
     const sourceViews = (color: GPUTextureView) => ({
       color,
       albedo: view(at(albedo, 0)),
@@ -1847,6 +1892,7 @@ export class GiRenderer {
         ...(reducedLighting === null
           ? []
           : [sourceViews(reducedLighting.upsampled)]),
+        sourceViews(taa.color),
       ],
     );
 
@@ -1976,6 +2022,7 @@ export class GiRenderer {
       ...atrous,
       ...reference,
       ...(reducedLighting?.textures ?? []),
+      ...taa.textures,
       ...glare.textures,
     ];
     const allBuffers = [
@@ -1983,6 +2030,7 @@ export class GiRenderer {
       ...diFinal,
       giScratch,
       ...giFinal,
+      ...taa.buffers,
       ...glare.buffers,
     ];
 
@@ -2005,7 +2053,9 @@ export class GiRenderer {
           reducedLighting === null
             ? null
             : resolveGroups(reducedLighting.upsampled, 3),
+        taa: resolveGroups(taa.color, reducedLighting === null ? 3 : 4),
       },
+      taa,
       textures: allTextures,
       buffers: allBuffers,
       resourceSizes: summarizeBuffers(allTextures, allBuffers),
@@ -2220,7 +2270,11 @@ export class GiRenderer {
     );
   }
 
-  private writeUniforms(basis: CameraBasis, targets: Targets): void {
+  private writeUniforms(
+    basis: CameraBasis,
+    targets: Targets,
+    composited: boolean,
+  ): void {
     const view = new DataView(this.uniformData);
     writeCamera(view, 0, basis);
     writeCamera(view, 64, this.previousBasis ?? basis);
@@ -2236,7 +2290,9 @@ export class GiRenderer {
     view.setUint32(164, this.settings.maxHistory, true);
     view.setUint32(
       168,
-      packFlags(this.settings) | sceneFlags(this.scene),
+      packFlags(this.settings) |
+        sceneFlags(this.scene) |
+        (composited ? FLAG_COMPOSITED : 0),
       true,
     );
     view.setFloat32(172, this.settings.spatialRadius, true);
@@ -2311,8 +2367,25 @@ export class GiRenderer {
     const targets = this.ensureTargets();
     if (!this.prepareBdpt(targets)) return;
     const basis = cameraBasis(camera, targets.width / targets.height);
+    const taaActive =
+      output === "present" && activeAntiAliasing(this.settings) === "taa";
+    const taaFrameMode: TaaMode = taaActive
+      ? taaMode({
+          previousRecorded: this.taaPreviousRecorded,
+          sameSize:
+            this.previousResolution?.width === targets.width &&
+            this.previousResolution.height === targets.height,
+          historyFrames: this.historyFrames,
+          cameraStill:
+            this.previousBasis !== null &&
+            cameraBasesEqual(basis, this.previousBasis),
+        })
+      : TAA_FRESH;
+    if (taaActive && !this.taaPreviousRecorded) {
+      this.presentationTransition = null;
+    }
     this.advancePresentationTransition(performance.now());
-    this.writeUniforms(basis, targets);
+    this.writeUniforms(basis, targets, taaActive);
 
     const traversal = this.traversalPipelines();
     const parity = this.parity;
@@ -2391,9 +2464,11 @@ export class GiRenderer {
     const lighting = reduced
       ? requireReduced(targets.lighting.reduced)
       : targets.lighting.full;
-    const resolve = reduced
-      ? requireReduced(targets.resolve.reduced)
-      : targets.resolve.full;
+    const resolve = taaActive
+      ? targets.resolve.taa
+      : reduced
+        ? requireReduced(targets.resolve.reduced)
+        : targets.resolve.full;
     const lightingSize = resolveLightingSize(targets, divisor);
     const light = (
       pipeline: GPUComputePipeline,
@@ -2496,6 +2571,20 @@ export class GiRenderer {
 
     const recordPresentation = () => {
       if (output === "present") {
+        if (taaActive) {
+          writeTaaMode(this.device, targets.taa, taaFrameMode);
+          recordTaa(
+            encoder,
+            traversal.getTaaPipeline(),
+            this.sceneBindGroup,
+            at(
+              reduced ? requireReduced(targets.taa.reduced) : targets.taa.full,
+              parity,
+            ),
+            targets,
+            timestampWrites("taa"),
+          );
+        }
         if (this.settings.autoExposure) {
           const pass = encoder.beginComputePass(timestampWrites("meter"));
           pass.setPipeline(this.pipelines.meter);
@@ -2525,7 +2614,7 @@ export class GiRenderer {
         const canvasView = this.context.getCurrentTexture().createView();
         const filter = activeAntiAliasing(this.settings);
         const filtered =
-          filter === "off"
+          filter === "off" || filter === "taa"
             ? null
             : this.antiAliasing.prepare(filter, this.targetCapacity ?? targets);
         // Timed too: without it the per-pass total is not the frame's GPU time.
@@ -2574,6 +2663,7 @@ export class GiRenderer {
 
     const commitFrame = () => {
       this.previousBasis = basis;
+      this.taaPreviousRecorded = taaActive;
       this.previousResolution = {
         width: targets.width,
         height: targets.height,
@@ -3104,26 +3194,29 @@ export class GiRenderer {
    * Returns null when there is nothing to read yet. The caller drives
    * convergence: switch mode, wait, then capture.
    */
-  async captureLinearImage(): Promise<LinearImage | null> {
+  async captureLinearImage(composited = false): Promise<LinearImage | null> {
     if (this.captureInProgress) {
       throw new Error("A linear capture is already running.");
     }
     this.captureInProgress = true;
     try {
-      return await this.captureLinearImageNow();
+      return await this.captureLinearImageNow(composited);
     } finally {
       this.captureInProgress = false;
     }
   }
 
-  private async captureLinearImageNow(): Promise<LinearImage | null> {
+  private async captureLinearImageNow(
+    composited: boolean,
+  ): Promise<LinearImage | null> {
     await this.bdptPresentation;
     const targets = this.targets;
     if (
       this.destroyed ||
       targets === null ||
       this.deviceIsLost ||
-      this.accumFrames === 0
+      this.accumFrames === 0 ||
+      (composited && !this.taaPreviousRecorded)
     ) {
       return null;
     }
@@ -3133,15 +3226,23 @@ export class GiRenderer {
     const encoder = this.device.createCommandEncoder({ label: "capture" });
     const reference = this.settings.mode === "reference";
     const pass = encoder.beginComputePass();
-    pass.setPipeline(reference ? pipelines.reference : pipelines.denoised);
+    pass.setPipeline(
+      composited
+        ? pipelines.composited
+        : reference
+          ? pipelines.reference
+          : pipelines.denoised,
+    );
     pass.setBindGroup(0, this.sceneBindGroup);
     pass.setBindGroup(
       1,
-      reference
-        ? at(capture.reference, 1 - this.parity)
-        : activeLightingDivisor(this.settings) > 1
-          ? requireReduced(capture.denoised.reduced)
-          : capture.denoised.full,
+      composited
+        ? capture.composited
+        : reference
+          ? at(capture.reference, 1 - this.parity)
+          : activeLightingDivisor(this.settings) > 1
+            ? requireReduced(capture.denoised.reduced)
+            : capture.denoised.full,
     );
     pass.dispatchWorkgroups(
       Math.ceil(targets.width / WORKGROUP_SIZE),
@@ -3206,6 +3307,7 @@ export class GiRenderer {
     const created = {
       denoised: build("denoised"),
       reference: build("reference"),
+      composited: build("composited"),
     };
     this.capturePipelines.set(bvh, created);
     return created;
@@ -3269,6 +3371,12 @@ export class GiRenderer {
           view,
         ]),
       ),
+      composited: createBindGroup(this.device, this.layouts.capture, [
+        targets.taa.color,
+        targets.albedoView,
+        targets.emissionView,
+        view,
+      ]),
     };
     this.capture = created;
     return created;

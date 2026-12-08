@@ -40,6 +40,7 @@ const ANTI_ALIASING_LABELS: Readonly<Record<AntiAliasing, string>> = {
   off: "Off",
   fxaa: "FXAA",
   smaa: "SMAA",
+  taa: "TAA",
 };
 
 const sceneOptions = (active: SelectableScene) =>

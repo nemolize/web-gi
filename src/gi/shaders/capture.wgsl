@@ -69,3 +69,16 @@ fn reference(@builtin(global_invocation_id) gid: vec3u) {
   let diagnosticMask = glassDiagnostic(uni.cam.pos.xyz, primaryDirection);
   textureStore(outLinear, pixel, vec4f(textureLoad(texColor, pixel, 0).xyz, diagnosticMask));
 }
+
+@compute @workgroup_size(8, 8)
+fn composited(@builtin(global_invocation_id) gid: vec3u) {
+  let pixel = gid.xy;
+  if (pixel.x >= uni.resolution.x || pixel.y >= uni.resolution.y) {
+    return;
+  }
+  textureStore(
+    outLinear,
+    pixel,
+    vec4f(textureLoad(texColor, pixel, 0).xyz, glassDiagnostic(uni.cam.pos.xyz, primaryRayDir(uni.cam, pixelNdc(pixel)))),
+  );
+}
