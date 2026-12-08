@@ -24,8 +24,10 @@ triangles, far under the limits the converter enforces (350,000 triangles,
 
 ## Rebuild the file
 
-The converter reads only the entries it needs from the PLATEAU OBJ archive,
-either from a downloaded copy or straight from the URL with range requests (the
+The converter is the shared one described in
+[PLATEAU city scenes](plateau-city-scenes.md); Tokyo Station is its config in
+`scripts/convert-tokyo-station.ts`. It reads only the entries it needs from the
+PLATEAU OBJ archive, either from a downloaded copy or straight from the URL with range requests (the
 archive is 2.2 GB; the converter reads about 130 MB of it):
 
 ```sh
