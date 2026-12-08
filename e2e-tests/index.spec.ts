@@ -320,6 +320,12 @@ test("offers every picker scene and switches between them", async ({
     "14.5",
   );
 
+  await scene.selectOption({ label: "Generated terrain" });
+  await expect(scene).toHaveValue("generatedTerrain");
+  await expect(page.getByRole("slider", { name: "Time of day" })).toHaveValue(
+    "16.5",
+  );
+
   await scene.selectOption("glassShapes");
   await expect(scene).toHaveValue("glassShapes");
 });

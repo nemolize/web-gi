@@ -38,7 +38,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}", "packages/*/src/**/*.ts"],
     languageOptions: { parserOptions: { project: true } },
     rules: {
       "@typescript-eslint/strict-boolean-expressions": "error",
