@@ -14,6 +14,7 @@ import {
   rectHas,
   trianglesWithin,
 } from "./plateau-city";
+import { drapeTriangles, groundHeightField } from "./plateau-drape";
 import { parseObj } from "./plateau-obj";
 import type { ByteSource, ZipEntry } from "./plateau-zip";
 import { fileSource, httpSource, openZip, readEntry } from "./plateau-zip";
@@ -28,6 +29,7 @@ const STATION_BOX_HALF_Y = 175;
 const DEFAULT_DETAIL_HALF_WIDTH = EXTENT_HALF_WIDTH;
 const ROOF_UP_THRESHOLD = 0.35;
 const ROAD_LIFT_METRES = 0.15;
+const ROAD_MIN_EDGE_METRES = 3;
 const MODEL_SPAN = 2;
 const MODEL_CENTRE_XZ = 0.5;
 const GROUND_Y = 0.2;
@@ -137,14 +139,6 @@ const buildingLayers = (
     });
   });
 
-const lifted = (triangle: SoupTriangle, metres: number): SoupTriangle => {
-  const [ax, ay, az, bx, by, bz, cx, cy, cz] = triangle.corners;
-  return {
-    corners: [ax, ay, az + metres, bx, by, bz + metres, cx, cy, cz + metres],
-    up: triangle.up,
-  };
-};
-
 const buildSceneMesh = (layers: readonly Layer[]): SceneMesh => {
   const positions = new Float32Array(layers.length * 9);
   const materialIds = new Uint32Array(layers.length);
@@ -221,13 +215,15 @@ export const main = async (args: readonly string[]): Promise<void> => {
       ground.push({ material: GROUND, triangle });
     }
   }
-  const roads = trianglesWithin(
-    await readObjEntry(source, entries, `tran/${SECOND_MESH}_tran_6677.obj`),
-    groundExtent,
-  ).map((triangle): Layer => ({
-    material: ROAD,
-    triangle: lifted(triangle, ROAD_LIFT_METRES),
-  }));
+  const roads = drapeTriangles(
+    trianglesWithin(
+      await readObjEntry(source, entries, `tran/${SECOND_MESH}_tran_6677.obj`),
+      groundExtent,
+    ),
+    groundHeightField(ground.map(({ triangle }) => triangle)),
+    ROAD_LIFT_METRES,
+    ROAD_MIN_EDGE_METRES,
+  ).map((triangle): Layer => ({ material: ROAD, triangle }));
   const bridges: Layer[] = [];
   for (const tile of TILES) {
     const mesh = await readObjEntry(
