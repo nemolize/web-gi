@@ -121,7 +121,8 @@ export const generateTerrain = (
   }
 
   const heights = new Float32Array(base);
-  for (let row = coastRow; row < side; row++) {
+  // Walk toward the sea so only the river bed is lowered past an upstream dip.
+  for (let row = cells; row >= coastRow; row--) {
     const start = row * side;
     const rowBank = Math.min(
       base[start + leftBank] ?? 0,
@@ -133,7 +134,10 @@ export const generateTerrain = (
       forEachNeighbour(side, column, row, (neighbour) => {
         if (river[neighbour] === 0) bank = Math.min(bank, base[neighbour] ?? 0);
       });
-      heights[index] = bank - RIVER_DEPTH;
+      heights[index] = Math.min(
+        bank - RIVER_DEPTH,
+        heights[index + side] ?? Infinity,
+      );
     }
   }
 

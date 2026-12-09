@@ -204,6 +204,32 @@ describe("water boundary", () => {
 });
 
 describe("generateTerrain", () => {
+  it.each([
+    [SEED, DEFAULT_OPTIONS.cells, DEFAULT_OPTIONS.riverWidth],
+    [1, MIN_CELLS, DEFAULT_OPTIONS.width / MIN_CELLS],
+    [2024, DEFAULT_OPTIONS.cells, DEFAULT_OPTIONS.width / 4],
+    [0xffffffff, MAX_CELLS, DEFAULT_OPTIONS.width / 4],
+  ])(
+    "keeps each river bed column non-increasing downstream (seed %i, %i cells)",
+    (seed, cells, riverWidth) => {
+      const { side, coastRow, leftBank, rightBank, heights } = generateTerrain(
+        seed,
+        { cells, riverWidth },
+      );
+
+      for (let column = leftBank + 1; column < rightBank; column++) {
+        expect(heights[coastRow * side + column] ?? NaN).toBeLessThan(
+          heights[cells * side + column] ?? NaN,
+        );
+        for (let row = cells; row > coastRow; row--) {
+          const upstream = heights[row * side + column] ?? NaN;
+          const downstream = heights[(row - 1) * side + column] ?? NaN;
+          expect(downstream).toBeLessThanOrEqual(upstream);
+        }
+      }
+    },
+  );
+
   it.each([SEED, 1, 2024, 0xffffffff])(
     "carves the river below its land neighbours and ends in the sea (seed %i)",
     (seed) => {
