@@ -1,3 +1,4 @@
+import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
 import type { Vec3 } from "@/gi/math";
 import {
   add,
@@ -199,6 +200,7 @@ export const MESH_SCENE_VARIANTS = [
   "mengerSponge",
   "sunsetDunes",
   "rooftopCity",
+  "generatedTerrain",
   "bistro",
   "sponza",
   "whiteRoom",
@@ -236,6 +238,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   mengerSponge: "Menger sponge",
   sunsetDunes: "Sunset dunes",
   rooftopCity: "Rooftop city",
+  generatedTerrain: "Generated terrain",
 };
 
 /**
@@ -858,6 +861,9 @@ export const buildSunsetDunesScene = (mesh: SceneMesh): Scene =>
 
 export const buildRooftopCityScene = (mesh: SceneMesh): Scene =>
   buildTimedDaylightScene(mesh, ROOFTOP_CITY_TIME);
+
+export const buildGeneratedTerrainScene = (mesh: SceneMesh): Scene =>
+  buildTimedDaylightScene(mesh, GENERATED_TERRAIN_TIME);
 
 const packedQuadCount = (scene: Scene): number =>
   scene.quads.length + scene.lights.filter((light) => light.meshEmitter).length;

@@ -15,6 +15,13 @@ export default defineConfig({
         },
       },
       {
+        test: {
+          name: "packages",
+          environment: "node",
+          include: ["packages/*/src/**/*.{test,spec}.ts"],
+        },
+      },
+      {
         resolve: {
           alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
         },

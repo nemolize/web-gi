@@ -2,10 +2,16 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
 
+import {
+  TERRAIN_CELLS_RANGE,
+  TERRAIN_RIVER_WIDTH_RANGE,
+  TERRAIN_SEED_MAX,
+} from "@/gi/generated-terrain";
 import { clamp } from "@/gi/math";
 import { MESH_SCENE_CREDITS, meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
@@ -268,6 +274,108 @@ type SettingsSectionsProps = Pick<
   | "onJoysticksVisibleChange"
 >;
 
+const TERRAIN_COMMIT_DELAY_MS = 250;
+
+const TerrainSection = ({
+  settings,
+  updateSettings,
+}: Pick<SettingsSectionsProps, "settings" | "updateSettings">) => {
+  const seedId = useId();
+  const [draft, setDraft] = useState({
+    cells: settings.terrainCells,
+    riverWidth: settings.terrainRiverWidth,
+  });
+
+  useEffect(() => {
+    if (
+      draft.cells === settings.terrainCells &&
+      draft.riverWidth === settings.terrainRiverWidth
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      updateSettings({
+        terrainCells: draft.cells,
+        terrainRiverWidth: draft.riverWidth,
+      });
+    }, TERRAIN_COMMIT_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [
+    draft,
+    settings.terrainCells,
+    settings.terrainRiverWidth,
+    updateSettings,
+  ]);
+
+  return (
+    <Section title="Terrain generation">
+      <div className="text-sm text-neutral-200">
+        <label htmlFor={seedId} className="block">
+          Seed
+        </label>
+        <div className="mt-1 flex gap-2">
+          <input
+            type="number"
+            id={seedId}
+            min={0}
+            max={TERRAIN_SEED_MAX}
+            step={1}
+            value={settings.terrainSeed}
+            onChange={(event) => {
+              const seed = event.target.valueAsNumber;
+              if (
+                Number.isInteger(seed) &&
+                seed >= 0 &&
+                seed <= TERRAIN_SEED_MAX
+              ) {
+                updateSettings({ terrainSeed: seed });
+              }
+            }}
+            className="w-full rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-xs text-neutral-200"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              updateSettings({
+                terrainSeed: Math.floor(Math.random() * (TERRAIN_SEED_MAX + 1)),
+              });
+            }}
+            className="rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-700"
+          >
+            Random
+          </button>
+        </div>
+      </div>
+      <Slider
+        label="Grid cells"
+        value={draft.cells}
+        min={TERRAIN_CELLS_RANGE.min}
+        max={TERRAIN_CELLS_RANGE.max}
+        step={1}
+        format={(value) =>
+          `${String(value)} (${String(2 * value * value)} triangles)`
+        }
+        onChange={(cells) => {
+          setDraft((current) => ({ ...current, cells }));
+        }}
+      />
+      <Slider
+        label="River width"
+        value={draft.riverWidth}
+        min={TERRAIN_RIVER_WIDTH_RANGE.min}
+        max={TERRAIN_RIVER_WIDTH_RANGE.max}
+        step={0.05}
+        format={(value) => value.toFixed(2)}
+        onChange={(riverWidth) => {
+          setDraft((current) => ({ ...current, riverWidth }));
+        }}
+      />
+    </Section>
+  );
+};
+
 const SettingsSections = memo(
   ({
     settings,
@@ -330,6 +438,10 @@ const SettingsSections = memo(
               </p>
             )}
         </Section>
+
+        {settings.scene === "generatedTerrain" && (
+          <TerrainSection settings={settings} updateSettings={updateSettings} />
+        )}
 
         <Section title="Sun">
           <Slider

@@ -99,6 +99,7 @@ white furnace for checking energy conservation.
 | **Menger sponge**          | A procedural mesh under sun and sky with deep cavities, shadows and interreflection             |
 | **Sunset dunes**           | Seeded sand ridges under a low sun, with long shadows and an atmospheric sky                    |
 | **Rooftop city**           | Seeded white towers with saturated red, blue, orange, green and yellow accents under a high sun |
+| **Generated terrain**      | A seeded coast and river from the `city-gen` package, lit by the afternoon sun and sky          |
 | **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                   |
 | **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))                |
 | **Shibuya**                | A kilometre of dense, tall blocks around the Scramble Crossing ([source](docs/shibuya.md))      |
@@ -115,9 +116,13 @@ pnpm run dev
 
 `pnpm run` lists the rest — build, test, `test:e2e`, lint and fix.
 
-Vitest 5 runs source tests in the `dom` project (happy-dom) and root tooling
-tests in the `node` project. Run either with `pnpm run test --project dom` or
-`pnpm run test --project node`. Test APIs are imported from `vitest` explicitly.
+Vitest 5 runs source tests in the `dom` project (happy-dom), the workspace
+packages' tests in the `packages` project and root tooling tests in the `node`
+project. Run one with `pnpm run test --project dom`, `--project packages` or
+`--project node`. Test APIs are imported from `vitest` explicitly.
+
+`packages/city-gen` is the private workspace package that generates the terrain
+behind **Generated terrain**.
 
 Install Chromium once before running local E2Es: `pnpm exec playwright install chromium`.
 CI provides Chromium through its Playwright container and retains failure traces

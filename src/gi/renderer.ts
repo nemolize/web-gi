@@ -108,6 +108,7 @@ import {
   packFlags,
   requiresAccumulationReset,
   taaHistoryInvalidated,
+  terrainParamsChanged,
 } from "@/gi/settings";
 import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
@@ -1379,6 +1380,12 @@ export class GiRenderer {
     if (previous.scene !== next.scene || this.bdptDeferredSceneSelection) {
       this.bdptDeferredSceneSelection = false;
       this.selectScene(next.scene);
+    } else if (
+      next.scene === "generatedTerrain" &&
+      terrainParamsChanged(previous, next)
+    ) {
+      this.supersedeSceneLoad(next.scene);
+      void this.loadMeshScene(next.scene);
     }
     if (requiresAccumulationReset(previous, next, sunMatters(this.scene))) {
       this.resetAccumulation();
@@ -1433,7 +1440,7 @@ export class GiRenderer {
     try {
       let scene: Scene;
       if ("build" in source) {
-        scene = await source.build(controller.signal);
+        scene = await source.build(controller.signal, this.settings);
       } else {
         const { manifest } = source;
         const mesh = await loadMeshModel(manifest, {

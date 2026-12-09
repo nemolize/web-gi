@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "lint": "run-p --continue-on-error \"lint:*\"",
     "lint:eslint": "eslint .",
-    "lint:typecheck": "run-p --continue-on-error typecheck:app typecheck:node typecheck:e2e",
+    "lint:typecheck": "run-p --continue-on-error typecheck:app typecheck:node typecheck:e2e typecheck:city-gen",
     "lint:prettier": "prettier --check .",
     "typecheck:app": "tsc --noEmit",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
@@ -22,9 +22,11 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "prepare": "lefthook install",
-    "typecheck:e2e": "tsc --noEmit -p e2e-tests/tsconfig.json"
+    "typecheck:e2e": "tsc --noEmit -p e2e-tests/tsconfig.json",
+    "typecheck:city-gen": "tsc --noEmit -p packages/city-gen"
   },
   "dependencies": {
+    "@web-gi/city-gen": "workspace:*",
     "clsx": "^2.1.1",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",

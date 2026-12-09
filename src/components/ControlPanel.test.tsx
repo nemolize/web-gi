@@ -332,3 +332,67 @@ describe("joysticks toggle", () => {
     expect(onJoysticksVisibleChange).toHaveBeenCalledWith(!visible);
   });
 });
+
+describe("terrain generation controls", () => {
+  const terrainSettings = {
+    ...DEFAULT_SETTINGS,
+    scene: "generatedTerrain",
+  } as const;
+
+  it("shows the terrain section only for the Generated terrain scene", () => {
+    renderPanel();
+    expect(
+      screen.queryByRole("region", { name: "Terrain generation" }),
+    ).toBeNull();
+    cleanup();
+    renderPanel(terrainSettings);
+    expect(
+      screen.getByRole("region", { name: "Terrain generation" }),
+    ).toBeInTheDocument();
+  });
+
+  it("applies a typed seed and a random one", () => {
+    const updateSettings = renderPanel(terrainSettings);
+    const section = within(
+      screen.getByRole("region", { name: "Terrain generation" }),
+    );
+    fireEvent.change(section.getByRole("spinbutton", { name: "Seed" }), {
+      target: { value: "7" },
+    });
+    expect(updateSettings).toHaveBeenLastCalledWith({ terrainSeed: 7 });
+    fireEvent.change(section.getByRole("spinbutton", { name: "Seed" }), {
+      target: { value: "-1" },
+    });
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    fireEvent.click(section.getByRole("button", { name: "Random" }));
+    expect(updateSettings).toHaveBeenCalledTimes(2);
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      terrainSeed: expect.any(Number),
+    });
+  });
+
+  it("applies the grid and river sliders once they settle", () => {
+    vi.useFakeTimers();
+    try {
+      const updateSettings = renderPanel(terrainSettings);
+      const section = within(
+        screen.getByRole("region", { name: "Terrain generation" }),
+      );
+      fireEvent.change(section.getByLabelText(/Grid cells/), {
+        target: { value: "64" },
+      });
+      fireEvent.change(section.getByLabelText(/River width/), {
+        target: { value: "2" },
+      });
+      expect(updateSettings).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(300);
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      expect(updateSettings).toHaveBeenCalledWith({
+        terrainCells: 64,
+        terrainRiverWidth: 2,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -1,3 +1,4 @@
+import { makeGeneratedTerrainMesh } from "@/gi/generated-terrain";
 import { buildSceneMeshInWorker } from "@/gi/mesh-build";
 import type { MeshModelManifest } from "@/gi/mesh-loader";
 import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
@@ -5,20 +6,31 @@ import { makeRooftopCityMesh } from "@/gi/rooftop-city";
 import type { MeshSceneVariant, Scene } from "@/gi/scene";
 import {
   buildCornellKnotScene,
+  buildGeneratedTerrainScene,
   buildMengerSpongeScene,
   buildRooftopCityScene,
   buildSunsetDunesScene,
   CORNELL_KNOT_PEDESTAL_TOP,
   makeMengerSpongeMesh,
 } from "@/gi/scene";
+import type { RenderSettings } from "@/gi/settings";
 import { makeSunsetDunesMesh } from "@/gi/sunset-dunes";
 
 type DownloadableMeshScene = Exclude<
   MeshSceneVariant,
-  "cornellKnot" | "mengerSponge" | "rooftopCity" | "sunsetDunes"
+  | "cornellKnot"
+  | "generatedTerrain"
+  | "mengerSponge"
+  | "rooftopCity"
+  | "sunsetDunes"
 >;
 type MeshSceneSource =
-  | { readonly build: (signal: AbortSignal) => Promise<Scene> }
+  | {
+      readonly build: (
+        signal: AbortSignal,
+        settings: RenderSettings,
+      ) => Promise<Scene>;
+    }
   | { readonly manifest: MeshModelManifest };
 
 export const MESH_SCENE_CREDITS: Partial<Record<MeshSceneVariant, string>> = {
@@ -118,6 +130,20 @@ const rooftopCitySource: MeshSceneSource = {
     ),
 };
 
+const generatedTerrainSource: MeshSceneSource = {
+  build: async (signal, settings) =>
+    buildGeneratedTerrainScene(
+      await buildSceneMeshInWorker(
+        makeGeneratedTerrainMesh({
+          seed: settings.terrainSeed,
+          cells: settings.terrainCells,
+          riverWidth: settings.terrainRiverWidth,
+        }),
+        signal,
+      ),
+    ),
+};
+
 export const meshSceneSource = (
   variant: MeshSceneVariant,
 ): MeshSceneSource | undefined => {
@@ -125,6 +151,7 @@ export const meshSceneSource = (
   if (variant === "mengerSponge") return mengerSpongeSource;
   if (variant === "sunsetDunes") return sunsetDunesSource;
   if (variant === "rooftopCity") return rooftopCitySource;
+  if (variant === "generatedTerrain") return generatedTerrainSource;
   const manifest = manifests.get(variant);
   return manifest === undefined ? undefined : { manifest };
 };
