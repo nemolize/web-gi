@@ -4,7 +4,6 @@ export {
   GRASS_ID,
   SAND_ID,
   terrainToMesh,
-  triangleMaterial,
   WATER_ID,
 } from "./generate";
 export {

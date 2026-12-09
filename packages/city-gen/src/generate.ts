@@ -18,43 +18,37 @@ export const CITY_MATERIALS: readonly CityMaterial[] = [
 
 const BEACH_HEIGHT = 0.04;
 
-const wet = (terrain: Terrain, index: number): boolean =>
-  terrain.river[index] === 1 || terrain.sea[index] === 1;
-
-export const triangleMaterial = (wetCorners: number, lowest: number): number =>
-  wetCorners >= 2 ? WATER_ID : lowest < BEACH_HEIGHT ? SAND_ID : GRASS_ID;
-
 export const terrainToMesh = (terrain: Terrain): CityMesh => {
-  const { cells, side, width, depth, heights } = terrain;
-  const stepX = width / cells;
-  const stepZ = depth / cells;
-  const heightAt = (column: number, row: number): number =>
-    heights[row * side + column] ?? 0;
-
+  const { cells, side, coastRow, leftBank, rightBank, x, z, heights } = terrain;
   const vertices = new Float32Array(side * side * 3);
   const vertexNormals = new Float32Array(vertices.length);
+  const positionDelta = (
+    from: number,
+    to: number,
+  ): [number, number, number] => [
+    (x[to] ?? 0) - (x[from] ?? 0),
+    (heights[to] ?? 0) - (heights[from] ?? 0),
+    (z[to] ?? 0) - (z[from] ?? 0),
+  ];
   for (let row = 0; row < side; row++) {
     for (let column = 0; column < side; column++) {
-      const left = Math.max(0, column - 1);
-      const right = Math.min(cells, column + 1);
-      const previous = Math.max(0, row - 1);
-      const next = Math.min(cells, row + 1);
-      const dx =
-        (heightAt(right, row) - heightAt(left, row)) / ((right - left) * stepX);
-      const dz =
-        (heightAt(column, next) - heightAt(column, previous)) /
-        ((next - previous) * stepZ);
-      const length = Math.sqrt(dx * dx + 1 + dz * dz);
-      const offset = (row * side + column) * 3;
-      vertices.set(
-        [
-          column * stepX - width / 2,
-          heightAt(column, row),
-          row * stepZ - depth / 2,
-        ],
+      const i = row * side + column;
+      const left = column === 0 ? i : i - 1;
+      const right = column === cells ? i : i + 1;
+      const previous = row === 0 ? i : i - side;
+      const next = row === cells ? i : i + side;
+      const [ax, ay, az] = positionDelta(left, right);
+      const [bx, by, bz] = positionDelta(previous, next);
+      const nx = by * az - bz * ay;
+      const ny = bz * ax - bx * az;
+      const nz = bx * ay - by * ax;
+      const length = Math.hypot(nx, ny, nz);
+      const offset = i * 3;
+      vertices.set([x[i] ?? 0, heights[i] ?? 0, z[i] ?? 0], offset);
+      vertexNormals.set(
+        length > 0 ? [nx / length, ny / length, nz / length] : [0, 1, 0],
         offset,
       );
-      vertexNormals.set([-dx / length, 1 / length, -dz / length], offset);
     }
   }
 
@@ -62,19 +56,30 @@ export const terrainToMesh = (terrain: Terrain): CityMesh => {
   const positions = new Float32Array(triangleCount * 9);
   const normals = new Float32Array(positions.length);
   const materialIds = new Uint32Array(triangleCount);
+  const projectedArea = (a: number, b: number, c: number): number => {
+    const ax = vertices[a * 3] ?? 0;
+    const az = vertices[a * 3 + 2] ?? 0;
+    const bx = (vertices[b * 3] ?? 0) - ax;
+    const bz = (vertices[b * 3 + 2] ?? 0) - az;
+    const cx = (vertices[c * 3] ?? 0) - ax;
+    const cz = (vertices[c * 3 + 2] ?? 0) - az;
+    return bz * cx - bx * cz;
+  };
   let offset = 0;
   let triangle = 0;
-  const emit = (a: number, b: number, c: number): void => {
-    let wetCount = 0;
+  const emit = (a: number, b: number, c: number, water: boolean): void => {
     let lowest = Infinity;
     for (const index of [a, b, c]) {
       positions.set(vertices.subarray(index * 3, index * 3 + 3), offset);
       normals.set(vertexNormals.subarray(index * 3, index * 3 + 3), offset);
       offset += 3;
-      if (wet(terrain, index)) wetCount++;
       lowest = Math.min(lowest, heights[index] ?? 0);
     }
-    materialIds[triangle++] = triangleMaterial(wetCount, lowest);
+    materialIds[triangle++] = water
+      ? WATER_ID
+      : lowest < BEACH_HEIGHT
+        ? SAND_ID
+        : GRASS_ID;
   };
   for (let row = 0; row < cells; row++) {
     for (let column = 0; column < cells; column++) {
@@ -82,8 +87,16 @@ export const terrainToMesh = (terrain: Terrain): CityMesh => {
       const b = a + 1;
       const c = a + side;
       const d = c + 1;
-      emit(a, c, b);
-      emit(b, c, d);
+      const water =
+        row < coastRow || (column >= leftBank && column < rightBank);
+      // Fitting the shoreline and banks can make a cell concave.
+      if (projectedArea(a, c, b) <= 0 || projectedArea(b, c, d) <= 0) {
+        emit(a, d, b, water);
+        emit(a, c, d, water);
+      } else {
+        emit(a, c, b, water);
+        emit(b, c, d, water);
+      }
     }
   }
   return { positions, normals, materialIds, materials: CITY_MATERIALS };
