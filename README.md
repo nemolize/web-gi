@@ -101,6 +101,7 @@ white furnace for checking energy conservation.
 | **Rooftop city**           | Seeded white towers with saturated red, blue, orange, green and yellow accents under a high sun |
 | **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                   |
 | **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))                |
+| **Shibuya**                | A kilometre of dense, tall blocks around the Scramble Crossing ([source](docs/shibuya.md))      |
 
 ## Running locally
 

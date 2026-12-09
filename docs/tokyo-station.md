@@ -24,8 +24,10 @@ triangles, far under the limits the converter enforces (350,000 triangles,
 
 ## Rebuild the file
 
-The converter reads only the entries it needs from the PLATEAU OBJ archive,
-either from a downloaded copy or straight from the URL with range requests (the
+The converter is the shared one described in
+[PLATEAU city scenes](plateau-city-scenes.md); Tokyo Station is its config in
+`scripts/convert-tokyo-station.ts`. It reads only the entries it needs from the
+PLATEAU OBJ archive, either from a downloaded copy or straight from the URL with range requests (the
 archive is 2.2 GB; the converter reads about 130 MB of it):
 
 ```sh
@@ -47,7 +49,8 @@ that a building kept by its footprint centre never overhangs empty space; keeps
 each building whole or drops it whole by that centre; lifts roads
 15 cm above the ground, or above their own height where that is higher, and
 splits road edges where the straight chord would dip under the ground or hover
-over it, so roads win over the ground; colours up-facing faces as roofs; and
+over it, so roads win over the ground; lowers the ground at building
+footings so walls are not buried; colours up-facing faces as roofs; and
 places the result in the sun's frame (east is `+x`, south is `+z`) with the
 station at the centre of a 2-unit square.
 

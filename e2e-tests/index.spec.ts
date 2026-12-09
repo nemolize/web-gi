@@ -285,7 +285,7 @@ test("offers every picker scene and switches between them", async ({
 
   const scene = page.getByLabel("Scene");
   await expect(scene).toHaveValue("classic");
-  await expect(scene.locator("option")).toHaveCount(17);
+  await expect(scene.locator("option")).toHaveCount(18);
   await expect(scene.locator('option[value="sponza"]')).toHaveText("Sponza");
   await expect(scene.locator('option[value="whiteRoom"]')).toHaveText(
     "The White Room",
@@ -293,6 +293,7 @@ test("offers every picker scene and switches between them", async ({
   await expect(scene.locator('option[value="tokyoStation"]')).toHaveText(
     "Tokyo Station",
   );
+  await expect(scene.locator('option[value="shibuya"]')).toHaveText("Shibuya");
 
   await scene.selectOption({ label: "Sphere field" });
   await expect(scene).toHaveValue("sphereField");
