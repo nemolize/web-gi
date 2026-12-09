@@ -191,7 +191,8 @@ describe("withoutCoincidentTriangles", () => {
   it("drops a candidate whose corners match a kept triangle, in any order and to 1 cm", () => {
     const kept = [triangle(0)];
     const reordered = soupTriangle([0, 10, 0.004, 0, 0, 0, 10, 0, 0], 0, 1, 2);
-    expect(withoutCoincidentTriangles([reordered], kept)).toEqual([]);
+    const reversed = soupTriangle([0, 0, 0, 0, 10, 0, 10, 0, 0], 0, 1, 2);
+    expect(withoutCoincidentTriangles([reordered, reversed], kept)).toEqual([]);
   });
 
   it("keeps a candidate that differs by more than a centimetre, and a different triangle", () => {
