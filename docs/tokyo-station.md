@@ -1,7 +1,7 @@
 # Tokyo Station scene
 
 `Tokyo Station` shows about one kilometre of central Tokyo around the Marunouchi
-station building: the red-brick station and its platforms, the surrounding
+station building: the red-brick station, the surrounding
 towers, roads, ground and the viaducts. It opens on the default camera looking
 north from the south end of the square, with the station among the towers. Orbit and zoom
 to explore; the time-of-day controls move the sun.
@@ -13,8 +13,8 @@ copyright), which is compatible with
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); keep the credit with
 any copy. The converted copy keeps the station and every building as LOD2 roof
 shapes where PLATEAU has them and as LOD1 boxes otherwise, and drops all textures:
-walls, roofs, roads, ground and bridges get flat colours (the station building is
-brick red).
+walls, roofs, roads, ground and bridges get flat colours (the station building and its two
+largest platform-side structures are brick red; other buildings near it are not).
 
 The model is not in this repository. The renderer fetches one file, checks its
 size and SHA-256 against the manifest in `src/gi/mesh-models.ts`, and keeps the

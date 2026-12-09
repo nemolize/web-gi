@@ -12,6 +12,9 @@ const TOKYO_STATION: PlateauCity = {
   landmark: {
     halfX: 70,
     halfY: 175,
+    // Chosen empirically, no fixed source: of 15 pieces in the box, 3 have a bounding
+    // box over 7,000 m2 and the rest under 2,500 m2.
+    minBboxM2: 5_000,
     wall: [0.55, 0.24, 0.18],
     roof: [0.27, 0.3, 0.32],
   },

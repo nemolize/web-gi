@@ -14,10 +14,10 @@ import type {
 import {
   chooseBuildings,
   connectedPieces,
+  isLargeInBox,
   pieceTriangles,
   placePoint,
   rectAround,
-  rectHas,
   trianglesWithin,
   withoutCoincidentTriangles,
 } from "./plateau-city";
@@ -36,6 +36,8 @@ type Rgb = readonly [number, number, number];
 export type Landmark = {
   readonly halfX: number;
   readonly halfY: number;
+  /** A building in the box gets the landmark colours only when its bounding box covers at least this many square metres. */
+  readonly minBboxM2: number;
   readonly wall: Rgb;
   readonly roof: Rgb;
 };
@@ -61,7 +63,6 @@ const ROAD_LIFT_METRES = 0.15;
 const ROAD_MIN_EDGE_METRES = 3;
 // Chosen empirically, no fixed source.
 const FOOTING_MARGIN_METRES = 6;
-// At Tokyo Station 2 m leaves 0.6% of station wall area under ground; 3 m would leave 0.4%.
 const FOOTING_MAX_DROP_METRES = 2;
 const DECK_CLEARANCE_METRES = 1;
 const MODEL_SPAN = 2;
@@ -108,6 +109,8 @@ export const materialSlots = (
     bridge,
   };
 };
+
+type LandmarkBox = { readonly box: Rect; readonly minBboxM2: number };
 
 type Layer = { readonly material: number; readonly triangle: SoupTriangle };
 
@@ -161,17 +164,15 @@ const readPieces = async (
   return pieces;
 };
 
-const buildingLayers = (
+export const buildingLayers = (
   slots: MaterialSlots,
   chosen: readonly ChosenBuilding[],
-  landmark: Rect | undefined,
+  landmark: LandmarkBox | undefined,
 ): Layer[] =>
   chosen.flatMap(({ piece }) => {
-    const [cx, cy] = [
-      (piece.min[0] + piece.max[0]) / 2,
-      (piece.min[1] + piece.max[1]) / 2,
-    ];
-    const isLandmark = landmark !== undefined && rectHas(landmark, cx, cy);
+    const isLandmark =
+      landmark !== undefined &&
+      isLargeInBox(piece, landmark.box, landmark.minBboxM2);
     return pieceTriangles(piece).map((triangle): Layer => {
       const roof = triangle.up > ROOF_UP_THRESHOLD;
       return {
@@ -259,10 +260,18 @@ export const convertPlateauCity = async (
     EXTENT_HALF_WIDTH + BUILDING_OVERHANG_METRES,
   );
   const detailRect = rectAround(centreX, centreY, detailHalfWidth);
-  const landmark =
+  const landmark: LandmarkBox | undefined =
     city.landmark === undefined
       ? undefined
-      : rectAround(centreX, centreY, city.landmark.halfX, city.landmark.halfY);
+      : {
+          box: rectAround(
+            centreX,
+            centreY,
+            city.landmark.halfX,
+            city.landmark.halfY,
+          ),
+          minBboxM2: city.landmark.minBboxM2,
+        };
 
   const lod1 = await readPieces(source, entries, city.tiles, 1);
   const lod2 = await readPieces(source, entries, city.tiles, 2);
