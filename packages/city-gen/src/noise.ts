@@ -6,7 +6,7 @@ const lattice = (x: number, z: number, seed: number): number => {
 };
 
 export const smoothstep = (t: number): number => t * t * (3 - 2 * t);
-const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** Value noise in [-1, 1]. Only integer hashing and arithmetic, so a seed gives the same bits everywhere. */
 export const valueNoise = (x: number, z: number, seed: number): number => {
