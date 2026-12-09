@@ -186,9 +186,16 @@ describe("water boundary", () => {
 
       if (seed === SEED) {
         const gridStep = DEFAULT_OPTIONS.width / cells;
-        for (let row = shoreRow + 1; row < cells; row++) {
-          const previous = positions[offset(row - 1, leftBank) * 9] ?? 0;
-          const current = positions[offset(row, leftBank) * 9] ?? 0;
+        const bankPositions = Array.from(
+          { length: cells - shoreRow },
+          (_, row) => positions[offset(shoreRow + row, leftBank) * 9] ?? 0,
+        );
+        expect(
+          Math.max(...bankPositions) - Math.min(...bankPositions),
+        ).toBeGreaterThan(gridStep);
+        for (let row = 1; row < bankPositions.length; row++) {
+          const previous = bankPositions[row - 1] ?? 0;
+          const current = bankPositions[row] ?? 0;
           expect(Math.abs(current - previous)).toBeLessThan(gridStep);
         }
       }
