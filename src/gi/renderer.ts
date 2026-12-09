@@ -61,7 +61,11 @@ import {
   loadMeshModel,
   MeshLoadError,
 } from "@/gi/mesh-loader";
-import { meshSceneSource } from "@/gi/mesh-models";
+import {
+  meshSceneSource,
+  sceneBuildKey,
+  sceneRebuildAction,
+} from "@/gi/mesh-models";
 import {
   createMeshRasterPipeline,
   type MeshRasterViews,
@@ -108,7 +112,6 @@ import {
   packFlags,
   requiresAccumulationReset,
   taaHistoryInvalidated,
-  terrainParamsChanged,
 } from "@/gi/settings";
 import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
@@ -858,10 +861,13 @@ export class GiRenderer {
   private passProbe: PassProbe | null = null;
   private sceneLoad: {
     readonly controller: AbortController;
+    readonly variant: MeshSceneVariant;
+    readonly key: string | undefined;
     activity: RendererActivity;
   } | null = null;
   private sceneLoadFailure: RendererStats["sceneLoadFailure"] = null;
   private shownScene: SelectableScene = "classic";
+  private shownBuildKey: string | undefined;
 
   private constructor(
     device: GPUDevice,
@@ -1380,16 +1386,29 @@ export class GiRenderer {
     if (previous.scene !== next.scene || this.bdptDeferredSceneSelection) {
       this.bdptDeferredSceneSelection = false;
       this.selectScene(next.scene);
-    } else if (
-      next.scene === "generatedTerrain" &&
-      terrainParamsChanged(previous, next)
-    ) {
-      this.supersedeSceneLoad(next.scene);
-      void this.loadMeshScene(next.scene);
     }
+    this.rebuildShownScene(next);
     if (requiresAccumulationReset(previous, next, sunMatters(this.scene))) {
       this.resetAccumulation();
     }
+  }
+
+  private rebuildShownScene(next: RenderSettings): void {
+    const variant = next.scene;
+    if (!isMeshScene(variant)) return;
+    const load = this.sceneLoad?.variant === variant ? this.sceneLoad : null;
+    const action = sceneRebuildAction(
+      {
+        shown: variant === this.shownScene,
+        shownKey: this.shownBuildKey,
+        loading: load !== null,
+        loadingKey: load?.key,
+      },
+      sceneBuildKey(variant, next),
+    );
+    if (action === "none") return;
+    this.supersedeSceneLoad(variant);
+    if (action === "reload") void this.loadMeshScene(variant);
   }
 
   private supersedeSceneLoad(variant: SelectableScene): void {
@@ -1406,6 +1425,7 @@ export class GiRenderer {
       return;
     }
     this.shownScene = variant;
+    this.shownBuildKey = undefined;
     this.replaceScene(buildScene(variant));
   }
 
@@ -1419,6 +1439,7 @@ export class GiRenderer {
       return;
     }
     const controller = new AbortController();
+    const buildSettings = this.settings;
     const activity = (
       detail: string,
       step?: RendererActivity["step"],
@@ -1430,6 +1451,8 @@ export class GiRenderer {
     });
     const load = {
       controller,
+      variant,
+      key: sceneBuildKey(variant, buildSettings),
       activity: activity(
         "manifest" in source
           ? describeMeshLoad(source.manifest)
@@ -1440,7 +1463,7 @@ export class GiRenderer {
     try {
       let scene: Scene;
       if ("build" in source) {
-        scene = await source.build(controller.signal, this.settings);
+        scene = await source.build(controller.signal, buildSettings);
       } else {
         const { manifest } = source;
         const mesh = await loadMeshModel(manifest, {
@@ -1463,6 +1486,8 @@ export class GiRenderer {
       if (tooBig !== null) throw new MeshLoadError(tooBig);
       this.sceneLoad = null;
       this.shownScene = variant;
+      this.shownBuildKey = load.key;
+      this.sceneLoadFailure = null;
       this.installScene(scene);
     } catch (error) {
       if (this.sceneLoad !== load || this.destroyed) return;

@@ -15,9 +15,9 @@ import { makeSceneMesh } from "@/gi/mesh";
 import { buildGeneratedTerrainScene, meshSceneFitsDevice } from "@/gi/scene";
 import {
   DEFAULT_SETTINGS,
+  requiresAccumulationReset,
   sceneChangePatch,
   sunTimePatch,
-  terrainParamsChanged,
 } from "@/gi/settings";
 
 describe("Generated terrain", () => {
@@ -78,27 +78,12 @@ describe("Generated terrain", () => {
     );
   });
 
-  it("reports a change of any terrain setting, and nothing else", () => {
-    expect(terrainParamsChanged(DEFAULT_SETTINGS, DEFAULT_SETTINGS)).toBe(
-      false,
-    );
+  it("leaves the accumulated image alone until the rebuilt scene is installed", () => {
     expect(
-      terrainParamsChanged(DEFAULT_SETTINGS, {
+      requiresAccumulationReset(DEFAULT_SETTINGS, {
         ...DEFAULT_SETTINGS,
-        exposure: 2,
+        terrainCells: 64,
       }),
     ).toBe(false);
-    for (const change of [
-      { terrainSeed: 1 },
-      { terrainCells: 64 },
-      { terrainRiverWidth: 2 },
-    ]) {
-      expect(
-        terrainParamsChanged(DEFAULT_SETTINGS, {
-          ...DEFAULT_SETTINGS,
-          ...change,
-        }),
-      ).toBe(true);
-    }
   });
 });

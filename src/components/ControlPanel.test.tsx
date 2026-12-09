@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -351,46 +352,96 @@ describe("terrain generation controls", () => {
     ).toBeInTheDocument();
   });
 
-  it("applies a typed seed and a random one", () => {
-    const updateSettings = renderPanel(terrainSettings);
-    const section = within(
-      screen.getByRole("region", { name: "Terrain generation" }),
-    );
-    fireEvent.change(section.getByRole("spinbutton", { name: "Seed" }), {
-      target: { value: "7" },
+  const settle = (): void => {
+    act(() => {
+      vi.advanceTimersByTime(300);
     });
-    expect(updateSettings).toHaveBeenLastCalledWith({ terrainSeed: 7 });
-    fireEvent.change(section.getByRole("spinbutton", { name: "Seed" }), {
-      target: { value: "-1" },
-    });
-    expect(updateSettings).toHaveBeenCalledTimes(1);
-    fireEvent.click(section.getByRole("button", { name: "Random" }));
-    expect(updateSettings).toHaveBeenCalledTimes(2);
-    expect(updateSettings).toHaveBeenLastCalledWith({
-      terrainSeed: expect.any(Number),
-    });
+  };
+  const sectionOf = () =>
+    within(screen.getByRole("region", { name: "Terrain generation" }));
+
+  it("applies a typed seed once typing settles, and ignores an invalid one", () => {
+    vi.useFakeTimers();
+    try {
+      const updateSettings = renderPanel(terrainSettings);
+      const seed = sectionOf().getByRole("spinbutton", { name: "Seed" });
+      fireEvent.change(seed, { target: { value: "1" } });
+      fireEvent.change(seed, { target: { value: "12" } });
+      expect(updateSettings).not.toHaveBeenCalled();
+      settle();
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      expect(updateSettings).toHaveBeenLastCalledWith({
+        terrainSeed: 12,
+        terrainCells: DEFAULT_SETTINGS.terrainCells,
+        terrainRiverWidth: DEFAULT_SETTINGS.terrainRiverWidth,
+      });
+      fireEvent.change(seed, { target: { value: "-1" } });
+      settle();
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("applies a random seed once it settles", () => {
+    vi.useFakeTimers();
+    try {
+      const updateSettings = renderPanel(terrainSettings);
+      fireEvent.click(sectionOf().getByRole("button", { name: "Random" }));
+      settle();
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      expect(updateSettings).toHaveBeenLastCalledWith(
+        expect.objectContaining({ terrainSeed: expect.any(Number) }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("applies the grid and river sliders once they settle", () => {
     vi.useFakeTimers();
     try {
       const updateSettings = renderPanel(terrainSettings);
-      const section = within(
-        screen.getByRole("region", { name: "Terrain generation" }),
-      );
-      fireEvent.change(section.getByLabelText(/Grid cells/), {
+      fireEvent.change(sectionOf().getByLabelText(/Grid cells/), {
         target: { value: "64" },
       });
-      fireEvent.change(section.getByLabelText(/River width/), {
+      fireEvent.change(sectionOf().getByLabelText(/River width/), {
         target: { value: "2" },
       });
       expect(updateSettings).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(300);
+      settle();
       expect(updateSettings).toHaveBeenCalledTimes(1);
       expect(updateSettings).toHaveBeenCalledWith({
+        terrainSeed: DEFAULT_SETTINGS.terrainSeed,
         terrainCells: 64,
         terrainRiverWidth: 2,
       });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a pending change when the scene is switched away within the delay", () => {
+    vi.useFakeTimers();
+    try {
+      const updateSettings = vi.fn();
+      const props = {
+        updateSettings,
+        resetView: vi.fn(),
+        meteredExposure: 1,
+        joysticksVisible: false,
+        onJoysticksVisibleChange: vi.fn(),
+      };
+      const { rerender } = render(
+        <ControlPanel settings={terrainSettings} {...props} />,
+      );
+      fireEvent.change(sectionOf().getByLabelText(/Grid cells/), {
+        target: { value: "64" },
+      });
+      rerender(<ControlPanel settings={DEFAULT_SETTINGS} {...props} />);
+      expect(updateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ terrainCells: 64 }),
+      );
     } finally {
       vi.useRealTimers();
     }

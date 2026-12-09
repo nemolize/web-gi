@@ -15,6 +15,7 @@ export {
   MAX_TRIANGLES,
   MIN_CELLS,
   resolveOptions,
+  triangleCountFor,
 } from "./options";
 export {
   generateTerrain,

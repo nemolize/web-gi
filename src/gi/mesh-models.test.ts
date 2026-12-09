@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { MESH_SCENE_CREDITS, meshSceneSource } from "@/gi/mesh-models";
+import {
+  MESH_SCENE_CREDITS,
+  meshSceneSource,
+  sceneBuildKey,
+  sceneRebuildAction,
+} from "@/gi/mesh-models";
+import { DEFAULT_SETTINGS } from "@/gi/settings";
 
 const MAX_CITY_SCENE_BYTES = 35 * 1024 * 1024;
 
@@ -25,5 +31,72 @@ describe.each([
 
   it("carries the PLATEAU credit shown beside the scene picker", () => {
     expect(MESH_SCENE_CREDITS[variant]).toContain("PLATEAU");
+  });
+});
+
+describe("scene build keys", () => {
+  it("changes with every terrain setting and with nothing else", () => {
+    const key = (change: object) =>
+      sceneBuildKey("generatedTerrain", { ...DEFAULT_SETTINGS, ...change });
+    expect(key({})).toBeDefined();
+    expect(key({ exposure: 2, sunHour: 9 })).toBe(key({}));
+    for (const change of [
+      { terrainSeed: 1 },
+      { terrainCells: 64 },
+      { terrainRiverWidth: 2 },
+    ]) {
+      expect(key(change)).not.toBe(key({}));
+    }
+  });
+
+  it("is absent for scenes whose build reads no settings", () => {
+    expect(sceneBuildKey("rooftopCity", DEFAULT_SETTINGS)).toBeUndefined();
+    expect(sceneBuildKey("tokyoStation", DEFAULT_SETTINGS)).toBeUndefined();
+  });
+});
+
+describe("scene rebuild decisions", () => {
+  const idle = {
+    shown: true,
+    shownKey: "k0",
+    loading: false,
+    loadingKey: undefined,
+  };
+
+  it("reloads when the shown scene's key moved on", () => {
+    expect(sceneRebuildAction(idle, "k1")).toBe("reload");
+    expect(sceneRebuildAction(idle, "k0")).toBe("none");
+  });
+
+  it("reloads a change made while the scene's first load is still running", () => {
+    const first = {
+      shown: false,
+      shownKey: undefined,
+      loading: true,
+      loadingKey: "k0",
+    };
+    expect(sceneRebuildAction(first, "k1")).toBe("reload");
+    expect(sceneRebuildAction(first, "k0")).toBe("none");
+  });
+
+  it("keeps a running rebuild when an unrelated setting changes", () => {
+    const rebuilding = { ...idle, loading: true, loadingKey: "k1" };
+    expect(sceneRebuildAction(rebuilding, "k1")).toBe("none");
+  });
+
+  it("cancels a running rebuild that the settings moved back from", () => {
+    const rebuilding = { ...idle, loading: true, loadingKey: "k1" };
+    expect(sceneRebuildAction(rebuilding, "k0")).toBe("cancel");
+  });
+
+  it("does nothing for a scene that is neither shown nor loading, or has no key", () => {
+    const away = {
+      shown: false,
+      shownKey: "k0",
+      loading: false,
+      loadingKey: undefined,
+    };
+    expect(sceneRebuildAction(away, "k1")).toBe("none");
+    expect(sceneRebuildAction(idle, undefined)).toBe("none");
   });
 });

@@ -2,16 +2,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
   useEffect,
-  useId,
   useRef,
   useState,
 } from "react";
 
-import {
-  TERRAIN_CELLS_RANGE,
-  TERRAIN_RIVER_WIDTH_RANGE,
-  TERRAIN_SEED_MAX,
-} from "@/gi/generated-terrain";
+import { Section, Slider } from "@/components/controls";
+import { TerrainSection } from "@/components/TerrainSection";
 import { clamp } from "@/gi/math";
 import { MESH_SCENE_CREDITS, meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
@@ -108,53 +104,6 @@ const formatHour = (hour: number): string => {
   return `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
 };
 
-type SliderProps = {
-  readonly label: string;
-  readonly value: number;
-  readonly min: number;
-  readonly max: number;
-  readonly step: number;
-  readonly format: (value: number) => string;
-  readonly onChange: (value: number) => void;
-  readonly disabled?: boolean;
-  readonly shown?: number;
-};
-
-const Slider = ({
-  label,
-  value,
-  min,
-  max,
-  step,
-  format,
-  onChange,
-  disabled,
-  shown = value,
-}: SliderProps) => (
-  <label
-    className={`block text-sm ${
-      disabled === true ? "text-neutral-600" : "text-neutral-200"
-    }`}
-  >
-    <span className="flex justify-between">
-      <span>{label}</span>
-      <span className="font-mono text-neutral-400">{format(shown)}</span>
-    </span>
-    <input
-      type="range"
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      disabled={disabled}
-      onChange={(event) => {
-        onChange(Number(event.target.value));
-      }}
-      className="mt-1 w-full accent-sky-400"
-    />
-  </label>
-);
-
 type SegmentedProps<T extends string> = {
   readonly label: string;
   readonly value: T;
@@ -237,24 +186,6 @@ const Select = <T extends string>({
   </label>
 );
 
-const Section = ({
-  title,
-  children,
-}: {
-  readonly title: string;
-  readonly children: React.ReactNode;
-}) => (
-  <section
-    aria-label={title}
-    className="space-y-2 border-t border-neutral-800 pt-3 first:border-0 first:pt-0"
-  >
-    <h2 className="text-xs font-semibold tracking-widest text-neutral-500 uppercase">
-      {title}
-    </h2>
-    {children}
-  </section>
-);
-
 export type ControlPanelProps = {
   readonly settings: RenderSettings;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
@@ -274,107 +205,8 @@ type SettingsSectionsProps = Pick<
   | "onJoysticksVisibleChange"
 >;
 
-const TERRAIN_COMMIT_DELAY_MS = 250;
-
-const TerrainSection = ({
-  settings,
-  updateSettings,
-}: Pick<SettingsSectionsProps, "settings" | "updateSettings">) => {
-  const seedId = useId();
-  const [draft, setDraft] = useState({
-    cells: settings.terrainCells,
-    riverWidth: settings.terrainRiverWidth,
-  });
-
-  useEffect(() => {
-    if (
-      draft.cells === settings.terrainCells &&
-      draft.riverWidth === settings.terrainRiverWidth
-    ) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      updateSettings({
-        terrainCells: draft.cells,
-        terrainRiverWidth: draft.riverWidth,
-      });
-    }, TERRAIN_COMMIT_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [
-    draft,
-    settings.terrainCells,
-    settings.terrainRiverWidth,
-    updateSettings,
-  ]);
-
-  return (
-    <Section title="Terrain generation">
-      <div className="text-sm text-neutral-200">
-        <label htmlFor={seedId} className="block">
-          Seed
-        </label>
-        <div className="mt-1 flex gap-2">
-          <input
-            type="number"
-            id={seedId}
-            min={0}
-            max={TERRAIN_SEED_MAX}
-            step={1}
-            value={settings.terrainSeed}
-            onChange={(event) => {
-              const seed = event.target.valueAsNumber;
-              if (
-                Number.isInteger(seed) &&
-                seed >= 0 &&
-                seed <= TERRAIN_SEED_MAX
-              ) {
-                updateSettings({ terrainSeed: seed });
-              }
-            }}
-            className="w-full rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-xs text-neutral-200"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              updateSettings({
-                terrainSeed: Math.floor(Math.random() * (TERRAIN_SEED_MAX + 1)),
-              });
-            }}
-            className="rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-700"
-          >
-            Random
-          </button>
-        </div>
-      </div>
-      <Slider
-        label="Grid cells"
-        value={draft.cells}
-        min={TERRAIN_CELLS_RANGE.min}
-        max={TERRAIN_CELLS_RANGE.max}
-        step={1}
-        format={(value) =>
-          `${String(value)} (${String(2 * value * value)} triangles)`
-        }
-        onChange={(cells) => {
-          setDraft((current) => ({ ...current, cells }));
-        }}
-      />
-      <Slider
-        label="River width"
-        value={draft.riverWidth}
-        min={TERRAIN_RIVER_WIDTH_RANGE.min}
-        max={TERRAIN_RIVER_WIDTH_RANGE.max}
-        step={0.05}
-        format={(value) => value.toFixed(2)}
-        onChange={(riverWidth) => {
-          setDraft((current) => ({ ...current, riverWidth }));
-        }}
-      />
-    </Section>
-  );
-};
+const SCENE_CONTROLS: Partial<Record<SelectableScene, typeof TerrainSection>> =
+  { generatedTerrain: TerrainSection };
 
 const SettingsSections = memo(
   ({
@@ -385,6 +217,7 @@ const SettingsSections = memo(
     joysticksVisible,
     onJoysticksVisibleChange,
   }: SettingsSectionsProps) => {
+    const SceneControls = SCENE_CONTROLS[settings.scene];
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
@@ -439,8 +272,8 @@ const SettingsSections = memo(
             )}
         </Section>
 
-        {settings.scene === "generatedTerrain" && (
-          <TerrainSection settings={settings} updateSettings={updateSettings} />
+        {SceneControls !== undefined && (
+          <SceneControls settings={settings} updateSettings={updateSettings} />
         )}
 
         <Section title="Sun">

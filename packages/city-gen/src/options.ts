@@ -1,6 +1,7 @@
 import type { CityOptions } from "./types";
 
 export const MAX_TRIANGLES = 100_000;
+export const triangleCountFor = (cells: number): number => 2 * cells * cells;
 export const MAX_CELLS = Math.floor(Math.sqrt(MAX_TRIANGLES / 2));
 export const MIN_CELLS = 4;
 export const MAX_SEED = 0xffffffff;

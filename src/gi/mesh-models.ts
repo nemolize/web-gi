@@ -1,4 +1,7 @@
-import { makeGeneratedTerrainMesh } from "@/gi/generated-terrain";
+import {
+  makeGeneratedTerrainMesh,
+  terrainParamsOf,
+} from "@/gi/generated-terrain";
 import { buildSceneMeshInWorker } from "@/gi/mesh-build";
 import type { MeshModelManifest } from "@/gi/mesh-loader";
 import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
@@ -30,6 +33,8 @@ type MeshSceneSource =
         signal: AbortSignal,
         settings: RenderSettings,
       ) => Promise<Scene>;
+      /** Equal keys mean the same built scene; a scene whose build reads settings supplies one. */
+      readonly buildKey?: (settings: RenderSettings) => string;
     }
   | { readonly manifest: MeshModelManifest };
 
@@ -134,14 +139,11 @@ const generatedTerrainSource: MeshSceneSource = {
   build: async (signal, settings) =>
     buildGeneratedTerrainScene(
       await buildSceneMeshInWorker(
-        makeGeneratedTerrainMesh({
-          seed: settings.terrainSeed,
-          cells: settings.terrainCells,
-          riverWidth: settings.terrainRiverWidth,
-        }),
+        makeGeneratedTerrainMesh(terrainParamsOf(settings)),
         signal,
       ),
     ),
+  buildKey: (settings) => JSON.stringify(terrainParamsOf(settings)),
 };
 
 export const meshSceneSource = (
@@ -154,6 +156,33 @@ export const meshSceneSource = (
   if (variant === "generatedTerrain") return generatedTerrainSource;
   const manifest = manifests.get(variant);
   return manifest === undefined ? undefined : { manifest };
+};
+
+export const sceneBuildKey = (
+  variant: MeshSceneVariant,
+  settings: RenderSettings,
+): string | undefined => {
+  const source = meshSceneSource(variant);
+  return source !== undefined && "build" in source
+    ? source.buildKey?.(settings)
+    : undefined;
+};
+
+export type SceneBuildState = {
+  readonly shown: boolean;
+  readonly shownKey: string | undefined;
+  readonly loading: boolean;
+  readonly loadingKey: string | undefined;
+};
+
+export const sceneRebuildAction = (
+  state: SceneBuildState,
+  key: string | undefined,
+): "none" | "cancel" | "reload" => {
+  if (key === undefined || (!state.shown && !state.loading)) return "none";
+  if (key === (state.loading ? state.loadingKey : state.shownKey))
+    return "none";
+  return state.shown && key === state.shownKey ? "cancel" : "reload";
 };
 
 export const registerMeshManifest = (
