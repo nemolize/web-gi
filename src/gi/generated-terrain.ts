@@ -45,12 +45,22 @@ export const DEFAULT_TERRAIN_PARAMS: TerrainParams = {
   riverWidth: DEFAULT_OPTIONS.riverWidth,
 };
 
+export const terrainParamsOf = (settings: {
+  readonly terrainSeed: number;
+  readonly terrainCells: number;
+  readonly terrainRiverWidth: number;
+}): TerrainParams => ({
+  seed: settings.terrainSeed,
+  cells: settings.terrainCells,
+  riverWidth: settings.terrainRiverWidth,
+});
+
 export const TERRAIN_CELLS_RANGE = { min: 32, max: MAX_CELLS } as const;
 export const TERRAIN_RIVER_WIDTH_RANGE = {
-  min: 0.8,
+  min: Math.ceil((DEFAULT_OPTIONS.width / TERRAIN_CELLS_RANGE.min) * 10) / 10,
   max: DEFAULT_OPTIONS.width / 4,
 } as const;
-export const TERRAIN_SEED_MAX = MAX_SEED;
+export const TERRAIN_SEED_RANGE = { min: 0, max: MAX_SEED } as const;
 
 export const makeGeneratedTerrainMesh = ({
   seed,

@@ -1,3 +1,4 @@
+import { triangleCountFor } from "./options";
 import { generateTerrain, type Terrain } from "./terrain";
 import type { CityMaterial, CityMesh, CityParams } from "./types";
 
@@ -57,7 +58,7 @@ export const terrainToMesh = (terrain: Terrain): CityMesh => {
     }
   }
 
-  const triangleCount = 2 * cells * cells;
+  const triangleCount = triangleCountFor(cells);
   const positions = new Float32Array(triangleCount * 9);
   const normals = new Float32Array(positions.length);
   const materialIds = new Uint32Array(triangleCount);

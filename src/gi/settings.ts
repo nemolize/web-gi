@@ -454,9 +454,6 @@ const ACCUMULATION_KEYS = [
   "maxBounces",
   "resolutionScale",
   "lightingDivisor",
-  "terrainSeed",
-  "terrainCells",
-  "terrainRiverWidth",
 ] as const satisfies readonly (keyof RenderSettings)[];
 
 const SUN_KEYS = [
@@ -543,11 +540,3 @@ export const requiresAccumulationReset = (
   [...ACCUMULATION_KEYS, ...(sunMatters ? SUN_KEYS : [])].some(
     (key) => previous[key] !== next[key],
   );
-
-export const terrainParamsChanged = (
-  previous: RenderSettings,
-  next: RenderSettings,
-): boolean =>
-  previous.terrainSeed !== next.terrainSeed ||
-  previous.terrainCells !== next.terrainCells ||
-  previous.terrainRiverWidth !== next.terrainRiverWidth;
