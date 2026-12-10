@@ -103,6 +103,7 @@ white furnace for checking energy conservation.
 | **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                   |
 | **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))                |
 | **Shibuya**                | A kilometre of dense, tall blocks around the Scramble Crossing ([source](docs/shibuya.md))      |
+| **Shinjuku**               | Nishi-Shinjuku's high-rise towers beside low-rise blocks ([source](docs/shinjuku.md))           |
 
 To share a Generated terrain configuration, open a URL with
 `?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.25`.
@@ -228,6 +229,8 @@ PR; skipping keeps that signal honest.
   mismatch that let reuse reach across the room, and the fix.
 - [ADR 0001: no selectable anti-aliasing search range](docs/adr/0001-no-aa-search-range-option.md)
   — why FXAA and SMAA keep one fixed search distance.
+- [ADR 0002: angle-based smoothing during mesh conversion](docs/adr/0002-angle-based-mesh-normals.md)
+  — where converters can smooth neighbouring faces and preserve sharp edges.
 
 ## Known limitations
 

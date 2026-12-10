@@ -13,6 +13,7 @@ const MAX_CITY_SCENE_BYTES = 35 * 1024 * 1024;
 describe.each([
   { variant: "tokyoStation", name: "Tokyo Station", file: "tokyo-station" },
   { variant: "shibuya", name: "Shibuya", file: "shibuya" },
+  { variant: "shinjuku", name: "Shinjuku", file: "shinjuku" },
 ] as const)("$name scene source", ({ variant, name, file }) => {
   const source = meshSceneSource(variant);
 

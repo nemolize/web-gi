@@ -1,3 +1,4 @@
+import { clipTriangle } from "./plateau-clip";
 import type { ObjMesh } from "./plateau-obj";
 
 export type Piece = {
@@ -163,91 +164,6 @@ export const soupTriangle = (
   const nz = ux * vy - uy * vx;
   const length = Math.hypot(nx, ny, nz);
   return { corners, up: length === 0 ? 0 : nz / length };
-};
-
-const clipEdge = (
-  polygon: readonly (readonly [number, number, number])[],
-  inside: (point: readonly [number, number, number]) => boolean,
-  cross: (
-    a: readonly [number, number, number],
-    b: readonly [number, number, number],
-  ) => readonly [number, number, number],
-): (readonly [number, number, number])[] => {
-  const out: (readonly [number, number, number])[] = [];
-  polygon.forEach((current, i) => {
-    const previous = polygon[(i + polygon.length - 1) % polygon.length];
-    if (previous === undefined) return;
-    if (inside(current)) {
-      if (!inside(previous)) out.push(cross(previous, current));
-      out.push(current);
-    } else if (inside(previous)) {
-      out.push(cross(previous, current));
-    }
-  });
-  return out;
-};
-
-const lerpAt = (
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  axis: 0 | 1,
-  value: number,
-): readonly [number, number, number] => {
-  const t = (value - a[axis]) / (b[axis] - a[axis]);
-  return [
-    a[0] + (b[0] - a[0]) * t,
-    a[1] + (b[1] - a[1]) * t,
-    a[2] + (b[2] - a[2]) * t,
-  ];
-};
-
-export const clipTriangle = (
-  triangle: SoupTriangle,
-  extent: Rect,
-): SoupTriangle[] => {
-  const k = triangle.corners;
-  let polygon: (readonly [number, number, number])[] = [
-    [k[0], k[1], k[2]],
-    [k[3], k[4], k[5]],
-    [k[6], k[7], k[8]],
-  ];
-  const sides = [
-    { axis: 0, bound: extent.minX, keep: (v: number) => v >= extent.minX },
-    { axis: 0, bound: extent.maxX, keep: (v: number) => v <= extent.maxX },
-    { axis: 1, bound: extent.minY, keep: (v: number) => v >= extent.minY },
-    { axis: 1, bound: extent.maxY, keep: (v: number) => v <= extent.maxY },
-  ] as const;
-  for (const { axis, bound, keep } of sides) {
-    polygon = clipEdge(
-      polygon,
-      (point) => keep(point[axis]),
-      (a, b) => lerpAt(a, b, axis, bound),
-    );
-    if (polygon.length < 3) return [];
-  }
-  const [first, ...rest] = polygon;
-  if (first === undefined) return [];
-  const out: SoupTriangle[] = [];
-  for (let i = 0; i + 1 < rest.length; i++) {
-    const a = rest[i];
-    const b = rest[i + 1];
-    if (a === undefined || b === undefined) continue;
-    out.push({
-      corners: [
-        first[0],
-        first[1],
-        first[2],
-        a[0],
-        a[1],
-        a[2],
-        b[0],
-        b[1],
-        b[2],
-      ],
-      up: triangle.up,
-    });
-  }
-  return out;
 };
 
 export const trianglesWithin = (

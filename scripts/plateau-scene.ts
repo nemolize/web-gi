@@ -1,8 +1,3 @@
-import { vec3 } from "@/gi/math";
-import type { SceneMesh } from "@/gi/mesh";
-import { makeSceneMesh } from "@/gi/mesh";
-import { buildMeshScene, meshSceneFitsDevice } from "@/gi/scene";
-
 import { writeMeshFile } from "./convert-obj";
 import type {
   ChosenBuilding,
@@ -16,21 +11,22 @@ import {
   connectedPieces,
   isLargeInBox,
   pieceTriangles,
-  placePoint,
   rectAround,
   trianglesWithin,
   withoutCoincidentTriangles,
 } from "./plateau-city";
+import type { ConvexOpening } from "./plateau-clip";
+import { cutConvexOpening } from "./plateau-clip";
 import { drapeTriangles, groundHeightField } from "./plateau-drape";
 import {
   followingLoweredGround,
   lowerGroundAtFootings,
 } from "./plateau-footing";
+import type { Layer, MaterialSlots, Rgb, WallSmoothing } from "./plateau-mesh";
+import { buildPlateauSceneMesh } from "./plateau-mesh";
 import { parseObj } from "./plateau-obj";
 import type { ByteSource, ZipEntry } from "./plateau-zip";
 import { fileSource, httpSource, openZip, readEntry } from "./plateau-zip";
-
-type Rgb = readonly [number, number, number];
 
 /** A box around the city centre whose buildings get their own wall and roof colours. */
 export type Landmark = {
@@ -49,6 +45,11 @@ export type PlateauCity = {
   /** City centre in EPSG:6677 (east, north) metres. */
   readonly centre: { readonly x: number; readonly y: number };
   readonly tiles: readonly string[];
+  /** Tiles with bridge OBJs when the archive omits that layer for some tiles. */
+  readonly bridgeTiles?: readonly string[];
+  /** An opening in the source roads that exposes the terrain and bridges below. */
+  readonly roadOpening?: ConvexOpening;
+  readonly wallSmoothing?: WallSmoothing;
   readonly secondMesh: string;
   readonly landmark?: Landmark;
   /** LOD2 half width in metres when the command gives none; the default is the whole square. */
@@ -78,17 +79,6 @@ const WALL: Rgb = [0.62, 0.6, 0.56];
 const ROOF: Rgb = [0.36, 0.37, 0.4];
 const BRIDGE: Rgb = [0.5, 0.5, 0.5];
 
-type MaterialSlots = {
-  readonly albedos: readonly Rgb[];
-  readonly ground: number;
-  readonly road: number;
-  readonly wall: number;
-  readonly roof: number;
-  readonly landmarkWall: number;
-  readonly landmarkRoof: number;
-  readonly bridge: number;
-};
-
 /** Slot order is part of the published file's bytes: ground, road, wall, roof, landmark wall and roof, bridge. */
 export const materialSlots = (
   landmark: Landmark | undefined,
@@ -111,8 +101,6 @@ export const materialSlots = (
 };
 
 type LandmarkBox = { readonly box: Rect; readonly minBboxM2: number };
-
-type Layer = { readonly material: number; readonly triangle: SoupTriangle };
 
 const usage = (city: PlateauCity): string =>
   `Convert the area around ${city.name} from PLATEAU into the mesh file the renderer loads.
@@ -188,42 +176,6 @@ export const buildingLayers = (
     });
   });
 
-const buildSceneMesh = (
-  slots: MaterialSlots,
-  placement: Placement,
-  layers: readonly Layer[],
-): SceneMesh => {
-  const positions = new Float32Array(layers.length * 9);
-  const materialIds = new Uint32Array(layers.length);
-  layers.forEach(({ material, triangle }, t) => {
-    materialIds[t] = material;
-    for (let corner = 0; corner < 3; corner++) {
-      const [x, y, z] = placePoint(
-        placement,
-        triangle.corners[corner * 3] ?? 0,
-        triangle.corners[corner * 3 + 1] ?? 0,
-        triangle.corners[corner * 3 + 2] ?? 0,
-      );
-      positions.set([x, y, z], t * 9 + corner * 3);
-    }
-  });
-  const sceneMesh = makeSceneMesh({
-    positions,
-    materialIds,
-    materials: slots.albedos.map(([r, g, b]) => ({
-      albedo: vec3(r, g, b),
-      emission: vec3(0, 0, 0),
-    })),
-  });
-  const MiB = 1024 * 1024;
-  const limitError = meshSceneFitsDevice(buildMeshScene(sceneMesh), {
-    maxStorageBufferBindingSize: 128 * MiB,
-    maxBufferSize: 256 * MiB,
-  });
-  if (limitError !== null) throw new Error(limitError);
-  return sceneMesh;
-};
-
 export const convertPlateauCity = async (
   city: PlateauCity,
   args: readonly string[],
@@ -298,7 +250,7 @@ export const convertPlateauCity = async (
     triangle,
   }));
   const loweredHeight = groundHeightField(loweredDem);
-  const roads = drapeTriangles(
+  const drapedRoads = drapeTriangles(
     trianglesWithin(
       await readObjEntry(
         source,
@@ -315,9 +267,15 @@ export const convertPlateauCity = async (
       loweredHeight,
       DECK_CLEARANCE_METRES,
     ),
+  );
+  const opening = city.roadOpening;
+  const roads = (
+    opening === undefined
+      ? drapedRoads
+      : drapedRoads.flatMap((triangle) => cutConvexOpening(triangle, opening))
   ).map((triangle): Layer => ({ material: slots.road, triangle }));
   const bridges: Layer[] = [];
-  for (const tile of city.tiles) {
+  for (const tile of city.bridgeTiles ?? city.tiles) {
     const mesh = await readObjEntry(
       source,
       entries,
@@ -342,7 +300,7 @@ export const convertPlateauCity = async (
     );
   }
   await writeMeshFile(
-    buildSceneMesh(slots, placement, layers),
+    buildPlateauSceneMesh(slots, placement, layers, city.wallSmoothing),
     outPath,
     MAX_BYTES,
   );

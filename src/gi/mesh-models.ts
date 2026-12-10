@@ -47,6 +47,8 @@ export const MESH_SCENE_CREDITS: Partial<Record<MeshSceneVariant, string>> = {
     "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around Tokyo Station, recoloured with flat colours and no textures.",
   shibuya:
     "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the Shibuya Scramble Crossing, recoloured with flat colours and no textures.",
+  shinjuku:
+    "3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the west side of Shinjuku Station, recoloured with flat colours and no textures.",
   whiteRoom:
     "The White Room by Jay-Artist, via Benedikt Bitterli’s Rendering Resources (CC BY 3.0, creativecommons.org/licenses/by/3.0/). Simplified geometry, flat diffuse colours and sun and sky lighting.",
 };
@@ -90,6 +92,16 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
       bytes: 21517072,
       sha256:
         "b7e0eaa584d8c2fb83ab28c044b745883cd9c6dcf1c248f630830deed20dca30",
+    },
+  ],
+  [
+    "shinjuku",
+    {
+      name: "Shinjuku",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shinjuku-11ea3214.wgmb",
+      bytes: 22751084,
+      sha256:
+        "11ea321463945a5cd52ac5f7baa530d9350b9d88afd4a4fa281eeee1086e38a5",
     },
   ],
   [
