@@ -37,6 +37,7 @@ const renderPanel = (settings = DEFAULT_SETTINGS) => {
   render(
     <ControlPanel
       settings={settings}
+      presentedScene={settings.scene}
       updateSettings={updateSettings}
       resetView={vi.fn()}
       meteredExposure={1}
@@ -229,6 +230,7 @@ describe("exposure control", () => {
     render(
       <ControlPanel
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true, exposure: 1 }}
+        presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={2.5}
@@ -245,6 +247,7 @@ describe("exposure control", () => {
     render(
       <ControlPanel
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true }}
+        presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={12.5}
@@ -261,6 +264,7 @@ describe("exposure control", () => {
     render(
       <ControlPanel
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true, exposure: 1 }}
+        presentedScene="classic"
         updateSettings={updateSettings}
         resetView={vi.fn()}
         meteredExposure={2.5}
@@ -285,6 +289,7 @@ describe("exposure control", () => {
       render(
         <ControlPanel
           settings={{ ...DEFAULT_SETTINGS, autoExposure: true }}
+          presentedScene="classic"
           updateSettings={updateSettings}
           resetView={vi.fn()}
           meteredExposure={metered}
@@ -319,6 +324,7 @@ describe("joysticks toggle", () => {
     render(
       <ControlPanel
         settings={DEFAULT_SETTINGS}
+        presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={1}
@@ -446,12 +452,22 @@ describe("terrain generation controls", () => {
         onJoysticksVisibleChange: vi.fn(),
       };
       const { rerender } = render(
-        <ControlPanel settings={terrainSettings} {...props} />,
+        <ControlPanel
+          settings={terrainSettings}
+          presentedScene="classic"
+          {...props}
+        />,
       );
       fireEvent.change(sectionOf().getByLabelText(/Grid cells/), {
         target: { value: "64" },
       });
-      rerender(<ControlPanel settings={DEFAULT_SETTINGS} {...props} />);
+      rerender(
+        <ControlPanel
+          settings={DEFAULT_SETTINGS}
+          presentedScene="classic"
+          {...props}
+        />,
+      );
       expect(updateSettings).toHaveBeenCalledWith(
         expect.objectContaining({ terrainCells: 64 }),
       );

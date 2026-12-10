@@ -15,6 +15,9 @@ facades at roof edges and fills in under bridge decks. The Thames colour follows
 the survey's flat 3.11 m and 3.25 m water levels and a low elevation band in the
 southern river corridor. The colour is approximate near banks and boats.
 
+Set the Sun controls to 51.5° N and 0.1° W to use Westminster's solar angles
+for the selected date and time.
+
 ## Rebuild
 
 Follow the [Shibuya workflow](shibuya.md) for the crop, scene registration,

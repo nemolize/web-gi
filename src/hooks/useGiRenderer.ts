@@ -68,7 +68,7 @@ export type RendererHandle = Pick<
   GiRenderer,
   | "destroy"
   | "deviceLost"
-  | "displayedScene"
+  | "installedScene"
   | "allocationError"
   | "activity"
   | "notifyCameraChanged"
@@ -103,6 +103,7 @@ const EMPTY_STATS: RendererStats = {
   frameMs: 0,
   atrousVariant: null,
   shownScene: DEFAULT_SETTINGS.scene,
+  presentedScene: null,
   meshTriangles: 0,
   meshBuildMs: null,
   sceneLoadFailure: null,
@@ -264,12 +265,14 @@ export const useGiRenderer = (
 
         let lastStatsAt = 0;
         let lastReportedScene = EMPTY_STATS.shownScene;
+        let lastPresentedScene: RendererStats["presentedScene"] =
+          EMPTY_STATS.shownScene;
         let handledSceneLoadFailure: RendererStats["sceneLoadFailure"] = null;
         const loop = (now: number): void => {
           animationFrame = requestAnimationFrame(loop);
           const active = rendererRef.current;
           if (active === null) return;
-          const shownScene = active.displayedScene;
+          const shownScene = active.installedScene;
           const preset = cameraForScene(shownScene);
           if (preset !== cameraPresetRef.current) {
             cameraPresetRef.current = preset;
@@ -294,7 +297,8 @@ export const useGiRenderer = (
           const measurement = measurementRef.current;
           const shouldUpdateStats =
             now - lastStatsAt > STATS_INTERVAL_MS ||
-            shownScene !== lastReportedScene;
+            shownScene !== lastReportedScene ||
+            (submitted && shownScene !== lastPresentedScene);
           const currentStats =
             measurement !== null || shouldUpdateStats ? active.stats : null;
           if (measurement !== null && currentStats !== null && submitted) {
@@ -406,6 +410,7 @@ export const useGiRenderer = (
           if (shouldUpdateStats && currentStats !== null) {
             lastStatsAt = now;
             lastReportedScene = currentStats.shownScene;
+            lastPresentedScene = currentStats.presentedScene;
             setStats(currentStats);
             const { shownScene, sceneLoadFailure } = currentStats;
             if (

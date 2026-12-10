@@ -63,6 +63,7 @@ const createFakeRenderer = (): FakeRenderer => {
     frameMs: 16,
     atrousVariant: "fallback",
     shownScene: "classic",
+    presentedScene: "classic",
     meshTriangles: 0,
     meshBuildMs: null,
     sceneLoadFailure: null,
@@ -76,7 +77,7 @@ const createFakeRenderer = (): FakeRenderer => {
     deviceLost,
     destroy,
     allocationError: null,
-    get displayedScene() {
+    get installedScene() {
       return stats.shownScene;
     },
     activity: null,

@@ -126,7 +126,7 @@ export const App = () => {
       </main>
       <ControlPanel
         settings={settings}
-        shownScene={stats.shownScene}
+        presentedScene={stats.presentedScene}
         updateSettings={updateSettings}
         resetView={resetView}
         joysticksVisible={joysticksVisible}

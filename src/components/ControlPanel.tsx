@@ -189,7 +189,7 @@ const Select = <T extends string>({
 
 export type ControlPanelProps = {
   readonly settings: RenderSettings;
-  readonly shownScene?: SelectableScene;
+  readonly presentedScene: SelectableScene | null;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly resetView: () => void;
   readonly meteredExposure: number;
@@ -200,7 +200,7 @@ export type ControlPanelProps = {
 type SettingsSectionsProps = Pick<
   ControlPanelProps,
   | "settings"
-  | "shownScene"
+  | "presentedScene"
   | "updateSettings"
   | "resetView"
   | "meteredExposure"
@@ -211,7 +211,7 @@ type SettingsSectionsProps = Pick<
 const SettingsSections = memo(
   ({
     settings,
-    shownScene = settings.scene,
+    presentedScene,
     updateSettings,
     resetView,
     meteredExposure,
@@ -219,9 +219,10 @@ const SettingsSections = memo(
     onJoysticksVisibleChange,
   }: SettingsSectionsProps) => {
     const sceneControls = sceneControlSection(settings.scene);
-    const credit = isMeshScene(shownScene)
-      ? MESH_SCENE_CREDITS[shownScene]
-      : undefined;
+    const credit =
+      presentedScene !== null && isMeshScene(presentedScene)
+        ? MESH_SCENE_CREDITS[presentedScene]
+        : undefined;
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
@@ -659,7 +660,7 @@ const SettingsSections = memo(
 
 export const ControlPanel = ({
   settings,
-  shownScene = settings.scene,
+  presentedScene,
   updateSettings,
   resetView,
   meteredExposure,
@@ -829,7 +830,7 @@ export const ControlPanel = ({
 
         <SettingsSections
           settings={settings}
-          shownScene={shownScene}
+          presentedScene={presentedScene}
           updateSettings={updateSettings}
           resetView={resetView}
           meteredExposure={meteredExposure}

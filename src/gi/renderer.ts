@@ -182,6 +182,7 @@ export type RendererStats = {
   readonly frameMs: number;
   readonly atrousVariant: AtrousVariant | null;
   readonly shownScene: SelectableScene;
+  readonly presentedScene: SelectableScene | null;
   readonly meshTriangles: number;
   readonly meshBuildMs: number | null;
   readonly sceneLoadFailure: {
@@ -867,6 +868,7 @@ export class GiRenderer {
   } | null = null;
   private sceneLoadFailure: RendererStats["sceneLoadFailure"] = null;
   private shownScene: SelectableScene = "classic";
+  private presentedScene: SelectableScene | null = null;
   private shownBuildKey: string | undefined;
 
   private constructor(
@@ -1599,6 +1601,7 @@ export class GiRenderer {
       frameMs: this.lastFrameMs,
       atrousVariant: this.atrousVariant,
       shownScene: this.shownScene,
+      presentedScene: this.presentedScene,
       meshTriangles: this.scene.mesh ? triangleCount(this.scene.mesh.mesh) : 0,
       meshBuildMs: this.scene.mesh?.buildMs ?? null,
       sceneLoadFailure: this.sceneLoadFailure,
@@ -2350,7 +2353,7 @@ export class GiRenderer {
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
   }
 
-  get displayedScene(): SelectableScene {
+  get installedScene(): SelectableScene {
     return this.shownScene;
   }
 
@@ -2402,6 +2405,7 @@ export class GiRenderer {
     this.lastFrameAt = started;
     const targets = this.ensureTargets();
     if (!this.prepareBdpt(targets)) return;
+    const renderedScene = this.shownScene;
     const basis = cameraBasis(camera, targets.width / targets.height);
     const taaActive =
       output === "present" && activeAntiAliasing(this.settings) === "taa";
@@ -2698,6 +2702,7 @@ export class GiRenderer {
     if (!tiled) recordPresentation();
 
     const commitFrame = () => {
+      if (output === "present") this.presentedScene = renderedScene;
       this.previousBasis = basis;
       this.taaPreviousRecorded = taaActive;
       this.previousResolution = {

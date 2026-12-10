@@ -2,7 +2,7 @@ import type { SceneMesh } from "@/gi/mesh";
 import { buildMeshScene, meshSceneFitsDevice } from "@/gi/scene";
 
 const MiB = 1024 * 1024;
-export const MAX_CITY_TRIANGLES = 350_000;
+const MAX_CITY_TRIANGLES = 350_000;
 export const MAX_CITY_BYTES = 35 * MiB;
 
 export const assertCityTriangleBudget = (
