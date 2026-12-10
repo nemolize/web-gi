@@ -69,6 +69,7 @@ export type RendererHandle = Pick<
   | "destroy"
   | "deviceLost"
   | "installedScene"
+  | "presentedScene"
   | "allocationError"
   | "activity"
   | "notifyCameraChanged"
@@ -264,7 +265,7 @@ export const useGiRenderer = (
         });
 
         let lastStatsAt = 0;
-        let lastReportedScene = EMPTY_STATS.shownScene;
+        let lastReportedInstalledScene = EMPTY_STATS.shownScene;
         let lastPresentedScene: RendererStats["presentedScene"] =
           EMPTY_STATS.shownScene;
         let handledSceneLoadFailure: RendererStats["sceneLoadFailure"] = null;
@@ -272,13 +273,14 @@ export const useGiRenderer = (
           animationFrame = requestAnimationFrame(loop);
           const active = rendererRef.current;
           if (active === null) return;
-          const shownScene = active.installedScene;
-          const preset = cameraForScene(shownScene);
+          const installedScene = active.installedScene;
+          const preset = cameraForScene(installedScene);
           if (preset !== cameraPresetRef.current) {
             cameraPresetRef.current = preset;
             setCamera(preset);
           }
           const submitted = active.renderFrame(cameraRef.current);
+          const presentedScene = active.presentedScene;
           // A renderer that cannot allocate its targets keeps running and keeps
           // drawing black, so the failure has to be pulled out of it explicitly.
           const failure = active.allocationError;
@@ -297,8 +299,8 @@ export const useGiRenderer = (
           const measurement = measurementRef.current;
           const shouldUpdateStats =
             now - lastStatsAt > STATS_INTERVAL_MS ||
-            shownScene !== lastReportedScene ||
-            (submitted && shownScene !== lastPresentedScene);
+            installedScene !== lastReportedInstalledScene ||
+            (presentedScene !== null && presentedScene !== lastPresentedScene);
           const currentStats =
             measurement !== null || shouldUpdateStats ? active.stats : null;
           if (measurement !== null && currentStats !== null && submitted) {
@@ -409,7 +411,7 @@ export const useGiRenderer = (
           }
           if (shouldUpdateStats && currentStats !== null) {
             lastStatsAt = now;
-            lastReportedScene = currentStats.shownScene;
+            lastReportedInstalledScene = currentStats.shownScene;
             lastPresentedScene = currentStats.presentedScene;
             setStats(currentStats);
             const { shownScene, sceneLoadFailure } = currentStats;

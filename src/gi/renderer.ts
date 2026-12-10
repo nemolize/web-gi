@@ -868,7 +868,7 @@ export class GiRenderer {
   } | null = null;
   private sceneLoadFailure: RendererStats["sceneLoadFailure"] = null;
   private shownScene: SelectableScene = "classic";
-  private presentedScene: SelectableScene | null = null;
+  private lastPresentedScene: SelectableScene | null = null;
   private shownBuildKey: string | undefined;
 
   private constructor(
@@ -2357,6 +2357,10 @@ export class GiRenderer {
     return this.shownScene;
   }
 
+  get presentedScene(): SelectableScene | null {
+    return this.lastPresentedScene;
+  }
+
   renderFrame(requested: OrbitCamera): boolean {
     const camera = this.testCamera ?? requested;
     if (this.lastCamera !== null && !camerasEqual(this.lastCamera, camera)) {
@@ -2702,7 +2706,6 @@ export class GiRenderer {
     if (!tiled) recordPresentation();
 
     const commitFrame = () => {
-      if (output === "present") this.presentedScene = renderedScene;
       this.previousBasis = basis;
       this.taaPreviousRecorded = taaActive;
       this.previousResolution = {
@@ -2718,6 +2721,11 @@ export class GiRenderer {
     if (tiled && this.bdpt !== null) {
       commands.push({
         label: output === "present" ? "denoise-present" : "denoise",
+        ...(output === "present" && {
+          onSubmitted: () => {
+            this.lastPresentedScene = renderedScene;
+          },
+        }),
         finish: () => {
           recordPresentation();
           tiledTiming?.checkpoint(encoder);
@@ -2751,6 +2759,7 @@ export class GiRenderer {
     }
 
     this.device.queue.submit([encoder.finish()]);
+    if (output === "present") this.lastPresentedScene = renderedScene;
     if (output === "present" && this.usesBdpt()) {
       const sequence = ++this.bdptSubmittedFrames;
       const submittedAt = performance.now();

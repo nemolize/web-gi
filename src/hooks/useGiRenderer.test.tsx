@@ -80,6 +80,9 @@ const createFakeRenderer = (): FakeRenderer => {
     get installedScene() {
       return stats.shownScene;
     },
+    get presentedScene() {
+      return stats.presentedScene;
+    },
     activity: null,
     renderFrame: vi.fn(() => true),
     setSettings: vi.fn(),

@@ -86,6 +86,7 @@ test("a batch is drained before presentation so a late invalidation still stops 
   let valid = true;
   const waits = [];
   const acquired = vi.fn();
+  const presented = vi.fn();
   const queue = {
     submit: vi.fn(),
     onSubmittedWorkDone: () => new Promise((resolve) => waits.push(resolve)),
@@ -95,7 +96,7 @@ test("a batch is drained before presentation so a late invalidation still stops 
     [
       { label: "camera", finish: () => ({}) },
       { label: "camera", finish: () => ({}) },
-      { label: "present", finish: acquired },
+      { label: "present", finish: acquired, onSubmitted: presented },
     ],
     () => valid,
     vi.fn(),
@@ -109,7 +110,38 @@ test("a batch is drained before presentation so a late invalidation still stops 
   waits.shift()();
   expect(await running).toBe(false);
   expect(acquired).not.toHaveBeenCalled();
+  expect(presented).not.toHaveBeenCalled();
   expect(queue.submit).toHaveBeenCalledTimes(2);
+});
+
+test("tracks the swapchain submission even if the frame is invalidated before its fence", async () => {
+  let valid = true;
+  const waits = [];
+  const presented = vi.fn();
+  const final = {};
+  const queue = {
+    submit: vi.fn(),
+    onSubmittedWorkDone: () => new Promise((resolve) => waits.push(resolve)),
+  };
+  const running = submitBdptFrame(
+    queue,
+    [
+      { label: "camera", finish: () => ({}) },
+      { label: "present", finish: () => final, onSubmitted: presented },
+    ],
+    () => valid,
+    vi.fn(),
+  );
+  expect(presented).not.toHaveBeenCalled();
+  waits.shift()();
+  await Promise.resolve();
+  expect(queue.submit).toHaveBeenLastCalledWith([final]);
+  expect(presented).toHaveBeenCalledOnce();
+  expect(queue.submit).toHaveBeenCalledBefore(presented);
+  valid = false;
+  waits.shift()();
+  expect(await running).toBe(false);
+  expect(presented).toHaveBeenCalledOnce();
 });
 
 test("invalidation during a tile prevents subsequent submissions and presentation", async () => {

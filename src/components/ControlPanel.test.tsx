@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ControlPanel } from "@/components/ControlPanel";
 import { registerMeshManifest } from "@/gi/mesh-models";
+import type { SelectableScene } from "@/gi/scene";
 import {
   DEFAULT_SETTINGS,
   LATITUDE_RANGE,
@@ -32,12 +33,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const renderPanel = (settings = DEFAULT_SETTINGS) => {
+const renderPanel = (
+  settings = DEFAULT_SETTINGS,
+  presentedScene: SelectableScene = settings.scene,
+) => {
   const updateSettings = vi.fn();
   render(
     <ControlPanel
       settings={settings}
-      presentedScene={settings.scene}
+      presentedScene={presentedScene}
       updateSettings={updateSettings}
       resetView={vi.fn()}
       meteredExposure={1}
@@ -206,7 +210,7 @@ describe("anti-aliasing selector", () => {
 });
 
 describe("the Bistro scene", () => {
-  it("is offered once published, and shows its CC BY credit only while selected", () => {
+  it("shows its CC BY credit while Bistro is presented", () => {
     renderPanel();
     expect(screen.getByRole("option", { name: "Bistro" })).toBeInTheDocument();
     registerMeshManifest("bistro", {
@@ -220,7 +224,7 @@ describe("the Bistro scene", () => {
     expect(screen.getByRole("option", { name: "Bistro" })).toBeInTheDocument();
     expect(screen.queryByTestId("scene-credit")).toBeNull();
     cleanup();
-    renderPanel({ ...DEFAULT_SETTINGS, scene: "bistro" });
+    renderPanel(DEFAULT_SETTINGS, "bistro");
     expect(screen.getByTestId("scene-credit")).toHaveTextContent(/CC BY 4\.0/);
   });
 });

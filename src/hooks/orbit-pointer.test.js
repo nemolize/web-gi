@@ -54,6 +54,7 @@ describe("orbit pointer ownership", () => {
       notifyCameraChanged: vi.fn(),
       allocationError: null,
       installedScene: "classic",
+      presentedScene: "classic",
     };
     const { container } = render(
       createElement(Harness, { createRenderer: async () => renderer }),
@@ -134,6 +135,7 @@ describe("navigation mode through the hook", () => {
       notifyCameraChanged: vi.fn(),
       allocationError: null,
       installedScene: "classic",
+      presentedScene: "classic",
     };
     const { container } = render(
       createElement(Harness, { createRenderer: async () => renderer }),
