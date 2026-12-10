@@ -77,13 +77,14 @@ type SectionDefinition = (typeof SCENE_CONTROLS)[number];
 type ControlledScene = SectionDefinition["scene"];
 type ControlKey = SectionDefinition["controls"][number]["key"];
 
+export type SceneControlSection = ControlSection<ControlKey>;
 export type SceneControlSettings = Readonly<Record<ControlKey, number>>;
 
 export const CONTROLLED_SCENES = SCENE_CONTROLS.map(({ scene }) => scene);
 
 export const sceneControlSection = (
   scene: SelectableScene,
-): ControlSection<ControlKey> | undefined =>
+): SceneControlSection | undefined =>
   SCENE_CONTROLS.find((section) => section.scene === scene);
 
 const defaultEntries = SCENE_CONTROLS.flatMap(({ controls }) =>

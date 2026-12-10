@@ -111,6 +111,21 @@ test("restores the Generated terrain controls from a direct link", async ({
   });
 });
 
+test("preserves a typed exponent while editing the terrain seed", async ({
+  page,
+}) => {
+  await page.goto("/?scene=generatedTerrain");
+  const scene = page.getByLabel("Scene", { exact: true });
+  const seed = page.getByRole("spinbutton", { name: "Seed" });
+  await seed.fill("");
+  await seed.pressSequentially("1e03");
+  await expect(seed).toHaveValue("1e03");
+
+  await scene.selectOption("classic");
+  await scene.selectOption("generatedTerrain");
+  await expect(seed).toHaveValue("1000");
+});
+
 test("loads the paired comparison matrix from one preset", async ({ page }) => {
   await page.goto(
     "/?preset=matrix&compare=restir&mode=path-traced&measure=auto",

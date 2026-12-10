@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Section, Slider } from "@/components/controls";
 import {
   type SceneControl,
-  type sceneControlSection,
+  type SceneControlSection,
   type SceneControlSettings,
   validSceneControlValue,
 } from "@/gi/scene-controls";
@@ -20,7 +20,7 @@ const NumberControl = ({
   readonly onChange: (value: number) => void;
 }) => {
   const id = useId();
-  const [invalid, setInvalid] = useState<{
+  const [input, setInput] = useState<{
     text: string;
     value: number;
   } | null>(null);
@@ -37,15 +37,12 @@ const NumberControl = ({
           min={control.min}
           max={control.max}
           step={control.integer === true ? 1 : "any"}
-          value={invalid?.value === value ? invalid.text : String(value)}
+          value={input?.value === value ? input.text : String(value)}
           onChange={(event) => {
             const next = event.target.valueAsNumber;
-            if (validSceneControlValue(control, next)) {
-              setInvalid(null);
-              onChange(next);
-            } else {
-              setInvalid({ text: event.target.value, value });
-            }
+            const valid = validSceneControlValue(control, next);
+            setInput({ text: event.target.value, value: valid ? next : value });
+            if (valid) onChange(next);
           }}
           className="w-full rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-xs text-neutral-200"
         />
@@ -53,7 +50,7 @@ const NumberControl = ({
           <button
             type="button"
             onClick={() => {
-              setInvalid(null);
+              setInput(null);
               const min = Math.ceil(control.min);
               const size = Math.floor(control.max) - min + 1;
               onChange(min + Math.floor(Math.random() * size));
@@ -99,7 +96,7 @@ const SceneSlider = ({
 };
 
 type SceneControlsSectionProps = Pick<
-  NonNullable<ReturnType<typeof sceneControlSection>>,
+  SceneControlSection,
   "title" | "controls"
 > & {
   readonly settings: SceneControlSettings;
