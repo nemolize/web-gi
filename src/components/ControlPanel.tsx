@@ -189,6 +189,7 @@ const Select = <T extends string>({
 
 export type ControlPanelProps = {
   readonly settings: RenderSettings;
+  readonly shownScene?: SelectableScene;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly resetView: () => void;
   readonly meteredExposure: number;
@@ -199,6 +200,7 @@ export type ControlPanelProps = {
 type SettingsSectionsProps = Pick<
   ControlPanelProps,
   | "settings"
+  | "shownScene"
   | "updateSettings"
   | "resetView"
   | "meteredExposure"
@@ -209,6 +211,7 @@ type SettingsSectionsProps = Pick<
 const SettingsSections = memo(
   ({
     settings,
+    shownScene = settings.scene,
     updateSettings,
     resetView,
     meteredExposure,
@@ -216,6 +219,9 @@ const SettingsSections = memo(
     onJoysticksVisibleChange,
   }: SettingsSectionsProps) => {
     const sceneControls = sceneControlSection(settings.scene);
+    const credit = isMeshScene(shownScene)
+      ? MESH_SCENE_CREDITS[shownScene]
+      : undefined;
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
@@ -259,15 +265,19 @@ const SettingsSections = memo(
               updateSettings(sceneChangePatch(scene, settings));
             }}
           />
-          {isMeshScene(settings.scene) &&
-            MESH_SCENE_CREDITS[settings.scene] !== undefined && (
-              <p
-                className="text-xs text-neutral-400"
-                data-testid="scene-credit"
-              >
-                {MESH_SCENE_CREDITS[settings.scene]}
-              </p>
-            )}
+          {credit !== undefined && (
+            <p className="text-xs text-neutral-400" data-testid="scene-credit">
+              {credit.text}
+              {credit.licence !== undefined && (
+                <>
+                  {" "}
+                  <a className="underline" href={credit.licence.url}>
+                    {credit.licence.name}
+                  </a>
+                </>
+              )}
+            </p>
+          )}
         </Section>
 
         {sceneControls !== undefined && (
@@ -649,6 +659,7 @@ const SettingsSections = memo(
 
 export const ControlPanel = ({
   settings,
+  shownScene = settings.scene,
   updateSettings,
   resetView,
   meteredExposure,
@@ -818,6 +829,7 @@ export const ControlPanel = ({
 
         <SettingsSections
           settings={settings}
+          shownScene={shownScene}
           updateSettings={updateSettings}
           resetView={resetView}
           meteredExposure={meteredExposure}

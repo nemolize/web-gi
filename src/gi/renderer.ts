@@ -2350,6 +2350,10 @@ export class GiRenderer {
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
   }
 
+  get displayedScene(): SelectableScene {
+    return this.shownScene;
+  }
+
   renderFrame(requested: OrbitCamera): boolean {
     const camera = this.testCamera ?? requested;
     if (this.lastCamera !== null && !camerasEqual(this.lastCamera, camera)) {

@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { OrbitCamera } from "@/gi/camera";
-import { DEFAULT_CAMERA } from "@/gi/camera";
+import { cameraForScene, DEFAULT_CAMERA } from "@/gi/camera";
 import type { NavigationMode } from "@/gi/camera-input";
 import {
   COMPARISON_MATRIX_CASES,
@@ -68,6 +68,7 @@ export type RendererHandle = Pick<
   GiRenderer,
   | "destroy"
   | "deviceLost"
+  | "displayedScene"
   | "allocationError"
   | "activity"
   | "notifyCameraChanged"
@@ -139,6 +140,7 @@ export const useGiRenderer = (
   const rendererRef = useRef<RendererHandle | null>(null);
   const rendererFactoryRef = useRef<RendererFactory>(rendererFactory);
   const cameraRef = useRef<OrbitCamera>(DEFAULT_CAMERA);
+  const cameraPresetRef = useRef<OrbitCamera>(DEFAULT_CAMERA);
 
   const [settings, setSettings] = useState<RenderSettings>(() =>
     settingsFromSearch(window.location.search),
@@ -178,6 +180,17 @@ export const useGiRenderer = (
     rendererRef.current?.setGpuTimingEnabled(false);
     measurement.reject(new Error(message));
   }, []);
+
+  const setCamera = useCallback(
+    (camera: OrbitCamera): void => {
+      cancelMeasurement(
+        "Performance capture stopped because the camera moved.",
+      );
+      cameraRef.current = camera;
+      rendererRef.current?.notifyCameraChanged();
+    },
+    [cancelMeasurement],
+  );
 
   useEffect(() => {
     rendererFactoryRef.current = rendererFactory;
@@ -250,11 +263,18 @@ export const useGiRenderer = (
         });
 
         let lastStatsAt = 0;
+        let lastReportedScene = EMPTY_STATS.shownScene;
         let handledSceneLoadFailure: RendererStats["sceneLoadFailure"] = null;
         const loop = (now: number): void => {
           animationFrame = requestAnimationFrame(loop);
           const active = rendererRef.current;
           if (active === null) return;
+          const shownScene = active.displayedScene;
+          const preset = cameraForScene(shownScene);
+          if (preset !== cameraPresetRef.current) {
+            cameraPresetRef.current = preset;
+            setCamera(preset);
+          }
           const submitted = active.renderFrame(cameraRef.current);
           // A renderer that cannot allocate its targets keeps running and keeps
           // drawing black, so the failure has to be pulled out of it explicitly.
@@ -272,7 +292,9 @@ export const useGiRenderer = (
             return;
           }
           const measurement = measurementRef.current;
-          const shouldUpdateStats = now - lastStatsAt > STATS_INTERVAL_MS;
+          const shouldUpdateStats =
+            now - lastStatsAt > STATS_INTERVAL_MS ||
+            shownScene !== lastReportedScene;
           const currentStats =
             measurement !== null || shouldUpdateStats ? active.stats : null;
           if (measurement !== null && currentStats !== null && submitted) {
@@ -383,6 +405,7 @@ export const useGiRenderer = (
           }
           if (shouldUpdateStats && currentStats !== null) {
             lastStatsAt = now;
+            lastReportedScene = currentStats.shownScene;
             setStats(currentStats);
             const { shownScene, sceneLoadFailure } = currentStats;
             if (
@@ -421,7 +444,7 @@ export const useGiRenderer = (
       rendererRef.current = null;
       renderer?.destroy();
     };
-  }, [cancelMeasurement, rendererVersion]);
+  }, [cancelMeasurement, rendererVersion, setCamera]);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -448,17 +471,6 @@ export const useGiRenderer = (
       document.removeEventListener("visibilitychange", cancelWhenHidden);
     };
   }, [cancelMeasurement]);
-
-  const setCamera = useCallback(
-    (camera: OrbitCamera): void => {
-      cancelMeasurement(
-        "Performance capture stopped because the camera moved.",
-      );
-      cameraRef.current = camera;
-      rendererRef.current?.notifyCameraChanged();
-    },
-    [cancelMeasurement],
-  );
 
   const transformCamera = useCallback(
     (transform: (camera: OrbitCamera) => OrbitCamera): void => {
@@ -491,7 +503,7 @@ export const useGiRenderer = (
   );
 
   const resetView = useCallback((): void => {
-    setCamera(DEFAULT_CAMERA);
+    setCamera(cameraPresetRef.current);
   }, [setCamera]);
 
   const retryRenderer = useCallback((): void => {

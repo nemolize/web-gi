@@ -38,19 +38,40 @@ type MeshSceneSource =
     }
   | { readonly manifest: MeshModelManifest };
 
-export const MESH_SCENE_CREDITS: Partial<Record<MeshSceneVariant, string>> = {
-  bistro:
-    "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, flat shading, base colour and transparency textures at reduced resolution.",
-  sponza:
-    "Crytek Sponza, © 2010 Frank Meinl, Crytek, based on Marko Dabrovic’s original, via the McGuire Computer Graphics Archive (CC BY 3.0). Reoriented and rescaled with flat shading, approximate colours and no textures.",
-  tokyoStation:
-    "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around Tokyo Station, recoloured with flat colours and no textures.",
-  shibuya:
-    "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the Shibuya Scramble Crossing, recoloured with flat colours and no textures.",
-  shinjuku:
-    "3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the west side of Shinjuku Station, recoloured with flat colours and no textures.",
-  whiteRoom:
-    "The White Room by Jay-Artist, via Benedikt Bitterli’s Rendering Resources (CC BY 3.0, creativecommons.org/licenses/by/3.0/). Simplified geometry, flat diffuse colours and sun and sky lighting.",
+export const MESH_SCENE_CREDITS: Partial<
+  Record<
+    MeshSceneVariant,
+    {
+      readonly text: string;
+      readonly licence?: { readonly name: string; readonly url: string };
+    }
+  >
+> = {
+  bistro: {
+    text: "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, flat shading, base colour and transparency textures at reduced resolution.",
+  },
+  sponza: {
+    text: "Crytek Sponza, © 2010 Frank Meinl, Crytek, based on Marko Dabrovic’s original, via the McGuire Computer Graphics Archive (CC BY 3.0). Reoriented and rescaled with flat shading, approximate colours and no textures.",
+  },
+  tokyoStation: {
+    text: "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around Tokyo Station, recoloured with flat colours and no textures.",
+  },
+  shibuya: {
+    text: "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the Shibuya Scramble Crossing, recoloured with flat colours and no textures.",
+  },
+  shinjuku: {
+    text: "3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the west side of Shinjuku Station, recoloured with flat colours and no textures.",
+  },
+  london: {
+    text: "2022 LiDAR Composite DSM, cropped to Westminster and simplified. © Environment Agency copyright and/or database right 2022. All rights reserved.",
+    licence: {
+      name: "Open Government Licence v3.0",
+      url: "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    },
+  },
+  whiteRoom: {
+    text: "The White Room by Jay-Artist, via Benedikt Bitterli’s Rendering Resources (CC BY 3.0, creativecommons.org/licenses/by/3.0/). Simplified geometry, flat diffuse colours and sun and sky lighting.",
+  },
 };
 
 const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
@@ -102,6 +123,16 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
       bytes: 22751084,
       sha256:
         "11ea321463945a5cd52ac5f7baa530d9350b9d88afd4a4fa281eeee1086e38a5",
+    },
+  ],
+  [
+    "london",
+    {
+      name: "London",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/london-07d7123a.wgmb",
+      bytes: 18727136,
+      sha256:
+        "07d7123ae78f9c9a2a32f3aa3d0bdcd78dcb13e9024604673afba0c65af4d0f8",
     },
   ],
   [
