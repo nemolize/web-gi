@@ -49,6 +49,8 @@ export type PlateauCity = {
   /** City centre in EPSG:6677 (east, north) metres. */
   readonly centre: { readonly x: number; readonly y: number };
   readonly tiles: readonly string[];
+  /** Tiles with bridge OBJs when the archive omits that layer for some tiles. */
+  readonly bridgeTiles?: readonly string[];
   readonly secondMesh: string;
   readonly landmark?: Landmark;
   /** LOD2 half width in metres when the command gives none; the default is the whole square. */
@@ -317,7 +319,7 @@ export const convertPlateauCity = async (
     ),
   ).map((triangle): Layer => ({ material: slots.road, triangle }));
   const bridges: Layer[] = [];
-  for (const tile of city.tiles) {
+  for (const tile of city.bridgeTiles ?? city.tiles) {
     const mesh = await readObjEntry(
       source,
       entries,
