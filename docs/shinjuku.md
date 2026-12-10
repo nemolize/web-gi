@@ -13,13 +13,14 @@ uses the same OBJ archive as [Shibuya](shibuya.md) under the
 [PLATEAU site policy](https://www.mlit.go.jp/plateau/site-policy/) (compatible
 with [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Keep the
 credit with copies. The conversion crops and rescales the geometry, adjusts
-roads and terrain at building footings, and replaces textures with flat colours.
+roads and terrain at building footings, opens the West Exit rotary, and
+replaces textures with flat colours.
 
-The model has 229,643 triangles and is 14,474,224 bytes (13.8 MiB). It passes
+The model has 229,743 triangles and is 14,480,336 bytes (13.8 MiB). It passes
 the converter's limits of 350,000 triangles, 35 MiB, and the default WebGPU
 buffer sizes. The converter uses LOD2 wherever the source provides it and LOD1
 elsewhere, without shrinking the LOD2 area. The triangle counts are 148,313
-for buildings, 22,232 for terrain, 48,847 for roads, and 10,251 for bridges.
+for buildings, 22,232 for terrain, 48,947 for roads, and 10,251 for bridges.
 
 ## Rebuild
 
@@ -36,6 +37,13 @@ The converter reads building and terrain tiles `53394525`, `53394526`,
 `53394535`, and `53394536`, and road mesh `533945`. The archive has no bridge
 OBJ for tile `53394536`, so the config reads bridge geometry from the other
 three tiles. A missing configured OBJ stops the conversion.
+
+The 2020 terrain model records the depression at the West Exit rotary and the
+bridge layer contains its spiral vehicle ramps. The road layer has a surface
+across the opening at street height. Shinjuku clips that surface along an
+outline traced from the terrain rim, leaving the original depression and ramps
+visible. The spiral ramps shown in the model predate their closure in 2025.
+[Tokyo's map of the rotary before and after the closure](https://www.tokyo-tc.or.jp/news/uploads/dcc6635e2a5457c7893e4f646df757c15587cdaa.pdf)
 
 ## Publish
 

@@ -5,7 +5,6 @@ import { sunDirection } from "@/gi/scene";
 import type { Piece, Placement } from "./plateau-city";
 import {
   chooseBuildings,
-  clipTriangle,
   connectedPieces,
   isLargeInBox,
   placePoint,
@@ -14,6 +13,8 @@ import {
   trianglesWithin,
   withoutCoincidentTriangles,
 } from "./plateau-city";
+import type { ConvexOpening } from "./plateau-clip";
+import { clipTriangle, cutConvexOpening } from "./plateau-clip";
 import { parseObj } from "./plateau-obj";
 
 const area = (corners: readonly number[]): number => {
@@ -129,6 +130,35 @@ describe("clipping", () => {
     const floor = triangle([0, 0, 0, 20, 0, 0, 0, 20, 0]);
     expect(floor.up).toBeCloseTo(1);
     expect(clipTriangle(floor, extent).every(({ up }) => up > 0.99)).toBe(true);
+  });
+
+  const opening: ConvexOpening = [
+    [1, 1],
+    [2, 1],
+    [2, 2],
+    [1, 2],
+  ];
+
+  it("cuts an opening out of a sloped road without changing its height plane", () => {
+    const road = triangle([0, 0, 0, 4, 0, 4, 0, 4, 0]);
+    const pieces = cutConvexOpening(road, opening);
+    expect(
+      pieces.reduce((sum, { corners }) => sum + area(corners), 0),
+    ).toBeCloseTo(7);
+    for (const piece of pieces) {
+      expect(area(piece.corners)).toBeGreaterThan(0);
+      expect(piece.up).toBe(road.up);
+      for (const i of [0, 3, 6]) {
+        expect(piece.corners[i + 2]).toBeCloseTo(piece.corners[i] ?? 0);
+      }
+    }
+  });
+
+  it("drops roads inside and keeps roads disjoint from the opening intact", () => {
+    const inside = triangle([1, 1, 0, 2, 1, 0, 1, 2, 0]);
+    const outside = triangle([0, 0, 0, 2, 0, 0, 0, 2, 0]);
+    expect(cutConvexOpening(inside, opening)).toEqual([]);
+    expect(cutConvexOpening(outside, opening)).toEqual([outside]);
   });
 });
 

@@ -21,6 +21,8 @@ import {
   trianglesWithin,
   withoutCoincidentTriangles,
 } from "./plateau-city";
+import type { ConvexOpening } from "./plateau-clip";
+import { cutConvexOpening } from "./plateau-clip";
 import { drapeTriangles, groundHeightField } from "./plateau-drape";
 import {
   followingLoweredGround,
@@ -51,6 +53,8 @@ export type PlateauCity = {
   readonly tiles: readonly string[];
   /** Tiles with bridge OBJs when the archive omits that layer for some tiles. */
   readonly bridgeTiles?: readonly string[];
+  /** An opening in the source roads that exposes the terrain and bridges below. */
+  readonly roadOpening?: ConvexOpening;
   readonly secondMesh: string;
   readonly landmark?: Landmark;
   /** LOD2 half width in metres when the command gives none; the default is the whole square. */
@@ -300,7 +304,7 @@ export const convertPlateauCity = async (
     triangle,
   }));
   const loweredHeight = groundHeightField(loweredDem);
-  const roads = drapeTriangles(
+  const drapedRoads = drapeTriangles(
     trianglesWithin(
       await readObjEntry(
         source,
@@ -317,6 +321,12 @@ export const convertPlateauCity = async (
       loweredHeight,
       DECK_CLEARANCE_METRES,
     ),
+  );
+  const opening = city.roadOpening;
+  const roads = (
+    opening === undefined
+      ? drapedRoads
+      : drapedRoads.flatMap((triangle) => cutConvexOpening(triangle, opening))
   ).map((triangle): Layer => ({ material: slots.road, triangle }));
   const bridges: Layer[] = [];
   for (const tile of city.bridgeTiles ?? city.tiles) {
