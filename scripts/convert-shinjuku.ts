@@ -1,5 +1,26 @@
+import type { SoupTriangle } from "./plateau-city";
 import type { PlateauCity } from "./plateau-scene";
 import { convertPlateauCity } from "./plateau-scene";
+
+// The West Exit ventilation shafts in EPSG:6677 metres.
+const WEST_EXIT_SHAFTS = [
+  { x: -12210.5, y: -34157.5, innerRadius: 5, outerRadius: 6.2 },
+  { x: -12173.1, y: -34160.27, innerRadius: 0, outerRadius: 4.2 },
+  { x: -12210.1, y: -34312.9, innerRadius: 0, outerRadius: 5.7 },
+  { x: -12196.3, y: -34317.4, innerRadius: 0, outerRadius: 4.65 },
+] as const;
+
+const isVentilationShaftWall = ({ corners, up }: SoupTriangle): boolean =>
+  Math.abs(up) <= 0.1 &&
+  WEST_EXIT_SHAFTS.some(({ x, y, innerRadius, outerRadius }) =>
+    [0, 3, 6].every((i) => {
+      const radius = Math.hypot(
+        (corners[i] ?? 0) - x,
+        (corners[i + 1] ?? 0) - y,
+      );
+      return radius >= innerRadius && radius <= outerRadius;
+    }),
+  );
 
 const SHINJUKU: PlateauCity = {
   name: "Shinjuku",
@@ -26,6 +47,7 @@ const SHINJUKU: PlateauCity = {
     [-12224, -34245],
     [-12221, -34271],
   ],
+  wallSmoothing: { includes: isVentilationShaftWall, angleDegrees: 45 },
   secondMesh: "533945",
 };
 

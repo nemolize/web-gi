@@ -16,7 +16,7 @@ credit with copies. The conversion crops and rescales the geometry, adjusts
 roads and terrain at building footings, opens the West Exit rotary, and
 replaces textures with flat colours.
 
-The model has 229,743 triangles and is 14,480,336 bytes (13.8 MiB). It passes
+The model has 229,743 triangles and is 22,751,084 bytes (21.7 MiB). It passes
 the converter's limits of 350,000 triangles, 35 MiB, and the default WebGPU
 buffer sizes. The converter uses LOD2 wherever the source provides it and LOD1
 elsewhere, without shrinking the LOD2 area. The triangle counts are 148,313
@@ -44,6 +44,12 @@ across the opening at street height. Shinjuku clips that surface along an
 outline traced from the terrain rim, leaving the original depression and ramps
 visible. The spiral ramps shown in the model predate their closure in 2025.
 [Tokyo's map of the rotary before and after the closure](https://www.tokyo-tc.or.jp/news/uploads/dcc6635e2a5457c7893e4f646df757c15587cdaa.pdf)
+
+The four West Exit ventilation shafts use smooth normals on their cylindrical
+walls. The converter joins adjacent wall faces at angles up to 45° to cover
+the measured turns of about 43° in the broadest segments. The rims and
+surrounding structures retain flat normals.
+[ADR 0002](adr/0002-angle-based-mesh-normals.md) records the rule and its scope.
 
 ## Publish
 

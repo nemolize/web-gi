@@ -229,6 +229,8 @@ PR; skipping keeps that signal honest.
   mismatch that let reuse reach across the room, and the fix.
 - [ADR 0001: no selectable anti-aliasing search range](docs/adr/0001-no-aa-search-range-option.md)
   — why FXAA and SMAA keep one fixed search distance.
+- [ADR 0002: angle-based smoothing during mesh conversion](docs/adr/0002-angle-based-mesh-normals.md)
+  — where converters can smooth neighbouring faces and preserve sharp edges.
 
 ## Known limitations
 

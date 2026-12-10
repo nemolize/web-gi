@@ -98,10 +98,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "shinjuku",
     {
       name: "Shinjuku",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shinjuku-ce3e3da4.wgmb",
-      bytes: 14480336,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shinjuku-11ea3214.wgmb",
+      bytes: 22751084,
       sha256:
-        "ce3e3da442c1b4b0df6a5c69314bc05fd13dc661f9dc9fd04ea684dbe1931dc7",
+        "11ea321463945a5cd52ac5f7baa530d9350b9d88afd4a4fa281eeee1086e38a5",
     },
   ],
   [
