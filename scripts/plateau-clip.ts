@@ -89,7 +89,6 @@ const hasArea = ({ corners: k }: SoupTriangle): boolean => {
   return ux * vy !== uy * vx || ux * vz !== uz * vx || uy * vz !== uz * vy;
 };
 
-/** Removes a convex, counterclockwise opening in horizontal source coordinates. */
 export const cutConvexOpening = (
   triangle: SoupTriangle,
   opening: ConvexOpening,
