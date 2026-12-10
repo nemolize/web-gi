@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { normalsByAngle } from "./mesh-normals";
 
-const hinge = (degrees: number): Float32Array => {
+const hinge = (degrees: number, foldedEdgeLength = 1): Float32Array => {
   const angle = (degrees * Math.PI) / 180;
   return Float32Array.from([
     0,
@@ -21,18 +21,24 @@ const hinge = (degrees: number): Float32Array => {
     0,
     0,
     0,
-    -Math.cos(angle),
-    Math.sin(angle),
+    -foldedEdgeLength * Math.cos(angle),
+    foldedEdgeLength * Math.sin(angle),
   ]);
 };
 
 describe("normalsByAngle", () => {
   it("shares corner normals across a shallow hinge", () => {
-    const normals = normalsByAngle(hinge(25), [0, 1], 30);
+    const normals = normalsByAngle(hinge(25, 2), [0, 1], 30);
     expect(normals.slice(0, 3)).toEqual(normals.slice(12, 15));
     expect(normals.slice(3, 6)).toEqual(normals.slice(9, 12));
     expect(normals[1]).toBeGreaterThan(0);
     expect(normals.slice(6, 9)).toEqual(Float32Array.of(0, 0, 1));
+    const tiltedWeight = Math.atan(2);
+    const tilt = (25 * Math.PI) / 180;
+    const expectedSlope =
+      (tiltedWeight * Math.sin(tilt)) /
+      (Math.PI / 4 + tiltedWeight * Math.cos(tilt));
+    expect((normals[4] ?? 0) / (normals[5] ?? 1)).toBeCloseTo(expectedSlope, 6);
   });
 
   it("leaves a sharp hinge and an unselected neighbour flat", () => {
