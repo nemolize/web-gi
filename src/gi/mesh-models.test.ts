@@ -6,7 +6,7 @@ import {
   sceneBuildKey,
   sceneRebuildAction,
 } from "@/gi/mesh-models";
-import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { DEFAULT_SETTINGS, settingsFromSearch } from "@/gi/settings";
 
 const MAX_CITY_SCENE_BYTES = 35 * 1024 * 1024;
 
@@ -35,6 +35,21 @@ describe.each([
 });
 
 describe("scene build keys", () => {
+  it("uses the same terrain build key for linked and panel settings", () => {
+    const linkedSettings = settingsFromSearch(
+      "?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.27",
+    );
+    const panelSettings = {
+      ...DEFAULT_SETTINGS,
+      terrainSeed: 42,
+      terrainCells: 96,
+      terrainRiverWidth: 1.27,
+    };
+    expect(sceneBuildKey("generatedTerrain", linkedSettings)).toBe(
+      sceneBuildKey("generatedTerrain", panelSettings),
+    );
+  });
+
   it("changes with every terrain setting and with nothing else", () => {
     const key = (change: object) =>
       sceneBuildKey("generatedTerrain", { ...DEFAULT_SETTINGS, ...change });

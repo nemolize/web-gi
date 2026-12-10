@@ -7,7 +7,7 @@ import {
 } from "react";
 
 import { Section, Slider } from "@/components/controls";
-import { TerrainSection } from "@/components/TerrainSection";
+import { SceneControlsSection } from "@/components/SceneControlsSection";
 import { clamp } from "@/gi/math";
 import { MESH_SCENE_CREDITS, meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
@@ -18,6 +18,7 @@ import {
   SCENE_LABELS,
   SCENE_VARIANTS,
 } from "@/gi/scene";
+import { sceneControlSection } from "@/gi/scene-controls";
 import type {
   AntiAliasing,
   RenderMode,
@@ -205,9 +206,6 @@ type SettingsSectionsProps = Pick<
   | "onJoysticksVisibleChange"
 >;
 
-const SCENE_CONTROLS: Partial<Record<SelectableScene, typeof TerrainSection>> =
-  { generatedTerrain: TerrainSection };
-
 const SettingsSections = memo(
   ({
     settings,
@@ -217,7 +215,7 @@ const SettingsSections = memo(
     joysticksVisible,
     onJoysticksVisibleChange,
   }: SettingsSectionsProps) => {
-    const SceneControls = SCENE_CONTROLS[settings.scene];
+    const sceneControls = sceneControlSection(settings.scene);
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
@@ -272,8 +270,14 @@ const SettingsSections = memo(
             )}
         </Section>
 
-        {SceneControls !== undefined && (
-          <SceneControls settings={settings} updateSettings={updateSettings} />
+        {sceneControls !== undefined && (
+          <SceneControlsSection
+            key={settings.scene}
+            title={sceneControls.title}
+            controls={sceneControls.controls}
+            settings={settings}
+            updateSettings={updateSettings}
+          />
         )}
 
         <Section title="Sun">

@@ -1,9 +1,12 @@
-import {
-  DEFAULT_TERRAIN_PARAMS,
-  GENERATED_TERRAIN_TIME,
-} from "@/gi/generated-terrain";
+import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
 import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { SelectableScene } from "@/gi/scene";
+import {
+  CONTROLLED_SCENES,
+  DEFAULT_SCENE_CONTROLS,
+  sceneControlOverrides,
+  type SceneControlSettings,
+} from "@/gi/scene-controls";
 import { solarAngles, TOKYO } from "@/gi/sky-model";
 import { SUNSET_DUNES_TIME } from "@/gi/sunset-dunes";
 
@@ -20,7 +23,7 @@ export type AutoComparisonMode = ComparisonMode | MatrixPreset;
 export const ANTI_ALIASING_MODES = ["off", "fxaa", "smaa", "taa"] as const;
 export type AntiAliasing = (typeof ANTI_ALIASING_MODES)[number];
 
-export type RenderSettings = {
+export type RenderSettings = SceneControlSettings & {
   readonly scene: SelectableScene;
   readonly mode: RenderMode;
   readonly restirMethod: RestirMethod;
@@ -62,9 +65,6 @@ export type RenderSettings = {
   readonly sunHour: number;
   readonly latitudeDeg: number;
   readonly longitudeDeg: number;
-  readonly terrainSeed: number;
-  readonly terrainCells: number;
-  readonly terrainRiverWidth: number;
 };
 
 export const SUN_AZIMUTH_RANGE = { min: -180, max: 180 } as const;
@@ -157,9 +157,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   sunHour: 15,
   latitudeDeg: TOKYO.latitudeDeg,
   longitudeDeg: TOKYO.longitudeDeg,
-  terrainSeed: DEFAULT_TERRAIN_PARAMS.seed,
-  terrainCells: DEFAULT_TERRAIN_PARAMS.cells,
-  terrainRiverWidth: DEFAULT_TERRAIN_PARAMS.riverWidth,
+  ...DEFAULT_SCENE_CONTROLS,
 };
 
 const HEAVY_SETTINGS: Partial<RenderSettings> = {
@@ -330,6 +328,21 @@ export const sanitizedRenderQueryParams = (search: string): URLSearchParams => {
       sanitized.set("measure", "auto");
     }
   }
+  if (
+    !sanitized.has("preset") &&
+    !sanitized.has("compare") &&
+    !sanitized.has("measure")
+  ) {
+    const scene = enumValue(source, "scene", CONTROLLED_SCENES);
+    if (scene !== undefined) {
+      sanitized.set("scene", scene);
+      for (const [key, value] of Object.entries(
+        sceneControlOverrides(scene, source),
+      )) {
+        sanitized.set(key, String(value));
+      }
+    }
+  }
   return sanitized;
 };
 
@@ -349,8 +362,15 @@ export const settingsFromSearch = (search: string): RenderSettings => {
   );
   const toggle = (key: string, fallback: boolean): boolean =>
     params.has(key) ? params.get(key) === "on" : fallback;
+  const scene = enumValue(params, "scene", CONTROLLED_SCENES);
   return {
     ...base,
+    ...(scene === undefined
+      ? {}
+      : {
+          ...sceneChangePatch(scene, base),
+          ...sceneControlOverrides(scene, params),
+        }),
     ...overrides,
     diTemporal: toggle("temporal", base.diTemporal),
     giTemporal: toggle("temporal", base.giTemporal),

@@ -47,6 +47,64 @@ import {
 import { solarAngles } from "@/gi/sky-model";
 
 describe("render query", () => {
+  const terrainQuery = "?scene=generatedTerrain";
+
+  it("starts Generated terrain with its scene lighting and the linked controls", () => {
+    const search = `${terrainQuery}&terrainSeed=0&terrainCells=96&terrainRiverWidth=1.27`;
+    expect(settingsFromSearch(search)).toEqual({
+      ...DEFAULT_SETTINGS,
+      ...sceneChangePatch("generatedTerrain", DEFAULT_SETTINGS),
+      terrainSeed: 0,
+      terrainCells: 96,
+      terrainRiverWidth: 1.27,
+    });
+    expect(sanitizedRenderQueryParams(search).toString()).toBe(search.slice(1));
+  });
+
+  it.each([
+    "terrainSeed=-1&terrainCells=31&terrainRiverWidth=0.79",
+    "terrainSeed=4294967296&terrainCells=224&terrainRiverWidth=6.01",
+    "terrainSeed=2.5&terrainCells=96.5&terrainRiverWidth=1e999",
+    "terrainSeed=&terrainCells=0x60&terrainRiverWidth=+1.25",
+  ])("discards invalid terrain values (%s)", (overrides) => {
+    const search = `${terrainQuery}&${overrides}`;
+    expect(sanitizedRenderQueryParams(search).toString()).toBe(
+      terrainQuery.slice(1),
+    );
+    expect(settingsFromSearch(search)).toEqual(
+      settingsFromSearch(terrainQuery),
+    );
+  });
+
+  it("keeps a valid value alongside invalid and unknown settings", () => {
+    const search = `${terrainQuery}&terrainSeed=4294967295&terrainCells=bad&unused=12`;
+    expect(settingsFromSearch(search)).toEqual({
+      ...settingsFromSearch(terrainQuery),
+      terrainSeed: 4294967295,
+    });
+    expect(sanitizedRenderQueryParams(search).toString()).toBe(
+      "scene=generatedTerrain&terrainSeed=4294967295",
+    );
+  });
+
+  it.each([
+    "preset=heavy",
+    "preset=matrix",
+    "preset=probe",
+    "compare=restir",
+    "measure=auto",
+  ])("keeps the existing benchmark scene with %s", (run) => {
+    expect(
+      settingsFromSearch(`${terrainQuery}&terrainCells=96&${run}`),
+    ).toEqual(settingsFromSearch(`?${run}`));
+  });
+
+  it("ignores a scene query outside the scene-control registry", () => {
+    expect(settingsFromSearch("?scene=constructor&terrainCells=96")).toEqual(
+      DEFAULT_SETTINGS,
+    );
+  });
+
   it.each(["5", "10", "20"])(
     "records matrix duration=%s without changing render settings",
     (duration) => {

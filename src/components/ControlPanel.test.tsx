@@ -372,8 +372,6 @@ describe("terrain generation controls", () => {
       expect(updateSettings).toHaveBeenCalledTimes(1);
       expect(updateSettings).toHaveBeenLastCalledWith({
         terrainSeed: 12,
-        terrainCells: DEFAULT_SETTINGS.terrainCells,
-        terrainRiverWidth: DEFAULT_SETTINGS.terrainRiverWidth,
       });
       fireEvent.change(seed, { target: { value: "-1" } });
       settle();
@@ -412,10 +410,25 @@ describe("terrain generation controls", () => {
       settle();
       expect(updateSettings).toHaveBeenCalledTimes(1);
       expect(updateSettings).toHaveBeenCalledWith({
-        terrainSeed: DEFAULT_SETTINGS.terrainSeed,
         terrainCells: 64,
         terrainRiverWidth: 2,
       });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips a pending change when the control returns to its original value", () => {
+    vi.useFakeTimers();
+    try {
+      const updateSettings = renderPanel(terrainSettings);
+      const cells = sectionOf().getByRole("slider", { name: /Grid cells/ });
+      fireEvent.change(cells, { target: { value: "64" } });
+      fireEvent.change(cells, {
+        target: { value: String(terrainSettings.terrainCells) },
+      });
+      settle();
+      expect(updateSettings).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
