@@ -5,7 +5,7 @@ export type SliderProps = {
   readonly value: number;
   readonly min: number;
   readonly max: number;
-  readonly step: number;
+  readonly step: number | "any";
   readonly format: (value: number) => string;
   readonly onChange: (value: number) => void;
   readonly disabled?: boolean;

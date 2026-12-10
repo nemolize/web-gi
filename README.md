@@ -104,6 +104,11 @@ white furnace for checking energy conservation.
 | **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))                |
 | **Shibuya**                | A kilometre of dense, tall blocks around the Scramble Crossing ([source](docs/shibuya.md))      |
 
+To share a Generated terrain configuration, open a URL with
+`?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.25`.
+Missing or invalid values use the defaults, and panel edits stay in the current
+session.
+
 ## Running locally
 
 Toolchain versions are pinned in `mise.toml` ([mise](https://mise.jdx.dev/)
