@@ -7,7 +7,7 @@ high-rise district, with low-rise blocks to the north. The crop is centred at
 Buildings are kept whole when their footprint centre is inside the crop. The
 terrain, roads, and bridges extend another 100 m on each side.
 
-The source is the [3D city model of Tokyo 23 wards (Project PLATEAU, 2020 OBJ edition)](https://www.geospatial.jp/ckan/dataset/plateau-tokyo23ku-obj-2020),
+The source is the [3D city model of Tokyo 23 wards (Project PLATEAU, 2020 OBJ edition)](https://www.geospatial.jp/ckan/dataset/plateau-tokyo23ku/resource/9c8d65f1-a424-4189-92c0-d9e3f7c3d2db),
 Ministry of Land, Infrastructure, Transport and Tourism, Japan. The model
 uses the same OBJ archive as [Shibuya](shibuya.md) under the
 [PLATEAU site policy](https://www.mlit.go.jp/plateau/site-policy/) (compatible
