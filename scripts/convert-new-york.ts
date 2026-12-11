@@ -160,7 +160,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
   );
   const materials = [
     ...ALBEDOS.map(cityMaterial),
-    { ...cityMaterial([0.065, 0.105, 0.145]), surface: "water" as const },
+    { ...cityMaterial([0.025, 0.045, 0.08]), surface: "water" as const },
   ];
   const mesh = buildCitySceneMesh(materials, placement, visibleLayers);
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
