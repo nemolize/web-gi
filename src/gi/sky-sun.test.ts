@@ -220,12 +220,14 @@ describe("sky and sun in the shaders", () => {
       "var radiance = primarySkyRadiance(primaryDirection);",
     );
     expect(bdptResolveWgsl).toMatch(
-      /if \(!hit\.hit\) \{\s*return primarySkyRadiance\(direction\);/,
+      /if \(!hit\.hit\) \{\s*return reservoirRadiance \+ primarySkyRadiance\(direction\);/,
     );
   });
 
   it("evaluates the sky and sun on BDPT's camera walk without a light subpath", () => {
-    expect(bdptResolveWgsl).toContain("+ bdptSkySunRadiance(pixel)");
+    expect(bdptResolveWgsl).toContain(
+      "bdptResolvedLighting(pixel, bdptRadiance(",
+    );
     expect(bdptResolveWgsl).not.toContain("lightCount");
     expect(bdptSubpathWgsl).toMatch(
       /fn bdptBuildLightSubpath[\s\S]*?uni\.lightCount == 0u/,
@@ -266,7 +268,10 @@ describe("sky and sun in the shaders", () => {
     expect(bdptResolveWgsl).toContain("FLAG_DI_ENABLED");
     expect(bdptResolveWgsl).toContain("FLAG_GI_ENABLED");
     expect(bdptResolveWgsl).toMatch(
-      /if \(!skyIsLit\(\) && maxComponent\(uni\.sunIrradiance\.xyz\) <= 0\.0\) \{\s*return vec3f\(0\.0\);/,
+      /if \(!environmentLit && \(uni\.flags & FLAG_HAS_WATER\) == 0u\) \{\s*return reservoirRadiance;/,
+    );
+    expect(bdptResolveWgsl).toMatch(
+      /if \(!environmentLit\) \{\s*return reservoirRadiance \+ reflection;/,
     );
   });
 

@@ -15,6 +15,8 @@ const TEXTURED_VERSION = 2;
 const HEADER_WORDS = 8;
 const FLAG_NORMALS = 1;
 const FLAG_TEXTURE = 2;
+const FLAG_SURFACE_TYPES = 4;
+const FILE_SURFACE_WATER = 1;
 const TILE_WORDS = 5;
 const FILE_TILE_TEXTURED = 1;
 const FILE_TILE_MASKED = 2;
@@ -33,23 +35,27 @@ const sectionFloats = (
   nodes: number,
   materials: number,
   normals: boolean,
+  surfaceTypes: boolean,
   atlasSide = 0,
 ): number =>
   nodes * MESH_NODE_FLOATS +
   triangles * 9 * (normals ? 2 : 1) +
   triangles +
-  materials * 6 +
+  materials * (surfaceTypes ? 7 : 6) +
   (atlasSide > 0 ? textureWords(triangles, materials, atlasSide) : 0);
 
 /**
  * Little-endian: 8 header words (magic, version, triangles, nodes, materials,
  * flags, depth, atlas side), then nodes, positions, normals?, material ids,
- * materials; version 2 adds UVs, a tile table and the atlas.
+ * materials, optional surface types; version 2 adds UVs, a tile table and the atlas.
  */
 export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
   const { mesh, bvh } = sceneMesh;
   const triangles = mesh.materialIds.length;
   const normals = mesh.normals !== undefined;
+  const surfaceTypes = mesh.materials.some(
+    ({ surface }) => surface === "water",
+  );
   const { texture } = mesh;
   const atlasSide = texture?.atlasSide ?? 0;
   const words =
@@ -59,6 +65,7 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
       bvh.nodeCount,
       mesh.materials.length,
       normals,
+      surfaceTypes,
       atlasSide,
     );
   const out = new ArrayBuffer(words * 4);
@@ -71,7 +78,9 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
       triangles,
       bvh.nodeCount,
       mesh.materials.length,
-      (normals ? FLAG_NORMALS : 0) | (texture === undefined ? 0 : FLAG_TEXTURE),
+      (normals ? FLAG_NORMALS : 0) |
+        (texture === undefined ? 0 : FLAG_TEXTURE) |
+        (surfaceTypes ? FLAG_SURFACE_TYPES : 0),
       bvh.maxDepth,
       atlasSide,
     ],
@@ -105,6 +114,12 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
     );
   });
   at += mesh.materials.length * 6;
+  if (surfaceTypes) {
+    mesh.materials.forEach((material, i) => {
+      u32[at + i] = material.surface === "water" ? FILE_SURFACE_WATER : 0;
+    });
+    at += mesh.materials.length;
+  }
   if (texture !== undefined) {
     f32.set(gatherByOrder(bvh.order, texture.uvs, 6), at);
     at += triangles * 6;
@@ -204,6 +219,7 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
   if (materialCount < 1 || materialCount >= MAX_COUNT) fail("material count");
   if (depth >= MESH_STACK_DEPTH) fail("tree too deep for the traversal stack");
   const normals = (flags & FLAG_NORMALS) !== 0;
+  const surfaceTypes = (flags & FLAG_SURFACE_TYPES) !== 0;
   const expected =
     HEADER_WORDS +
     sectionFloats(
@@ -211,6 +227,7 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
       nodeCount,
       materialCount,
       normals,
+      surfaceTypes,
       textured ? atlasSide : 0,
     );
   if (u32.length !== expected) fail("section sizes do not add up");
@@ -230,6 +247,15 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
   at += triangles;
   const materialFloats = f32.subarray(at, at + materialCount * 6);
   at += materialCount * 6;
+  const surfaces = surfaceTypes
+    ? u32.subarray(at, at + materialCount)
+    : undefined;
+  if (surfaces !== undefined) {
+    for (const surface of surfaces) {
+      if (surface !== 0 && surface !== FILE_SURFACE_WATER) fail("surface type");
+    }
+    at += materialCount;
+  }
   const texture = textured
     ? decodeTexture(buffer, at, triangles, materialCount, atlasSide)
     : undefined;
@@ -268,6 +294,9 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
   }
 
   const materials = Array.from({ length: materialCount }, (_, i) => ({
+    ...(surfaces?.[i] === FILE_SURFACE_WATER
+      ? { surface: "water" as const }
+      : {}),
     albedo: vec3(
       materialFloats[i * 6] ?? 0,
       materialFloats[i * 6 + 1] ?? 0,

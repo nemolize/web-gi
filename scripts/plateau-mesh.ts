@@ -1,8 +1,8 @@
 import { vec3 } from "@/gi/math";
 import type { SceneMesh } from "@/gi/mesh";
 import { makeSceneMesh } from "@/gi/mesh";
-import { buildMeshScene, meshSceneFitsDevice } from "@/gi/scene";
 
+import { assertCityMeshFitsDevice } from "./city-mesh-budget";
 import { normalsByAngle } from "./mesh-normals";
 import type { Placement, SoupTriangle } from "./plateau-city";
 import { placePoint } from "./plateau-city";
@@ -77,11 +77,6 @@ export const buildPlateauSceneMesh = (
       emission: vec3(0, 0, 0),
     })),
   });
-  const MiB = 1024 * 1024;
-  const limitError = meshSceneFitsDevice(buildMeshScene(sceneMesh), {
-    maxStorageBufferBindingSize: 128 * MiB,
-    maxBufferSize: 256 * MiB,
-  });
-  if (limitError !== null) throw new Error(limitError);
+  assertCityMeshFitsDevice(sceneMesh);
   return sceneMesh;
 };

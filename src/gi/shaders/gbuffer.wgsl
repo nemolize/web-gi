@@ -39,9 +39,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     outAlbedo,
     pixel,
     vec4f(
-      select(hit.albedo, vec3f(1.0), hit.materialIndex > 0u),
+      select(visibleSurfaceAlbedo(hit, primaryDir), vec3f(1.0), hit.materialIndex > 0u),
       select(0.0, 1.0, hit.materialIndex > 0u),
     ),
   );
-  textureStore(outEmission, pixel, vec4f(hit.emission, 1.0));
+  var visibleEmission = hit.emission;
+  // BDPT evaluates its own reflection at the jittered primary hit.
+  if ((uni.flags & FLAG_BDPT) == 0u) {
+    visibleEmission += visibleWaterReflection(hit, primaryDir);
+  }
+  textureStore(outEmission, pixel, vec4f(visibleEmission, 1.0));
 }

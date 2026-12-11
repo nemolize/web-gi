@@ -9,7 +9,7 @@ import {
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { cameraBasis, DEFAULT_CAMERA } from "@/gi/camera";
+import { cameraBasis, cameraForScene, DEFAULT_CAMERA } from "@/gi/camera";
 import {
   comparisonMatrixRuns,
   type LinearComparisonMatrixReport,
@@ -63,6 +63,7 @@ const createFakeRenderer = (): FakeRenderer => {
     frameMs: 16,
     atrousVariant: "fallback",
     shownScene: "classic",
+    presentedScene: "classic",
     meshTriangles: 0,
     meshBuildMs: null,
     sceneLoadFailure: null,
@@ -76,6 +77,12 @@ const createFakeRenderer = (): FakeRenderer => {
     deviceLost,
     destroy,
     allocationError: null,
+    get installedScene() {
+      return stats.shownScene;
+    },
+    get presentedScene() {
+      return stats.presentedScene;
+    },
     activity: null,
     renderFrame: vi.fn(() => true),
     setSettings: vi.fn(),
@@ -121,6 +128,7 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
     resetView,
+    updateCamera,
   } = useGiRenderer(rendererFactory);
   const [capturedCallbacks, setCapturedCallbacks] = useState<number | null>(
     null,
@@ -149,6 +157,12 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
       </button>
       <button type="button" onClick={resetView}>
         Reset view
+      </button>
+      <button
+        type="button"
+        onClick={() => updateCamera((camera) => ({ ...camera, yaw: -1 }))}
+      >
+        Turn camera
       </button>
       <button
         type="button"
@@ -835,6 +849,44 @@ describe("useGiRenderer", () => {
         "Performance capture stopped because the camera moved.",
       ),
     );
+  });
+
+  it("frames London when its mesh is shown and restores the default when leaving", async () => {
+    const fake = createFakeRenderer();
+    const create = vi.fn<RendererFactory>().mockResolvedValue(fake.renderer);
+    let nextFrame: FrameRequestCallback | null = null;
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn((callback: FrameRequestCallback) => {
+        nextFrame = callback;
+        return 1;
+      }),
+    );
+    const advance = (at: number) => act(() => nextFrame?.(at));
+    render(<RendererHarness rendererFactory={create} />);
+    const renderFrame = vi.mocked(fake.renderer.renderFrame);
+    await waitFor(() =>
+      expect(screen.getByTestId("status")).toHaveTextContent("running"),
+    );
+    advance(500);
+    expect(renderFrame).toHaveBeenLastCalledWith(DEFAULT_CAMERA);
+
+    fake.setStats({ shownScene: "london" });
+    advance(516);
+    expect(renderFrame).toHaveBeenLastCalledWith(cameraForScene("london"));
+    expect(cameraForScene("london").pitch).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Turn camera" }));
+    advance(524);
+    expect(renderFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ yaw: -1 }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
+    advance(532);
+    expect(renderFrame).toHaveBeenLastCalledWith(cameraForScene("london"));
+
+    fake.setStats({ shownScene: "classic" });
+    advance(548);
+    expect(renderFrame).toHaveBeenLastCalledWith(DEFAULT_CAMERA);
   });
 
   it("builds an exact reference before switching and releases readback resources", async () => {

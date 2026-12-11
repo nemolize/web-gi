@@ -3,7 +3,7 @@ import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "@/App";
-import type { RendererActivity } from "@/gi/renderer";
+import type { RendererActivity, RendererStats } from "@/gi/renderer";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 import type { RendererStatus, UseGiRenderer } from "@/hooks/useGiRenderer";
 
@@ -18,6 +18,10 @@ vi.mock("@/hooks/useGiRenderer", () => ({
 const renderApp = (
   status: RendererStatus,
   activity: RendererActivity | null = null,
+  scenes: Pick<RendererStats, "shownScene" | "presentedScene"> = {
+    shownScene: "classic",
+    presentedScene: "classic",
+  },
 ): void => {
   useGiRendererMock.mockReturnValue({
     canvasRef: createRef<HTMLCanvasElement>(),
@@ -32,7 +36,7 @@ const renderApp = (
       accumFrames: 7,
       frameMs: 16,
       atrousVariant: "tiled-16",
-      shownScene: "classic",
+      ...scenes,
       meshTriangles: 0,
       meshBuildMs: null,
       sceneLoadFailure: null,
@@ -81,6 +85,24 @@ describe("stats HUD", () => {
         screen.getByRole(status === "initializing" ? "status" : "alert"),
       ).toBeInTheDocument();
     },
+  );
+});
+
+it("credits London while the installed scene waits for its first frame", () => {
+  renderApp("running", null, {
+    shownScene: "shibuya",
+    presentedScene: "london",
+  });
+
+  const credit = screen.getByTestId("scene-credit");
+  expect(credit).toHaveTextContent("3D London | AccuCities");
+  expect(screen.getByRole("link", { name: "CC BY-SA 4.0" })).toHaveAttribute(
+    "href",
+    "https://creativecommons.org/licenses/by-sa/4.0/",
+  );
+  expect(screen.getByRole("link", { name: "Source model" })).toHaveAttribute(
+    "href",
+    "https://accucities.com/product/tq3280-free-3d-london-samples/",
   );
 });
 

@@ -1,11 +1,16 @@
 import type { MeshTexture } from "@/gi/mesh-texture";
 import type { Material } from "@/gi/scene";
 
+export type MeshMaterial = Material & {
+  /** Visible water shading for non-emissive mesh surfaces. */
+  readonly surface?: "water";
+};
+
 export type TriangleMesh = {
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
   readonly materialIds: Uint32Array;
-  readonly materials: readonly Material[];
+  readonly materials: readonly MeshMaterial[];
   readonly texture?: MeshTexture;
 };
 

@@ -1,5 +1,6 @@
 import type { Vec3 } from "@/gi/math";
 import { add, clamp, cross, dot, normalize, scale, sub, vec3 } from "@/gi/math";
+import type { SelectableScene } from "@/gi/scene";
 
 /**
  * Orbit camera with a pannable target and a dolly range clamped to
@@ -41,6 +42,17 @@ export const DEFAULT_CAMERA: OrbitCamera = {
   pitch: 0,
   fovY: (29 * Math.PI) / 180,
 };
+
+const LONDON_CAMERA: OrbitCamera = {
+  target: vec3(0.53, 0.3, 0.52),
+  radius: 2.65,
+  yaw: (-130 * Math.PI) / 180,
+  pitch: (29 * Math.PI) / 180,
+  fovY: (41 * Math.PI) / 180,
+};
+
+export const cameraForScene = (scene: SelectableScene): OrbitCamera =>
+  scene === "london" ? LONDON_CAMERA : DEFAULT_CAMERA;
 
 export const cameraPosition = (camera: OrbitCamera): Vec3 => {
   const cosPitch = Math.cos(camera.pitch);

@@ -14,6 +14,7 @@ const stats = (patch: Partial<RendererStats> = {}): RendererStats => ({
   frameMs: 16,
   atrousVariant: "tiled-16",
   shownScene: "classic",
+  presentedScene: "classic",
   meshTriangles: 0,
   meshBuildMs: null,
   sceneLoadFailure: null,

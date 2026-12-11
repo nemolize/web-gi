@@ -8,6 +8,7 @@ import {
 } from "@/gi/bdpt/pipeline";
 import resolve from "@/gi/shaders/bdpt-resolve.wgsl?raw";
 import skyResolve from "@/gi/shaders/bdpt-sky-resolve.wgsl?raw";
+import water from "@/gi/shaders/scene-water.wgsl?raw";
 
 export type BdptTimestamps = (
   label: string,
@@ -53,7 +54,7 @@ export const createBdptRuntime = async (
       device,
       sceneLayout,
       "bdpt-resolve",
-      resolve,
+      `${water}\n${resolve}`,
       layout,
       report,
       maxVertices,
@@ -149,7 +150,7 @@ export const createBdptSkyRuntime = async (
     device,
     sceneLayout,
     "bdpt-sky-resolve",
-    `${resolve}\n${skyResolve}`,
+    `${water}\n${resolve}\n${skyResolve}`,
     layout,
     report,
     maxVertices,

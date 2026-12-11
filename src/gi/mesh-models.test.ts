@@ -11,10 +11,26 @@ import { DEFAULT_SETTINGS, settingsFromSearch } from "@/gi/settings";
 const MAX_CITY_SCENE_BYTES = 35 * 1024 * 1024;
 
 describe.each([
-  { variant: "tokyoStation", name: "Tokyo Station", file: "tokyo-station" },
-  { variant: "shibuya", name: "Shibuya", file: "shibuya" },
-  { variant: "shinjuku", name: "Shinjuku", file: "shinjuku" },
-] as const)("$name scene source", ({ variant, name, file }) => {
+  {
+    variant: "tokyoStation",
+    name: "Tokyo Station",
+    file: "tokyo-station",
+    credit: "PLATEAU",
+  },
+  { variant: "shibuya", name: "Shibuya", file: "shibuya", credit: "PLATEAU" },
+  {
+    variant: "shinjuku",
+    name: "Shinjuku",
+    file: "shinjuku",
+    credit: "PLATEAU",
+  },
+  {
+    variant: "london",
+    name: "London",
+    file: "london",
+    credit: "TQ3280 Level 3 by 3D London | AccuCities",
+  },
+] as const)("$name scene source", ({ variant, name, file, credit }) => {
   const source = meshSceneSource(variant);
 
   it("is a downloadable model with a pinned size and hash", () => {
@@ -30,8 +46,8 @@ describe.each([
     expect(bytes).toBeLessThanOrEqual(MAX_CITY_SCENE_BYTES);
   });
 
-  it("carries the PLATEAU credit shown beside the scene picker", () => {
-    expect(MESH_SCENE_CREDITS[variant]).toContain("PLATEAU");
+  it("carries the source credit shown beside the scene picker", () => {
+    expect(MESH_SCENE_CREDITS[variant]?.text).toContain(credit);
   });
 });
 

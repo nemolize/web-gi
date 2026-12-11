@@ -1,3 +1,4 @@
+import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
 import type {
   ChosenBuilding,
@@ -69,9 +70,6 @@ const DECK_CLEARANCE_METRES = 1;
 const MODEL_SPAN = 2;
 const MODEL_CENTRE_XZ = 0.5;
 const GROUND_Y = 0.2;
-
-export const MAX_TRIANGLES = 350_000;
-export const MAX_BYTES = 35 * 1024 * 1024;
 
 const GROUND: Rgb = [0.36, 0.35, 0.32];
 const ROAD: Rgb = [0.13, 0.13, 0.14];
@@ -294,14 +292,10 @@ export const convertPlateauCity = async (
   );
 
   const layers = [...ground, ...roads, ...buildings, ...bridges];
-  if (layers.length > MAX_TRIANGLES) {
-    throw new Error(
-      `${city.name} has ${String(layers.length)} triangles, over the ${String(MAX_TRIANGLES)} budget`,
-    );
-  }
+  assertCityTriangleBudget(city.name, layers.length);
   await writeMeshFile(
     buildPlateauSceneMesh(slots, placement, layers, city.wallSmoothing),
     outPath,
-    MAX_BYTES,
+    MAX_CITY_BYTES,
   );
 };

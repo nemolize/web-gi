@@ -8,12 +8,12 @@ import {
 
 import { Section, Slider } from "@/components/controls";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
+import { SceneCredit } from "@/components/SceneCredit";
 import { clamp } from "@/gi/math";
-import { MESH_SCENE_CREDITS, meshSceneSource } from "@/gi/mesh-models";
+import { meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
 import {
   BENCHMARK_ONLY_SCENES,
-  isMeshScene,
   MESH_SCENE_VARIANTS,
   SCENE_LABELS,
   SCENE_VARIANTS,
@@ -189,6 +189,7 @@ const Select = <T extends string>({
 
 export type ControlPanelProps = {
   readonly settings: RenderSettings;
+  readonly presentedScene: SelectableScene | null;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly resetView: () => void;
   readonly meteredExposure: number;
@@ -199,6 +200,7 @@ export type ControlPanelProps = {
 type SettingsSectionsProps = Pick<
   ControlPanelProps,
   | "settings"
+  | "presentedScene"
   | "updateSettings"
   | "resetView"
   | "meteredExposure"
@@ -209,6 +211,7 @@ type SettingsSectionsProps = Pick<
 const SettingsSections = memo(
   ({
     settings,
+    presentedScene,
     updateSettings,
     resetView,
     meteredExposure,
@@ -259,15 +262,7 @@ const SettingsSections = memo(
               updateSettings(sceneChangePatch(scene, settings));
             }}
           />
-          {isMeshScene(settings.scene) &&
-            MESH_SCENE_CREDITS[settings.scene] !== undefined && (
-              <p
-                className="text-xs text-neutral-400"
-                data-testid="scene-credit"
-              >
-                {MESH_SCENE_CREDITS[settings.scene]}
-              </p>
-            )}
+          <SceneCredit presentedScene={presentedScene} />
         </Section>
 
         {sceneControls !== undefined && (
@@ -649,6 +644,7 @@ const SettingsSections = memo(
 
 export const ControlPanel = ({
   settings,
+  presentedScene,
   updateSettings,
   resetView,
   meteredExposure,
@@ -818,6 +814,7 @@ export const ControlPanel = ({
 
         <SettingsSections
           settings={settings}
+          presentedScene={presentedScene}
           updateSettings={updateSettings}
           resetView={resetView}
           meteredExposure={meteredExposure}

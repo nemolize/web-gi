@@ -1,6 +1,7 @@
 export interface BdptFrameSubmission {
   readonly label: string;
   readonly finish: () => GPUCommandBuffer;
+  readonly onSubmitted?: () => void;
 }
 
 /**
@@ -59,6 +60,7 @@ export const submitBdptFrame = async (
     }
     progress(index, false);
     queue.submit([command.finish()]);
+    command.onSubmitted?.();
     pending += 1;
     if (!last && pending < batch) continue;
     await queue.onSubmittedWorkDone();

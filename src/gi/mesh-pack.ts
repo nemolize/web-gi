@@ -29,6 +29,9 @@ export const octEncode = (
   return [u, v];
 };
 
+// The low 18 bits of the packed material are reserved for texture size and flags.
+const GPU_SURFACE_WATER = 2 ** 18;
+
 export type MeshLayout = {
   readonly header: number;
   readonly nodes: number;
@@ -133,7 +136,8 @@ export const packMeshRegion = (
         material.emission.x,
         material.emission.y,
         material.emission.z,
-        encodeTileShape(tile),
+        encodeTileShape(tile) +
+          (material.surface === "water" ? GPU_SURFACE_WATER : 0),
       ],
       base + 4,
     );
