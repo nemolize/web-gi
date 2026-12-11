@@ -8,7 +8,8 @@ source material file.
 
 The source and the adapted WGMB model are licensed under [CC BY-SA 4.0][licence].
 The adaptation translates and rescales the model, simplifies buildings and
-trees, and packages the result with its acceleration structure. The source
+trees, smooths the shading on tree canopies and trunks, and packages the result
+with its acceleration structure. The source
 terrain, roads, bridges and water keep their original triangles. The Shard's
 vertices are locked during building simplification to preserve its shape.
 
@@ -38,8 +39,10 @@ materials, so it needs no crop, terrain assembly, or material classification.
    centimetres, places east at `+x` and south at `+z`, and uses two scene
    units per kilometre. It bounds the meshoptimizer error estimate at
    0.75 m for buildings outside The Shard's protected area and at 0.50 m
-   for trees. The result goes from 833,364 to 335,629 triangles, with
-   20,983,200 bytes (20.0 MiB). The converter enforces the same 350,000
+   for trees. It smooths normals across shared edges up to 90° on tree bark
+   and foliage, including right-angle joints in the simplified trunks. The
+   result goes from 833,364 to 335,629 triangles, with 33,065,844 bytes
+   (31.5 MiB). The converter enforces the same 350,000
    triangle and 35 MiB limits and default WebGPU buffer checks as Shibuya.
 
    ```sh

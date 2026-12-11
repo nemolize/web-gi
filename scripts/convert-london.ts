@@ -7,12 +7,16 @@ import {
   MAX_CITY_BYTES,
 } from "./city-mesh-budget";
 import { readMaterials, readObj, writeMeshFile } from "./convert-obj";
+import { normalsByAngle } from "./mesh-normals";
 import type { Group } from "./obj-simplify";
 import { MeshoptSimplifier } from "./obj-simplify";
 import { materialAlbedo } from "./obj-textures";
 
 const TILE_CENTRE_CM = 50_000;
 const UNITS_PER_CM = 2 / 100_000;
+const TREE_MATERIALS = new Set(["M_TreeBark", "M_TreeLeaves"]);
+// The simplified trees have coarse canopy facets and right-angle trunk sides.
+const TREE_SMOOTHING_DEGREES = 90;
 const SIMPLIFICATION_CM = new Map([
   ["M_Buildings", 75],
   ["M_TreeBark", 50],
@@ -83,6 +87,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
 
   const positions = new Float32Array(triangles * 9);
   const materialIds = new Uint32Array(triangles);
+  const treeFaces: number[] = [];
   let corner = 0;
   for (const [material, group] of reduced.entries()) {
     const firstTriangle = corner / 3;
@@ -95,11 +100,18 @@ export const main = async (args: readonly string[]): Promise<void> => {
       positions[corner * 3 + 2] = (z - TILE_CENTRE_CM) * UNITS_PER_CM + 0.5;
       corner++;
     }
-    materialIds.fill(material, firstTriangle, corner / 3);
+    const endTriangle = corner / 3;
+    materialIds.fill(material, firstTriangle, endTriangle);
+    if (TREE_MATERIALS.has(materials[material]?.name ?? "")) {
+      for (let triangle = firstTriangle; triangle < endTriangle; triangle++) {
+        treeFaces.push(triangle);
+      }
+    }
   }
 
   const mesh = makeSceneMesh({
     positions,
+    normals: normalsByAngle(positions, treeFaces, TREE_SMOOTHING_DEGREES),
     materialIds,
     materials: materials.map((material) => ({
       albedo: vec3(...materialAlbedo(material, false, undefined)),
