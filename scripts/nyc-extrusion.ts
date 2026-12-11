@@ -1,11 +1,28 @@
 import earcut, { deviation } from "earcut";
 
+import { cross, length, sub, vec3 } from "@/gi/math";
+
 import type { Point, Polygon } from "./nyc-footprints";
-import { soupTriangle } from "./plateau-city";
+import type { Placement, SoupTriangle } from "./plateau-city";
+import { placePoint, soupTriangle } from "./plateau-city";
 import type { Layer } from "./plateau-mesh";
 
 const heightPoints = (points: readonly Point[], height: number): number[] =>
   points.flatMap(([x, y]) => [x, y, height]);
+
+export const survivesMeshStorage = (
+  { corners: [ax, ay, az, bx, by, bz, cx, cy, cz] }: SoupTriangle,
+  placement: Placement,
+): boolean => {
+  const quantize = (x: number, y: number, z: number) => {
+    const [px, py, pz] = placePoint(placement, x, y, z);
+    return vec3(Math.fround(px), Math.fround(py), Math.fround(pz));
+  };
+  const a = quantize(ax, ay, az);
+  const b = quantize(bx, by, bz);
+  const c = quantize(cx, cy, cz);
+  return length(cross(sub(b, a), sub(c, a))) > 0;
+};
 
 export const extrudeFootprint = (
   polygon: Polygon,

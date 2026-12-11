@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
-import { extrudeFootprint } from "./nyc-extrusion";
+import { extrudeFootprint, survivesMeshStorage } from "./nyc-extrusion";
 import { METRES_PER_FOOT, readFootprints } from "./nyc-footprints";
 import { rectAround, rectHas, soupTriangle } from "./plateau-city";
 import type { Layer, Rgb } from "./plateau-mesh";
@@ -10,9 +10,9 @@ import { buildCitySceneMesh } from "./plateau-mesh";
 
 const NAME = "New York";
 const TERMINAL = "49507";
-const EXTENT_HALF_WIDTH = 1000;
+const EXTENT_HALF_WIDTH = 1925;
 const GROUND_HALF_WIDTH = EXTENT_HALF_WIDTH + 100;
-const UNITS_PER_METRE = 0.0015;
+const UNITS_PER_METRE = 0.001;
 const STAND_IN_METRES = 6;
 const TOWERS = new Map([
   [
@@ -65,25 +65,8 @@ export const main = async (args: readonly string[]): Promise<void> => {
   }
   const ground = (firstMiddle + lastMiddle) * 0.5 * METRES_PER_FOOT;
 
-  const { minX, minY, maxX, maxY } = rectAround(x, y, GROUND_HALF_WIDTH);
-  const plane = [
-    minX,
-    minY,
-    ground,
-    maxX,
-    minY,
-    ground,
-    maxX,
-    maxY,
-    ground,
-    minX,
-    maxY,
-    ground,
-  ];
-  const layers: Layer[] = [
-    { material: 0, triangle: soupTriangle(plane, 0, 1, 2) },
-    { material: 0, triangle: soupTriangle(plane, 0, 2, 3) },
-  ];
+  let { minX, minY, maxX, maxY } = rectAround(x, y, GROUND_HALF_WIDTH);
+  const layers: Layer[] = [];
   let zeroHeights = 0;
   let nullHeights = 0;
   const corrections = new Set<string>();
@@ -105,6 +88,12 @@ export const main = async (args: readonly string[]): Promise<void> => {
     const roofMaterial = id === TERMINAL ? 4 : 2;
     try {
       for (const polygon of polygons) {
+        for (const [px, py] of polygon[0] ?? []) {
+          minX = Math.min(minX, px);
+          minY = Math.min(minY, py);
+          maxX = Math.max(maxX, px);
+          maxY = Math.max(maxY, py);
+        }
         layers.push(
           ...extrudeFootprint(
             polygon,
@@ -125,30 +114,49 @@ export const main = async (args: readonly string[]): Promise<void> => {
     );
   }
 
-  assertCityTriangleBudget(NAME, layers.length);
+  const plane = [
+    minX,
+    minY,
+    ground,
+    maxX,
+    minY,
+    ground,
+    maxX,
+    maxY,
+    ground,
+    minX,
+    maxY,
+    ground,
+  ];
+  layers.unshift(
+    { material: 0, triangle: soupTriangle(plane, 0, 1, 2) },
+    { material: 0, triangle: soupTriangle(plane, 0, 2, 3) },
+  );
+  const placement = {
+    originX: x,
+    originY: y,
+    unitsPerMetre: UNITS_PER_METRE,
+    groundY: 0.2 - ground * UNITS_PER_METRE,
+    centreXZ: 0.5,
+  };
+  const visibleLayers = layers.filter(({ triangle }) =>
+    survivesMeshStorage(triangle, placement),
+  );
+  assertCityTriangleBudget(NAME, visibleLayers.length);
   console.log(
     JSON.stringify({
       centreMetres: [x, y],
-      rectangles: { extent, groundHalfWidth: GROUND_HALF_WIDTH },
+      rectangles: { extent, ground: { minX, minY, maxX, maxY } },
       sourceFootprints: footprints.length,
       buildings: buildings.length,
       zeroHeights,
       nullHeights,
       groundMetres: ground,
       elevationSamples: elevations.length,
-      triangles: layers.length,
+      collapsedTriangles: layers.length - visibleLayers.length,
+      triangles: visibleLayers.length,
     }),
   );
-  const mesh = buildCitySceneMesh(
-    ALBEDOS,
-    {
-      originX: x,
-      originY: y,
-      unitsPerMetre: UNITS_PER_METRE,
-      groundY: 0.2 - ground * UNITS_PER_METRE,
-      centreXZ: 0.5,
-    },
-    layers,
-  );
+  const mesh = buildCitySceneMesh(ALBEDOS, placement, visibleLayers);
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
 };

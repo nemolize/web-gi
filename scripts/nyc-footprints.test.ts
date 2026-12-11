@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { extrudeFootprint } from "./nyc-extrusion";
+import { extrudeFootprint, survivesMeshStorage } from "./nyc-extrusion";
 import type { Polygon } from "./nyc-footprints";
 import { readFootprints, signedArea } from "./nyc-footprints";
+import { soupTriangle } from "./plateau-city";
 
 const shell = [
   [-73.98, 40.75],
@@ -111,4 +112,19 @@ it("leaves the courtyard open and faces its walls into the opening", () => {
   expect(roofArea).toBe(84);
   expect(walls).toHaveLength(16);
   expect(walls[8]?.triangle.corners).toEqual([3, 3, 2, 3, 7, 2, 3, 7, 8]);
+});
+
+it("rejects triangles that become collinear in the stored scene coordinates", () => {
+  const placement = {
+    originX: 0,
+    originY: 0,
+    unitsPerMetre: 0.001,
+    groundY: 0.2,
+    centreXZ: 0.5,
+  };
+  const roof = soupTriangle([0, 0, 2, 1, 0, 2, 2, 1e-8, 2], 0, 1, 2);
+  const wall = soupTriangle([0, 0, 0, 1, 0, 0, 1, 0, 2], 0, 1, 2);
+  expect(roof.up).toBe(1);
+  expect(survivesMeshStorage(roof, placement)).toBe(false);
+  expect(survivesMeshStorage(wall, placement)).toBe(true);
 });
