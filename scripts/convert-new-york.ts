@@ -10,8 +10,9 @@ import { buildCitySceneMesh } from "./plateau-mesh";
 
 const NAME = "New York";
 const TERMINAL = "49507";
-const EXTENT_HALF_WIDTH = 500;
-const GROUND_HALF_WIDTH = 600;
+const EXTENT_HALF_WIDTH = 1000;
+const GROUND_HALF_WIDTH = EXTENT_HALF_WIDTH + 100;
+const UNITS_PER_METRE = 0.0015;
 const STAND_IN_METRES = 6;
 const TOWERS = new Map([
   [
@@ -143,8 +144,8 @@ export const main = async (args: readonly string[]): Promise<void> => {
     {
       originX: x,
       originY: y,
-      unitsPerMetre: 2 / (2 * EXTENT_HALF_WIDTH),
-      groundY: 0.2 - ground * (2 / (2 * EXTENT_HALF_WIDTH)),
+      unitsPerMetre: UNITS_PER_METRE,
+      groundY: 0.2 - ground * UNITS_PER_METRE,
       centreXZ: 0.5,
     },
     layers,
