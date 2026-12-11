@@ -21,7 +21,7 @@ fn bdptResolvedLighting(pixel: vec2u, reservoirRadiance: vec3f) -> vec3f {
     return reservoirRadiance + primarySkyRadiance(direction);
   }
   if (!environmentLit) {
-    return reservoirRadiance * diffuseWeight + reflection;
+    return reservoirRadiance + reflection;
   }
   let direct = (uni.flags & FLAG_DI_ENABLED) != 0u;
   let indirect = (uni.flags & FLAG_GI_ENABLED) != 0u;
@@ -40,7 +40,7 @@ fn bdptResolvedLighting(pixel: vec2u, reservoirRadiance: vec3f) -> vec3f {
     // The sun at the visible vertex belongs to the direct-light toggle.
     radiance -= sunDiffuse(hit.pos, hit.normal, albedo);
   }
-  return (reservoirRadiance + radiance) * diffuseWeight + reflection;
+  return reservoirRadiance + radiance * diffuseWeight + reflection;
 }
 
 @compute @workgroup_size(BDPT_WORKGROUP_SIZE, BDPT_WORKGROUP_SIZE)

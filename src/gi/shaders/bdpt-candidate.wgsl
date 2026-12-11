@@ -54,6 +54,16 @@ fn bdptEvaluateCandidate(camera: Camera, cameraVertices: u32, lightVertices: u32
     candidate.estimator = bdptConnectSurfaces(&(*cameraPath).vertices[cameraVertices - 2u], &(*lightPath).vertices[lightVertices - 1u], lightVertices == 1u);
   }
   if (maxComponent(candidate.estimator) > 0.0) {
+    if ((uni.flags & FLAG_HAS_WATER) != 0u) {
+      if (cameraVertices == 1u) {
+        let surface = (*lightPath).vertices[lightVertices - 1u].surface;
+        let direction = normalize(surface.pos - camera.pos.xyz);
+        candidate.estimator *= visibleDiffuseWeight(surface, direction);
+      } else {
+        let first = &(*cameraPath).vertices[0];
+        candidate.estimator *= visibleDiffuseWeight((*first).surface, (*first).incoming);
+      }
+    }
     candidate.misWeight = bdptTechniqueWeight(camera, path, cameraVertices, lightSubpathCount);
   }
   return candidate;

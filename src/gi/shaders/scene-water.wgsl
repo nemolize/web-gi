@@ -1,13 +1,3 @@
-fn waterFresnel(cosine: f32) -> f32 {
-  // Schlick's approximation with the normal-incidence reflectance of water.
-  return 0.02 + 0.98 * pow(1.0 - clamp(cosine, 0.0, 1.0), 5.0);
-}
-
-fn visibleDiffuseWeight(hit: HitInfo, incoming: vec3f) -> f32 {
-  if (!hit.water) { return 1.0; }
-  return 1.0 - waterFresnel(dot(hit.normal, -incoming));
-}
-
 fn visibleSurfaceAlbedo(hit: HitInfo, incoming: vec3f) -> vec3f {
   return hit.albedo * visibleDiffuseWeight(hit, incoming);
 }

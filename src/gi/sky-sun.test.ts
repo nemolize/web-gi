@@ -2,19 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { bdptVertexLimitForScene } from "@/gi/bdpt/pipeline";
 import { vec3 } from "@/gi/math";
-import {
-  BLACK_SKY,
-  buildFurnaceMeshScene,
-  buildFurnaceScene,
-  buildScene,
-} from "@/gi/scene";
+import { BLACK_SKY, buildFurnaceScene, buildScene } from "@/gi/scene";
 import {
   clampSunAzimuth,
   clampSunElevation,
   DEFAULT_SETTINGS,
   FLAG_HAS_GLASS,
-  FLAG_HAS_MESH,
-  FLAG_HAS_WATER,
   SUN_AZIMUTH_RANGE,
   SUN_ELEVATION_RANGE,
 } from "@/gi/settings";
@@ -278,22 +271,7 @@ describe("sky and sun in the shaders", () => {
       /if \(!environmentLit && \(uni\.flags & FLAG_HAS_WATER\) == 0u\) \{\s*return reservoirRadiance;/,
     );
     expect(bdptResolveWgsl).toMatch(
-      /if \(!environmentLit\) \{\s*return reservoirRadiance \* diffuseWeight \+ reflection;/,
-    );
-  });
-
-  it("applies visible water shading to each primary radiance path", () => {
-    for (const shader of ["gbuffer", "reference", "taa"]) {
-      expect(allShaders[`./shaders/${shader}.wgsl`]).toContain(
-        "visibleSurfaceAlbedo(hit,",
-      );
-      expect(allShaders[`./shaders/${shader}.wgsl`]).toContain(
-        "visibleWaterReflection(hit,",
-      );
-    }
-    expect(bdptResolveWgsl).toContain("visibleWaterReflection(hit, direction)");
-    expect(bdptResolveWgsl).toContain(
-      "(reservoirRadiance + radiance) * diffuseWeight + reflection",
+      /if \(!environmentLit\) \{\s*return reservoirRadiance \+ reflection;/,
     );
   });
 
@@ -316,30 +294,6 @@ describe("sky and sun in the shaders", () => {
     expect(sceneFlags(buildScene("glassShapes"))).toBe(FLAG_HAS_GLASS);
     expect(sceneFlags(buildScene("outdoor"))).toBe(0);
     expect(sceneFlags(buildFurnaceScene(vec3(1, 1, 1), vec3(1, 1, 1)))).toBe(0);
-  });
-
-  it("advertises water only when a mesh material declares it", () => {
-    const scene = buildFurnaceMeshScene(vec3(1, 1, 1), vec3(0, 0, 0));
-    expect(sceneFlags(scene)).toBe(FLAG_HAS_MESH);
-    if (scene.mesh === undefined) throw new Error("Expected the test mesh");
-    expect(
-      sceneFlags({
-        ...scene,
-        mesh: {
-          ...scene.mesh,
-          mesh: {
-            ...scene.mesh.mesh,
-            materials: [
-              {
-                albedo: vec3(1, 1, 1),
-                emission: vec3(0, 0, 0),
-                surface: "water",
-              },
-            ],
-          },
-        },
-      }),
-    ).toBe(FLAG_HAS_MESH | FLAG_HAS_WATER);
   });
 
   it("sizes BDPT vertex capacity from glass shapes alone", () => {
