@@ -105,6 +105,7 @@ white furnace for checking energy conservation.
 | **Shibuya**                | A kilometre of dense, tall blocks around the Scramble Crossing ([source](docs/shibuya.md))      |
 | **Shinjuku**               | Nishi-Shinjuku's high-rise towers beside low-rise blocks ([source](docs/shinjuku.md))           |
 | **London**                 | London Bridge, The Shard and the Thames from AccuCities ([source](docs/london.md))              |
+| **New York**               | Grand Central and the Midtown street grid ([source](docs/new-york.md))                          |
 
 To share a Generated terrain configuration, open a URL with
 `?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.25`.

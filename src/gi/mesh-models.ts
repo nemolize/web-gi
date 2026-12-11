@@ -77,6 +77,13 @@ export const MESH_SCENE_CREDITS: Partial<
   whiteRoom: {
     text: "The White Room by Jay-Artist, via Benedikt Bitterli’s Rendering Resources (CC BY 3.0, creativecommons.org/licenses/by/3.0/). Simplified geometry, flat diffuse colours and sun and sky lighting.",
   },
+  newYork: {
+    text: "NYC Open Data Building Footprints, Office of Technology and Innovation, 2026-12-06. Cropped to 1 km around Grand Central Terminal, reprojected and extruded with flat colours and ground. Missing and selected tower roof heights were adjusted.",
+    source: {
+      name: "Building Footprints",
+      url: "https://data.cityofnewyork.us/d/5zhs-2jue",
+    },
+  },
 };
 
 const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
@@ -138,6 +145,16 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
       bytes: 33065880,
       sha256:
         "cae55e8784d2389724ebc5855d4369c9db14214d57493119e402e970e1df95d3",
+    },
+  ],
+  [
+    "newYork",
+    {
+      name: "New York",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/new-york-48312414.wgmb",
+      bytes: 1270176,
+      sha256:
+        "48312414b1677acf2923799d3b5c33bf9ba228d5c61c06dddc6dafa3114a0572",
     },
   ],
   [

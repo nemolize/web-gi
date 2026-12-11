@@ -30,23 +30,22 @@ export type WallSmoothing = {
   readonly angleDegrees?: number;
 };
 
-export const buildPlateauSceneMesh = (
-  slots: MaterialSlots,
+export const buildCitySceneMesh = (
+  albedos: readonly Rgb[],
   placement: Placement,
   layers: readonly Layer[],
-  wallSmoothing: WallSmoothing | undefined,
+  smoothing?: {
+    readonly includes: (layer: Layer) => boolean;
+    readonly angleDegrees?: number;
+  },
 ): SceneMesh => {
   const positions = new Float32Array(layers.length * 9);
   const materialIds = new Uint32Array(layers.length);
   const smoothFaces: number[] = [];
-  layers.forEach(({ material, triangle }, t) => {
+  layers.forEach((layer, t) => {
+    const { material, triangle } = layer;
     materialIds[t] = material;
-    if (
-      wallSmoothing !== undefined &&
-      material === slots.wall &&
-      wallSmoothing.includes(triangle)
-    )
-      smoothFaces.push(t);
+    if (smoothing?.includes(layer)) smoothFaces.push(t);
     for (let corner = 0; corner < 3; corner++) {
       const [x, y, z] = placePoint(
         placement,
@@ -57,22 +56,22 @@ export const buildPlateauSceneMesh = (
       positions.set([x, y, z], t * 9 + corner * 3);
     }
   });
-  if (wallSmoothing !== undefined && smoothFaces.length === 0) {
+  if (smoothing !== undefined && smoothFaces.length === 0) {
     throw new Error("No building wall faces match the smoothing selection");
   }
   const sceneMesh = makeSceneMesh({
     positions,
     materialIds,
-    ...(wallSmoothing === undefined
+    ...(smoothing === undefined
       ? {}
       : {
           normals: normalsByAngle(
             positions,
             smoothFaces,
-            wallSmoothing.angleDegrees,
+            smoothing.angleDegrees,
           ),
         }),
-    materials: slots.albedos.map(([r, g, b]) => ({
+    materials: albedos.map(([r, g, b]) => ({
       albedo: vec3(r, g, b),
       emission: vec3(0, 0, 0),
     })),
@@ -80,3 +79,22 @@ export const buildPlateauSceneMesh = (
   assertCityMeshFitsDevice(sceneMesh);
   return sceneMesh;
 };
+
+export const buildPlateauSceneMesh = (
+  slots: MaterialSlots,
+  placement: Placement,
+  layers: readonly Layer[],
+  wallSmoothing: WallSmoothing | undefined,
+): SceneMesh =>
+  buildCitySceneMesh(
+    slots.albedos,
+    placement,
+    layers,
+    wallSmoothing === undefined
+      ? undefined
+      : {
+          ...wallSmoothing,
+          includes: ({ material, triangle }) =>
+            material === slots.wall && wallSmoothing.includes(triangle),
+        },
+  );
