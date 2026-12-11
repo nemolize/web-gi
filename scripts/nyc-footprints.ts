@@ -95,6 +95,32 @@ const parseRing = (value: unknown, isShell: boolean): readonly Point[] => {
 const parsePolygon = (value: unknown): Polygon =>
   entries(value).map((ring, i) => parseRing(ring, i === 0));
 
+export const projectedPolygons = (value: unknown): Polygon[] => {
+  const { type, coordinates } = object(value);
+  switch (type) {
+    case "Polygon":
+      return [parsePolygon(coordinates)];
+    case "MultiPolygon":
+      return entries(coordinates).map(parsePolygon);
+    default:
+      throw new Error("Expected Polygon or MultiPolygon geometry");
+  }
+};
+
+export const geoJsonFeatures = (source: unknown) => {
+  const collection = object(source);
+  if (collection["type"] !== "FeatureCollection") {
+    throw new Error("Expected a GeoJSON FeatureCollection");
+  }
+  return entries(collection["features"]).map((entry, i) => {
+    const { type, properties, geometry } = object(entry);
+    if (type !== "Feature") {
+      throw new Error(`Invalid GeoJSON feature at index ${String(i)}`);
+    }
+    return { properties: object(properties), geometry };
+  });
+};
+
 const boundsCentre = (polygons: readonly Polygon[]): Point => {
   let minX = Infinity;
   let minY = Infinity;
@@ -112,32 +138,13 @@ const boundsCentre = (polygons: readonly Polygon[]): Point => {
 };
 
 export const readFootprints = (source: unknown): Footprint[] => {
-  const collection = object(source);
-  if (collection["type"] !== "FeatureCollection") {
-    throw new Error("Expected a GeoJSON FeatureCollection");
-  }
-  return entries(collection["features"]).map((entry, i) => {
-    const feature = object(entry);
-    const props = object(feature["properties"]);
+  return geoJsonFeatures(source).map(({ properties: props, geometry }, i) => {
     const id = String(props["doitt_id"]);
-    if (feature["type"] !== "Feature" || !/^\d+$/.test(id)) {
-      throw new Error(
-        `Invalid feature or missing DOITT_ID at index ${String(i)}`,
-      );
+    if (!/^\d+$/.test(id)) {
+      throw new Error(`Invalid or missing DOITT_ID at index ${String(i)}`);
     }
     try {
-      const { type, coordinates } = object(feature["geometry"]);
-      let polygons: Polygon[];
-      switch (type) {
-        case "Polygon":
-          polygons = [parsePolygon(coordinates)];
-          break;
-        case "MultiPolygon":
-          polygons = entries(coordinates).map(parsePolygon);
-          break;
-        default:
-          throw new Error("Expected Polygon or MultiPolygon geometry");
-      }
+      const polygons = projectedPolygons(geometry);
       const heightFeet = feet(props["height_roof"]);
       if (heightFeet !== null && heightFeet < 0) {
         throw new Error("Roof height cannot be negative");

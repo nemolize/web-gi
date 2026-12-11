@@ -2,11 +2,16 @@ import { readFile } from "node:fs/promises";
 
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
-import { extrudeFootprint, survivesMeshStorage } from "./nyc-extrusion";
+import {
+  extrudeFootprint,
+  survivesMeshStorage,
+  triangulateSurface,
+} from "./nyc-extrusion";
 import { METRES_PER_FOOT, readFootprints } from "./nyc-footprints";
-import { rectAround, rectHas, soupTriangle } from "./plateau-city";
+import { partitionGround, readWaterways } from "./nyc-water";
+import { rectAround, rectHas } from "./plateau-city";
 import type { Layer, Rgb } from "./plateau-mesh";
-import { buildCitySceneMesh } from "./plateau-mesh";
+import { buildCitySceneMesh, cityMaterial } from "./plateau-mesh";
 
 const NAME = "New York";
 const TERMINAL = "49507";
@@ -33,15 +38,18 @@ const ALBEDOS: readonly Rgb[] = [
   [0.45, 0.53, 0.57], // One Vanderbilt walls
   [0.45, 0.34, 0.26], // 270 Park Avenue walls
 ];
+const WATER_MATERIAL = ALBEDOS.length;
 
 export const main = async (args: readonly string[]): Promise<void> => {
-  const [inputPath, outputPath] = args;
-  if (!inputPath || !outputPath) {
+  const [inputPath, waterPath, outputPath] = args;
+  if (!inputPath || !waterPath || !outputPath) {
     throw new Error(
-      "Expected a Building Footprints GeoJSON path and a WGMB output path",
+      "Expected Building Footprints and Hydrography GeoJSON paths and a WGMB output path",
     );
   }
   const source: unknown = JSON.parse(await readFile(inputPath, "utf8"));
+  const hydrography: unknown = JSON.parse(await readFile(waterPath, "utf8"));
+  const waterways = readWaterways(hydrography);
   const footprints = readFootprints(source);
   const ids = new Set(footprints.map(({ id }) => id));
   if (ids.size !== footprints.length) throw new Error("Duplicate DOITT_ID");
@@ -114,23 +122,13 @@ export const main = async (args: readonly string[]): Promise<void> => {
     );
   }
 
-  const plane = [
-    minX,
-    minY,
-    ground,
-    maxX,
-    minY,
-    ground,
-    maxX,
-    maxY,
-    ground,
-    minX,
-    maxY,
-    ground,
-  ];
+  const groundExtent = { minX, minY, maxX, maxY };
+  const { land, water } = partitionGround(groundExtent, waterways);
   layers.unshift(
-    { material: 0, triangle: soupTriangle(plane, 0, 1, 2) },
-    { material: 0, triangle: soupTriangle(plane, 0, 2, 3) },
+    ...land.flatMap((polygon) => triangulateSurface(polygon, ground, 0)),
+    ...water.flatMap((polygon) =>
+      triangulateSurface(polygon, ground, WATER_MATERIAL),
+    ),
   );
   const placement = {
     originX: x,
@@ -146,7 +144,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
   console.log(
     JSON.stringify({
       centreMetres: [x, y],
-      rectangles: { extent, ground: { minX, minY, maxX, maxY } },
+      rectangles: { extent, ground: groundExtent },
       sourceFootprints: footprints.length,
       buildings: buildings.length,
       zeroHeights,
@@ -154,9 +152,16 @@ export const main = async (args: readonly string[]): Promise<void> => {
       groundMetres: ground,
       elevationSamples: elevations.length,
       collapsedTriangles: layers.length - visibleLayers.length,
+      waterTriangles: visibleLayers.filter(
+        ({ material }) => material === WATER_MATERIAL,
+      ).length,
       triangles: visibleLayers.length,
     }),
   );
-  const mesh = buildCitySceneMesh(ALBEDOS, placement, visibleLayers);
+  const materials = [
+    ...ALBEDOS.map(cityMaterial),
+    { ...cityMaterial([0.08, 0.11, 0.095]), surface: "water" as const },
+  ];
+  const mesh = buildCitySceneMesh(materials, placement, visibleLayers);
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
 };

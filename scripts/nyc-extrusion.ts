@@ -24,12 +24,10 @@ export const survivesMeshStorage = (
   return length(cross(sub(b, a), sub(c, a))) > 0;
 };
 
-export const extrudeFootprint = (
+export const triangulateSurface = (
   polygon: Polygon,
-  ground: number,
-  roof: number,
-  wallMaterial: number,
-  roofMaterial: number,
+  elevation: number,
+  material: number,
 ): Layer[] => {
   const [originX, originY] = polygon[0]?.[0] ?? [0, 0];
   const points = polygon.flat();
@@ -43,23 +41,35 @@ export const extrudeFootprint = (
   const indices = earcut(coordinates, holes, 2);
   const areaError = deviation(coordinates, holes, 2, indices);
   if (indices.length === 0 || !Number.isFinite(areaError) || areaError > 1e-8) {
-    throw new Error("Roof triangulation does not cover the footprint");
+    throw new Error("Triangulation does not cover the polygon");
   }
 
-  const roofPoints = heightPoints(points, roof);
+  const surfacePoints = heightPoints(points, elevation);
   const layers: Layer[] = [];
   for (let i = 0; i < indices.length; i += 3) {
     const [a, b, c] = indices.slice(i, i + 3);
     if (a === undefined || b === undefined || c === undefined) {
-      throw new Error("Roof triangulation returned an incomplete triangle");
+      throw new Error("Triangulation returned an incomplete triangle");
     }
-    const triangle = soupTriangle(roofPoints, a, b, c);
+    const triangle = soupTriangle(surfacePoints, a, b, c);
     if (triangle.up === 0) continue;
     layers.push({
-      material: roofMaterial,
-      triangle: triangle.up > 0 ? triangle : soupTriangle(roofPoints, a, c, b),
+      material,
+      triangle:
+        triangle.up > 0 ? triangle : soupTriangle(surfacePoints, a, c, b),
     });
   }
+  return layers;
+};
+
+export const extrudeFootprint = (
+  polygon: Polygon,
+  ground: number,
+  roof: number,
+  wallMaterial: number,
+  roofMaterial: number,
+): Layer[] => {
+  const layers = triangulateSurface(polygon, roof, roofMaterial);
   for (const ring of polygon) {
     const corners = [
       ...heightPoints(ring, ground),

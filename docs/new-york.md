@@ -4,17 +4,20 @@
 southern edge of Central Park across Midtown to the East River and part of
 the opposite waterfront. It includes One Vanderbilt, 270 Park Avenue, the
 Empire State Building, and the towers along West 57th Street.
-The model represents the streets as the space between the extruded building
-footprints on a single ground plane.
+The model represents streets as the gaps between extruded building footprints.
+The East River, Hudson River, East Channel, and Newtown Creek use the same
+reflective water material and ripples as the [London scene](london.md).
 
 The source is NYC Open Data [Building Footprints (BUILDING, `5zhs-2jue`)](https://data.cityofnewyork.us/d/5zhs-2jue),
-published by the NYC Office of Technology and Innovation. This build uses the
-2026-12-06 data version, downloaded on 2026-12-11 UTC. NYC Open Data
+and [NYC Planimetric Database: Hydrography (`pjs3-c3z5`)](https://data.cityofnewyork.us/d/pjs3-c3z5),
+both published by the NYC Office of Technology and Innovation. The build uses
+the 2026-12-06 Building Footprints version, downloaded on 2026-12-11 UTC, and
+the 2024-04-24 Hydrography version. NYC Open Data
 [allows unrestricted reuse](https://www.nyc.gov/opendata/get-started/FAQs).
 Under the [city's open data policy](https://cityofnewyork.github.io/opendatatsm/publicpolicies.html),
 the City can require the source, version, and changes to be identified. The
 app credits the dataset and describes the crop, reprojection, extrusion,
-colours, height changes, and flat ground.
+colours, height changes, flat land, and reflective water.
 
 ## Build differences
 
@@ -36,7 +39,12 @@ checks, WGMB writer, and model registration and publication.
 - Place the buildings on one plane at the median of the 10,575 available
   `ground_elevation` values (40 ft, 12.192 m). The plane extends at least
   100 m past each crop edge and reaches any retained footprint beyond that
-  margin. The crop spans 3.85 scene units. The asset uses flat colours and shading.
+  margin. The crop spans 3.85 scene units. The asset uses flat building colours
+  and shading.
+- Project the four named waterway polygons to the same State Plane coordinates.
+  Clip their union to the ground extent and subtract it from the ground
+  rectangle. Triangulate the land and water separately at the same scene
+  elevation, preserving islands as land.
 
 Two tower heights are corrected. Their rectangular source footprints are
 extruded to a single roof level, so the asset approximates their massing.
@@ -54,9 +62,10 @@ The City's roof readings for
 and [111 West 57th Street](https://jdsdevelopment.com/portfolio/111-west-57th-street)
 agree with their published heights of 1,550 ft and 1,428 ft.
 
-All 10,592 footprints in the crop are retained. Two roof triangles collapse
-to zero area when stored as Float32 and are omitted. The WGMB has 343,344
-triangles and is 21,452,840 bytes (20.46 MiB). The converter checks the
+All 10,592 footprints in the crop are retained. Two roof triangles and twelve
+land or water triangles collapse to zero area when stored as Float32 and are
+omitted. The WGMB has 347,544 triangles, including 2,105 water triangles,
+and is 21,730,336 bytes (20.72 MiB). The converter checks the
 350,000 triangle and 35 MiB limits and calls `meshSceneFitsDevice` with the
 default WebGPU buffer limits.
 
@@ -76,17 +85,27 @@ curl --fail --silent --show-error --get \
   --data-urlencode '$where=intersects(the_geom, "POLYGON ((-74.005 40.731, -73.949 40.731, -73.949 40.774, -74.005 40.774, -74.005 40.731))")' \
   --data-urlencode '$order=doitt_id' --data-urlencode '$limit=20000' \
   --output midtown.geojson
-node scripts/run-ts.mjs scripts/convert-new-york.ts midtown.geojson new-york.wgmb
+curl --fail --silent --show-error --get \
+  'https://data.cityofnewyork.us/resource/pjs3-c3z5.geojson' \
+  --data-urlencode '$select=the_geom,name,source_id' \
+  --data-urlencode "\$where=name in ('EAST CHANNEL','EAST RIVER','HUDSON RIVER','NEWTOWN CREEK')" \
+  --data-urlencode '$order=name,source_id' --data-urlencode '$limit=10000' \
+  --output hydrography.geojson
+node scripts/run-ts.mjs scripts/convert-new-york.ts \
+  midtown.geojson hydrography.geojson new-york.wgmb
 ```
 
-The downloaded GeoJSON had SHA-256
-`ea0ed59392bb5cbe898e8d31d08058c15eb7041277480f9b250dd264353738f8`. For a
-byte-for-byte rebuild, use the recorded data snapshot. NYC Open Data can provide
+The Building Footprints download had SHA-256
+`ea0ed59392bb5cbe898e8d31d08058c15eb7041277480f9b250dd264353738f8`.
+The Hydrography download had SHA-256
+`f7eaca7a89a48d97d928ce58339d9b6c7246da604093e41054ab05b71136ba39`.
+For a byte-for-byte rebuild, use the recorded data snapshots. NYC Open Data can provide
 prior dataset versions on request. When updating, check the dataset's
 [`rowsUpdatedAt` metadata](https://data.cityofnewyork.us/api/views/5zhs-2jue.json),
 matching-record count, and both corrected roof heights before recording the
 new version and publishing. The converter stops on unreadable input,
-invalid footprints, and changes to the source heights of the two corrections.
+invalid geometry, missing waterways, and changes to the source heights of
+the two corrections.
 
 ## Publish
 

@@ -1,5 +1,5 @@
 import { vec3 } from "@/gi/math";
-import type { SceneMesh } from "@/gi/mesh";
+import type { MeshMaterial, SceneMesh } from "@/gi/mesh";
 import { makeSceneMesh } from "@/gi/mesh";
 
 import { assertCityMeshFitsDevice } from "./city-mesh-budget";
@@ -8,6 +8,11 @@ import type { Placement, SoupTriangle } from "./plateau-city";
 import { placePoint } from "./plateau-city";
 
 export type Rgb = readonly [number, number, number];
+
+export const cityMaterial = ([r, g, b]: Rgb): MeshMaterial => ({
+  albedo: vec3(r, g, b),
+  emission: vec3(0, 0, 0),
+});
 
 export type MaterialSlots = {
   readonly albedos: readonly Rgb[];
@@ -31,7 +36,7 @@ export type WallSmoothing = {
 };
 
 export const buildCitySceneMesh = (
-  albedos: readonly Rgb[],
+  materials: readonly MeshMaterial[],
   placement: Placement,
   layers: readonly Layer[],
   smoothing?: {
@@ -71,10 +76,7 @@ export const buildCitySceneMesh = (
             smoothing.angleDegrees,
           ),
         }),
-    materials: albedos.map(([r, g, b]) => ({
-      albedo: vec3(r, g, b),
-      emission: vec3(0, 0, 0),
-    })),
+    materials,
   });
   assertCityMeshFitsDevice(sceneMesh);
   return sceneMesh;
@@ -87,7 +89,7 @@ export const buildPlateauSceneMesh = (
   wallSmoothing: WallSmoothing | undefined,
 ): SceneMesh =>
   buildCitySceneMesh(
-    slots.albedos,
+    slots.albedos.map(cityMaterial),
     placement,
     layers,
     wallSmoothing === undefined
