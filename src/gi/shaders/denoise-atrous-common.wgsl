@@ -1,5 +1,5 @@
 // Edge-aware a-trous wavelet filter shared by the tiled and texture-backed
-// loaders. The alpha channel carries history length through the chain.
+// loaders. Alpha carries history length, negated for animated water.
 
 @group(1) @binding(0) var texColor: texture_2d<f32>;
 @group(1) @binding(1) var texDepth: texture_2d<f32>;
@@ -54,14 +54,14 @@ fn main(
   let center = textureLoad(texColor, pixel, 0);
   let centerTile = atrousCenterTile(lid);
   let depth = atrousDepth(pixel, vec2i(centerTile));
-  if (!surfaceHit(depth)) {
+  if (!surfaceHit(depth) || (center.w < 0.0 && atrous.stride > 1)) {
     textureStore(outColor, pixel, center);
     return;
   }
 
   let x = surfacePosition(uni.cam, pixel, depth);
   let n = atrousNormal(pixel, vec2i(centerTile));
-  let historyLength = max(center.w, 1.0);
+  let historyLength = max(abs(center.w), 1.0);
   let centerLuminance = luminance(center.xyz);
   let sigmaLuminance = SIGMA_LUMINANCE / sqrt(historyLength);
 

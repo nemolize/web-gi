@@ -149,6 +149,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let direction = primaryRayDir(uni.cam, vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0));
   var radiance = vec3f(0.0);
   let hit = traceScenePrimary(uni.cam.pos.xyz, direction);
+  // Reflection motion persists with a stationary camera and unchanged depth.
+  if (animatedWaterReflection(hit)) {
+    history.w = min(history.w, 1.0);
+  }
   if (hit.hit) {
     let marker = select(-f32(hit.materialIndex), f32(hit.materialIndex), hit.frontFace);
     var light = illuminationAt(position, hit.pos, hit.normal, marker);

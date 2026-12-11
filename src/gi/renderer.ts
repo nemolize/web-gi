@@ -108,6 +108,7 @@ import {
   activeLightingDivisor,
   displayOnlyChange,
   FLAG_COMPOSITED,
+  FLAG_HAS_WATER,
   harmlessChange,
   packFlags,
   requiresAccumulationReset,
@@ -155,6 +156,7 @@ import {
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
   UNIFORM_BYTES,
+  WATER_TIME_OFFSET,
   writeSkyAndSun,
 } from "@/gi/uniforms";
 
@@ -978,7 +980,14 @@ export class GiRenderer {
     }
 
     this.comparisonSession = createComparisonSession(
-      () => this.captureLinearImage(),
+      async () => {
+        if (!this.hasLiveWater()) return this.captureLinearImage();
+        const count = Math.max(
+          1,
+          Math.min(this.accumFrames, this.settings.maxHistory),
+        );
+        return (await this.captureAfterCompletionFrames(count))?.image ?? null;
+      },
       (durationMs) => this.captureAfterCompletionWindow(durationMs),
       (frames) => this.captureAfterCompletionFrames(frames),
       () => this.getComparisonContext(),
@@ -2317,10 +2326,18 @@ export class GiRenderer {
     );
   }
 
+  private hasLiveWater(): boolean {
+    return (
+      (this.sceneFeatureFlags & FLAG_HAS_WATER) !== 0 &&
+      this.settings.mode !== "reference"
+    );
+  }
+
   private writeUniforms(
     basis: CameraBasis,
     targets: Targets,
     composited: boolean,
+    started: number,
   ): void {
     const view = new DataView(this.uniformData);
     writeCamera(view, 0, basis);
@@ -2362,6 +2379,11 @@ export class GiRenderer {
     view.setFloat32(216, blend, true);
     writeSkyAndSun(view, this.scene, this.settings);
     view.setUint32(RESERVOIR_STRIDE_OFFSET, targets.reservoirStride, true);
+    const waterTime =
+      this.hasLiveWater() && !this.comparisonInProgress
+        ? (started / 1000) % 16
+        : -1;
+    view.setFloat32(WATER_TIME_OFFSET, waterTime, true);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
   }
 
@@ -2441,7 +2463,7 @@ export class GiRenderer {
       this.presentationTransition = null;
     }
     this.advancePresentationTransition(performance.now());
-    this.writeUniforms(basis, targets, taaActive);
+    this.writeUniforms(basis, targets, taaActive, started);
 
     const traversal = this.traversalPipelines();
     const parity = this.parity;
@@ -2971,6 +2993,7 @@ export class GiRenderer {
     const controller = new AbortController();
     this.comparisonInProgress = true;
     this.comparisonAbortController = controller;
+    if (this.hasLiveWater()) this.taaPreviousRecorded = false;
     return controller;
   }
 
@@ -2982,6 +3005,10 @@ export class GiRenderer {
       }
       this.comparisonAbortController = null;
       this.comparisonInProgress = false;
+      if (this.hasLiveWater()) {
+        this.resetAccumulation();
+        this.taaPreviousRecorded = false;
+      }
     }
   }
 

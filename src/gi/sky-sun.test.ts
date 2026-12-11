@@ -220,7 +220,7 @@ describe("sky and sun in the shaders", () => {
       "var radiance = primarySkyRadiance(primaryDirection);",
     );
     expect(bdptResolveWgsl).toMatch(
-      /if \(!hit\.hit\) \{\s*return reservoirRadiance \+ primarySkyRadiance\(direction\);/,
+      /if \(!hit\.hit\) \{\s*return vec4f\(reservoirRadiance \+ primarySkyRadiance\(direction\), 0\.0\);/,
     );
   });
 
@@ -268,10 +268,10 @@ describe("sky and sun in the shaders", () => {
     expect(bdptResolveWgsl).toContain("FLAG_DI_ENABLED");
     expect(bdptResolveWgsl).toContain("FLAG_GI_ENABLED");
     expect(bdptResolveWgsl).toMatch(
-      /if \(!environmentLit && \(uni\.flags & FLAG_HAS_WATER\) == 0u\) \{\s*return reservoirRadiance;/,
+      /if \(!environmentLit && \(uni\.flags & FLAG_HAS_WATER\) == 0u\) \{\s*return vec4f\(reservoirRadiance, 0\.0\);/,
     );
     expect(bdptResolveWgsl).toMatch(
-      /if \(!environmentLit\) \{\s*return reservoirRadiance \+ reflection;/,
+      /if \(!environmentLit\) \{\s*return vec4f\(reservoirRadiance \+ reflection, animated\);/,
     );
   });
 
