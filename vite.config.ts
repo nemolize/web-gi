@@ -4,9 +4,10 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 import { localServerPort } from "./port.ts";
+import { refreshRawShaders } from "./scripts/vite-raw-shaders.ts";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cloudflare()],
+  plugins: [react(), tailwindcss(), cloudflare(), refreshRawShaders()],
   resolve: {
     tsconfigPaths: true,
   },
