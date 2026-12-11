@@ -158,7 +158,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         1.0,
       );
     }
-    radiance = light.xyz * select(hit.albedo, vec3f(1.0), hit.materialIndex > 0u) + hit.emission;
+    let albedo = visibleSurfaceAlbedo(hit, direction);
+    radiance = light.xyz * select(albedo, vec3f(1.0), hit.materialIndex > 0u)
+      + hit.emission + visibleWaterReflection(hit, direction);
   } else {
     radiance = primarySkyRadiance(direction);
   }

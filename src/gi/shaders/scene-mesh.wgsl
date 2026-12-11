@@ -7,6 +7,8 @@
 const MESH_ID_BASE: u32 = 0x20000000u;
 const MESH_STACK_DEPTH: u32 = 32u;
 const MESH_NO_HIT: u32 = 0xffffffffu;
+// Mirrors GPU_SURFACE_WATER in mesh-pack.ts.
+const MESH_SURFACE_WATER: u32 = 0x40000u;
 
 struct MeshHit {
   t: f32,
@@ -188,7 +190,9 @@ fn resolveMeshHit(tri: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
     let record = clusters[material];
     hit.albedo = record.lo.xyz;
     hit.emission = record.hi.xyz;
-    if ((u32(record.hi.w) & MESH_TILE_TEXTURED) != 0u) {
+    let flags = u32(record.hi.w);
+    hit.water = (flags & MESH_SURFACE_WATER) != 0u;
+    if ((flags & MESH_TILE_TEXTURED) != 0u) {
       let s = pos - p0;
       let d11 = dot(e1, e1);
       let d12 = dot(e1, e2);

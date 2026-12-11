@@ -3,15 +3,20 @@
 `London` shows one square kilometre of the Thames around London Bridge and
 The Shard. It uses [TQ3280 Level 3][source], surveyed in 2016, by
 3D London | AccuCities. The four tiles include separate terrain, roads,
-buildings, bridges, water, rails, and vegetation, with flat colours from the
-source material file.
+buildings, bridges, water, rails, and vegetation. The converted model uses the
+source colours for buildings and terrain and a muted tint for the Thames.
 
 The source and the adapted WGMB model are licensed under [CC BY-SA 4.0][licence].
 The adaptation translates and rescales the model, simplifies buildings and
-trees, smooths the shading on tree canopies and trunks, and packages the result
-with its acceleration structure. The source
-terrain, roads, bridges and water keep their original triangles. The Shard's
-vertices are locked during building simplification to preserve its shape.
+trees, smooths the shading on tree canopies and trunks, applies an opaque water
+material to the Thames, and packages the result with its acceleration structure.
+The source terrain, roads, bridges and water keep their original triangles.
+The Shard's vertices are locked during building simplification to preserve its shape.
+
+At visible water surfaces, one reflection ray samples the sky or nearby
+geometry. The strength rises toward grazing angles, and static ripples vary
+the reflection direction. Reflected geometry uses approximate sun and sky
+lighting.
 
 Set the Sun controls to 51.5° N and 0.1° W for approximate local solar angles
 on the selected date and time.
@@ -41,7 +46,7 @@ materials, so it needs no crop, terrain assembly, or material classification.
    0.75 m for buildings outside The Shard's protected area and at 0.50 m
    for trees. It smooths normals across shared edges up to 90° on tree bark
    and foliage, including right-angle joints in the simplified trunks. The
-   result goes from 833,364 to 335,629 triangles, with 33,065,844 bytes
+   result goes from 833,364 to 335,629 triangles, with 33,065,880 bytes
    (31.5 MiB). The converter enforces the same 350,000
    triangle and 35 MiB limits and default WebGPU buffer checks as Shibuya.
 

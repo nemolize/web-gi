@@ -18,6 +18,7 @@ struct HitInfo {
   quadIndex: u32,
   materialIndex: u32,
   frontFace: bool,
+  water: bool,
 }
 
 /**

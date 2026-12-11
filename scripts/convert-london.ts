@@ -114,7 +114,11 @@ export const main = async (args: readonly string[]): Promise<void> => {
     normals: normalsByAngle(positions, treeFaces, TREE_SMOOTHING_DEGREES),
     materialIds,
     materials: materials.map((material) => ({
-      albedo: vec3(...materialAlbedo(material, false, undefined)),
+      ...(material.name === "M_Water" ? { surface: "water" as const } : {}),
+      albedo:
+        material.name === "M_Water"
+          ? vec3(0.08, 0.11, 0.095)
+          : vec3(...materialAlbedo(material, false, undefined)),
       emission: vec3(0, 0, 0),
     })),
   });

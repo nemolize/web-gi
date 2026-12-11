@@ -7,6 +7,7 @@ import {
   clampSunElevation,
   FLAG_HAS_GLASS,
   FLAG_HAS_MESH,
+  FLAG_HAS_WATER,
 } from "@/gi/settings";
 import {
   atmosphere,
@@ -29,7 +30,11 @@ export const sceneFlags = (
   scene: Pick<Scene, "glassShapes" | "mesh">,
 ): number =>
   (scene.glassShapes.length > 0 ? FLAG_HAS_GLASS : 0) |
-  (scene.mesh === undefined ? 0 : FLAG_HAS_MESH);
+  (scene.mesh === undefined ? 0 : FLAG_HAS_MESH) |
+  (scene.mesh?.mesh.materials.some(({ surface }) => surface === "water") ===
+  true
+    ? FLAG_HAS_WATER
+    : 0);
 
 export const writeSkyAndSun = (
   view: DataView,
