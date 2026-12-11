@@ -20,15 +20,30 @@ const CASES = [
   { divisor: 1, render: 4, previous: 2, history: 7 },
   { divisor: 2, render: 8, previous: 4, history: 8.5 },
   { divisor: 2, render: 8, previous: 3, history: 6.625 },
+  { divisor: 1, render: 4, previous: 2, history: 7, animatedWater: true },
 ];
 
-for (const { divisor, render: renderSize, previous, history } of CASES) {
-  test(`resolution changes interpolate filtered history and reject other surfaces at lighting 1/${String(divisor)}, ${String(renderSize)}px from ${String(previous)}px`, async ({
+for (const {
+  divisor,
+  render: renderSize,
+  previous,
+  history,
+  animatedWater = false,
+} of CASES) {
+  const surface = animatedWater ? "animated water" : "diffuse";
+  test(`resolution changes interpolate ${surface} history and reject other surfaces at lighting 1/${String(divisor)}, ${String(renderSize)}px from ${String(previous)}px`, async ({
     page,
   }) => {
     await page.goto("/");
     const result = await page.evaluate(
-      async ({ code, divisor, renderSize, previous, divisorShift }) => {
+      async ({
+        code,
+        divisor,
+        renderSize,
+        previous,
+        divisorShift,
+        animatedWater,
+      }) => {
         const adapter = await navigator.gpu?.requestAdapter();
         if (!adapter) return null;
         const device = await adapter.requestDevice();
@@ -36,6 +51,8 @@ for (const { divisor, render: renderSize, previous, history } of CASES) {
           device.pushErrorScope("validation");
           const { createUniformData, UNIFORM_BYTES } =
             await import("/src/gi/uniforms.ts");
+          const { FLAG_BDPT, FLAG_HAS_WATER } =
+            await import("/src/gi/settings.ts");
           const uniforms = createUniformData();
           const floats = new Float32Array(uniforms);
           const integers = new Uint32Array(uniforms);
@@ -46,7 +63,9 @@ for (const { divisor, render: renderSize, previous, history } of CASES) {
             );
           }
           integers.set([renderSize, renderSize, 0, 0], 32);
-          integers[42] = divisor << divisorShift;
+          integers[42] =
+            (divisor << divisorShift) |
+            (animatedWater ? FLAG_BDPT | FLAG_HAS_WATER : 0);
           integers[41] = 512;
           integers.set([64, previous, previous], 49);
           const uniform = device.createBuffer({
@@ -88,8 +107,10 @@ for (const { divisor, render: renderSize, previous, history } of CASES) {
           });
           const filtered = texture((x, y) => {
             const color = x < 2 && y < 2 ? 4 + x * 4 + y * 8 : 999;
-            return [color, color, color, 64];
+            return [color, color, color, animatedWater ? -2 : 64];
           });
+          const emission = texture(() => [0, 0, 0, animatedWater ? 1 : 0]);
+          const textures = [...inputs, output, filtered, emission];
           const group0 = device.createBindGroupLayout({
             entries: [
               {
@@ -100,7 +121,7 @@ for (const { divisor, render: renderSize, previous, history } of CASES) {
             ],
           });
           const group1 = device.createBindGroupLayout({
-            entries: Array.from({ length: 8 }, (_, binding) => ({
+            entries: textures.map((_, binding) => ({
               binding,
               visibility: GPUShaderStage.COMPUTE,
               ...(binding === 6
@@ -128,7 +149,7 @@ for (const { divisor, render: renderSize, previous, history } of CASES) {
           });
           const bind1 = device.createBindGroup({
             layout: group1,
-            entries: [...inputs, output, filtered].map((t, binding) => ({
+            entries: textures.map((t, binding) => ({
               binding,
               resource: t.createView(),
             })),
@@ -178,13 +199,17 @@ for (const { divisor, render: renderSize, previous, history } of CASES) {
         renderSize,
         previous,
         divisorShift: LIGHTING_DIVISOR_SHIFT,
+        animatedWater,
       },
     );
     test.skip(result === null, "requires a WebGPU adapter");
     expect(result.error).toBeNull();
+    const expected = animatedWater
+      ? (history + 12) / 2
+      : (history * 16 + 12) / 17;
     for (const value of result.transferred.slice(0, 3))
-      expect(value).toBeCloseTo((history * 16 + 12) / 17, 4);
-    expect(result.transferred[3]).toBe(17);
-    expect(result.rejected).toEqual([12, 12, 12, 1]);
+      expect(value).toBeCloseTo(expected, 4);
+    expect(result.transferred[3]).toBe(animatedWater ? -2 : 17);
+    expect(result.rejected).toEqual([12, 12, 12, animatedWater ? -1 : 1]);
   });
 }

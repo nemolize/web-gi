@@ -14,9 +14,17 @@ The source terrain, roads, bridges and water keep their original triangles.
 The Shard's vertices are locked during building simplification to preserve its shape.
 
 At visible water surfaces, one reflection ray samples the sky or nearby
-geometry. The strength rises toward grazing angles, and static ripples vary
+geometry. The strength rises toward grazing angles, and travelling ripples vary
 the reflection direction. Reflected geometry uses approximate sun and sky
-lighting.
+lighting. TAA and ReSTIR BDPT use the pixel-centre surface to shorten the
+history on moving water without biasing shoreline coverage. BDPT filters
+moving reflections only at the finest spatial scale to preserve ripple detail.
+
+Reference PT and renderer comparisons use the original ripple pattern at time
+zero. While ripples are animated, an untimed comparison renders a new sequence
+at that fixed phase. Its length follows the current accumulation count, with
+a minimum of one frame and a maximum of the configured history length. A direct
+diagnostic capture reads the current frame.
 
 Set the Sun controls to 51.5° N and 0.1° W for approximate local solar angles
 on the selected date and time.

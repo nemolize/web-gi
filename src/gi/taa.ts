@@ -39,6 +39,7 @@ type Size = { readonly width: number; readonly height: number };
 type SurfaceTextures = {
   readonly depth: readonly GPUTexture[];
   readonly normal: readonly GPUTexture[];
+  readonly emission: GPUTexture;
 };
 
 export type TaaTargets = {
@@ -93,6 +94,7 @@ export const createTaaTargets = (
           at(history, p).createView(),
           output.createView(),
           { buffer: mode },
+          surfaces.emission.createView(),
         ].map((resource, binding) => ({ binding, resource })),
       }),
     );
@@ -144,6 +146,7 @@ export const createTaaLayout = (device: GPUDevice): GPUBindGroupLayout => {
       storage(6),
       storage(7),
       { binding: 8, visibility: compute, buffer: { type: "uniform" } },
+      texture(9, "float"),
     ],
   });
 };

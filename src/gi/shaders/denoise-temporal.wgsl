@@ -12,6 +12,7 @@
 @group(1) @binding(5) var texHistory: texture_2d<f32>;
 @group(1) @binding(6) var outHistory: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(7) var texPreviousFiltered: texture_2d<f32>;
+@group(1) @binding(8) var texEmission: texture_2d<f32>;
 
 const PLANE_TOLERANCE: f32 = 0.02;
 const NORMAL_TOLERANCE: f32 = 0.9;
@@ -43,7 +44,8 @@ fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f) -> vec4f {
       }
       let weight = select(1.0 - fraction.x, fraction.x, dx == 1)
         * select(1.0 - fraction.y, fraction.y, dy == 1);
-      sum += textureLoad(texPreviousFiltered, coord, 0) * weight;
+      let tap = textureLoad(texPreviousFiltered, coord, 0);
+      sum += vec4f(tap.xyz, abs(tap.w)) * weight;
       weightSum += weight;
     }
   }
@@ -110,6 +112,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
   let x = surfacePosition(uni.cam, pixel, depth);
   let n = textureLoad(texNormal, pixel, 0).xyz;
+  let animatedWater = (uni.flags & (FLAG_BDPT | FLAG_HAS_WATER)) == (FLAG_BDPT | FLAG_HAS_WATER)
+    && textureLoad(texEmission, pixel, 0).w > 0.5;
   let current = textureLoad(texIllumination, pixel, 0).xyz;
 
   var history = vec3f(0.0);
@@ -131,7 +135,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         if (surfaceHit(prevDepth) && samePlane && dot(prevNormal, n) > NORMAL_TOLERANCE) {
           let stored = textureLoad(texHistory, prevPixel, 0);
           history = stored.xyz;
-          historyLength = stored.w;
+          historyLength = abs(stored.w);
         }
       }
     }
@@ -147,7 +151,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // there, so a window shorter than FIREFLY_HISTORY would leave the clamp on
   // for good and bias the steady state dark.
   var sample = current;
-  if ((uni.flags & FLAG_DENOISE) != 0u
+  if (!animatedWater && (uni.flags & FLAG_DENOISE) != 0u
     && historyLength < min(FIREFLY_HISTORY, f32(max(uni.maxHistory, 1u)))) {
     let ceiling = neighbourhoodCeiling(pixel, x, n);
     let sampleLuminance = luminance(sample);
@@ -156,7 +160,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     }
   }
 
-  let frames = min(historyLength + 1.0, f32(max(uni.maxHistory, 1u)));
+  let maxFrames = f32(max(uni.maxHistory, 1u));
+  let frames = min(historyLength + 1.0, select(maxFrames, min(maxFrames, 2.0), animatedWater));
   let blended = mix(history, sample, 1.0 / frames);
-  textureStore(outHistory, pixel, vec4f(blended, frames));
+  textureStore(outHistory, pixel, vec4f(blended, select(frames, -frames, animatedWater)));
 }

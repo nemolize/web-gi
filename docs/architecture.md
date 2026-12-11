@@ -88,7 +88,7 @@ plane, normal and material test as the upsample), or from
 The result reaches the later passes through `FLAG_COMPOSITED`: like
 `FLAG_BDPT`, it tells them the colour target already holds composited radiance.
 `taa.ts` decides per frame (`taaMode`) whether history may be used: `still`
-(camera unchanged; accumulate, 32 samples at equal weight, then 1/32), `moving`
+(camera unchanged, normally 32 samples at equal weight, then 1/32), `moving`
 (reproject only pixels whose four neighbours lie on the same surface, carrying at most 4 samples; silhouette
 pixels fall back to the centre sample) or `fresh` (no history). Fresh covers the
 first frame, TAA being off on the previous frame, a change of render size, and
@@ -97,12 +97,14 @@ scene's camera move). Exposure is not an input, because the history holds
 radiance before exposure. While the render size is restored after motion, the
 cross-fade shows the previous TAA result and never feeds back into history.
 
-Because the history holds the composite, TAA also averages the lighting over
-about 32 still frames, so lighting that is still converging shows up over that
-window while it is selected. The linear capture ignores TAA like it ignores the filters; `__gi.captureComposited()`
-reads the TAA output before exposure for tests. Reference PT and ReSTIR BDPT
-bypass it as they bypass the filters. Silhouettes and reflected or refracted
-images are not integrated over time while the camera moves.
+For pixels centred on animated water, the new sample gets at least half the
+weight in both `still` and `moving` mode. The unjittered G-buffer marks these
+pixels so the weight stays consistent as the jittered ray crosses the shoreline.
+Elsewhere, TAA averages the lighting over about 32 still frames.
+
+The linear capture bypasses TAA and the display filters. Tests can read TAA's
+output before exposure with `__gi.captureComposited()`. Reference PT and ReSTIR
+BDPT bypass TAA and the display filters.
 
 ## Mesh primary visibility
 
@@ -131,6 +133,10 @@ their full capacity; only the active rectangle and canvas backing size change.
 Reference rendering stays at full resolution, and glass scenes restart
 accumulation on motion because their radiance is view-dependent. See
 [interaction rendering](interaction-rendering.md) for the trade-offs and measurements.
+
+ReSTIR BDPT also uses the G-buffer water marker. While the ripples are moving,
+the new radiance sample gets at least half the temporal weight, and the spatial
+filter uses only its finest scale on those pixels.
 
 With **Lighting resolution** below Full (1/2 by default), a copy pass follows
 the G-buffer, every lighting and denoising pass runs at that fraction of each

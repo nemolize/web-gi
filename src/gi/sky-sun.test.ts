@@ -25,6 +25,7 @@ import {
   sceneFlags,
   SKY_LANES_OFFSET,
   UNIFORM_BYTES,
+  WATER_PHASE_OFFSET,
   writeSkyAndSun,
 } from "@/gi/uniforms";
 
@@ -93,6 +94,10 @@ describe("Uniforms buffer", () => {
     expect(uniformLayout().offsets["reservoirStride"]).toBe(
       RESERVOIR_STRIDE_OFFSET,
     );
+  });
+
+  it("writes the water phase where the WGSL struct declares it", () => {
+    expect(uniformLayout().offsets["waterPhase"]).toBe(WATER_PHASE_OFFSET);
   });
 
   it("puts the sky and sun lanes after the first 224 bytes", () => {
@@ -215,7 +220,7 @@ describe("sky and sun in the shaders", () => {
   });
 
   it("shows the sky on an escaped primary ray in every technique", () => {
-    expect(gbufferWgsl).toContain("vec4f(primarySkyRadiance(primaryDir), 1.0)");
+    expect(gbufferWgsl).toContain("vec4f(primarySkyRadiance(primaryDir), 0.0)");
     expect(referenceWgsl).toContain(
       "var radiance = primarySkyRadiance(primaryDirection);",
     );
