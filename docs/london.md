@@ -20,10 +20,11 @@ lighting. TAA and ReSTIR BDPT use the pixel-centre surface to shorten the
 history on moving water without biasing shoreline coverage. BDPT filters
 moving reflections only at the finest spatial scale to preserve ripple detail.
 
-Reference PT and renderer comparisons evaluate the ripples at time zero, the
-original static pattern. A direct diagnostic capture shows the current frame.
-An untimed comparison on water renders a fixed-phase sequence using the current
-accumulation count, capped at the configured history length.
+Reference PT and renderer comparisons use the original ripple pattern at time
+zero. While ripples are animated, an untimed comparison renders a new sequence
+at that fixed phase. Its length follows the current accumulation count, with
+a minimum of one frame and a maximum of the configured history length. A direct
+diagnostic capture reads the current frame.
 
 Set the Sun controls to 51.5° N and 0.1° W for approximate local solar angles
 on the selected date and time.
