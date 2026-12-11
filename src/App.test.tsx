@@ -95,10 +95,14 @@ it("credits London while the installed scene waits for its first frame", () => {
   });
 
   const credit = screen.getByTestId("scene-credit");
-  expect(credit).toHaveTextContent("Environment Agency copyright");
-  expect(credit.querySelector("a")).toHaveAttribute(
+  expect(credit).toHaveTextContent("3D London | AccuCities");
+  expect(screen.getByRole("link", { name: "CC BY-SA 4.0" })).toHaveAttribute(
     "href",
-    "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "https://creativecommons.org/licenses/by-sa/4.0/",
+  );
+  expect(screen.getByRole("link", { name: "Source model" })).toHaveAttribute(
+    "href",
+    "https://accucities.com/product/tq3280-free-3d-london-samples/",
   );
 });
 

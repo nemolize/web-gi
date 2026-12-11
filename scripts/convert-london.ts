@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-
 import { vec3 } from "@/gi/math";
 import { makeSceneMesh } from "@/gi/mesh";
 
@@ -8,120 +6,105 @@ import {
   assertCityTriangleBudget,
   MAX_CITY_BYTES,
 } from "./city-mesh-budget";
-import { writeMeshFile } from "./convert-obj";
+import { readMaterials, readObj, writeMeshFile } from "./convert-obj";
+import type { Group } from "./obj-simplify";
 import { MeshoptSimplifier } from "./obj-simplify";
-import { placePoint } from "./plateau-city";
+import { materialAlbedo } from "./obj-textures";
 
-const SIDE = 1001;
-const METRES_PER_SIDE = SIDE - 1;
-const PLACEMENT = {
-  originX: METRES_PER_SIDE / 2,
-  originY: -METRES_PER_SIDE / 2,
-  unitsPerMetre: 2 / METRES_PER_SIDE,
-  groundY: 0.2,
-  centreXZ: 0.5,
-};
+const TILE_CENTRE_CM = 50_000;
+const UNITS_PER_CM = 2 / 100_000;
+const SIMPLIFICATION_CM = new Map([
+  ["M_Buildings", 75],
+  ["M_TreeBark", 50],
+  ["M_TreeLeaves", 50],
+]);
 
-const TARGET_TRIANGLES = 300_000;
-const SIMPLIFICATION_METRES = 1;
-const MATERIALS = [
-  { albedo: vec3(0.53, 0.48, 0.4), emission: vec3(0, 0, 0) },
-  { albedo: vec3(0.16, 0.25, 0.28), emission: vec3(0, 0, 0) },
-];
+// The summit-connected mesh includes the podium and extends toward London Bridge station.
+const shardLocks = (positions: Float32Array): Uint8Array =>
+  Uint8Array.from({ length: positions.length / 3 }, (_, index) => {
+    const x = positions[index * 3] ?? 0;
+    const z = positions[index * 3 + 2] ?? 0;
+    return x >= 85_000 && x <= 101_000 && z >= 81_000 && z <= 100_000 ? 1 : 0;
+  });
 
-const readPositions = async (path: string): Promise<Float32Array> => {
-  const bytes = await readFile(path);
-  if (bytes.length !== SIDE * SIDE * Float32Array.BYTES_PER_ELEMENT) {
-    throw new Error("Expected a 1001 × 1001 Float32 elevation grid");
-  }
-
-  const positions = new Float32Array(SIDE * SIDE * 3);
-  for (let i = 0; i < SIDE * SIDE; i++) {
-    const elevation = bytes.readFloatLE(i * Float32Array.BYTES_PER_ELEMENT);
-    if (!Number.isFinite(elevation)) {
-      throw new Error(`Non-finite elevation at sample ${String(i)}`);
-    }
-    positions.set(
-      placePoint(PLACEMENT, i % SIDE, -Math.floor(i / SIDE), elevation),
-      i * 3,
-    );
-  }
-  return positions;
-};
-
-const makeGridIndices = (): Uint32Array => {
-  const indices = new Uint32Array(METRES_PER_SIDE ** 2 * 6);
-  let offset = 0;
-  for (let row = 0; row < METRES_PER_SIDE; row++) {
-    for (let column = 0; column < METRES_PER_SIDE; column++) {
-      const nw = row * SIDE + column;
-      const sw = nw + SIDE;
-      indices.set([nw, sw, nw + 1, nw + 1, sw, sw + 1], offset);
-      offset += 6;
-    }
-  }
-  return indices;
-};
-
-// The north has flat survey levels. Near Lambeth Bridge the river height varies.
-const isRiverVertex = (index: number, y: number): boolean => {
-  const metres = (y - PLACEMENT.groundY) / PLACEMENT.unitsPerMetre;
-  const east = index % SIDE;
-  const south = Math.floor(index / SIDE);
-  return (
-    Math.abs(metres - 3.11) < 0.005 ||
-    Math.abs(metres - 3.25) < 0.005 ||
-    (south >= 525 &&
-      east >= 435 &&
-      east <= 735 &&
-      metres >= 3.2 &&
-      metres <= 3.85)
+const simplifyGroup = (group: Group, material: string) => {
+  const positions = Float32Array.from(group.positions);
+  const original = Uint32Array.from(group.indices);
+  const tolerance = SIMPLIFICATION_CM.get(material);
+  const [indices, error] =
+    tolerance === undefined
+      ? [original, 0]
+      : MeshoptSimplifier.simplifyWithAttributes(
+          original,
+          positions,
+          3,
+          new Float32Array(),
+          0,
+          [],
+          material === "M_Buildings" ? shardLocks(positions) : null,
+          0,
+          tolerance,
+          ["LockBorder", "ErrorAbsolute"],
+        );
+  console.info(
+    `${material}: ${String(original.length / 3)} -> ${String(indices.length / 3)} triangles (${error.toFixed(1)} cm estimated error)`,
   );
+  return { positions, indices };
 };
 
 export const main = async (args: readonly string[]): Promise<void> => {
-  const [gridPath, outPath] = args;
-  if (gridPath === undefined || outPath === undefined || args.length !== 2) {
+  const [objPath, mtlPath, outPath] = args;
+  if (
+    objPath === undefined ||
+    mtlPath === undefined ||
+    outPath === undefined ||
+    args.length !== 3
+  ) {
     throw new Error(
-      "Usage: node scripts/run-ts.mjs scripts/convert-london.ts <elevations.f32> <london.wgmb>",
+      "Usage: node scripts/run-ts.mjs scripts/convert-london.ts <TQ3280.obj> <TQ3280.mtl> <london.wgmb>",
     );
   }
 
-  const positions = await readPositions(gridPath);
-  const indices = makeGridIndices();
+  const materials = await readMaterials(mtlPath, false);
+  const groups = await readObj(
+    objPath,
+    materials.map(({ name }) => name),
+    false,
+  );
   await MeshoptSimplifier.ready;
-  const [simplified, error] = MeshoptSimplifier.simplify(
-    indices,
-    positions,
-    3,
-    TARGET_TRIANGLES * 3,
-    SIMPLIFICATION_METRES * PLACEMENT.unitsPerMetre,
-    ["LockBorder", "ErrorAbsolute"],
+  const reduced = groups.map((group, index) =>
+    simplifyGroup(group, materials[index]?.name ?? ""),
   );
-  const triangles = simplified.length / 3;
+  const triangles = reduced.reduce(
+    (n, { indices }) => n + indices.length / 3,
+    0,
+  );
   assertCityTriangleBudget("London", triangles);
-  console.info(
-    `Simplified ${String(indices.length / 3)} triangles to ${String(triangles)} (meshoptimizer error ${(error / PLACEMENT.unitsPerMetre).toFixed(2)} m)`,
-  );
 
-  const faces = new Float32Array(simplified.length * 3);
+  const positions = new Float32Array(triangles * 9);
   const materialIds = new Uint32Array(triangles);
-  for (let t = 0; t < simplified.length; t += 3) {
-    let river = true;
-    for (let corner = 0; corner < 3; corner++) {
-      const index = simplified[t + corner] ?? NaN;
-      const source = index * 3;
-      const y = positions[source + 1];
-      if (y === undefined) throw new Error("Invalid simplified vertex index");
-      faces.set(positions.subarray(source, source + 3), (t + corner) * 3);
-      river &&= isRiverVertex(index, y);
+  let corner = 0;
+  for (const [material, group] of reduced.entries()) {
+    const firstTriangle = corner / 3;
+    for (const index of group.indices) {
+      const x = group.positions[index * 3] ?? 0;
+      const y = group.positions[index * 3 + 1] ?? 0;
+      const z = group.positions[index * 3 + 2] ?? 0;
+      positions[corner * 3] = (x - TILE_CENTRE_CM) * UNITS_PER_CM + 0.5;
+      positions[corner * 3 + 1] = y * UNITS_PER_CM + 0.2;
+      positions[corner * 3 + 2] = (z - TILE_CENTRE_CM) * UNITS_PER_CM + 0.5;
+      corner++;
     }
-    materialIds[t / 3] = Number(river);
+    materialIds.fill(material, firstTriangle, corner / 3);
   }
+
   const mesh = makeSceneMesh({
-    positions: faces,
+    positions,
     materialIds,
-    materials: MATERIALS,
+    materials: materials.map((material) => ({
+      albedo: vec3(...materialAlbedo(material, false, undefined)),
+      emission: vec3(0, 0, 0),
+    })),
   });
   assertCityMeshFitsDevice(mesh);
   await writeMeshFile(mesh, outPath, MAX_CITY_BYTES);

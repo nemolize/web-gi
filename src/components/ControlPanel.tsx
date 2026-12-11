@@ -8,12 +8,12 @@ import {
 
 import { Section, Slider } from "@/components/controls";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
+import { SceneCredit } from "@/components/SceneCredit";
 import { clamp } from "@/gi/math";
-import { MESH_SCENE_CREDITS, meshSceneSource } from "@/gi/mesh-models";
+import { meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
 import {
   BENCHMARK_ONLY_SCENES,
-  isMeshScene,
   MESH_SCENE_VARIANTS,
   SCENE_LABELS,
   SCENE_VARIANTS,
@@ -219,10 +219,6 @@ const SettingsSections = memo(
     onJoysticksVisibleChange,
   }: SettingsSectionsProps) => {
     const sceneControls = sceneControlSection(settings.scene);
-    const credit =
-      presentedScene !== null && isMeshScene(presentedScene)
-        ? MESH_SCENE_CREDITS[presentedScene]
-        : undefined;
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
@@ -266,19 +262,7 @@ const SettingsSections = memo(
               updateSettings(sceneChangePatch(scene, settings));
             }}
           />
-          {credit !== undefined && (
-            <p className="text-xs text-neutral-400" data-testid="scene-credit">
-              {credit.text}
-              {credit.licence !== undefined && (
-                <>
-                  {" "}
-                  <a className="underline" href={credit.licence.url}>
-                    {credit.licence.name}
-                  </a>
-                </>
-              )}
-            </p>
-          )}
+          <SceneCredit presentedScene={presentedScene} />
         </Section>
 
         {sceneControls !== undefined && (

@@ -44,10 +44,10 @@ export const DEFAULT_CAMERA: OrbitCamera = {
 };
 
 const LONDON_CAMERA: OrbitCamera = {
-  target: vec3(0.46, 0.24, 0.46),
-  radius: 2.35,
-  yaw: (65 * Math.PI) / 180,
-  pitch: (32 * Math.PI) / 180,
+  target: vec3(0.53, 0.3, 0.52),
+  radius: 2.65,
+  yaw: (-130 * Math.PI) / 180,
+  pitch: (29 * Math.PI) / 180,
   fovY: (41 * Math.PI) / 180,
 };
 

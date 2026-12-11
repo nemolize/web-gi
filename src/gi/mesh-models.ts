@@ -43,6 +43,7 @@ export const MESH_SCENE_CREDITS: Partial<
     MeshSceneVariant,
     {
       readonly text: string;
+      readonly source?: { readonly name: string; readonly url: string };
       readonly licence?: { readonly name: string; readonly url: string };
     }
   >
@@ -63,10 +64,14 @@ export const MESH_SCENE_CREDITS: Partial<
     text: "3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the west side of Shinjuku Station, recoloured with flat colours and no textures.",
   },
   london: {
-    text: "2022 LiDAR Composite DSM, cropped to Westminster and simplified. © Environment Agency copyright and/or database right 2022. All rights reserved.",
+    text: "TQ3280 Level 3 by 3D London | AccuCities. Rescaled and simplified for web-gi. Original and adapted model licensed under",
     licence: {
-      name: "Open Government Licence v3.0",
-      url: "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      name: "CC BY-SA 4.0",
+      url: "https://creativecommons.org/licenses/by-sa/4.0/",
+    },
+    source: {
+      name: "Source model",
+      url: "https://accucities.com/product/tq3280-free-3d-london-samples/",
     },
   },
   whiteRoom: {
@@ -129,10 +134,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "london",
     {
       name: "London",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/london-07d7123a.wgmb",
-      bytes: 18727136,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/london-9ea287fe.wgmb",
+      bytes: 20983200,
       sha256:
-        "07d7123ae78f9c9a2a32f3aa3d0bdcd78dcb13e9024604673afba0c65af4d0f8",
+        "9ea287fe52494d22c79bf446de16c1e15713fdf6740581ef6f98642ac7ca77df",
     },
   ],
   [

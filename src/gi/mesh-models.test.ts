@@ -28,8 +28,7 @@ describe.each([
     variant: "london",
     name: "London",
     file: "london",
-    credit:
-      "© Environment Agency copyright and/or database right 2022. All rights reserved.",
+    credit: "TQ3280 Level 3 by 3D London | AccuCities",
   },
 ] as const)("$name scene source", ({ variant, name, file, credit }) => {
   const source = meshSceneSource(variant);
