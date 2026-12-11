@@ -67,7 +67,7 @@ struct Uniforms {
   zenithXyY: vec4f,      // zenith x, y and luminance
   zenithNorms: vec4f,    // distributions at the zenith: luminance, x, y
   reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
-  waterTime: f32,       // seconds in a 16 s cycle; negative fixes the phase at zero
+  waterPhase: f32,      // fraction of a ripple cycle; negative fixes the phase at zero
 }
 
 /** vec4f throughout for the same reason as `Camera`; layout is unchanged. */

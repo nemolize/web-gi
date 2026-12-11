@@ -12,6 +12,7 @@
 @group(1) @binding(5) var texHistory: texture_2d<f32>;
 @group(1) @binding(6) var outHistory: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(7) var texPreviousFiltered: texture_2d<f32>;
+@group(1) @binding(8) var texEmission: texture_2d<f32>;
 
 const PLANE_TOLERANCE: f32 = 0.02;
 const NORMAL_TOLERANCE: f32 = 0.9;
@@ -111,9 +112,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
   let x = surfacePosition(uni.cam, pixel, depth);
   let n = textureLoad(texNormal, pixel, 0).xyz;
-  let illumination = textureLoad(texIllumination, pixel, 0);
-  let animatedWater = (uni.flags & FLAG_BDPT) != 0u && illumination.w > 0.5;
-  let current = illumination.xyz;
+  let animatedWater = (uni.flags & (FLAG_BDPT | FLAG_HAS_WATER)) == (FLAG_BDPT | FLAG_HAS_WATER)
+    && textureLoad(texEmission, pixel, 0).w > 0.5;
+  let current = textureLoad(texIllumination, pixel, 0).xyz;
 
   var history = vec3f(0.0);
   var historyLength = 0.0;

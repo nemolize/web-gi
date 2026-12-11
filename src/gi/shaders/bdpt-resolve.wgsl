@@ -5,24 +5,23 @@ fn bdptRadiance(reservoir: BdptReplayReservoir) -> vec3f {
   return reservoir.path.sample.contributionMis.xyz * reservoir.path.sample.contributionMis.w * reservoir.path.contributionWeight;
 }
 
-// Alpha flags animated water at the same jittered primary sample as the reflection.
-fn bdptResolvedLighting(pixel: vec2u, reservoirRadiance: vec3f) -> vec4f {
+/** Sky, sun, and visible water reflections are outside the reservoir MIS set. */
+fn bdptResolvedLighting(pixel: vec2u, reservoirRadiance: vec3f) -> vec3f {
   let environmentLit = skyIsLit() || maxComponent(uni.sunIrradiance.xyz) > 0.0;
   if (!environmentLit && (uni.flags & FLAG_HAS_WATER) == 0u) {
-    return vec4f(reservoirRadiance, 0.0);
+    return reservoirRadiance;
   }
   rngInit(pixel, uni.frame, 37u);
   let film = vec2f(pixel) + vec2f(rand(), rand());
   let direction = primaryRayDir(uni.cam, bdptFilmNdc(film));
   let hit = traceScenePrimary(uni.cam.pos.xyz, direction);
   let reflection = visibleWaterReflection(hit, direction);
-  let animated = select(0.0, 1.0, animatedWaterReflection(hit));
   let diffuseWeight = visibleDiffuseWeight(hit, direction);
   if (!hit.hit) {
-    return vec4f(reservoirRadiance + primarySkyRadiance(direction), 0.0);
+    return reservoirRadiance + primarySkyRadiance(direction);
   }
   if (!environmentLit) {
-    return vec4f(reservoirRadiance + reflection, animated);
+    return reservoirRadiance + reflection;
   }
   let direct = (uni.flags & FLAG_DI_ENABLED) != 0u;
   let indirect = (uni.flags & FLAG_GI_ENABLED) != 0u;
@@ -41,7 +40,7 @@ fn bdptResolvedLighting(pixel: vec2u, reservoirRadiance: vec3f) -> vec4f {
     // The sun at the visible vertex belongs to the direct-light toggle.
     radiance -= sunDiffuse(hit.pos, hit.normal, albedo);
   }
-  return vec4f(reservoirRadiance + radiance * diffuseWeight + reflection, animated);
+  return reservoirRadiance + radiance * diffuseWeight + reflection;
 }
 
 @compute @workgroup_size(BDPT_WORKGROUP_SIZE, BDPT_WORKGROUP_SIZE)
@@ -51,5 +50,5 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (any(pixel >= uni.resolution)) { return; }
   let pair = reservoirs[pixel.y * uni.resolution.x + pixel.x];
   let radiance = bdptResolvedLighting(pixel, bdptRadiance(pair.normal) + bdptRadiance(pair.caustic));
-  textureStore(output, pixel, min(radiance, vec4f(65504.0)));
+  textureStore(output, pixel, vec4f(min(radiance, vec3f(65504.0)), 1.0));
 }

@@ -156,7 +156,7 @@ import {
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
   UNIFORM_BYTES,
-  WATER_TIME_OFFSET,
+  WATER_PHASE_OFFSET,
   writeSkyAndSun,
 } from "@/gi/uniforms";
 
@@ -241,6 +241,7 @@ const PROBE_RING_SIZE = 12;
 const REFERENCE_COMPLETION_BATCH_SIZE = 4;
 const REFERENCE_CAPTURE_TIMEOUT_MS = 5 * 60_000;
 const COMPLETION_WINDOW_TIMEOUT_PADDING_MS = 30_000;
+const WATER_CYCLE_MS = 16_000;
 
 type CompletionBatchOperations = {
   readonly getFrameCount: () => number;
@@ -1180,6 +1181,7 @@ export class GiRenderer {
         rawTexture,
         storageTexture("rgba32float"),
         floatTexture,
+        floatTexture,
       ]),
       atrous: createLayout(device, "atrous", compute, [
         rawTexture,
@@ -1926,7 +1928,7 @@ export class GiRenderer {
       device,
       this.layouts.taa,
       { width, height },
-      { depth, normal },
+      { depth, normal, emission: at(emission, 0) },
       {
         full: view(at(atrous, 0)),
         reduced: reducedLighting?.upsampled ?? null,
@@ -2015,6 +2017,7 @@ export class GiRenderer {
             view(at(history, 1 - p)),
             view(at(history, p)),
             view(at(atrous, 0)),
+            view(at(emission, 0)),
           ]),
         ),
         // Iteration 0 filters the accumulated history; the chain then ping-pongs
@@ -2327,9 +2330,10 @@ export class GiRenderer {
   }
 
   private hasLiveWater(): boolean {
+    const { mode, giEnabled } = this.settings;
     return (
       (this.sceneFeatureFlags & FLAG_HAS_WATER) !== 0 &&
-      this.settings.mode !== "reference"
+      (mode === "path-traced" || (mode === "restir" && giEnabled))
     );
   }
 
@@ -2379,11 +2383,11 @@ export class GiRenderer {
     view.setFloat32(216, blend, true);
     writeSkyAndSun(view, this.scene, this.settings);
     view.setUint32(RESERVOIR_STRIDE_OFFSET, targets.reservoirStride, true);
-    const waterTime =
+    const waterPhase =
       this.hasLiveWater() && !this.comparisonInProgress
-        ? (started / 1000) % 16
+        ? (started % WATER_CYCLE_MS) / WATER_CYCLE_MS
         : -1;
-    view.setFloat32(WATER_TIME_OFFSET, waterTime, true);
+    view.setFloat32(WATER_PHASE_OFFSET, waterPhase, true);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
   }
 

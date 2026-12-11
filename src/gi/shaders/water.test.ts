@@ -5,12 +5,24 @@ import { buildFurnaceMeshScene } from "@/gi/scene";
 import { FLAG_HAS_MESH, FLAG_HAS_WATER } from "@/gi/settings";
 import bdptCandidateWgsl from "@/gi/shaders/bdpt-candidate.wgsl?raw";
 import bdptResolveWgsl from "@/gi/shaders/bdpt-resolve.wgsl?raw";
+import denoiseTemporalWgsl from "@/gi/shaders/denoise-temporal.wgsl?raw";
 import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
 import referenceWgsl from "@/gi/shaders/reference.wgsl?raw";
 import taaWgsl from "@/gi/shaders/taa.wgsl?raw";
 import { sceneFlags } from "@/gi/uniforms";
 
 describe("visible water", () => {
+  it("chooses reflection history by the pixel centre in both temporal passes", () => {
+    expect(gbufferWgsl).toContain("primaryRayDir(uni.cam, pixelNdc(pixel))");
+    expect(gbufferWgsl).toContain("waterReflectionEnabled(hit)");
+    expect(gbufferWgsl).toContain(
+      "vec4f(visibleEmission, select(0.0, 1.0, animatedWater))",
+    );
+    for (const shader of [taaWgsl, denoiseTemporalWgsl]) {
+      expect(shader).toContain("textureLoad(texEmission, pixel, 0).w > 0.5");
+    }
+  });
+
   it("applies visible water shading to each primary radiance path", () => {
     for (const shader of [gbufferWgsl, referenceWgsl, taaWgsl]) {
       expect(shader).toContain("visibleSurfaceAlbedo(hit,");

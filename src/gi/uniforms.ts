@@ -20,7 +20,7 @@ import {
 export const UNIFORM_BYTES = 400;
 
 export const RESERVOIR_STRIDE_OFFSET = 384;
-export const WATER_TIME_OFFSET = 388;
+export const WATER_PHASE_OFFSET = 388;
 
 export const SKY_LANES_OFFSET = 224;
 
