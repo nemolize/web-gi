@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useContext } from "react";
 import { createPortal } from "react-dom";
 
-import { PIN_IDS, type PinId } from "@/hooks/usePins";
+import type { PinId } from "@/hooks/usePins";
 
 type PinContextValue = {
   readonly pins: readonly PinId[];
@@ -25,7 +25,7 @@ export const Pinnable = ({ id, label, group, children }: PinnableProps) => {
   const { pins, togglePin, tray } = context;
   const pinned = pins.includes(id);
   const name = group === undefined ? label : `${group}: ${label}`;
-
+  const slot = tray?.querySelector(`[data-pin-slot="${id}"]`);
   return (
     <>
       <div className="flex items-center gap-1">
@@ -52,20 +52,7 @@ export const Pinnable = ({ id, label, group, children }: PinnableProps) => {
           <span className="sr-only">Pin {name}</span>
         </button>
       </div>
-      {pinned &&
-        tray !== null &&
-        createPortal(
-          <div
-            style={{ order: PIN_IDS.indexOf(id) }}
-            className="rounded-xl border border-neutral-700 bg-neutral-950/80 px-3 py-1.5 backdrop-blur"
-          >
-            {group !== undefined && (
-              <p className="text-xs text-neutral-400">{group}</p>
-            )}
-            {children}
-          </div>,
-          tray,
-        )}
+      {pinned && slot != null && createPortal(children, slot)}
     </>
   );
 };

@@ -6,6 +6,7 @@ import { FailureReport } from "@/components/FailureReport";
 import { JoystickControls } from "@/components/JoystickControls";
 import { NavigationModeSelector } from "@/components/NavigationModeSelector";
 import { PinContext } from "@/components/Pinnable";
+import { PinTray } from "@/components/PinTray";
 import { RendererProgress } from "@/components/RendererProgress";
 import { StatsOverlay } from "@/components/StatsOverlay";
 import { autoComparisonMode, shouldAutoMeasure } from "@/gi/settings";
@@ -94,13 +95,7 @@ export const App = () => {
             updateCamera={updateCamera}
           />
         )}
-        {/* Starts below the Controls button and ends above the joysticks. */}
-        <div
-          ref={setPinTray}
-          role="group"
-          aria-label="Pinned controls"
-          className="absolute top-16 right-2 z-20 flex max-h-[calc(100%-15rem)] w-72 max-w-[calc(100%-9rem)] flex-col gap-1 overflow-y-auto empty:hidden lg:top-3 lg:max-h-[calc(100%-11.75rem)] lg:w-80"
-        />
+        <PinTray ref={setPinTray} />
         {status === "running" && (
           <>
             <StatsOverlay stats={stats} compact={pins.length > 0} />

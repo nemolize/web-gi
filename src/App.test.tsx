@@ -159,6 +159,20 @@ describe("pinned controls", () => {
     );
   });
 
+  it("group pinned controls under their section", () => {
+    renderApp("running");
+    fireEvent.click(screen.getByRole("button", { name: "Pin Latitude" }));
+
+    const section = tray().getByRole("heading", { name: "Sun" }).parentElement;
+    const latitude = tray().getByRole("slider", { name: /Latitude/ });
+    const time = tray().getByRole("slider", { name: /Time of day/ });
+    expect(section).toContainElement(latitude);
+    expect(section).toContainElement(time);
+    expect(latitude.compareDocumentPosition(time)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it("move a control onto the view, and remember it", () => {
     renderApp("running");
     fireEvent.click(screen.getByRole("button", { name: "Pin Bounces" }));
