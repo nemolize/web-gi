@@ -82,34 +82,28 @@ export const App = () => {
           aria-label="Render output"
           className="block size-full cursor-grab touch-none active:cursor-grabbing"
         />
-        {/* Stacked, so the joysticks rise as pinned controls are added. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3">
-          {joysticksVisible &&
-            status !== "unsupported" &&
-            status !== "error" && (
-              <div className="relative h-24 w-full">
-                <JoystickControls
-                  navigationMode={navigationMode}
-                  updateCamera={updateCamera}
-                />
-              </div>
-            )}
-          <div
-            ref={setPinTray}
-            role="group"
-            aria-label="Pinned controls"
-            className="pointer-events-auto flex max-h-[25svh] w-80 max-w-full flex-col gap-1 overflow-y-auto empty:hidden"
+        {status !== "unsupported" && status !== "error" && (
+          <NavigationModeSelector
+            mode={navigationMode}
+            onChange={setNavigationMode}
           />
-          {status !== "unsupported" && status !== "error" && (
-            <NavigationModeSelector
-              mode={navigationMode}
-              onChange={setNavigationMode}
-            />
-          )}
-        </div>
+        )}
+        {joysticksVisible && status !== "unsupported" && status !== "error" && (
+          <JoystickControls
+            navigationMode={navigationMode}
+            updateCamera={updateCamera}
+          />
+        )}
+        {/* Starts below the Controls button and ends above the joysticks. */}
+        <div
+          ref={setPinTray}
+          role="group"
+          aria-label="Pinned controls"
+          className="absolute top-16 right-2 z-20 flex max-h-[calc(100%-15rem)] w-72 max-w-[calc(100%-3rem)] flex-col gap-1 overflow-y-auto empty:hidden lg:top-3 lg:max-h-[calc(100%-11.75rem)] lg:w-80"
+        />
         {status === "running" && (
           <>
-            <StatsOverlay stats={stats} />
+            <StatsOverlay stats={stats} compact={pins.length > 0} />
             <AutomaticRuns
               accumFrames={stats.accumFrames}
               settings={settings}

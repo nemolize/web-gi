@@ -5,15 +5,20 @@ import type { RendererStats } from "@/gi/renderer";
 
 export type StatsOverlayProps = {
   readonly stats: RendererStats;
+  readonly compact?: boolean;
 };
 
-export const StatsOverlay = ({ stats }: StatsOverlayProps) => {
+export const StatsOverlay = ({ stats, compact = false }: StatsOverlayProps) => {
   const fps = stats.frameMs > 0 ? 1000 / stats.frameMs : 0;
 
   return (
     <section
       aria-label="Stats"
-      className="absolute top-3 left-3 z-20 max-w-[calc(100vw-7rem)] rounded-lg bg-neutral-950/80 px-3 py-2 backdrop-blur"
+      className={`absolute top-3 z-20 rounded-lg bg-neutral-950/80 py-2 backdrop-blur ${
+        compact
+          ? "left-2 max-w-[max(5rem,calc(100%-19.5rem))] overflow-x-auto px-2 max-sm:text-[10px] max-sm:[&_dd]:text-left max-sm:[&_dl]:grid-cols-1 max-sm:[&_dl]:text-[10px] max-sm:[&>details]:text-[10px]"
+          : "left-3 max-w-[calc(100vw-7rem)] px-3"
+      }`}
     >
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 font-mono text-xs text-neutral-400">
         <dt>resolution</dt>

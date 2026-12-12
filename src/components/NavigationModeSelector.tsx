@@ -18,7 +18,7 @@ export const NavigationModeSelector = ({
   <div
     role="group"
     aria-label="Navigation mode"
-    className="pointer-events-auto flex rounded-full border border-neutral-700 bg-neutral-950/80 p-0.5 text-sm backdrop-blur"
+    className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 rounded-full border border-neutral-700 bg-neutral-950/80 p-0.5 text-sm backdrop-blur"
   >
     {NAVIGATION_MODES.map((option) => (
       <button
