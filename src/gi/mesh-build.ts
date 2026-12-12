@@ -1,11 +1,12 @@
+import type { TerrainParams } from "@/gi/generated-terrain";
 import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
-import type { MeshBuildReply } from "@/gi/mesh-worker";
+import type { MeshBuildReply, MeshBuildRequest } from "@/gi/mesh-worker";
 import MeshWorker from "@/gi/mesh-worker?worker&inline";
 
-export const buildSceneMeshInWorker = (
-  mesh: TriangleMesh,
+const requestMeshBuild = (
+  request: MeshBuildRequest,
   signal?: AbortSignal,
-): Promise<SceneMesh> =>
+): Promise<Extract<MeshBuildReply, { ok: true }>> =>
   new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const worker = new MeshWorker();
@@ -27,16 +28,7 @@ export const buildSceneMeshInWorker = (
           reject(new Error(reply.message));
           return;
         }
-        resolve({
-          mesh,
-          bvh: {
-            nodes: reply.nodes,
-            nodeCount: reply.nodeCount,
-            order: reply.order,
-            maxDepth: reply.maxDepth,
-          },
-          buildMs: reply.buildMs,
-        });
+        resolve(reply);
       },
     );
     worker.addEventListener("error", (event) => {
@@ -44,14 +36,44 @@ export const buildSceneMeshInWorker = (
       reject(new Error(event.message));
     });
     try {
-      worker.postMessage({
-        positions: mesh.positions,
-        ...(mesh.normals ? { normals: mesh.normals } : {}),
-        materialIds: mesh.materialIds,
-        materials: mesh.materials,
-      });
+      worker.postMessage(request);
     } catch (error) {
       finish();
       throw error;
     }
   });
+
+export const buildSceneMeshInWorker = async (
+  mesh: TriangleMesh,
+  signal?: AbortSignal,
+): Promise<SceneMesh> => {
+  const { positions, normals, materialIds, materials } = mesh;
+  const { bvh, buildMs } = await requestMeshBuild(
+    {
+      kind: "mesh",
+      mesh: {
+        positions,
+        ...(normals ? { normals } : {}),
+        materialIds,
+        materials,
+      },
+    },
+    signal,
+  );
+  return { mesh, bvh, buildMs };
+};
+
+export const buildGeneratedTerrainInWorker = async (
+  params: TerrainParams,
+  signal?: AbortSignal,
+): Promise<SceneMesh> => {
+  const reply = await requestMeshBuild(
+    { kind: "generatedTerrain", params },
+    signal,
+  );
+  if (reply.kind !== "generatedTerrain") {
+    throw new Error("Missing generated terrain mesh in worker reply");
+  }
+  const { mesh, bvh, buildMs } = reply;
+  return { mesh, bvh, buildMs };
+};

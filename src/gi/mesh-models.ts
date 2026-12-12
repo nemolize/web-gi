@@ -1,8 +1,8 @@
+import { terrainParamsOf } from "@/gi/generated-terrain";
 import {
-  makeGeneratedTerrainMesh,
-  terrainParamsOf,
-} from "@/gi/generated-terrain";
-import { buildSceneMeshInWorker } from "@/gi/mesh-build";
+  buildGeneratedTerrainInWorker,
+  buildSceneMeshInWorker,
+} from "@/gi/mesh-build";
 import type { MeshModelManifest } from "@/gi/mesh-loader";
 import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
 import { makeRooftopCityMesh } from "@/gi/rooftop-city";
@@ -203,10 +203,7 @@ const rooftopCitySource: MeshSceneSource = {
 const generatedTerrainSource: MeshSceneSource = {
   build: async (signal, settings) =>
     buildGeneratedTerrainScene(
-      await buildSceneMeshInWorker(
-        makeGeneratedTerrainMesh(terrainParamsOf(settings)),
-        signal,
-      ),
+      await buildGeneratedTerrainInWorker(terrainParamsOf(settings), signal),
     ),
   buildKey: (settings) => JSON.stringify(terrainParamsOf(settings)),
 };
