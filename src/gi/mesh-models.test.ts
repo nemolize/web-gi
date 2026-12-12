@@ -30,6 +30,12 @@ describe.each([
     file: "london",
     credit: "TQ3280 Level 3 by 3D London | AccuCities",
   },
+  {
+    variant: "newYork",
+    name: "New York",
+    file: "new-york",
+    credit: "NYC Open Data Building Footprints",
+  },
 ] as const)("$name scene source", ({ variant, name, file, credit }) => {
   const source = meshSceneSource(variant);
 

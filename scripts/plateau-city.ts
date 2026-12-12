@@ -28,7 +28,7 @@ export const rectAround = (
   maxY: y + halfY,
 });
 
-const rectHas = (rect: Rect, x: number, y: number): boolean =>
+export const rectHas = (rect: Rect, x: number, y: number): boolean =>
   x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY;
 
 export const connectedPieces = (mesh: ObjMesh): Piece[] => {
