@@ -34,7 +34,6 @@ import {
   LONGITUDE_RANGE,
   sceneChangePatch,
   SUN_DAY_RANGE,
-  SUN_HOUR_RANGE,
   sunTimePatch,
   supportsReducedLighting,
 } from "@/gi/settings";
@@ -97,12 +96,6 @@ const formatDayOfYear = (day: number): string => {
     remaining -= length;
   }
   return "12/31";
-};
-
-const formatHour = (hour: number): string => {
-  const minutes = Math.round(hour * 60);
-  const pad = (value: number): string => String(value).padStart(2, "0");
-  return `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
 };
 
 type SegmentedProps<T extends string> = {
@@ -311,17 +304,6 @@ const SettingsSections = memo(
             format={formatDayOfYear}
             onChange={(day) => {
               updateSettings(sunTimePatch(settings, { sunDayOfYear: day }));
-            }}
-          />
-          <Slider
-            label="Time of day"
-            value={settings.sunHour}
-            min={SUN_HOUR_RANGE.min}
-            max={SUN_HOUR_RANGE.max}
-            step={0.25}
-            format={formatHour}
-            onChange={(hour) => {
-              updateSettings(sunTimePatch(settings, { sunHour: hour }));
             }}
           />
           <p className="text-xs text-neutral-400">

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "@/App";
 import type { RendererActivity, RendererStats } from "@/gi/renderer";
-import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { DEFAULT_SETTINGS, sunTimePatch } from "@/gi/settings";
 import type { RendererStatus, UseGiRenderer } from "@/hooks/useGiRenderer";
 
 const { useGiRendererMock } = vi.hoisted(() => ({
@@ -127,6 +127,20 @@ describe("navigation mode selector", () => {
       ).not.toBeInTheDocument();
     },
   );
+});
+
+describe("time of day slider", () => {
+  it("is on the canvas, and moves the sun with the clock", () => {
+    renderApp("running");
+
+    const slider = screen.getByRole("slider", { name: "Time of day" });
+    expect(slider.closest("[aria-label='Rendering controls']")).toBeNull();
+
+    fireEvent.change(slider, { target: { value: "6" } });
+    expect(
+      useGiRendererMock.mock.results.at(-1)?.value.updateSettings,
+    ).toHaveBeenLastCalledWith(sunTimePatch(DEFAULT_SETTINGS, { sunHour: 6 }));
+  });
 });
 
 describe("joysticks", () => {

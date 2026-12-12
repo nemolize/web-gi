@@ -69,19 +69,19 @@ export const JoystickControls = ({
     <>
       <Joystick
         label="Move joystick"
-        className="bottom-16 left-3"
+        className="bottom-28 left-3"
         onChange={(stick) => {
           moveRef.current = stick;
         }}
       />
       <Joystick
         label="Look joystick"
-        className="right-3 bottom-16"
+        className="right-3 bottom-28"
         onChange={(stick) => {
           lookRef.current = stick;
         }}
       />
-      <div className="absolute right-[7.25rem] bottom-16 z-20 flex flex-col gap-2">
+      <div className="absolute right-[7.25rem] bottom-28 z-20 flex flex-col gap-2">
         <HoldButton
           label="Rise"
           glyph="▲"

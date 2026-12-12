@@ -53,14 +53,14 @@ const renderPanel = (
 };
 
 describe("sun controls", () => {
-  it("offers place, date and time sliders, and no angle sliders", () => {
+  it("offers place and date sliders, and no time or angle sliders", () => {
     renderPanel();
     const latitude = screen.getByLabelText(/Latitude/);
     expect(latitude).toHaveAttribute("min", String(LATITUDE_RANGE.min));
     expect(latitude).toHaveAttribute("max", String(LATITUDE_RANGE.max));
     expect(screen.getByLabelText(/Longitude/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Date/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Time of day/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Time of day/)).toBeNull();
     expect(screen.queryByLabelText(/Sun azimuth/)).toBeNull();
     expect(screen.queryByLabelText(/Sun elevation/)).toBeNull();
   });

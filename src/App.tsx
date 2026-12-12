@@ -7,7 +7,12 @@ import { JoystickControls } from "@/components/JoystickControls";
 import { NavigationModeSelector } from "@/components/NavigationModeSelector";
 import { RendererProgress } from "@/components/RendererProgress";
 import { StatsOverlay } from "@/components/StatsOverlay";
-import { autoComparisonMode, shouldAutoMeasure } from "@/gi/settings";
+import { TimeOfDaySlider } from "@/components/TimeOfDaySlider";
+import {
+  autoComparisonMode,
+  shouldAutoMeasure,
+  sunTimePatch,
+} from "@/gi/settings";
 import { useGiRenderer } from "@/hooks/useGiRenderer";
 import { defaultJoysticksVisible } from "@/utils/pointer";
 
@@ -28,7 +33,7 @@ const Overlay = ({
 }: OverlayProps) => (
   <div
     role="alert"
-    className="absolute inset-0 flex items-center justify-center bg-neutral-950/90 p-8"
+    className="absolute inset-0 z-20 flex items-center justify-center bg-neutral-950/90 p-8"
   >
     <div className="max-h-full w-full max-w-md overflow-y-auto text-center break-words">
       <h2 className="text-lg font-semibold text-neutral-100">{title}</h2>
@@ -77,6 +82,12 @@ export const App = () => {
           ref={canvasRef}
           aria-label="Render output"
           className="block size-full cursor-grab touch-none active:cursor-grabbing"
+        />
+        <TimeOfDaySlider
+          hour={settings.sunHour}
+          onChange={(sunHour) => {
+            updateSettings(sunTimePatch(settings, { sunHour }));
+          }}
         />
         {status !== "unsupported" && status !== "error" && (
           <NavigationModeSelector
