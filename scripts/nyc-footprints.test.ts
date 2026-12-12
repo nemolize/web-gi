@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { extrudeFootprint, survivesMeshStorage } from "./nyc-extrusion";
+import { extrudeFootprint } from "./nyc-extrusion";
 import { readFootprints } from "./nyc-footprints";
 import type { Polygon } from "./nyc-geojson";
 import { signedArea } from "./nyc-geojson";
 import { soupTriangle } from "./plateau-city";
+import { survivesMeshStorage } from "./plateau-mesh";
 
 const shell = [
   [-73.98, 40.75],

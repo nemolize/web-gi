@@ -1,4 +1,4 @@
-import { vec3 } from "@/gi/math";
+import { cross, length, sub, vec3 } from "@/gi/math";
 import type { MeshMaterial, SceneMesh } from "@/gi/mesh";
 import { makeSceneMesh } from "@/gi/mesh";
 
@@ -35,6 +35,26 @@ export type WallSmoothing = {
   readonly angleDegrees?: number;
 };
 
+const placeMeshCorner = (
+  placement: Placement,
+  x: number,
+  y: number,
+  z: number,
+) => {
+  const [px, py, pz] = placePoint(placement, x, y, z);
+  return [Math.fround(px), Math.fround(py), Math.fround(pz)] as const;
+};
+
+export const survivesMeshStorage = (
+  { corners: [ax, ay, az, bx, by, bz, cx, cy, cz] }: SoupTriangle,
+  placement: Placement,
+): boolean => {
+  const a = vec3(...placeMeshCorner(placement, ax, ay, az));
+  const b = vec3(...placeMeshCorner(placement, bx, by, bz));
+  const c = vec3(...placeMeshCorner(placement, cx, cy, cz));
+  return length(cross(sub(b, a), sub(c, a))) > 0;
+};
+
 export const buildCitySceneMesh = (
   materials: readonly MeshMaterial[],
   placement: Placement,
@@ -52,13 +72,13 @@ export const buildCitySceneMesh = (
     materialIds[t] = material;
     if (smoothing?.includes(layer)) smoothFaces.push(t);
     for (let corner = 0; corner < 3; corner++) {
-      const [x, y, z] = placePoint(
+      const position = placeMeshCorner(
         placement,
         triangle.corners[corner * 3] ?? 0,
         triangle.corners[corner * 3 + 1] ?? 0,
         triangle.corners[corner * 3 + 2] ?? 0,
       );
-      positions.set([x, y, z], t * 9 + corner * 3);
+      positions.set(position, t * 9 + corner * 3);
     }
   });
   if (smoothing !== undefined && smoothFaces.length === 0) {

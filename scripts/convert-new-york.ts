@@ -2,16 +2,16 @@ import { readFile } from "node:fs/promises";
 
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
-import {
-  extrudeFootprint,
-  survivesMeshStorage,
-  triangulateSurface,
-} from "./nyc-extrusion";
+import { extrudeFootprint, triangulateSurface } from "./nyc-extrusion";
 import { METRES_PER_FOOT, readFootprints } from "./nyc-footprints";
 import { partitionGround, readWaterways } from "./nyc-water";
 import { rectAround, rectHas } from "./plateau-city";
 import type { Layer, Rgb } from "./plateau-mesh";
-import { buildCitySceneMesh, cityMaterial } from "./plateau-mesh";
+import {
+  buildCitySceneMesh,
+  cityMaterial,
+  survivesMeshStorage,
+} from "./plateau-mesh";
 
 const NAME = "New York";
 const TERMINAL = "49507";

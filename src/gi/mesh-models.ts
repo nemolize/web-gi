@@ -78,7 +78,7 @@ export const MESH_SCENE_CREDITS: Partial<
     text: "The White Room by Jay-Artist, via Benedikt Bitterli’s Rendering Resources (CC BY 3.0, creativecommons.org/licenses/by/3.0/). Simplified geometry, flat diffuse colours and sun and sky lighting.",
   },
   newYork: {
-    text: "NYC Open Data Building Footprints (2026-12-06) and Hydrography (2024-04-24), Office of Technology and Innovation. Cropped to 3.85 km around Grand Central Terminal, reprojected, and rendered with extruded footprints, flat land, and reflective water. Missing and selected tower roof heights were adjusted.",
+    text: "NYC Open Data Building Footprints (2026-12-06) and Hydrography (2024-04-24), Office of Technology and Innovation. Cropped to 3.85 km around Grand Central Terminal, reprojected, and rendered with extruded footprints, flat building colours, flat land, and reflective water. Missing and selected tower roof heights were adjusted.",
     source: {
       name: "Building Footprints",
       url: "https://data.cityofnewyork.us/d/5zhs-2jue",
