@@ -104,8 +104,9 @@ prior dataset versions on request. When updating, check the dataset's
 [`rowsUpdatedAt` metadata](https://data.cityofnewyork.us/api/views/5zhs-2jue.json),
 matching-record count, and both corrected roof heights before recording the
 new version and publishing. The converter stops on unreadable input,
-invalid geometry, missing waterways, and changes to the source heights of
-the two corrections.
+non-polygon geometry, unclosed or zero-area rings, rings with fewer than three
+corners, incomplete triangulation, missing waterways, and changes to the
+source heights of the two corrections.
 
 ## Publish
 
