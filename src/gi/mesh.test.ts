@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalize, vec3 } from "@/gi/math";
+import { add, normalize, scale, vec3 } from "@/gi/math";
 import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
 import {
   buildBvh,
@@ -209,13 +209,9 @@ describe("a closed mesh", () => {
       for (let side = 0; side < 3; side++) {
         const a = corner(t * 3 + side);
         const b = corner(t * 3 + ((side + 1) % 3));
-        const out = normalize(vec3(a.x + b.x, a.y + b.y, a.z + b.z));
-        const origin = vec3(
-          out.x * distanceToCentre,
-          out.y * distanceToCentre,
-          out.z * distanceToCentre,
-        );
-        const inward = vec3(-out.x, -out.y, -out.z);
+        const out = normalize(add(a, b));
+        const origin = scale(out, distanceToCentre);
+        const inward = scale(out, -1);
         // Ending at the centre keeps the far side from catching a ray the near side let through.
         const hit = traceMeshClosest(sphere, origin, inward, distanceToCentre);
         if (hit === undefined) misses++;
