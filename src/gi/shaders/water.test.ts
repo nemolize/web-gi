@@ -8,6 +8,7 @@ import bdptResolveWgsl from "@/gi/shaders/bdpt-resolve.wgsl?raw";
 import denoiseTemporalWgsl from "@/gi/shaders/denoise-temporal.wgsl?raw";
 import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
 import referenceWgsl from "@/gi/shaders/reference.wgsl?raw";
+import waterWgsl from "@/gi/shaders/scene-water.wgsl?raw";
 import taaWgsl from "@/gi/shaders/taa.wgsl?raw";
 import { sceneFlags } from "@/gi/uniforms";
 
@@ -32,6 +33,10 @@ describe("visible water", () => {
     expect(bdptResolveWgsl).toContain(
       "reservoirRadiance + radiance * diffuseWeight + reflection",
     );
+  });
+
+  it("shows the sky where a reflection ray runs back into water", () => {
+    expect(waterWgsl).toContain("if (reflected.hit && !reflected.water) {");
   });
 
   it("advertises water only when a mesh material declares it", () => {

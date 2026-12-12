@@ -19,7 +19,8 @@ fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
   let direction = select(reflect(incoming, hit.normal), rippledDirection, dot(rippledDirection, hit.normal) > 0.0);
   let reflected = traceScene(hit.pos + hit.normal * SURFACE_EPS, direction);
   var radiance: vec3f;
-  if (reflected.hit) {
+  // Water on a slope is lit as level, so a grazing ray can run back into it.
+  if (reflected.hit && !reflected.water) {
     let sunlight = uni.sunIrradiance.xyz * (max(dot(reflected.normal, uni.sunDirection.xyz), 0.0) * INV_PI);
     let skylight = skyRadiance(vec3f(0.0, 1.0, 0.0)) * 0.35;
     radiance = reflected.emission + reflected.albedo * (sunlight + skylight);
