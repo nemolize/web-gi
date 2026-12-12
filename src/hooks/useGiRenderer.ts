@@ -27,8 +27,8 @@ import type { ComparisonMode, RenderSettings } from "@/gi/settings";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 import type { WakeLockSession } from "@/gi/wake-lock";
 import { createWakeLockSession } from "@/gi/wake-lock";
-import { initialSettings } from "@/hooks/lastScene";
 import { useCameraNavigation } from "@/hooks/useCameraNavigation";
+import { initialSettings } from "@/utils/lastScene";
 
 export type RendererStatus =
   "initializing" | "running" | "unsupported" | "error";

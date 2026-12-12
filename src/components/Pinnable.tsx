@@ -1,11 +1,13 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { createPortal } from "react-dom";
 
-import type { PinId } from "@/hooks/usePins";
+import type { PinId } from "@/utils/pins";
 
 type PinContextValue = {
   readonly pins: readonly PinId[];
   readonly togglePin: (id: PinId) => void;
+  // Returns the call that takes the control off the view again.
+  readonly showPin: () => () => void;
   readonly tray: HTMLElement | null;
 };
 
@@ -20,10 +22,15 @@ type PinnableProps = {
 
 export const Pinnable = ({ id, label, group, children }: PinnableProps) => {
   const context = useContext(PinContext);
+  const pinned = context?.pins.includes(id) === true;
+  const showPin = context?.showPin;
+  useEffect(() => {
+    if (pinned) return showPin?.();
+    return undefined;
+  }, [pinned, showPin]);
   if (context === null) return children;
 
-  const { pins, togglePin, tray } = context;
-  const pinned = pins.includes(id);
+  const { togglePin, tray } = context;
   const name = group === undefined ? label : `${group}: ${label}`;
   const slot = tray?.querySelector(`[data-pin-slot="${id}"]`);
   return (

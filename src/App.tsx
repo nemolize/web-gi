@@ -10,9 +10,9 @@ import { PinTray } from "@/components/PinTray";
 import { RendererProgress } from "@/components/RendererProgress";
 import { StatsOverlay } from "@/components/StatsOverlay";
 import { autoComparisonMode, shouldAutoMeasure } from "@/gi/settings";
-import { useRememberScene } from "@/hooks/lastScene";
 import { useGiRenderer } from "@/hooks/useGiRenderer";
 import { usePins } from "@/hooks/usePins";
+import { useRememberScene } from "@/hooks/useRememberScene";
 import { defaultJoysticksVisible } from "@/utils/pointer";
 
 interface OverlayProps {
@@ -78,7 +78,7 @@ export const App = () => {
     stats.presentedScene,
     stats.sceneLoadFailure !== null,
   );
-  const { pins, togglePin } = usePins();
+  const { pins, togglePin, showPin, anyPinShown } = usePins();
   const [pinTray, setPinTray] = useState<HTMLDivElement | null>(null);
 
   return (
@@ -104,7 +104,7 @@ export const App = () => {
         <PinTray ref={setPinTray} />
         {status === "running" && (
           <>
-            <StatsOverlay stats={stats} compact={pins.length > 0} />
+            <StatsOverlay stats={stats} compact={anyPinShown} />
             <AutomaticRuns
               accumFrames={stats.accumFrames}
               settings={settings}
@@ -136,7 +136,7 @@ export const App = () => {
           />
         )}
       </main>
-      <PinContext value={{ pins, togglePin, tray: pinTray }}>
+      <PinContext value={{ pins, togglePin, showPin, tray: pinTray }}>
         <ControlPanel
           settings={settings}
           presentedScene={stats.presentedScene}

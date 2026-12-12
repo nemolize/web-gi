@@ -3,9 +3,12 @@ const ignoreBlockedStorage = (error: unknown): void => {
   if (!(error instanceof DOMException)) throw error;
 };
 
+// Null where storage is switched off altogether.
+const storage = (): Storage | null => window.localStorage;
+
 export const readStored = (key: string): string | null => {
   try {
-    return window.localStorage.getItem(key);
+    return storage()?.getItem(key) ?? null;
   } catch (error) {
     ignoreBlockedStorage(error);
     return null;
@@ -14,7 +17,7 @@ export const readStored = (key: string): string | null => {
 
 export const writeStored = (key: string, value: string): void => {
   try {
-    window.localStorage.setItem(key, value);
+    storage()?.setItem(key, value);
   } catch (error) {
     ignoreBlockedStorage(error);
   }

@@ -471,6 +471,21 @@ test.describe("mobile controls", () => {
     await expect(controlsButton).toBeFocused();
   });
 
+  test("shows every mode button on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Controls" }).click();
+
+    const modes = page
+      .locator("#render-controls")
+      .getByRole("radiogroup", { name: "Mode" });
+    await expect
+      .poll(() =>
+        modes.evaluate((group) => group.scrollWidth - group.clientWidth),
+      )
+      .toBe(0);
+  });
+
   test("keeps on-demand controls on landscape phones", async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto("/");

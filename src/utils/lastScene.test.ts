@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DEFAULT_SETTINGS, settingsFromSearch } from "@/gi/settings";
-import { initialSettings, LAST_SCENE_STORAGE_KEY } from "@/hooks/lastScene";
+import { initialSettings, LAST_SCENE_STORAGE_KEY } from "@/utils/lastScene";
 
 afterEach(() => {
   window.localStorage.clear();

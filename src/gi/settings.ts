@@ -269,6 +269,9 @@ const enumValue = <T extends string>(
     : undefined;
 };
 
+export const isBenchmarkLink = (params: URLSearchParams): boolean =>
+  ["preset", "compare", "measure"].some((key) => params.has(key));
+
 export const sanitizedRenderQueryParams = (search: string): URLSearchParams => {
   const source = new URLSearchParams(search);
   const sanitized = new URLSearchParams();
@@ -328,11 +331,7 @@ export const sanitizedRenderQueryParams = (search: string): URLSearchParams => {
       sanitized.set("measure", "auto");
     }
   }
-  if (
-    !sanitized.has("preset") &&
-    !sanitized.has("compare") &&
-    !sanitized.has("measure")
-  ) {
+  if (!isBenchmarkLink(sanitized)) {
     const scene = enumValue(source, "scene", CONTROLLED_SCENES);
     if (scene !== undefined) {
       sanitized.set("scene", scene);
@@ -346,7 +345,6 @@ export const sanitizedRenderQueryParams = (search: string): URLSearchParams => {
   return sanitized;
 };
 
-/** Query settings are initial conditions; panel changes remain session-local. */
 export const settingsFromSearch = (search: string): RenderSettings => {
   const params = sanitizedRenderQueryParams(search);
   const preset = params.get("preset");

@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 
-import { PIN_SECTIONS } from "@/hooks/usePins";
+import { PIN_SECTIONS } from "@/utils/pins";
 
 export const PinTray = ({ ref }: { readonly ref: Ref<HTMLDivElement> }) => (
   // Starts below the Controls button and ends above the joysticks.

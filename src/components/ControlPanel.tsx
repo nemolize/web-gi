@@ -124,7 +124,7 @@ const Segmented = <T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="mt-1 flex overflow-hidden rounded border border-neutral-700"
+      className="mt-1 flex flex-wrap overflow-hidden rounded border border-neutral-700"
     >
       {options.map((option) => (
         <button

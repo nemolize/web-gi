@@ -11,9 +11,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import type { RendererActivity, RendererStats } from "@/gi/renderer";
 import { DEFAULT_SETTINGS, sunTimePatch } from "@/gi/settings";
-import { LAST_SCENE_STORAGE_KEY } from "@/hooks/lastScene";
 import type { RendererStatus, UseGiRenderer } from "@/hooks/useGiRenderer";
 import { PINS_STORAGE_KEY } from "@/hooks/usePins";
+import { LAST_SCENE_STORAGE_KEY } from "@/utils/lastScene";
 
 const { useGiRendererMock } = vi.hoisted(() => ({
   useGiRendererMock: vi.fn<() => UseGiRenderer>(),
@@ -30,10 +30,11 @@ const renderApp = (
     shownScene: "classic",
     presentedScene: "classic",
   },
+  overrides: Partial<typeof DEFAULT_SETTINGS> = {},
 ): void => {
   useGiRendererMock.mockReturnValue({
     canvasRef: createRef<HTMLCanvasElement>(),
-    settings: DEFAULT_SETTINGS,
+    settings: { ...DEFAULT_SETTINGS, ...overrides },
     updateSettings: vi.fn(),
     stats: {
       width: 640,
@@ -217,6 +218,19 @@ describe("pinned controls", () => {
     renderApp("running");
 
     expect(tray().queryByRole("slider")).not.toBeInTheDocument();
+  });
+
+  it("leave the stats at full width while no pinned control is shown", () => {
+    window.localStorage.setItem(PINS_STORAGE_KEY, '["diTemporal"]');
+    const statsClass = () =>
+      screen.getByRole("region", { name: "Stats" }).className;
+
+    renderApp("running");
+    expect(statsClass()).toContain("left-1");
+
+    cleanup();
+    renderApp("running", null, undefined, { restirMethod: "bdpt" });
+    expect(statsClass()).toContain("left-3");
   });
 
   it("fall back to the default on an unreadable stored value", () => {
