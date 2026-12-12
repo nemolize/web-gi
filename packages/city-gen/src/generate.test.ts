@@ -12,7 +12,6 @@ import {
   MIN_CELLS,
   SAND_ID,
   SEA_LEVEL,
-  terrainToMesh,
   triangleCountFor,
   WATER_ID,
 } from "./index";
@@ -200,37 +199,18 @@ describe("water surfaces", () => {
     },
   );
 
-  it("tilts the water normals with the river and keeps the sea level", () => {
-    const terrain = generateTerrain(70, { riverWidth: 6 });
-    const { side, coastRow, x, z } = terrain;
-    const { positions, normals, materialIds } = terrainToMesh(terrain);
-    const coast = new Set(
-      Array.from({ length: side }, (_, column) => {
-        const i = coastRow * side + column;
-        return `${Math.fround(x[i] ?? 0)},${Math.fround(z[i] ?? 0)}`;
-      }),
-    );
-    let tilted = 0;
+  it("lights all water as level, so reflections meet the sea without a band", () => {
+    const { normals, materialIds, materials } = generateCity({
+      seed: 70,
+      options: { riverWidth: 6 },
+    });
+    expect(materials[WATER_ID]?.surface).toBe("water");
     materialIds.forEach((material, triangle) => {
       if (material !== WATER_ID) return;
-      corners(positions, triangle).forEach((corner, at) => {
-        const start = triangle * 9 + at * 3;
-        const [nx, ny, nz] = (normals ?? new Float32Array()).subarray(
-          start,
-          start + 3,
-        );
-        if (
-          corner.z === Math.fround(z[0] ?? 0) ||
-          coast.has(`${corner.x},${corner.z}`)
-        ) {
-          expect([nx, ny, nz]).toEqual([0, 1, 0]);
-        }
-        // The level never falls upstream (+z), so no normal leans that way.
-        expect(nz).toBeLessThanOrEqual(1e-6);
-        if ((nz ?? 0) < -0.01) tilted++;
-      });
+      expect([
+        ...(normals ?? []).slice(triangle * 9, triangle * 9 + 9),
+      ]).toEqual([0, 1, 0, 0, 1, 0, 0, 1, 0]);
     });
-    expect(tilted).toBeGreaterThan(0);
   });
 
   it("uses sand for the whole river bed", () => {

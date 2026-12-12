@@ -19,10 +19,12 @@ import { makeSceneMesh } from "@/gi/mesh";
 import { buildGeneratedTerrainScene, meshSceneFitsDevice } from "@/gi/scene";
 import {
   DEFAULT_SETTINGS,
+  FLAG_HAS_WATER,
   requiresAccumulationReset,
   sceneChangePatch,
   sunTimePatch,
 } from "@/gi/settings";
+import { sceneFlags } from "@/gi/uniforms";
 
 describe("Generated terrain", () => {
   it("turns a CityMesh into a TriangleMesh in front of the default camera", () => {
@@ -56,6 +58,8 @@ describe("Generated terrain", () => {
         maxBufferSize: 1 << 30,
       }),
     ).toBeNull();
+
+    expect(sceneFlags(scene) & FLAG_HAS_WATER).toBe(FLAG_HAS_WATER);
 
     const patch = sceneChangePatch("generatedTerrain", DEFAULT_SETTINGS);
     expect(patch.scene).toBe("generatedTerrain");

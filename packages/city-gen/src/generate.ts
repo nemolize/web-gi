@@ -15,7 +15,7 @@ export const WATER_ID = 2;
 export const CITY_MATERIALS: readonly CityMaterial[] = [
   material(0.28, 0.42, 0.16),
   material(0.76, 0.68, 0.45),
-  material(0.1, 0.28, 0.5),
+  { ...material(0.1, 0.28, 0.5), surface: "water" },
 ];
 
 const BEACH_HEIGHT = 0.04;
@@ -62,53 +62,37 @@ export const terrainToMesh = (terrain: Terrain): CityMesh => {
     vertices.set([px, py, pz], index * 3);
     vertexNormals.set(normal, index * 3);
   };
-  const normalAt = (
-    row: number,
-    column: number,
-    heightOf: (index: number) => number,
-  ): number[] => {
-    const i = row * side + column;
-    const delta = (from: number, to: number): [number, number, number] => [
-      (x[to] ?? 0) - (x[from] ?? 0),
-      heightOf(to) - heightOf(from),
-      (z[to] ?? 0) - (z[from] ?? 0),
-    ];
-    const [ax, ay, az] = delta(
-      column === 0 ? i : i - 1,
-      column === cells ? i : i + 1,
-    );
-    const [bx, by, bz] = delta(
-      row === 0 ? i : i - side,
-      row === cells ? i : i + side,
-    );
-    const nx = by * az - bz * ay;
-    const ny = bz * ax - bx * az;
-    const nz = bx * ay - by * ax;
-    const length = Math.hypot(nx, ny, nz);
-    return length > 0 ? [nx / length, ny / length, nz / length] : [0, 1, 0];
-  };
+  const positionDelta = (
+    from: number,
+    to: number,
+  ): [number, number, number] => [
+    (x[to] ?? 0) - (x[from] ?? 0),
+    (heights[to] ?? 0) - (heights[from] ?? 0),
+    (z[to] ?? 0) - (z[from] ?? 0),
+  ];
   const levels = riverLevels(terrain);
-  const groundHeight = (i: number): number => heights[i] ?? 0;
-  const surfaceHeight = (i: number): number =>
-    levels[Math.floor(i / side)] ?? 0;
   for (let row = 0; row < side; row++) {
     for (let column = 0; column < side; column++) {
       const i = row * side + column;
+      const left = column === 0 ? i : i - 1;
+      const right = column === cells ? i : i + 1;
+      const previous = row === 0 ? i : i - side;
+      const next = row === cells ? i : i + side;
+      const [ax, ay, az] = positionDelta(left, right);
+      const [bx, by, bz] = positionDelta(previous, next);
+      const nx = by * az - bz * ay;
+      const ny = bz * ax - bx * az;
+      const nz = bx * ay - by * ax;
+      const length = Math.hypot(nx, ny, nz);
       setVertex(
         i,
         x[i] ?? 0,
-        groundHeight(i),
+        heights[i] ?? 0,
         z[i] ?? 0,
-        normalAt(row, column, groundHeight),
+        length > 0 ? [nx / length, ny / length, nz / length] : [0, 1, 0],
       );
-      // The coast row is shared with the flat sea, so it stays level.
-      setVertex(
-        water + i,
-        x[i] ?? 0,
-        surfaceHeight(i),
-        z[i] ?? 0,
-        row > coastRow ? normalAt(row, column, surfaceHeight) : undefined,
-      );
+      // Tilted normals make reflections draw a band where the river meets the sea.
+      setVertex(water + i, x[i] ?? 0, levels[row] ?? 0, z[i] ?? 0);
     }
   }
   const offshore = z[0] ?? 0;
