@@ -29,13 +29,7 @@ export const Pinnable = ({ id, label, group, children }: PinnableProps) => {
   return (
     <>
       <div className="flex items-center gap-1">
-        <div className="min-w-0 grow">
-          {pinned ? (
-            <p className="text-sm text-neutral-500">{label} — on screen</p>
-          ) : (
-            children
-          )}
-        </div>
+        <div className="min-w-0 grow">{children}</div>
         <button
           type="button"
           aria-pressed={pinned}

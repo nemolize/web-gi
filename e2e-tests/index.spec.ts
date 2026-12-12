@@ -101,9 +101,11 @@ test("restores the Generated terrain controls from a direct link", async ({
   await expect(
     terrain.getByRole("slider", { name: /River width/ }),
   ).toHaveValue("1.250000000001");
-  await expect(page.getByRole("slider", { name: /Time of day/ })).toHaveValue(
-    "16.5",
-  );
+  await expect(
+    page
+      .locator("#render-controls")
+      .getByRole("slider", { name: /Time of day/ }),
+  ).toHaveValue("16.5");
 
   await requireRenderer(page);
   await expect(page.getByTestId("stat-triangles")).toHaveText("18,432", {
@@ -359,21 +361,27 @@ test("offers every picker scene and switches between them", async ({
 
   await scene.selectOption({ label: "Sunset dunes" });
   await expect(scene).toHaveValue("sunsetDunes");
-  await expect(page.getByRole("slider", { name: "Time of day" })).toHaveValue(
-    "18.25",
-  );
+  await expect(
+    page
+      .locator("#render-controls")
+      .getByRole("slider", { name: "Time of day" }),
+  ).toHaveValue("18.25");
 
   await scene.selectOption({ label: "Rooftop city" });
   await expect(scene).toHaveValue("rooftopCity");
-  await expect(page.getByRole("slider", { name: "Time of day" })).toHaveValue(
-    "14.5",
-  );
+  await expect(
+    page
+      .locator("#render-controls")
+      .getByRole("slider", { name: "Time of day" }),
+  ).toHaveValue("14.5");
 
   await scene.selectOption({ label: "Generated terrain" });
   await expect(scene).toHaveValue("generatedTerrain");
-  await expect(page.getByRole("slider", { name: "Time of day" })).toHaveValue(
-    "16.5",
-  );
+  await expect(
+    page
+      .locator("#render-controls")
+      .getByRole("slider", { name: "Time of day" }),
+  ).toHaveValue("16.5");
 
   await scene.selectOption("glassShapes");
   await expect(scene).toHaveValue("glassShapes");

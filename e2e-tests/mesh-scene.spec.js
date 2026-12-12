@@ -206,7 +206,9 @@ test("renders Sunset dunes and lets the user move the sun", async ({
     timeout: 30_000,
   });
   await expect(page.getByTestId("stat-bvh-build")).toHaveText(/^\d+ ms$/);
-  const hour = page.getByRole("slider", { name: "Time of day" });
+  const hour = page
+    .locator("#render-controls")
+    .getByRole("slider", { name: "Time of day" });
   await expect(hour).toHaveValue("18.25");
 
   const groundEnergy = () =>

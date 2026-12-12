@@ -180,7 +180,7 @@ describe("pinned controls", () => {
       useGiRendererMock.mock.results.at(-1)?.value.updateSettings,
     ).toHaveBeenLastCalledWith(sunTimePatch(DEFAULT_SETTINGS, { sunHour: 6 }));
     expect(screen.getAllByRole("slider", { name: /Time of day/ })).toHaveLength(
-      1,
+      2,
     );
   });
 
