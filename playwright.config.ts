@@ -37,9 +37,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // Only `vite preview` goes through the Workers runtime, so only it
-    // exercises wrangler.json asset serving and SPA fallback. Building here
-    // rather than in a separate step keeps `dist/` from going stale under it.
+    // Only `preview` (`wrangler dev`) exercises wrangler.json asset serving and
+    // SPA fallback.
     command: isPreviewTarget
       ? "pnpm run build && pnpm run preview"
       : "pnpm run dev",

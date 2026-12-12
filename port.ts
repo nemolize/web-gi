@@ -18,8 +18,8 @@ export const readPort = (
   return parsed;
 };
 
-// `package.json`'s `tunnel` script carries the only other copy of this default,
-// because an npm script cannot import from here — move the two together.
+// `package.json`'s `preview` and `tunnel` scripts repeat this default, because
+// an npm script cannot import from here — move them together.
 export const localServerPort = readPort(
   process.env["PLAYWRIGHT_PORT"],
   "PLAYWRIGHT_PORT",
