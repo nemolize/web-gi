@@ -18,6 +18,7 @@ struct HitInfo {
   quadIndex: u32,
   materialIndex: u32,
   frontFace: bool,
+  water: bool,
 }
 
 /**
@@ -393,6 +394,16 @@ fn sunDiffuse(pos: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
     return vec3f(0.0);
   }
   return albedo * uni.sunIrradiance.xyz * (cosine * INV_PI);
+}
+
+fn waterFresnel(cosine: f32) -> f32 {
+  // Schlick's approximation with the normal-incidence reflectance of water.
+  return 0.02 + 0.98 * pow(1.0 - clamp(cosine, 0.0, 1.0), 5.0);
+}
+
+fn visibleDiffuseWeight(hit: HitInfo, incoming: vec3f) -> f32 {
+  if (!hit.water) { return 1.0; }
+  return 1.0 - waterFresnel(dot(hit.normal, -incoming));
 }
 
 // ---------------------------------------------------------------- lights

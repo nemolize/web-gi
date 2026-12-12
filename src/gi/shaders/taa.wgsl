@@ -15,6 +15,7 @@ struct TaaParams {
   padding2: u32,
 }
 @group(1) @binding(8) var<uniform> taaParams: TaaParams;
+@group(1) @binding(9) var texEmission: texture_2d<f32>;
 
 const TAA_FRESH: u32 = 0u;
 const TAA_STILL: u32 = 1u;
@@ -149,6 +150,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let direction = primaryRayDir(uni.cam, vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0));
   var radiance = vec3f(0.0);
   let hit = traceScenePrimary(uni.cam.pos.xyz, direction);
+  // Reflection motion persists with a stationary camera and unchanged depth.
+  if ((uni.flags & FLAG_HAS_WATER) != 0u && textureLoad(texEmission, pixel, 0).w > 0.5) {
+    history.w = min(history.w, 1.0);
+  }
   if (hit.hit) {
     let marker = select(-f32(hit.materialIndex), f32(hit.materialIndex), hit.frontFace);
     var light = illuminationAt(position, hit.pos, hit.normal, marker);
@@ -158,7 +163,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         1.0,
       );
     }
-    radiance = light.xyz * select(hit.albedo, vec3f(1.0), hit.materialIndex > 0u) + hit.emission;
+    let albedo = visibleSurfaceAlbedo(hit, direction);
+    radiance = light.xyz * select(albedo, vec3f(1.0), hit.materialIndex > 0u)
+      + hit.emission + visibleWaterReflection(hit, direction);
   } else {
     radiance = primarySkyRadiance(direction);
   }

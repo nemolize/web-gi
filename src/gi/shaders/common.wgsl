@@ -67,6 +67,7 @@ struct Uniforms {
   zenithXyY: vec4f,      // zenith x, y and luminance
   zenithNorms: vec4f,    // distributions at the zenith: luminance, x, y
   reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
+  waterPhase: f32,      // fraction of a ripple cycle; negative fixes the phase at zero
 }
 
 /** vec4f throughout for the same reason as `Camera`; layout is unchanged. */
@@ -196,6 +197,7 @@ const FLAG_HAS_MESH: u32 = 8192u;
 const FLAG_COMPOSITED: u32 = 16384u;
 const FLAG_PATH_TRACED: u32 = 32768u;
 const LIGHTING_DIVISOR_SHIFT: u32 = 16u;
+const FLAG_HAS_WATER: u32 = 524288u;
 
 /** BDPT and TAA hand the later passes finished radiance rather than illumination to modulate. */
 fn colorIsComposited() -> bool {

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ControlPanel } from "@/components/ControlPanel";
 import { registerMeshManifest } from "@/gi/mesh-models";
+import type { SelectableScene } from "@/gi/scene";
 import {
   DEFAULT_SETTINGS,
   LATITUDE_RANGE,
@@ -32,11 +33,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const renderPanel = (settings = DEFAULT_SETTINGS) => {
+const renderPanel = (
+  settings = DEFAULT_SETTINGS,
+  presentedScene: SelectableScene = settings.scene,
+) => {
   const updateSettings = vi.fn();
   render(
     <ControlPanel
       settings={settings}
+      presentedScene={presentedScene}
       updateSettings={updateSettings}
       resetView={vi.fn()}
       meteredExposure={1}
@@ -205,7 +210,7 @@ describe("anti-aliasing selector", () => {
 });
 
 describe("the Bistro scene", () => {
-  it("is offered once published, and shows its CC BY credit only while selected", () => {
+  it("shows its CC BY credit while Bistro is presented", () => {
     renderPanel();
     expect(screen.getByRole("option", { name: "Bistro" })).toBeInTheDocument();
     registerMeshManifest("bistro", {
@@ -219,7 +224,7 @@ describe("the Bistro scene", () => {
     expect(screen.getByRole("option", { name: "Bistro" })).toBeInTheDocument();
     expect(screen.queryByTestId("scene-credit")).toBeNull();
     cleanup();
-    renderPanel({ ...DEFAULT_SETTINGS, scene: "bistro" });
+    renderPanel(DEFAULT_SETTINGS, "bistro");
     expect(screen.getByTestId("scene-credit")).toHaveTextContent(/CC BY 4\.0/);
   });
 });
@@ -229,6 +234,7 @@ describe("exposure control", () => {
     render(
       <ControlPanel
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true, exposure: 1 }}
+        presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={2.5}
@@ -245,6 +251,7 @@ describe("exposure control", () => {
     render(
       <ControlPanel
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true }}
+        presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={12.5}
@@ -261,6 +268,7 @@ describe("exposure control", () => {
     render(
       <ControlPanel
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true, exposure: 1 }}
+        presentedScene="classic"
         updateSettings={updateSettings}
         resetView={vi.fn()}
         meteredExposure={2.5}
@@ -285,6 +293,7 @@ describe("exposure control", () => {
       render(
         <ControlPanel
           settings={{ ...DEFAULT_SETTINGS, autoExposure: true }}
+          presentedScene="classic"
           updateSettings={updateSettings}
           resetView={vi.fn()}
           meteredExposure={metered}
@@ -319,6 +328,7 @@ describe("joysticks toggle", () => {
     render(
       <ControlPanel
         settings={DEFAULT_SETTINGS}
+        presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={1}
@@ -372,8 +382,6 @@ describe("terrain generation controls", () => {
       expect(updateSettings).toHaveBeenCalledTimes(1);
       expect(updateSettings).toHaveBeenLastCalledWith({
         terrainSeed: 12,
-        terrainCells: DEFAULT_SETTINGS.terrainCells,
-        terrainRiverWidth: DEFAULT_SETTINGS.terrainRiverWidth,
       });
       fireEvent.change(seed, { target: { value: "-1" } });
       settle();
@@ -412,10 +420,25 @@ describe("terrain generation controls", () => {
       settle();
       expect(updateSettings).toHaveBeenCalledTimes(1);
       expect(updateSettings).toHaveBeenCalledWith({
-        terrainSeed: DEFAULT_SETTINGS.terrainSeed,
         terrainCells: 64,
         terrainRiverWidth: 2,
       });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips a pending change when the control returns to its original value", () => {
+    vi.useFakeTimers();
+    try {
+      const updateSettings = renderPanel(terrainSettings);
+      const cells = sectionOf().getByRole("slider", { name: /Grid cells/ });
+      fireEvent.change(cells, { target: { value: "64" } });
+      fireEvent.change(cells, {
+        target: { value: String(terrainSettings.terrainCells) },
+      });
+      settle();
+      expect(updateSettings).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -433,12 +456,22 @@ describe("terrain generation controls", () => {
         onJoysticksVisibleChange: vi.fn(),
       };
       const { rerender } = render(
-        <ControlPanel settings={terrainSettings} {...props} />,
+        <ControlPanel
+          settings={terrainSettings}
+          presentedScene="classic"
+          {...props}
+        />,
       );
       fireEvent.change(sectionOf().getByLabelText(/Grid cells/), {
         target: { value: "64" },
       });
-      rerender(<ControlPanel settings={DEFAULT_SETTINGS} {...props} />);
+      rerender(
+        <ControlPanel
+          settings={DEFAULT_SETTINGS}
+          presentedScene="classic"
+          {...props}
+        />,
+      );
       expect(updateSettings).toHaveBeenCalledWith(
         expect.objectContaining({ terrainCells: 64 }),
       );

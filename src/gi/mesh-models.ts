@@ -38,17 +38,52 @@ type MeshSceneSource =
     }
   | { readonly manifest: MeshModelManifest };
 
-export const MESH_SCENE_CREDITS: Partial<Record<MeshSceneVariant, string>> = {
-  bistro:
-    "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, flat shading, base colour and transparency textures at reduced resolution.",
-  sponza:
-    "Crytek Sponza, © 2010 Frank Meinl, Crytek, based on Marko Dabrovic’s original, via the McGuire Computer Graphics Archive (CC BY 3.0). Reoriented and rescaled with flat shading, approximate colours and no textures.",
-  tokyoStation:
-    "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around Tokyo Station, recoloured with flat colours and no textures.",
-  shibuya:
-    "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the Shibuya Scramble Crossing, recoloured with flat colours and no textures.",
-  whiteRoom:
-    "The White Room by Jay-Artist, via Benedikt Bitterli’s Rendering Resources (CC BY 3.0, creativecommons.org/licenses/by/3.0/). Simplified geometry, flat diffuse colours and sun and sky lighting.",
+export const MESH_SCENE_CREDITS: Partial<
+  Record<
+    MeshSceneVariant,
+    {
+      readonly text: string;
+      readonly source?: { readonly name: string; readonly url: string };
+      readonly licence?: { readonly name: string; readonly url: string };
+    }
+  >
+> = {
+  bistro: {
+    text: "Amazon Lumberyard Bistro, by Amazon Lumberyard via the McGuire Computer Graphics Archive, CC BY 4.0. Simplified: fewer triangles, flat shading, base colour and transparency textures at reduced resolution.",
+  },
+  sponza: {
+    text: "Crytek Sponza, © 2010 Frank Meinl, Crytek, based on Marko Dabrovic’s original, via the McGuire Computer Graphics Archive (CC BY 3.0). Reoriented and rescaled with flat shading, approximate colours and no textures.",
+  },
+  tokyoStation: {
+    text: "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around Tokyo Station, recoloured with flat colours and no textures.",
+  },
+  shibuya: {
+    text: "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the Shibuya Scramble Crossing, recoloured with flat colours and no textures.",
+  },
+  shinjuku: {
+    text: "3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the west side of Shinjuku Station, recoloured with flat colours and no textures.",
+  },
+  london: {
+    text: "TQ3280 Level 3 by 3D London | AccuCities. Rescaled and simplified with smooth shading on trees and reflective water. Original and adapted model licensed under",
+    licence: {
+      name: "CC BY-SA 4.0",
+      url: "https://creativecommons.org/licenses/by-sa/4.0/",
+    },
+    source: {
+      name: "Source model",
+      url: "https://accucities.com/product/tq3280-free-3d-london-samples/",
+    },
+  },
+  whiteRoom: {
+    text: "The White Room by Jay-Artist, via Benedikt Bitterli’s Rendering Resources (CC BY 3.0, creativecommons.org/licenses/by/3.0/). Simplified geometry, flat diffuse colours and sun and sky lighting.",
+  },
+  newYork: {
+    text: "NYC Open Data Building Footprints (2026-12-06) and Hydrography (2024-04-24), Office of Technology and Innovation. Cropped to 3.85 km around Grand Central Terminal, reprojected, and rendered with extruded footprints, flat building colours, flat land, and reflective water. Missing and selected tower roof heights were adjusted.",
+    source: {
+      name: "Building Footprints",
+      url: "https://data.cityofnewyork.us/d/5zhs-2jue",
+    },
+  },
 };
 
 const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
@@ -90,6 +125,36 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
       bytes: 21517072,
       sha256:
         "b7e0eaa584d8c2fb83ab28c044b745883cd9c6dcf1c248f630830deed20dca30",
+    },
+  ],
+  [
+    "shinjuku",
+    {
+      name: "Shinjuku",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shinjuku-11ea3214.wgmb",
+      bytes: 22751084,
+      sha256:
+        "11ea321463945a5cd52ac5f7baa530d9350b9d88afd4a4fa281eeee1086e38a5",
+    },
+  ],
+  [
+    "london",
+    {
+      name: "London",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/london-cae55e87.wgmb",
+      bytes: 33065880,
+      sha256:
+        "cae55e8784d2389724ebc5855d4369c9db14214d57493119e402e970e1df95d3",
+    },
+  ],
+  [
+    "newYork",
+    {
+      name: "New York",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/new-york-20f4e094.wgmb",
+      bytes: 21730336,
+      sha256:
+        "20f4e094505df5f4a8008b521a7f4076238fcc865ee605d985deae7623132463",
     },
   ],
   [

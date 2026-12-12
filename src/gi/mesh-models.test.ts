@@ -6,14 +6,37 @@ import {
   sceneBuildKey,
   sceneRebuildAction,
 } from "@/gi/mesh-models";
-import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { DEFAULT_SETTINGS, settingsFromSearch } from "@/gi/settings";
 
 const MAX_CITY_SCENE_BYTES = 35 * 1024 * 1024;
 
 describe.each([
-  { variant: "tokyoStation", name: "Tokyo Station", file: "tokyo-station" },
-  { variant: "shibuya", name: "Shibuya", file: "shibuya" },
-] as const)("$name scene source", ({ variant, name, file }) => {
+  {
+    variant: "tokyoStation",
+    name: "Tokyo Station",
+    file: "tokyo-station",
+    credit: "PLATEAU",
+  },
+  { variant: "shibuya", name: "Shibuya", file: "shibuya", credit: "PLATEAU" },
+  {
+    variant: "shinjuku",
+    name: "Shinjuku",
+    file: "shinjuku",
+    credit: "PLATEAU",
+  },
+  {
+    variant: "london",
+    name: "London",
+    file: "london",
+    credit: "TQ3280 Level 3 by 3D London | AccuCities",
+  },
+  {
+    variant: "newYork",
+    name: "New York",
+    file: "new-york",
+    credit: "NYC Open Data Building Footprints",
+  },
+] as const)("$name scene source", ({ variant, name, file, credit }) => {
   const source = meshSceneSource(variant);
 
   it("is a downloadable model with a pinned size and hash", () => {
@@ -29,12 +52,27 @@ describe.each([
     expect(bytes).toBeLessThanOrEqual(MAX_CITY_SCENE_BYTES);
   });
 
-  it("carries the PLATEAU credit shown beside the scene picker", () => {
-    expect(MESH_SCENE_CREDITS[variant]).toContain("PLATEAU");
+  it("carries the source credit shown beside the scene picker", () => {
+    expect(MESH_SCENE_CREDITS[variant]?.text).toContain(credit);
   });
 });
 
 describe("scene build keys", () => {
+  it("uses the same terrain build key for linked and panel settings", () => {
+    const linkedSettings = settingsFromSearch(
+      "?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.27",
+    );
+    const panelSettings = {
+      ...DEFAULT_SETTINGS,
+      terrainSeed: 42,
+      terrainCells: 96,
+      terrainRiverWidth: 1.27,
+    };
+    expect(sceneBuildKey("generatedTerrain", linkedSettings)).toBe(
+      sceneBuildKey("generatedTerrain", panelSettings),
+    );
+  });
+
   it("changes with every terrain setting and with nothing else", () => {
     const key = (change: object) =>
       sceneBuildKey("generatedTerrain", { ...DEFAULT_SETTINGS, ...change });

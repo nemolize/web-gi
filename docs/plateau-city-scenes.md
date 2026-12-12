@@ -1,10 +1,10 @@
 # PLATEAU city scenes
 
-[Tokyo Station](tokyo-station.md) and [Shibuya](shibuya.md) are built from the
-same archive by one converter, `scripts/plateau-scene.ts`. A city is a small
-config file next to it (`scripts/convert-tokyo-station.ts`,
-`scripts/convert-shibuya.ts`); the converter holds everything else: the 1 km
-square, the LOD choice, the flat colours, the triangle and size limits.
+[Tokyo Station](tokyo-station.md), [Shibuya](shibuya.md), and
+[Shinjuku](shinjuku.md) are built from the same archive by one converter,
+`scripts/plateau-scene.ts`. Each city has its own config beside the converter.
+The converter handles the 1 km square, the LOD choice, the flat colours, and
+the triangle and size limits.
 
 ## Add another city
 
@@ -37,8 +37,10 @@ here) match what the converter reads.
    the list is not noticed, and the model comes out with a hole there.
 3. **Write the config.** Copy `scripts/convert-shibuya.ts`: the name, the
    script path, the archive name, the centre, the tiles and the second-mesh
-   code. A `landmark` box gives the buildings in it their own colours (Tokyo
-   Station uses it for the red-brick station); leave it out otherwise.
+   code. If the archive has bridge OBJs for only some of the tiles, list those
+   tiles explicitly in `bridgeTiles`, as Shinjuku does. A `landmark` box gives
+   the buildings in it their own colours. Tokyo Station uses one for the
+   red-brick station.
 4. **Convert.** Run the command in the city's docs page. The converter prints
    the triangle count and the file's `bytes` and `sha256`, and stops above
    350,000 triangles or 35 MiB.

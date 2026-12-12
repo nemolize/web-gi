@@ -108,6 +108,7 @@ import {
   activeLightingDivisor,
   displayOnlyChange,
   FLAG_COMPOSITED,
+  FLAG_HAS_WATER,
   harmlessChange,
   packFlags,
   requiresAccumulationReset,
@@ -134,6 +135,7 @@ import diSpatialWgsl from "@/gi/shaders/restir-di-spatial.wgsl?raw";
 import giWgsl from "@/gi/shaders/restir-gi.wgsl?raw";
 import giSpatialWgsl from "@/gi/shaders/restir-gi-spatial.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
+import waterWgsl from "@/gi/shaders/scene-water.wgsl?raw";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
 import taaWgsl from "@/gi/shaders/taa.wgsl?raw";
@@ -154,6 +156,7 @@ import {
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
   UNIFORM_BYTES,
+  WATER_PHASE_OFFSET,
   writeSkyAndSun,
 } from "@/gi/uniforms";
 
@@ -182,6 +185,7 @@ export type RendererStats = {
   readonly frameMs: number;
   readonly atrousVariant: AtrousVariant | null;
   readonly shownScene: SelectableScene;
+  readonly presentedScene: SelectableScene | null;
   readonly meshTriangles: number;
   readonly meshBuildMs: number | null;
   readonly sceneLoadFailure: {
@@ -237,6 +241,7 @@ const PROBE_RING_SIZE = 12;
 const REFERENCE_COMPLETION_BATCH_SIZE = 4;
 const REFERENCE_CAPTURE_TIMEOUT_MS = 5 * 60_000;
 const COMPLETION_WINDOW_TIMEOUT_PADDING_MS = 30_000;
+const WATER_CYCLE_MS = 16_000;
 
 type CompletionBatchOperations = {
   readonly getFrameCount: () => number;
@@ -582,11 +587,15 @@ const assembleTraversalPipelines = <
   let taaPipeline: TCompute | null = null;
   let gbufferRasterPipeline: TCompute | null = null;
   return {
-    gbuffer: compute("gbuffer", gbufferWgsl, layouts.gbuffer),
+    gbuffer: compute(
+      "gbuffer",
+      `${waterWgsl}\n${gbufferWgsl}`,
+      layouts.gbuffer,
+    ),
     getGbufferRasterPipeline: () => {
       gbufferRasterPipeline ??= compute(
         "gbuffer-raster",
-        composeRasterGbuffer(),
+        `${waterWgsl}\n${composeRasterGbuffer()}`,
         layouts.gbufferRaster,
       );
       return gbufferRasterPipeline;
@@ -607,7 +616,11 @@ const assembleTraversalPipelines = <
       );
       return pathTracePipeline;
     },
-    reference: compute("reference", referenceWgsl, layouts.reference),
+    reference: compute(
+      "reference",
+      `${waterWgsl}\n${referenceWgsl}`,
+      layouts.reference,
+    ),
     getUpsamplePipeline: () => {
       upsamplePipeline ??= compute(
         "lighting-upsample",
@@ -619,7 +632,7 @@ const assembleTraversalPipelines = <
     getTaaPipeline: () => {
       taaPipeline ??= compute(
         "taa",
-        `${illuminationFallbackWgsl}\n${taaWgsl}`,
+        `${illuminationFallbackWgsl}\n${waterWgsl}\n${taaWgsl}`,
         layouts.taa,
       );
       return taaPipeline;
@@ -825,6 +838,7 @@ export class GiRenderer {
     groupFor: GPUBuffer;
   } | null = null;
   private scene: Scene;
+  private sceneFeatureFlags: number;
   private targets: Targets | null = null;
   private targetCapacity: RenderSize | null = null;
   private motionUntil = 0;
@@ -867,6 +881,7 @@ export class GiRenderer {
   } | null = null;
   private sceneLoadFailure: RendererStats["sceneLoadFailure"] = null;
   private shownScene: SelectableScene = "classic";
+  private lastPresentedScene: SelectableScene | null = null;
   private shownBuildKey: string | undefined;
 
   private constructor(
@@ -966,7 +981,14 @@ export class GiRenderer {
     }
 
     this.comparisonSession = createComparisonSession(
-      () => this.captureLinearImage(),
+      async () => {
+        if (!this.hasLiveWater()) return this.captureLinearImage();
+        const count = Math.max(
+          1,
+          Math.min(this.accumFrames, this.settings.maxHistory),
+        );
+        return (await this.captureAfterCompletionFrames(count))?.image ?? null;
+      },
       (durationMs) => this.captureAfterCompletionWindow(durationMs),
       (frames) => this.captureAfterCompletionFrames(frames),
       () => this.getComparisonContext(),
@@ -988,6 +1010,7 @@ export class GiRenderer {
       ? MESH_SCENE_BACKDROP
       : settings.scene;
     this.scene = buildScene(this.shownScene);
+    this.sceneFeatureFlags = sceneFlags(this.scene);
     const uploaded = this.uploadScene(this.scene);
     this.quadBuffer = uploaded.quadBuffer;
     this.lightBuffer = uploaded.lightBuffer;
@@ -1157,6 +1180,7 @@ export class GiRenderer {
         floatTexture,
         rawTexture,
         storageTexture("rgba32float"),
+        floatTexture,
         floatTexture,
       ]),
       atrous: createLayout(device, "atrous", compute, [
@@ -1509,6 +1533,7 @@ export class GiRenderer {
       for (const buffer of retired) buffer.destroy();
     });
     this.scene = scene;
+    this.sceneFeatureFlags = sceneFlags(scene);
     const uploaded = this.uploadScene(this.scene);
     this.quadBuffer = uploaded.quadBuffer;
     this.lightBuffer = uploaded.lightBuffer;
@@ -1599,6 +1624,7 @@ export class GiRenderer {
       frameMs: this.lastFrameMs,
       atrousVariant: this.atrousVariant,
       shownScene: this.shownScene,
+      presentedScene: this.presentedScene,
       meshTriangles: this.scene.mesh ? triangleCount(this.scene.mesh.mesh) : 0,
       meshBuildMs: this.scene.mesh?.buildMs ?? null,
       sceneLoadFailure: this.sceneLoadFailure,
@@ -1902,7 +1928,7 @@ export class GiRenderer {
       device,
       this.layouts.taa,
       { width, height },
-      { depth, normal },
+      { depth, normal, emission: at(emission, 0) },
       {
         full: view(at(atrous, 0)),
         reduced: reducedLighting?.upsampled ?? null,
@@ -1991,6 +2017,7 @@ export class GiRenderer {
             view(at(history, 1 - p)),
             view(at(history, p)),
             view(at(atrous, 0)),
+            view(at(emission, 0)),
           ]),
         ),
         // Iteration 0 filters the accumulated history; the chain then ping-pongs
@@ -2302,10 +2329,19 @@ export class GiRenderer {
     );
   }
 
+  private hasLiveWater(): boolean {
+    const { mode, giEnabled } = this.settings;
+    return (
+      (this.sceneFeatureFlags & FLAG_HAS_WATER) !== 0 &&
+      (mode === "path-traced" || (mode === "restir" && giEnabled))
+    );
+  }
+
   private writeUniforms(
     basis: CameraBasis,
     targets: Targets,
     composited: boolean,
+    started: number,
   ): void {
     const view = new DataView(this.uniformData);
     writeCamera(view, 0, basis);
@@ -2323,7 +2359,7 @@ export class GiRenderer {
     view.setUint32(
       168,
       packFlags(this.settings) |
-        sceneFlags(this.scene) |
+        this.sceneFeatureFlags |
         (composited ? FLAG_COMPOSITED : 0),
       true,
     );
@@ -2347,7 +2383,20 @@ export class GiRenderer {
     view.setFloat32(216, blend, true);
     writeSkyAndSun(view, this.scene, this.settings);
     view.setUint32(RESERVOIR_STRIDE_OFFSET, targets.reservoirStride, true);
+    const waterPhase =
+      this.hasLiveWater() && !this.comparisonInProgress
+        ? (started % WATER_CYCLE_MS) / WATER_CYCLE_MS
+        : -1;
+    view.setFloat32(WATER_PHASE_OFFSET, waterPhase, true);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
+  }
+
+  get installedScene(): SelectableScene {
+    return this.shownScene;
+  }
+
+  get presentedScene(): SelectableScene | null {
+    return this.lastPresentedScene;
   }
 
   renderFrame(requested: OrbitCamera): boolean {
@@ -2398,6 +2447,7 @@ export class GiRenderer {
     this.lastFrameAt = started;
     const targets = this.ensureTargets();
     if (!this.prepareBdpt(targets)) return;
+    const renderedScene = this.shownScene;
     const basis = cameraBasis(camera, targets.width / targets.height);
     const taaActive =
       output === "present" && activeAntiAliasing(this.settings) === "taa";
@@ -2417,7 +2467,7 @@ export class GiRenderer {
       this.presentationTransition = null;
     }
     this.advancePresentationTransition(performance.now());
-    this.writeUniforms(basis, targets, taaActive);
+    this.writeUniforms(basis, targets, taaActive, started);
 
     const traversal = this.traversalPipelines();
     const parity = this.parity;
@@ -2709,6 +2759,11 @@ export class GiRenderer {
     if (tiled && this.bdpt !== null) {
       commands.push({
         label: output === "present" ? "denoise-present" : "denoise",
+        ...(output === "present" && {
+          onSubmitted: () => {
+            this.lastPresentedScene = renderedScene;
+          },
+        }),
         finish: () => {
           recordPresentation();
           tiledTiming?.checkpoint(encoder);
@@ -2742,6 +2797,7 @@ export class GiRenderer {
     }
 
     this.device.queue.submit([encoder.finish()]);
+    if (output === "present") this.lastPresentedScene = renderedScene;
     if (output === "present" && this.usesBdpt()) {
       const sequence = ++this.bdptSubmittedFrames;
       const submittedAt = performance.now();
@@ -2941,6 +2997,7 @@ export class GiRenderer {
     const controller = new AbortController();
     this.comparisonInProgress = true;
     this.comparisonAbortController = controller;
+    if (this.hasLiveWater()) this.taaPreviousRecorded = false;
     return controller;
   }
 
@@ -2952,6 +3009,10 @@ export class GiRenderer {
       }
       this.comparisonAbortController = null;
       this.comparisonInProgress = false;
+      if (this.hasLiveWater()) {
+        this.resetAccumulation();
+        this.taaPreviousRecorded = false;
+      }
     }
   }
 

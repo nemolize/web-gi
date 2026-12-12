@@ -7,17 +7,18 @@ import {
 } from "react";
 
 import { Section, Slider } from "@/components/controls";
-import { TerrainSection } from "@/components/TerrainSection";
+import { SceneControlsSection } from "@/components/SceneControlsSection";
+import { SceneCredit } from "@/components/SceneCredit";
 import { clamp } from "@/gi/math";
-import { MESH_SCENE_CREDITS, meshSceneSource } from "@/gi/mesh-models";
+import { meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
 import {
   BENCHMARK_ONLY_SCENES,
-  isMeshScene,
   MESH_SCENE_VARIANTS,
   SCENE_LABELS,
   SCENE_VARIANTS,
 } from "@/gi/scene";
+import { sceneControlSection } from "@/gi/scene-controls";
 import type {
   AntiAliasing,
   RenderMode,
@@ -188,6 +189,7 @@ const Select = <T extends string>({
 
 export type ControlPanelProps = {
   readonly settings: RenderSettings;
+  readonly presentedScene: SelectableScene | null;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly resetView: () => void;
   readonly meteredExposure: number;
@@ -198,6 +200,7 @@ export type ControlPanelProps = {
 type SettingsSectionsProps = Pick<
   ControlPanelProps,
   | "settings"
+  | "presentedScene"
   | "updateSettings"
   | "resetView"
   | "meteredExposure"
@@ -205,19 +208,17 @@ type SettingsSectionsProps = Pick<
   | "onJoysticksVisibleChange"
 >;
 
-const SCENE_CONTROLS: Partial<Record<SelectableScene, typeof TerrainSection>> =
-  { generatedTerrain: TerrainSection };
-
 const SettingsSections = memo(
   ({
     settings,
+    presentedScene,
     updateSettings,
     resetView,
     meteredExposure,
     joysticksVisible,
     onJoysticksVisibleChange,
   }: SettingsSectionsProps) => {
-    const SceneControls = SCENE_CONTROLS[settings.scene];
+    const sceneControls = sceneControlSection(settings.scene);
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
@@ -261,19 +262,17 @@ const SettingsSections = memo(
               updateSettings(sceneChangePatch(scene, settings));
             }}
           />
-          {isMeshScene(settings.scene) &&
-            MESH_SCENE_CREDITS[settings.scene] !== undefined && (
-              <p
-                className="text-xs text-neutral-400"
-                data-testid="scene-credit"
-              >
-                {MESH_SCENE_CREDITS[settings.scene]}
-              </p>
-            )}
+          <SceneCredit presentedScene={presentedScene} />
         </Section>
 
-        {SceneControls !== undefined && (
-          <SceneControls settings={settings} updateSettings={updateSettings} />
+        {sceneControls !== undefined && (
+          <SceneControlsSection
+            key={settings.scene}
+            title={sceneControls.title}
+            controls={sceneControls.controls}
+            settings={settings}
+            updateSettings={updateSettings}
+          />
         )}
 
         <Section title="Sun">
@@ -645,6 +644,7 @@ const SettingsSections = memo(
 
 export const ControlPanel = ({
   settings,
+  presentedScene,
   updateSettings,
   resetView,
   meteredExposure,
@@ -814,6 +814,7 @@ export const ControlPanel = ({
 
         <SettingsSections
           settings={settings}
+          presentedScene={presentedScene}
           updateSettings={updateSettings}
           resetView={resetView}
           meteredExposure={meteredExposure}

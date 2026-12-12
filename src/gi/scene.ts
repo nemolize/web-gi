@@ -206,6 +206,9 @@ export const MESH_SCENE_VARIANTS = [
   "whiteRoom",
   "tokyoStation",
   "shibuya",
+  "shinjuku",
+  "london",
+  "newYork",
 ] as const;
 export type MeshSceneVariant = (typeof MESH_SCENE_VARIANTS)[number];
 export type SelectableScene = SceneVariant | MeshSceneVariant;
@@ -224,6 +227,9 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   whiteRoom: "The White Room",
   tokyoStation: "Tokyo Station",
   shibuya: "Shibuya",
+  shinjuku: "Shinjuku",
+  london: "London",
+  newYork: "New York",
   classic: "Cornell box",
   cornellKnot: "Cornell torus knot",
   glassShapes: "Glass sphere & cuboids",

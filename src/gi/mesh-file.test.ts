@@ -9,6 +9,7 @@ import {
   loadMeshModel,
   MeshLoadError,
 } from "@/gi/mesh-loader";
+import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
 import { traceMeshClosest } from "@/gi/mesh-trace";
 
@@ -46,6 +47,53 @@ describe("the mesh file", () => {
     );
     expect(decoded.mesh.normals).toBeDefined();
     expect(decoded.mesh.materials[0]?.albedo.z).toBeCloseTo(0.6);
+    expect(decoded.mesh.materials[0]?.surface).toBeUndefined();
+  });
+
+  it("round-trips a water material and exposes its flag to the shader", () => {
+    const data = encodeMesh({
+      ...sceneMesh,
+      mesh: {
+        ...sceneMesh.mesh,
+        materials: [{ ...MATERIAL, surface: "water" }, MATERIAL],
+      },
+    });
+    const decoded = decodeMesh(data);
+    expect(decoded.mesh.materials.map(({ surface }) => surface)).toEqual([
+      "water",
+      undefined,
+    ]);
+    const materialsAt = meshLayout(decoded, 0).materials * 8;
+    const gpu = packMeshRegion(decoded, 0);
+    expect(gpu[materialsAt + 7]).toBe(0x40000);
+    expect(gpu[materialsAt + 15]).toBe(0);
+
+    const words = new Uint32Array(data);
+    words[words.length - 1] = 2;
+    expect(() => decodeMesh(data)).toThrow(/surface type/);
+  });
+
+  it("preserves a texture alongside surface types", () => {
+    const texture = {
+      atlasSide: 1,
+      atlas: Uint8Array.of(7, 15, 31, 255),
+      uvs: new Float32Array(sceneMesh.mesh.materialIds.length * 6),
+      tiles: [{ x: 0, y: 0, width: 1, height: 1, masked: false }],
+    };
+    const decoded = decodeMesh(
+      encodeMesh({
+        ...sceneMesh,
+        mesh: {
+          ...sceneMesh.mesh,
+          materials: [{ ...MATERIAL, surface: "water" }],
+          texture,
+        },
+      }),
+    );
+    expect(decoded.mesh.texture).toEqual(texture);
+    expect(decoded.mesh.materials[0]?.surface).toBe("water");
+    const materialAt = meshLayout(decoded, 0).materials * 8;
+    expect(packMeshRegion(decoded, 0)[materialAt + 7]).toBe(0x50000);
   });
 
   it("rejects what the shader could not trust", () => {

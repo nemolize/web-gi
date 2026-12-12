@@ -24,7 +24,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     textureStore(outAlbedo, pixel, vec4f(0.0));
     // An escaped primary ray shows the sky through the emission target, which
     // the present pass adds on top of the zero albedo.
-    textureStore(outEmission, pixel, vec4f(primarySkyRadiance(primaryDir), 1.0));
+    textureStore(outEmission, pixel, vec4f(primarySkyRadiance(primaryDir), 0.0));
     return;
   }
 
@@ -39,9 +39,16 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     outAlbedo,
     pixel,
     vec4f(
-      select(hit.albedo, vec3f(1.0), hit.materialIndex > 0u),
+      select(visibleSurfaceAlbedo(hit, primaryDir), vec3f(1.0), hit.materialIndex > 0u),
       select(0.0, 1.0, hit.materialIndex > 0u),
     ),
   );
-  textureStore(outEmission, pixel, vec4f(hit.emission, 1.0));
+  var visibleEmission = hit.emission;
+  // BDPT evaluates its own reflection at the jittered primary hit.
+  if ((uni.flags & FLAG_BDPT) == 0u) {
+    visibleEmission += visibleWaterReflection(hit, primaryDir);
+  }
+  // Use the pixel-centre hit for history weights so jitter cannot bias shoreline coverage.
+  let animatedWater = uni.waterPhase >= 0.0 && waterReflectionEnabled(hit);
+  textureStore(outEmission, pixel, vec4f(visibleEmission, select(0.0, 1.0, animatedWater)));
 }
