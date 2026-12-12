@@ -5,10 +5,14 @@ import { ControlPanel } from "@/components/ControlPanel";
 import { FailureReport } from "@/components/FailureReport";
 import { JoystickControls } from "@/components/JoystickControls";
 import { NavigationModeSelector } from "@/components/NavigationModeSelector";
+import { PinContext } from "@/components/Pinnable";
+import { PinTray } from "@/components/PinTray";
 import { RendererProgress } from "@/components/RendererProgress";
 import { StatsOverlay } from "@/components/StatsOverlay";
 import { autoComparisonMode, shouldAutoMeasure } from "@/gi/settings";
 import { useGiRenderer } from "@/hooks/useGiRenderer";
+import { usePins } from "@/hooks/usePins";
+import { useRememberScene } from "@/hooks/useRememberScene";
 import { defaultJoysticksVisible } from "@/utils/pointer";
 
 interface OverlayProps {
@@ -28,7 +32,7 @@ const Overlay = ({
 }: OverlayProps) => (
   <div
     role="alert"
-    className="absolute inset-0 flex items-center justify-center bg-neutral-950/90 p-8"
+    className="absolute inset-0 z-20 flex items-center justify-center bg-neutral-950/90 p-8"
   >
     <div className="max-h-full w-full max-w-md overflow-y-auto text-center break-words">
       <h2 className="text-lg font-semibold text-neutral-100">{title}</h2>
@@ -69,6 +73,13 @@ export const App = () => {
   const [joysticksVisible, setJoysticksVisible] = useState(
     defaultJoysticksVisible,
   );
+  useRememberScene(
+    settings.scene,
+    stats.presentedScene,
+    stats.sceneLoadFailure !== null,
+  );
+  const { pins, togglePin, showPin, anyPinShown } = usePins();
+  const [pinTray, setPinTray] = useState<HTMLDivElement | null>(null);
 
   return (
     <div className="relative flex h-svh w-screen overflow-hidden bg-neutral-900 text-neutral-100">
@@ -90,9 +101,10 @@ export const App = () => {
             updateCamera={updateCamera}
           />
         )}
+        <PinTray ref={setPinTray} />
         {status === "running" && (
           <>
-            <StatsOverlay stats={stats} />
+            <StatsOverlay stats={stats} compact={anyPinShown} />
             <AutomaticRuns
               accumFrames={stats.accumFrames}
               settings={settings}
@@ -124,15 +136,17 @@ export const App = () => {
           />
         )}
       </main>
-      <ControlPanel
-        settings={settings}
-        presentedScene={stats.presentedScene}
-        updateSettings={updateSettings}
-        resetView={resetView}
-        joysticksVisible={joysticksVisible}
-        onJoysticksVisibleChange={setJoysticksVisible}
-        meteredExposure={stats.meteredExposure}
-      />
+      <PinContext value={{ pins, togglePin, showPin, tray: pinTray }}>
+        <ControlPanel
+          settings={settings}
+          presentedScene={stats.presentedScene}
+          updateSettings={updateSettings}
+          resetView={resetView}
+          joysticksVisible={joysticksVisible}
+          onJoysticksVisibleChange={setJoysticksVisible}
+          meteredExposure={stats.meteredExposure}
+        />
+      </PinContext>
     </div>
   );
 };

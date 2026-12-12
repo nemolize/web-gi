@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import { Section, Slider } from "@/components/controls";
+import { Pinnable } from "@/components/Pinnable";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
 import { SceneCredit } from "@/components/SceneCredit";
 import { clamp } from "@/gi/math";
@@ -123,7 +124,7 @@ const Segmented = <T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="mt-1 flex overflow-hidden rounded border border-neutral-700"
+      className="mt-1 flex flex-wrap overflow-hidden rounded border border-neutral-700"
     >
       {options.map((option) => (
         <button
@@ -134,7 +135,7 @@ const Segmented = <T extends string>({
           onClick={() => {
             onChange(option.value);
           }}
-          className={`grow px-2 py-1 text-xs ${
+          className={`grow basis-0 px-0.5 py-1 text-xs ${
             option.value === value
               ? "bg-sky-500 text-white"
               : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
@@ -228,40 +229,46 @@ const SettingsSections = memo(
     return (
       <>
         <Section title="Renderer">
-          <Segmented<RenderMode>
-            label="Mode"
-            value={settings.mode}
-            options={[
-              { value: "restir", label: "ReSTIR" },
-              { value: "path-traced", label: "Denoised PT" },
-              { value: "reference", label: "Reference PT" },
-            ]}
-            onChange={(mode) => {
-              updateSettings({ mode });
-            }}
-          />
-          {restir && (
-            <Select<RestirMethod>
-              label="ReSTIR method"
-              value={settings.restirMethod}
+          <Pinnable id="mode" label="Mode">
+            <Segmented<RenderMode>
+              label="Mode"
+              value={settings.mode}
               options={[
-                { value: "gi", label: "ReSTIR" },
-                { value: "pt-fallback", label: "ReSTIR + PT fallback" },
-                { value: "bdpt", label: "ReSTIR BDPT" },
+                { value: "restir", label: "ReSTIR" },
+                { value: "path-traced", label: "Denoised PT" },
+                { value: "reference", label: "Reference PT" },
               ]}
-              onChange={(restirMethod) => {
-                updateSettings({ restirMethod });
+              onChange={(mode) => {
+                updateSettings({ mode });
               }}
             />
+          </Pinnable>
+          {restir && (
+            <Pinnable id="restirMethod" label="ReSTIR method">
+              <Select<RestirMethod>
+                label="ReSTIR method"
+                value={settings.restirMethod}
+                options={[
+                  { value: "gi", label: "ReSTIR" },
+                  { value: "pt-fallback", label: "ReSTIR + PT fallback" },
+                  { value: "bdpt", label: "ReSTIR BDPT" },
+                ]}
+                onChange={(restirMethod) => {
+                  updateSettings({ restirMethod });
+                }}
+              />
+            </Pinnable>
           )}
-          <Select<SelectableScene>
-            label="Scene"
-            value={settings.scene}
-            options={sceneOptions(settings.scene)}
-            onChange={(scene) => {
-              updateSettings(sceneChangePatch(scene, settings));
-            }}
-          />
+          <Pinnable id="scene" label="Scene">
+            <Select<SelectableScene>
+              label="Scene"
+              value={settings.scene}
+              options={sceneOptions(settings.scene)}
+              onChange={(scene) => {
+                updateSettings(sceneChangePatch(scene, settings));
+              }}
+            />
+          </Pinnable>
           <SceneCredit presentedScene={presentedScene} />
         </Section>
 
@@ -276,54 +283,62 @@ const SettingsSections = memo(
         )}
 
         <Section title="Sun">
-          <Slider
-            label="Latitude"
-            value={settings.latitudeDeg}
-            min={LATITUDE_RANGE.min}
-            max={LATITUDE_RANGE.max}
-            step={0.1}
-            format={(value) =>
-              `${Math.abs(value).toFixed(1)}° ${value < 0 ? "S" : "N"}`
-            }
-            onChange={(latitudeDeg) => {
-              updateSettings(sunTimePatch(settings, { latitudeDeg }));
-            }}
-          />
-          <Slider
-            label="Longitude"
-            value={settings.longitudeDeg}
-            min={LONGITUDE_RANGE.min}
-            max={LONGITUDE_RANGE.max}
-            step={0.1}
-            format={(value) =>
-              `${Math.abs(value).toFixed(1)}° ${value < 0 ? "W" : "E"}`
-            }
-            onChange={(longitudeDeg) => {
-              updateSettings(sunTimePatch(settings, { longitudeDeg }));
-            }}
-          />
-          <Slider
-            label="Date"
-            value={settings.sunDayOfYear}
-            min={SUN_DAY_RANGE.min}
-            max={SUN_DAY_RANGE.max}
-            step={1}
-            format={formatDayOfYear}
-            onChange={(day) => {
-              updateSettings(sunTimePatch(settings, { sunDayOfYear: day }));
-            }}
-          />
-          <Slider
-            label="Time of day"
-            value={settings.sunHour}
-            min={SUN_HOUR_RANGE.min}
-            max={SUN_HOUR_RANGE.max}
-            step={0.25}
-            format={formatHour}
-            onChange={(hour) => {
-              updateSettings(sunTimePatch(settings, { sunHour: hour }));
-            }}
-          />
+          <Pinnable id="latitude" label="Latitude">
+            <Slider
+              label="Latitude"
+              value={settings.latitudeDeg}
+              min={LATITUDE_RANGE.min}
+              max={LATITUDE_RANGE.max}
+              step={0.1}
+              format={(value) =>
+                `${Math.abs(value).toFixed(1)}° ${value < 0 ? "S" : "N"}`
+              }
+              onChange={(latitudeDeg) => {
+                updateSettings(sunTimePatch(settings, { latitudeDeg }));
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="longitude" label="Longitude">
+            <Slider
+              label="Longitude"
+              value={settings.longitudeDeg}
+              min={LONGITUDE_RANGE.min}
+              max={LONGITUDE_RANGE.max}
+              step={0.1}
+              format={(value) =>
+                `${Math.abs(value).toFixed(1)}° ${value < 0 ? "W" : "E"}`
+              }
+              onChange={(longitudeDeg) => {
+                updateSettings(sunTimePatch(settings, { longitudeDeg }));
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="date" label="Date">
+            <Slider
+              label="Date"
+              value={settings.sunDayOfYear}
+              min={SUN_DAY_RANGE.min}
+              max={SUN_DAY_RANGE.max}
+              step={1}
+              format={formatDayOfYear}
+              onChange={(day) => {
+                updateSettings(sunTimePatch(settings, { sunDayOfYear: day }));
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="sunHour" label="Time of day">
+            <Slider
+              label="Time of day"
+              value={settings.sunHour}
+              min={SUN_HOUR_RANGE.min}
+              max={SUN_HOUR_RANGE.max}
+              step={0.25}
+              format={formatHour}
+              onChange={(hour) => {
+                updateSettings(sunTimePatch(settings, { sunHour: hour }));
+              }}
+            />
+          </Pinnable>
           <p className="text-xs text-neutral-400">
             Only scenes with a sun respond. The clock is that of the time zone
             nearest the longitude. The sun is drawn at its true size, about half
@@ -333,43 +348,59 @@ const SettingsSections = memo(
         </Section>
 
         <Section title={bdpt ? "Direct light" : "Direct light (ReSTIR DI)"}>
-          <Toggle
-            label="Enabled"
-            checked={settings.diEnabled}
-            disabled={!restir}
-            onChange={(diEnabled) => {
-              updateSettings({ diEnabled });
-            }}
-          />
+          <Pinnable id="diEnabled" label="Enabled" group="Direct light">
+            <Toggle
+              label="Enabled"
+              checked={settings.diEnabled}
+              disabled={!restir}
+              onChange={(diEnabled) => {
+                updateSettings({ diEnabled });
+              }}
+            />
+          </Pinnable>
           {!bdpt && (
             <>
-              <Toggle
+              <Pinnable
+                id="diTemporal"
                 label="Temporal reuse"
-                checked={settings.diTemporal}
-                disabled={!restir || !settings.diEnabled}
-                onChange={(diTemporal) => {
-                  updateSettings({ diTemporal });
-                }}
-              />
-              <Toggle
+                group="Direct light"
+              >
+                <Toggle
+                  label="Temporal reuse"
+                  checked={settings.diTemporal}
+                  disabled={!restir || !settings.diEnabled}
+                  onChange={(diTemporal) => {
+                    updateSettings({ diTemporal });
+                  }}
+                />
+              </Pinnable>
+              <Pinnable
+                id="diSpatial"
                 label="Spatial reuse"
-                checked={settings.diSpatial}
-                disabled={!restir || !settings.diEnabled}
-                onChange={(diSpatial) => {
-                  updateSettings({ diSpatial });
-                }}
-              />
-              <Slider
-                label="RIS candidates"
-                value={settings.diCandidates}
-                min={1}
-                max={128}
-                step={1}
-                format={(value) => `M = ${String(value)}`}
-                onChange={(diCandidates) => {
-                  updateSettings({ diCandidates });
-                }}
-              />
+                group="Direct light"
+              >
+                <Toggle
+                  label="Spatial reuse"
+                  checked={settings.diSpatial}
+                  disabled={!restir || !settings.diEnabled}
+                  onChange={(diSpatial) => {
+                    updateSettings({ diSpatial });
+                  }}
+                />
+              </Pinnable>
+              <Pinnable id="diCandidates" label="RIS candidates">
+                <Slider
+                  label="RIS candidates"
+                  value={settings.diCandidates}
+                  min={1}
+                  max={128}
+                  step={1}
+                  format={(value) => `M = ${String(value)}`}
+                  onChange={(diCandidates) => {
+                    updateSettings({ diCandidates });
+                  }}
+                />
+              </Pinnable>
             </>
           )}
         </Section>
@@ -379,256 +410,306 @@ const SettingsSections = memo(
             bdpt ? "Indirect light / path reuse" : "Indirect light (ReSTIR GI)"
           }
         >
-          <Toggle
-            label="Enabled"
-            checked={settings.giEnabled}
-            disabled={!restir}
-            onChange={(giEnabled) => {
-              updateSettings({ giEnabled });
-            }}
-          />
-          <Toggle
+          <Pinnable id="giEnabled" label="Enabled" group="Indirect light">
+            <Toggle
+              label="Enabled"
+              checked={settings.giEnabled}
+              disabled={!restir}
+              onChange={(giEnabled) => {
+                updateSettings({ giEnabled });
+              }}
+            />
+          </Pinnable>
+          <Pinnable
+            id="giTemporal"
             label="Temporal reuse"
-            checked={settings.giTemporal}
-            disabled={!restir || (!bdpt && !settings.giEnabled)}
-            onChange={(giTemporal) => {
-              updateSettings({ giTemporal });
-            }}
-          />
-          <Toggle
-            label="Spatial reuse"
-            checked={settings.giSpatial}
-            disabled={!restir || (!bdpt && !settings.giEnabled)}
-            onChange={(giSpatial) => {
-              updateSettings({ giSpatial });
-            }}
-          />
-          <Slider
-            label="Bounces"
-            value={settings.maxBounces}
-            min={1}
-            max={12}
-            step={1}
-            format={(value) => String(value)}
-            onChange={(maxBounces) => {
-              updateSettings({ maxBounces });
-            }}
-          />
+            group="Indirect light"
+          >
+            <Toggle
+              label="Temporal reuse"
+              checked={settings.giTemporal}
+              disabled={!restir || (!bdpt && !settings.giEnabled)}
+              onChange={(giTemporal) => {
+                updateSettings({ giTemporal });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="giSpatial" label="Spatial reuse" group="Indirect light">
+            <Toggle
+              label="Spatial reuse"
+              checked={settings.giSpatial}
+              disabled={!restir || (!bdpt && !settings.giEnabled)}
+              onChange={(giSpatial) => {
+                updateSettings({ giSpatial });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="maxBounces" label="Bounces">
+            <Slider
+              label="Bounces"
+              value={settings.maxBounces}
+              min={1}
+              max={12}
+              step={1}
+              format={(value) => String(value)}
+              onChange={(maxBounces) => {
+                updateSettings({ maxBounces });
+              }}
+            />
+          </Pinnable>
         </Section>
 
         <Section title="Reuse & filtering">
-          <Slider
-            label="Spatial neighbours"
-            value={settings.spatialSamples}
-            min={0}
-            max={32}
-            step={1}
-            format={(value) => String(value)}
-            onChange={(spatialSamples) => {
-              updateSettings({ spatialSamples });
-            }}
-          />
-          <Slider
-            label="Spatial radius (world)"
-            value={settings.spatialRadius}
-            min={0.005}
-            max={0.16}
-            step={0.005}
-            format={(value) => value.toFixed(3)}
-            onChange={(spatialRadius) => {
-              updateSettings({ spatialRadius });
-            }}
-          />
-          <Slider
-            label="A-trous falloff (world)"
-            value={settings.atrousTangentSigma}
-            min={0.02}
-            max={0.32}
-            step={0.01}
-            format={(value) => value.toFixed(2)}
-            onChange={(atrousTangentSigma) => {
-              updateSettings({ atrousTangentSigma });
-            }}
-          />
-          <Slider
-            label="Accumulation window"
-            value={settings.maxHistory}
-            min={1}
-            max={1024}
-            step={1}
-            format={(value) => `${String(value)} frames`}
-            onChange={(maxHistory) => {
-              updateSettings({ maxHistory });
-            }}
-          />
-          <Toggle
-            label="À-trous filter"
-            checked={settings.denoise}
-            disabled={!denoised}
-            onChange={(denoise) => {
-              updateSettings({ denoise });
-            }}
-          />
+          <Pinnable id="spatialSamples" label="Spatial neighbours">
+            <Slider
+              label="Spatial neighbours"
+              value={settings.spatialSamples}
+              min={0}
+              max={32}
+              step={1}
+              format={(value) => String(value)}
+              onChange={(spatialSamples) => {
+                updateSettings({ spatialSamples });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="spatialRadius" label="Spatial radius (world)">
+            <Slider
+              label="Spatial radius (world)"
+              value={settings.spatialRadius}
+              min={0.005}
+              max={0.16}
+              step={0.005}
+              format={(value) => value.toFixed(3)}
+              onChange={(spatialRadius) => {
+                updateSettings({ spatialRadius });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="atrousTangentSigma" label="A-trous falloff (world)">
+            <Slider
+              label="A-trous falloff (world)"
+              value={settings.atrousTangentSigma}
+              min={0.02}
+              max={0.32}
+              step={0.01}
+              format={(value) => value.toFixed(2)}
+              onChange={(atrousTangentSigma) => {
+                updateSettings({ atrousTangentSigma });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="maxHistory" label="Accumulation window">
+            <Slider
+              label="Accumulation window"
+              value={settings.maxHistory}
+              min={1}
+              max={1024}
+              step={1}
+              format={(value) => `${String(value)} frames`}
+              onChange={(maxHistory) => {
+                updateSettings({ maxHistory });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="denoise" label="À-trous filter">
+            <Toggle
+              label="À-trous filter"
+              checked={settings.denoise}
+              disabled={!denoised}
+              onChange={(denoise) => {
+                updateSettings({ denoise });
+              }}
+            />
+          </Pinnable>
         </Section>
 
         <Section title="Output">
-          <Toggle
-            label="Smooth camera motion"
-            checked={settings.smoothMotion}
-            disabled={motionUnsupported}
-            onChange={(smoothMotion) => {
-              updateSettings({ smoothMotion });
-            }}
-          />
+          <Pinnable id="smoothMotion" label="Smooth camera motion">
+            <Toggle
+              label="Smooth camera motion"
+              checked={settings.smoothMotion}
+              disabled={motionUnsupported}
+              onChange={(smoothMotion) => {
+                updateSettings({ smoothMotion });
+              }}
+            />
+          </Pinnable>
           <p className="text-xs text-neutral-400">
             Render at a reduced resolution while moving, then restore full
             detail. Not used by Reference PT or BDPT.
           </p>
-          <Slider
-            label="Resolution while moving"
-            value={settings.motionResolutionScale}
-            min={0.25}
-            max={0.95}
-            step={0.05}
-            disabled={motionControlsOff}
-            format={(value) => `${String(Math.round(value * 100))}%`}
-            onChange={(motionResolutionScale) => {
-              updateSettings({ motionResolutionScale });
-            }}
-          />
-          <Slider
-            label="Wait before restoring"
-            value={settings.motionRestoreDelayMs}
-            min={50}
-            max={1000}
-            step={50}
-            disabled={motionControlsOff}
-            format={(value) => `${String(value)} ms`}
-            onChange={(motionRestoreDelayMs) => {
-              updateSettings({ motionRestoreDelayMs });
-            }}
-          />
-          <Select<string>
-            label="Lighting resolution"
-            value={String(settings.lightingDivisor)}
-            disabled={!supportsReducedLighting(settings)}
-            options={LIGHTING_DIVISORS.map((divisor) => ({
-              value: String(divisor),
-              label: divisor === 1 ? "Full" : `1/${String(divisor)}`,
-            }))}
-            onChange={(selected) => {
-              const lightingDivisor = LIGHTING_DIVISORS.find(
-                (divisor) => String(divisor) === selected,
-              );
-              if (lightingDivisor !== undefined) {
-                updateSettings({ lightingDivisor });
-              }
-            }}
-          />
+          <Pinnable id="motionResolutionScale" label="Resolution while moving">
+            <Slider
+              label="Resolution while moving"
+              value={settings.motionResolutionScale}
+              min={0.25}
+              max={0.95}
+              step={0.05}
+              disabled={motionControlsOff}
+              format={(value) => `${String(Math.round(value * 100))}%`}
+              onChange={(motionResolutionScale) => {
+                updateSettings({ motionResolutionScale });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="motionRestoreDelayMs" label="Wait before restoring">
+            <Slider
+              label="Wait before restoring"
+              value={settings.motionRestoreDelayMs}
+              min={50}
+              max={1000}
+              step={50}
+              disabled={motionControlsOff}
+              format={(value) => `${String(value)} ms`}
+              onChange={(motionRestoreDelayMs) => {
+                updateSettings({ motionRestoreDelayMs });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="lightingDivisor" label="Lighting resolution">
+            <Select<string>
+              label="Lighting resolution"
+              value={String(settings.lightingDivisor)}
+              disabled={!supportsReducedLighting(settings)}
+              options={LIGHTING_DIVISORS.map((divisor) => ({
+                value: String(divisor),
+                label: divisor === 1 ? "Full" : `1/${String(divisor)}`,
+              }))}
+              onChange={(selected) => {
+                const lightingDivisor = LIGHTING_DIVISORS.find(
+                  (divisor) => String(divisor) === selected,
+                );
+                if (lightingDivisor !== undefined) {
+                  updateSettings({ lightingDivisor });
+                }
+              }}
+            />
+          </Pinnable>
           <p className="text-xs text-neutral-400">
             Light at a fraction of each dimension and upsample along surface
             edges. Not used by Reference PT or BDPT.
           </p>
-          <Slider
-            label="Resolution scale"
-            value={settings.resolutionScale}
-            min={0.25}
-            max={1}
-            step={0.05}
-            format={(value) => `${String(Math.round(value * 100))}%`}
-            onChange={(resolutionScale) => {
-              updateSettings({ resolutionScale });
-            }}
-          />
-          <Toggle
-            label="Automatic brightness"
-            checked={settings.autoExposure}
-            disabled={false}
-            onChange={(autoExposure) => {
-              updateSettings(
-                autoExposure
-                  ? { autoExposure }
-                  : {
-                      autoExposure,
-                      exposure: clamp(
-                        meteredExposure,
-                        EXPOSURE_RANGE.min,
-                        EXPOSURE_RANGE.max,
-                      ),
-                    },
-              );
-            }}
-          />
+          <Pinnable id="resolutionScale" label="Resolution scale">
+            <Slider
+              label="Resolution scale"
+              value={settings.resolutionScale}
+              min={0.25}
+              max={1}
+              step={0.05}
+              format={(value) => `${String(Math.round(value * 100))}%`}
+              onChange={(resolutionScale) => {
+                updateSettings({ resolutionScale });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="autoExposure" label="Automatic brightness">
+            <Toggle
+              label="Automatic brightness"
+              checked={settings.autoExposure}
+              disabled={false}
+              onChange={(autoExposure) => {
+                updateSettings(
+                  autoExposure
+                    ? { autoExposure }
+                    : {
+                        autoExposure,
+                        exposure: clamp(
+                          meteredExposure,
+                          EXPOSURE_RANGE.min,
+                          EXPOSURE_RANGE.max,
+                        ),
+                      },
+                );
+              }}
+            />
+          </Pinnable>
           <p className="text-xs text-neutral-400">
             The exposure slider shows the automatic value while automatic
             brightness is on.
           </p>
-          <Slider
-            label="Exposure"
-            value={
-              settings.autoExposure
-                ? clamp(meteredExposure, EXPOSURE_RANGE.min, EXPOSURE_RANGE.max)
-                : settings.exposure
-            }
-            shown={settings.autoExposure ? meteredExposure : settings.exposure}
-            disabled={settings.autoExposure}
-            min={EXPOSURE_RANGE.min}
-            max={EXPOSURE_RANGE.max}
-            step={0.05}
-            format={(value) => value.toFixed(2)}
-            onChange={(exposure) => {
-              updateSettings({ exposure });
-            }}
-          />
-          {antiAliasingApplies(settings) ? (
-            <Select<AntiAliasing>
-              label="Anti-aliasing"
-              value={settings.antiAliasing}
-              options={ANTI_ALIASING_MODES.map((value) => ({
-                value,
-                label: ANTI_ALIASING_LABELS[value],
-              }))}
-              onChange={(antiAliasing) => {
-                updateSettings({ antiAliasing });
+          <Pinnable id="exposure" label="Exposure">
+            <Slider
+              label="Exposure"
+              value={
+                settings.autoExposure
+                  ? clamp(
+                      meteredExposure,
+                      EXPOSURE_RANGE.min,
+                      EXPOSURE_RANGE.max,
+                    )
+                  : settings.exposure
+              }
+              shown={
+                settings.autoExposure ? meteredExposure : settings.exposure
+              }
+              disabled={settings.autoExposure}
+              min={EXPOSURE_RANGE.min}
+              max={EXPOSURE_RANGE.max}
+              step={0.05}
+              format={(value) => value.toFixed(2)}
+              onChange={(exposure) => {
+                updateSettings({ exposure });
               }}
             />
-          ) : (
-            <Select<string>
-              label="Anti-aliasing"
-              value="progressive"
-              disabled
-              options={[
-                { value: "progressive", label: "Progressive sampling" },
-              ]}
-              onChange={() => undefined}
+          </Pinnable>
+          <Pinnable id="antiAliasing" label="Anti-aliasing">
+            {antiAliasingApplies(settings) ? (
+              <Select<AntiAliasing>
+                label="Anti-aliasing"
+                value={settings.antiAliasing}
+                options={ANTI_ALIASING_MODES.map((value) => ({
+                  value,
+                  label: ANTI_ALIASING_LABELS[value],
+                }))}
+                onChange={(antiAliasing) => {
+                  updateSettings({ antiAliasing });
+                }}
+              />
+            ) : (
+              <Select<string>
+                label="Anti-aliasing"
+                value="progressive"
+                disabled
+                options={[
+                  { value: "progressive", label: "Progressive sampling" },
+                ]}
+                onChange={() => undefined}
+              />
+            )}
+          </Pinnable>
+          <Pinnable id="glare" label="Glare">
+            <Toggle
+              label="Glare"
+              checked={settings.glare}
+              disabled={false}
+              onChange={(glare) => {
+                updateSettings({ glare });
+              }}
             />
-          )}
-          <Toggle
-            label="Glare"
-            checked={settings.glare}
-            disabled={false}
-            onChange={(glare) => {
-              updateSettings({ glare });
-            }}
-          />
-          <Toggle
-            label="Lens flare"
-            checked={settings.lensFlare}
-            disabled={false}
-            onChange={(lensFlare) => {
-              updateSettings({ lensFlare });
-            }}
-          />
+          </Pinnable>
+          <Pinnable id="lensFlare" label="Lens flare">
+            <Toggle
+              label="Lens flare"
+              checked={settings.lensFlare}
+              disabled={false}
+              onChange={(lensFlare) => {
+                updateSettings({ lensFlare });
+              }}
+            />
+          </Pinnable>
           <p className="text-xs text-neutral-400">
             Glare, lens flare and anti-aliasing change only how the image is
             shown, not the light that is computed.
           </p>
-          <Toggle
-            label="Joysticks"
-            checked={joysticksVisible}
-            disabled={false}
-            onChange={onJoysticksVisibleChange}
-          />
+          <Pinnable id="joysticks" label="Joysticks">
+            <Toggle
+              label="Joysticks"
+              checked={joysticksVisible}
+              disabled={false}
+              onChange={onJoysticksVisibleChange}
+            />
+          </Pinnable>
           <button
             type="button"
             onClick={resetView}
@@ -772,7 +853,7 @@ export const ControlPanel = ({
         <div
           aria-hidden="true"
           onPointerDown={closePanel}
-          className="fixed inset-0 z-30 bg-black/55 lg:hidden"
+          className="fixed inset-0 z-30 lg:hidden"
         />
       )}
 
@@ -788,10 +869,10 @@ export const ControlPanel = ({
           }
         }}
         onKeyDown={handlePanelKeyDown}
-        className={`fixed inset-x-0 bottom-0 z-40 flex max-h-[78svh] flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-2xl border-t border-neutral-700 bg-neutral-950 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:translate-y-0 lg:rounded-none lg:border-t-0 lg:border-l lg:border-neutral-800 lg:p-4 lg:shadow-none ${
+        className={`fixed inset-y-0 right-0 z-40 flex w-72 max-w-[calc(100vw-9rem)] flex-col gap-4 overflow-y-auto overscroll-contain border-l border-neutral-700 bg-neutral-950 p-4 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:translate-x-0 lg:border-neutral-800 lg:p-4 lg:shadow-none ${
           isOpen
-            ? "visible translate-y-0"
-            : "invisible translate-y-full lg:visible"
+            ? "visible translate-x-0"
+            : "invisible translate-x-full lg:visible"
         }`}
       >
         <header className="sticky -top-4 z-10 -mx-4 -mt-4 flex items-start justify-between border-b border-neutral-800 bg-neutral-950 px-4 py-3 lg:static lg:mx-0 lg:mt-0 lg:block lg:border-0 lg:bg-transparent lg:p-0">

@@ -1,11 +1,19 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "@/App";
 import type { RendererActivity, RendererStats } from "@/gi/renderer";
-import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { DEFAULT_SETTINGS, sunTimePatch } from "@/gi/settings";
 import type { RendererStatus, UseGiRenderer } from "@/hooks/useGiRenderer";
+import { PINS_STORAGE_KEY } from "@/hooks/usePins";
+import { LAST_SCENE_STORAGE_KEY } from "@/utils/lastScene";
 
 const { useGiRendererMock } = vi.hoisted(() => ({
   useGiRendererMock: vi.fn<() => UseGiRenderer>(),
@@ -22,10 +30,11 @@ const renderApp = (
     shownScene: "classic",
     presentedScene: "classic",
   },
+  overrides: Partial<typeof DEFAULT_SETTINGS> = {},
 ): void => {
   useGiRendererMock.mockReturnValue({
     canvasRef: createRef<HTMLCanvasElement>(),
-    settings: DEFAULT_SETTINGS,
+    settings: { ...DEFAULT_SETTINGS, ...overrides },
     updateSettings: vi.fn(),
     stats: {
       width: 640,
@@ -127,6 +136,111 @@ describe("navigation mode selector", () => {
       ).not.toBeInTheDocument();
     },
   );
+});
+
+describe("last scene", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("is remembered once it is on screen", () => {
+    renderApp("running", null, {
+      shownScene: "classic",
+      presentedScene: "classic",
+    });
+
+    expect(window.localStorage.getItem(LAST_SCENE_STORAGE_KEY)).toBe("classic");
+  });
+
+  it("is not replaced by the backdrop of a scene still loading", () => {
+    renderApp("running", null, {
+      shownScene: "outdoor",
+      presentedScene: "outdoor",
+    });
+
+    expect(window.localStorage.getItem(LAST_SCENE_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe("pinned controls", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  const tray = () =>
+    within(screen.getByRole("group", { name: "Pinned controls" }));
+
+  it("start with the time of day, which moves the sun with the clock", () => {
+    renderApp("running");
+
+    fireEvent.change(tray().getByRole("slider", { name: /Time of day/ }), {
+      target: { value: "6" },
+    });
+
+    expect(
+      useGiRendererMock.mock.results.at(-1)?.value.updateSettings,
+    ).toHaveBeenLastCalledWith(sunTimePatch(DEFAULT_SETTINGS, { sunHour: 6 }));
+    expect(screen.getAllByRole("slider", { name: /Time of day/ })).toHaveLength(
+      2,
+    );
+  });
+
+  it("group pinned controls under their section", () => {
+    renderApp("running");
+    fireEvent.click(screen.getByRole("button", { name: "Pin Latitude" }));
+
+    const section = tray().getByRole("heading", { name: "Sun" }).parentElement;
+    const latitude = tray().getByRole("slider", { name: /Latitude/ });
+    const time = tray().getByRole("slider", { name: /Time of day/ });
+    expect(section).toContainElement(latitude);
+    expect(section).toContainElement(time);
+    expect(latitude.compareDocumentPosition(time)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("move a control onto the view, and remember it", () => {
+    renderApp("running");
+    fireEvent.click(screen.getByRole("button", { name: "Pin Bounces" }));
+    expect(tray().getByRole("slider", { name: /Bounces/ })).toBeInTheDocument();
+
+    cleanup();
+    renderApp("running");
+
+    expect(tray().getByRole("slider", { name: /Bounces/ })).toBeInTheDocument();
+  });
+
+  it("stay removed after the last one is unpinned", () => {
+    renderApp("running");
+    fireEvent.click(screen.getByRole("button", { name: "Pin Time of day" }));
+
+    cleanup();
+    renderApp("running");
+
+    expect(tray().queryByRole("slider")).not.toBeInTheDocument();
+  });
+
+  it("leave the stats at full width while no pinned control is shown", () => {
+    window.localStorage.setItem(PINS_STORAGE_KEY, '["diTemporal"]');
+    const statsClass = () =>
+      screen.getByRole("region", { name: "Stats" }).className;
+
+    renderApp("running");
+    expect(statsClass()).toContain("left-1");
+
+    cleanup();
+    renderApp("running", null, undefined, { restirMethod: "bdpt" });
+    expect(statsClass()).toContain("left-3");
+  });
+
+  it("fall back to the default on an unreadable stored value", () => {
+    window.localStorage.setItem(PINS_STORAGE_KEY, "{");
+    renderApp("running");
+
+    expect(
+      tray().getByRole("slider", { name: /Time of day/ }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("joysticks", () => {
