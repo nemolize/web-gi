@@ -1,4 +1,8 @@
-import { generateCity, MAX_TRIANGLES } from "@web-gi/city-gen";
+import {
+  generateCity,
+  MAX_TRIANGLES,
+  triangleCountFor,
+} from "@web-gi/city-gen";
 import { describe, expect, it } from "vitest";
 
 import { cameraPosition, DEFAULT_CAMERA } from "@/gi/camera";
@@ -15,10 +19,12 @@ import { makeSceneMesh } from "@/gi/mesh";
 import { buildGeneratedTerrainScene, meshSceneFitsDevice } from "@/gi/scene";
 import {
   DEFAULT_SETTINGS,
+  FLAG_HAS_WATER,
   requiresAccumulationReset,
   sceneChangePatch,
   sunTimePatch,
 } from "@/gi/settings";
+import { sceneFlags } from "@/gi/uniforms";
 
 describe("Generated terrain", () => {
   it("turns a CityMesh into a TriangleMesh in front of the default camera", () => {
@@ -53,6 +59,8 @@ describe("Generated terrain", () => {
       }),
     ).toBeNull();
 
+    expect(sceneFlags(scene) & FLAG_HAS_WATER).toBe(FLAG_HAS_WATER);
+
     const patch = sceneChangePatch("generatedTerrain", DEFAULT_SETTINGS);
     expect(patch.scene).toBe("generatedTerrain");
     expect(patch).toMatchObject(
@@ -66,7 +74,12 @@ describe("Generated terrain", () => {
       cells: TERRAIN_CELLS_RANGE.min,
       riverWidth: TERRAIN_RIVER_WIDTH_RANGE.min,
     });
-    expect(small.materialIds.length).toBe(2 * TERRAIN_CELLS_RANGE.min ** 2);
+    expect(small.materialIds.length).toBe(
+      triangleCountFor({
+        cells: TERRAIN_CELLS_RANGE.min,
+        riverWidth: TERRAIN_RIVER_WIDTH_RANGE.min,
+      }),
+    );
     const largest = makeGeneratedTerrainMesh({
       seed: 3,
       cells: TERRAIN_CELLS_RANGE.max,
@@ -74,7 +87,7 @@ describe("Generated terrain", () => {
     });
     expect(largest.materialIds.length).toBeLessThanOrEqual(MAX_TRIANGLES);
     expect(makeGeneratedTerrainMesh().materialIds.length).toBe(
-      2 * DEFAULT_TERRAIN_PARAMS.cells ** 2,
+      triangleCountFor(DEFAULT_TERRAIN_PARAMS),
     );
   });
 

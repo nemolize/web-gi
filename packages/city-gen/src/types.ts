@@ -7,6 +7,7 @@ export type CityVec3 = {
 export type CityMaterial = {
   readonly albedo: CityVec3;
   readonly emission: CityVec3;
+  readonly surface?: "water";
 };
 
 export type CityMesh = {

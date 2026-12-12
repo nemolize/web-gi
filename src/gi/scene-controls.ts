@@ -22,7 +22,10 @@ export type SceneControl = {
   | {
       readonly kind: "slider";
       readonly step: number;
-      readonly format: (value: number) => string;
+      readonly format: (
+        value: number,
+        settings: Readonly<Record<string, number>>,
+      ) => string;
     }
 );
 
@@ -54,8 +57,13 @@ const SCENE_CONTROLS = [
         ...TERRAIN_CELLS_RANGE,
         integer: true,
         step: 1,
-        format: (value) =>
-          `${String(value)} (${String(triangleCountFor(value))} triangles)`,
+        format: (cells, { terrainRiverWidth }) => {
+          const triangles = triangleCountFor({
+            cells,
+            riverWidth: terrainRiverWidth ?? DEFAULT_TERRAIN_PARAMS.riverWidth,
+          });
+          return `${String(cells)} (${String(triangles)} triangles)`;
+        },
       },
       {
         key: "terrainRiverWidth",

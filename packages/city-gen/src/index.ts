@@ -4,6 +4,7 @@ export {
   GRASS_ID,
   SAND_ID,
   terrainToMesh,
+  triangleCountFor,
   WATER_ID,
 } from "./generate";
 export {
@@ -14,7 +15,6 @@ export {
   MAX_TRIANGLES,
   MIN_CELLS,
   resolveOptions,
-  triangleCountFor,
 } from "./options";
 export {
   generateTerrain,

@@ -5,17 +5,34 @@ import {
   generateCity,
   generateTerrain,
   GRASS_ID,
-  landNeighbourHeights,
   MAX_CELLS,
   MAX_EXTENT,
   MAX_TRIANGLES,
   MIN_CELLS,
   SAND_ID,
   SEA_LEVEL,
+  triangleCountFor,
   WATER_ID,
 } from "./index";
 
 const SEED = 541;
+
+const corners = (positions: Float32Array, triangle: number) =>
+  [0, 1, 2].map((corner) => {
+    const [x, y, z] = positions.subarray(triangle * 9 + corner * 3);
+    return { x: x ?? 0, y: y ?? 0, z: z ?? 0 };
+  });
+
+const surfaces = (mesh: ReturnType<typeof generateCity>) => {
+  const water = new Map<string, number>();
+  const ground = new Map<string, number>();
+  mesh.materialIds.forEach((material, triangle) => {
+    for (const { x, y, z } of corners(mesh.positions, triangle)) {
+      (material === WATER_ID ? water : ground).set(`${x},${z}`, y);
+    }
+  });
+  return { water, ground };
+};
 
 const sameBits = (a: Float32Array, b: Float32Array): boolean => {
   const x = new Uint32Array(a.buffer, a.byteOffset, a.length);
@@ -44,7 +61,9 @@ describe("generateCity", () => {
         options: { cells, riverWidth },
       });
       const triangles = materialIds.length;
-      expect(triangles).toBe(2 * cells ** 2);
+      expect(triangles).toBe(
+        triangleCountFor({ cells, riverWidth: riverWidth }),
+      );
       expect(triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
       expect(positions.length).toBe(triangles * 9);
       expect(positions.every(Number.isFinite)).toBe(true);
@@ -60,12 +79,12 @@ describe("generateCity", () => {
     },
   );
 
-  it("stays within the cap at the largest accepted grid", () => {
-    const mesh = generateCity({ seed: SEED, options: { cells: MAX_CELLS } });
+  it("stays within the cap at the largest accepted grid and river", () => {
+    const mesh = generateCity({
+      seed: SEED,
+      options: { cells: MAX_CELLS, riverWidth: DEFAULT_OPTIONS.width / 4 },
+    });
     expect(mesh.materialIds.length).toBeLessThanOrEqual(MAX_TRIANGLES);
-    expect(mesh.materialIds.length + 2 * (2 * MAX_CELLS + 1)).toBeGreaterThan(
-      MAX_TRIANGLES,
-    );
   });
 
   it("rejects options that would break the cap or leave no river", () => {
@@ -108,10 +127,15 @@ describe("generateCity", () => {
   });
 
   it("colors low land sand and higher land grass", () => {
-    const { materialIds, positions } = generateCity({ seed: SEED });
+    const mesh = generateCity({ seed: SEED });
+    const { materialIds, positions } = mesh;
+    const { water } = surfaces(mesh);
     const landMaterials = new Set<number>();
     materialIds.forEach((material, triangle) => {
-      if (material === WATER_ID) return;
+      const submerged = corners(positions, triangle).every(({ x, z }) =>
+        water.has(`${x},${z}`),
+      );
+      if (material === WATER_ID || submerged) return;
       const start = triangle * 9;
       const lowest = Math.min(
         positions[start + 1] ?? Infinity,
@@ -125,172 +149,85 @@ describe("generateCity", () => {
   });
 });
 
-describe("water boundary", () => {
+describe("water surfaces", () => {
   it.each([
     [SEED, DEFAULT_OPTIONS.cells, DEFAULT_OPTIONS.riverWidth],
     [1, MIN_CELLS, DEFAULT_OPTIONS.width / MIN_CELLS],
     [0xffffffff, MAX_CELLS, DEFAULT_OPTIONS.width / MAX_CELLS],
+    [7, MAX_CELLS, DEFAULT_OPTIONS.width / 4],
   ])(
-    "follows the shore and both banks at seed %i with %i cells",
+    "covers a sand bed within the banks and joins the sea (seed %i, %i cells)",
     (seed, cells, riverWidth) => {
-      const { materialIds, positions } = generateCity({
-        seed,
-        options: { cells, riverWidth },
-      });
-      const offset = (row: number, column: number) =>
-        (row * cells + column) * 2;
-      const shoreRow = Array.from({ length: cells }, (_, row) => row).find(
-        (row) => materialIds[offset(row, 0)] !== WATER_ID,
-      );
-      if (shoreRow === undefined || shoreRow === 0)
-        throw new Error("Missing coastline");
-      const lastRow = cells - 1;
-      const wet = Array.from({ length: cells }, (_, column) => column).filter(
-        (column) => materialIds[offset(lastRow, column)] === WATER_ID,
-      );
-      const leftBank = wet[0];
-      const rightmost = wet.at(-1);
-      if (leftBank === undefined || rightmost === undefined)
-        throw new Error("Missing river");
-      const rightBank = rightmost + 1;
-      expect(leftBank).toBeGreaterThan(0);
-      expect(rightBank).toBeLessThan(cells);
+      const options = { cells, riverWidth };
+      const terrain = generateTerrain(seed, options);
+      const { side, coastRow, leftBank, rightBank, x, z, heights } = terrain;
+      const { water, ground } = surfaces(generateCity({ seed, options }));
+      const at = (row: number, column: number) => {
+        const i = row * side + column;
+        const key = `${Math.fround(x[i] ?? 0)},${Math.fround(z[i] ?? 0)}`;
+        return { water: water.get(key), ground: ground.get(key), key };
+      };
 
-      for (let row = 0; row < cells; row++) {
-        for (let column = 0; column < cells; column++) {
-          const first = offset(row, column);
-          const water =
-            row < shoreRow || (column >= leftBank && column < rightBank);
-          expect(materialIds[first] === WATER_ID).toBe(water);
-          expect(materialIds[first + 1] === WATER_ID).toBe(water);
+      let downstream = SEA_LEVEL;
+      for (let row = coastRow; row <= cells; row++) {
+        const level = at(row, leftBank).water;
+        if (level === undefined) throw new Error("Missing river surface");
+        if (row === coastRow) expect(level).toBe(SEA_LEVEL);
+        expect(level).toBeGreaterThanOrEqual(downstream);
+        downstream = level;
+        for (const bank of [leftBank, rightBank]) {
+          expect(level).toBeLessThanOrEqual(
+            Math.max(SEA_LEVEL, heights[row * side + bank] ?? 0),
+          );
         }
-        const left = positions[offset(row, leftBank) * 9] ?? 0;
-        const right = positions[offset(row, rightBank) * 9] ?? 0;
-        expect(right - left).toBeCloseTo(riverWidth, 5);
-      }
-
-      for (const [from, to] of [
-        [0, leftBank],
-        [rightBank, cells],
-      ] as const) {
-        const coastDepths = new Set<number>();
-        for (let column = from; column < to; column++) {
-          const start = offset(shoreRow, column) * 9;
-          expect(positions[start + 1]).toBe(SEA_LEVEL);
-          expect(positions[start + 7]).toBe(SEA_LEVEL);
-          coastDepths.add(positions[start + 2] ?? 0);
-          coastDepths.add(positions[start + 8] ?? 0);
+        for (let column = leftBank; column <= rightBank; column++) {
+          expect(at(row, column).water).toBe(level);
         }
-        expect(coastDepths.size).toBeGreaterThan(1);
-      }
-
-      if (seed === SEED) {
-        const gridStep = DEFAULT_OPTIONS.width / cells;
-        const bankPositions = Array.from(
-          { length: cells - shoreRow },
-          (_, row) => positions[offset(shoreRow + row, leftBank) * 9] ?? 0,
-        );
-        expect(
-          Math.max(...bankPositions) - Math.min(...bankPositions),
-        ).toBeGreaterThan(gridStep);
-        for (let row = 1; row < bankPositions.length; row++) {
-          const previous = bankPositions[row - 1] ?? 0;
-          const current = bankPositions[row] ?? 0;
-          expect(Math.abs(current - previous)).toBeLessThan(gridStep);
+        for (let column = leftBank + 1; column < rightBank; column++) {
+          expect(at(row, column).ground).toBeLessThan(level);
         }
       }
-    },
-  );
-});
 
-describe("generateTerrain", () => {
-  it.each([
-    [SEED, DEFAULT_OPTIONS.cells, DEFAULT_OPTIONS.riverWidth],
-    [1, MIN_CELLS, DEFAULT_OPTIONS.width / MIN_CELLS],
-    [2024, DEFAULT_OPTIONS.cells, DEFAULT_OPTIONS.width / 4],
-    [0xffffffff, MAX_CELLS, DEFAULT_OPTIONS.width / 4],
-  ])(
-    "keeps each river bed column non-increasing downstream (seed %i, %i cells)",
-    (seed, cells, riverWidth) => {
-      const { side, coastRow, leftBank, rightBank, heights } = generateTerrain(
-        seed,
-        { cells, riverWidth },
-      );
-
-      for (let column = leftBank + 1; column < rightBank; column++) {
-        expect(heights[coastRow * side + column] ?? NaN).toBeLessThan(
-          heights[cells * side + column] ?? NaN,
-        );
-        for (let row = cells; row > 0; row--) {
-          const upstream = heights[row * side + column] ?? NaN;
-          const downstream = heights[(row - 1) * side + column] ?? NaN;
-          expect(downstream).toBeLessThanOrEqual(upstream);
-        }
-      }
-    },
-  );
-
-  it.each([SEED, 1, 2024, 0xffffffff])(
-    "carves the river below its land neighbours and ends in the sea (seed %i)",
-    (seed) => {
-      const terrain = generateTerrain(seed);
-      const { side, river, sea, heights } = terrain;
-      expect(river.some((flag) => flag === 1)).toBe(true);
-      expect(sea.some((flag) => flag === 1)).toBe(true);
-      expect(
-        sea.every((flag, i) => flag === 0 || (heights[i] ?? 0) <= SEA_LEVEL),
-      ).toBe(true);
-
-      let checked = 0;
-      for (let row = 0; row < side; row++) {
-        for (let column = 0; column < side; column++) {
-          if (river[row * side + column] !== 1) continue;
-          const here = heights[row * side + column] ?? 0;
-          for (const land of landNeighbourHeights(terrain, column, row)) {
-            expect(here).toBeLessThan(land);
-            checked++;
-          }
-        }
-      }
-      expect(checked).toBeGreaterThan(0);
-    },
-  );
-
-  it("keeps every river vertex below the banks on both sides of its row", () => {
-    const { side, leftBank, rightBank, river, heights } = generateTerrain(SEED);
-    let checked = 0;
-    for (let row = 0; row < side; row++) {
       for (let column = 0; column < side; column++) {
-        if (river[row * side + column] !== 1) continue;
-        const here = heights[row * side + column] ?? 0;
-        expect(here).toBeLessThan(heights[row * side + leftBank] ?? 0);
-        expect(here).toBeLessThan(heights[row * side + rightBank] ?? 0);
-        checked++;
+        expect(at(coastRow, column).water).toBe(SEA_LEVEL);
       }
-    }
-    expect(checked).toBeGreaterThan(0);
+      for (const [key, level] of water) {
+        const zOf = Number(key.split(",")[1]);
+        if (zOf === Math.fround(z[0] ?? 0)) expect(level).toBe(SEA_LEVEL);
+      }
+    },
+  );
+
+  it("lights all water as level, so reflections meet the sea without a band", () => {
+    const { normals, materialIds, materials } = generateCity({
+      seed: 70,
+      options: { riverWidth: 6 },
+    });
+    expect(materials[WATER_ID]?.surface).toBe("water");
+    materialIds.forEach((material, triangle) => {
+      if (material !== WATER_ID) return;
+      expect([
+        ...(normals ?? []).slice(triangle * 9, triangle * 9 + 9),
+      ]).toEqual([0, 1, 0, 0, 1, 0, 0, 1, 0]);
+    });
   });
 
-  it("ends the river in the sea and keeps it off the grid border", () => {
-    const { side, sea, river } = generateTerrain(SEED);
-    for (let column = 0; column < side; column++) {
-      expect(sea[column]).toBe(1);
-    }
-    let mouths = 0;
-    for (let row = 1; row < side; row++) {
-      for (let column = 0; column < side; column++) {
+  it("uses sand for the whole river bed", () => {
+    const { side, coastRow, leftBank, rightBank, x, z } = generateTerrain(SEED);
+    const { positions, materialIds } = generateCity({ seed: SEED });
+    const middle = (leftBank + rightBank) >> 1;
+    const inland = (side - 1) * side + middle;
+    const materials = new Set<number>();
+    materialIds.forEach((material, triangle) => {
+      for (const corner of corners(positions, triangle)) {
         if (
-          river[row * side + column] === 1 &&
-          sea[(row - 1) * side + column] === 1
-        ) {
-          mouths++;
-        }
+          corner.x === Math.fround(x[inland] ?? 0) &&
+          corner.z === Math.fround(z[inland] ?? 0)
+        )
+          materials.add(material);
       }
-    }
-    expect(mouths).toBeGreaterThan(0);
-    for (let row = 0; row < side; row++) {
-      expect(river[row * side]).toBe(0);
-      expect(river[row * side + side - 1]).toBe(0);
-    }
+    });
+    expect(coastRow).toBeGreaterThan(0);
+    expect(materials).toEqual(new Set([SAND_ID, WATER_ID]));
   });
 });

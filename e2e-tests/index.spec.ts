@@ -108,7 +108,7 @@ test("restores the Generated terrain controls from a direct link", async ({
   ).toHaveValue("16.5");
 
   await requireRenderer(page);
-  await expect(page.getByTestId("stat-triangles")).toHaveText("18,432", {
+  await expect(page.getByTestId("stat-triangles")).toHaveText("14,120", {
     timeout: 20_000,
   });
 });
