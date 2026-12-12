@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
-import type { Polygon } from "./nyc-footprints";
-import { signedArea } from "./nyc-footprints";
+import type { Polygon } from "./nyc-geojson";
+import { signedArea } from "./nyc-geojson";
 import { partitionGround } from "./nyc-water";
 
 it("clips water to the scene and preserves an island as land", () => {

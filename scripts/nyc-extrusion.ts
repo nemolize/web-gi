@@ -2,7 +2,7 @@ import earcut, { deviation } from "earcut";
 
 import { cross, length, sub, vec3 } from "@/gi/math";
 
-import type { Point, Polygon } from "./nyc-footprints";
+import type { Point, Polygon } from "./nyc-geojson";
 import type { Placement, SoupTriangle } from "./plateau-city";
 import { placePoint, soupTriangle } from "./plateau-city";
 import type { Layer } from "./plateau-mesh";

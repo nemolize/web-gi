@@ -4,8 +4,8 @@ import type {
 } from "polygon-clipping";
 import polygonClipping from "polygon-clipping";
 
-import type { Polygon } from "./nyc-footprints";
-import { geoJsonFeatures, projectedPolygons } from "./nyc-footprints";
+import type { Polygon } from "./nyc-geojson";
+import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
 import type { Rect } from "./plateau-city";
 
 const WATERWAYS = [
@@ -22,7 +22,19 @@ export const readWaterways = (source: unknown): Polygon[] => {
       ({ properties }) => properties["name"] === name,
     );
     if (parts.length === 0) throw new Error(`Missing waterway ${name}`);
-    return parts.flatMap(({ geometry }) => projectedPolygons(geometry));
+    return parts.flatMap(({ properties, geometry }) => {
+      try {
+        return projectedPolygons(geometry);
+      } catch (cause) {
+        const sourceId = String(properties["source_id"] ?? "unknown");
+        throw new Error(
+          `Invalid Hydrography polygon for ${name} (source ID ${sourceId})`,
+          {
+            cause,
+          },
+        );
+      }
+    });
   });
 };
 
