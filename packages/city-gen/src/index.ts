@@ -6,6 +6,7 @@ export {
   terrainToMesh,
   WATER_ID,
 } from "./generate";
+export { triangleCountFor } from "./layout";
 export {
   DEFAULT_OPTIONS,
   MAX_CELLS,
@@ -14,7 +15,6 @@ export {
   MAX_TRIANGLES,
   MIN_CELLS,
   resolveOptions,
-  triangleCountFor,
 } from "./options";
 export {
   generateTerrain,

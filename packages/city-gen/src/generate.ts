@@ -1,6 +1,7 @@
-import { triangleCountFor } from "./options";
-import { generateTerrain, type Terrain } from "./terrain";
+import { meshTriangleCount } from "./layout";
+import { generateTerrain, SEA_LEVEL, type Terrain } from "./terrain";
 import type { CityMaterial, CityMesh, CityParams } from "./types";
+import { riverLevels } from "./water";
 
 const material = (x: number, y: number, z: number): CityMaterial => ({
   albedo: { x, y, z },
@@ -20,8 +21,21 @@ const BEACH_HEIGHT = 0.04;
 
 export const terrainToMesh = (terrain: Terrain): CityMesh => {
   const { cells, side, coastRow, leftBank, rightBank, x, z, heights } = terrain;
-  const vertices = new Float32Array(side * side * 3);
+  const water = side * side;
+  const floorEdge = 2 * water;
+  const seaEdge = floorEdge + side;
+  const vertices = new Float32Array((seaEdge + side) * 3);
   const vertexNormals = new Float32Array(vertices.length);
+  const setVertex = (
+    index: number,
+    px: number,
+    py: number,
+    pz: number,
+    normal: readonly number[] = [0, 1, 0],
+  ): void => {
+    vertices.set([px, py, pz], index * 3);
+    vertexNormals.set(normal, index * 3);
+  };
   const positionDelta = (
     from: number,
     to: number,
@@ -30,6 +44,7 @@ export const terrainToMesh = (terrain: Terrain): CityMesh => {
     (heights[to] ?? 0) - (heights[from] ?? 0),
     (z[to] ?? 0) - (z[from] ?? 0),
   ];
+  const levels = riverLevels(terrain);
   for (let row = 0; row < side; row++) {
     for (let column = 0; column < side; column++) {
       const i = row * side + column;
@@ -43,16 +58,24 @@ export const terrainToMesh = (terrain: Terrain): CityMesh => {
       const ny = bz * ax - bx * az;
       const nz = bx * ay - by * ax;
       const length = Math.hypot(nx, ny, nz);
-      const offset = i * 3;
-      vertices.set([x[i] ?? 0, heights[i] ?? 0, z[i] ?? 0], offset);
-      vertexNormals.set(
+      setVertex(
+        i,
+        x[i] ?? 0,
+        heights[i] ?? 0,
+        z[i] ?? 0,
         length > 0 ? [nx / length, ny / length, nz / length] : [0, 1, 0],
-        offset,
       );
+      setVertex(water + i, x[i] ?? 0, levels[row] ?? 0, z[i] ?? 0);
     }
   }
+  const offshore = z[0] ?? 0;
+  for (let column = 0; column < side; column++) {
+    const coast = x[coastRow * side + column] ?? 0;
+    setVertex(floorEdge + column, coast, heights[column] ?? 0, offshore);
+    setVertex(seaEdge + column, coast, SEA_LEVEL, offshore);
+  }
 
-  const triangleCount = triangleCountFor(cells);
+  const triangleCount = meshTriangleCount(terrain);
   const positions = new Float32Array(triangleCount * 9);
   const normals = new Float32Array(positions.length);
   const materialIds = new Uint32Array(triangleCount);
@@ -67,35 +90,49 @@ export const terrainToMesh = (terrain: Terrain): CityMesh => {
   };
   let offset = 0;
   let triangle = 0;
-  const emit = (a: number, b: number, c: number, water: boolean): void => {
+  const emit = (a: number, b: number, c: number, material?: number): void => {
     let lowest = Infinity;
     for (const index of [a, b, c]) {
       positions.set(vertices.subarray(index * 3, index * 3 + 3), offset);
       normals.set(vertexNormals.subarray(index * 3, index * 3 + 3), offset);
       offset += 3;
-      lowest = Math.min(lowest, heights[index] ?? 0);
+      lowest = Math.min(lowest, vertices[index * 3 + 1] ?? 0);
     }
-    materialIds[triangle++] = water
-      ? WATER_ID
-      : lowest < BEACH_HEIGHT
-        ? SAND_ID
-        : GRASS_ID;
+    materialIds[triangle++] =
+      material ?? (lowest < BEACH_HEIGHT ? SAND_ID : GRASS_ID);
   };
-  for (let row = 0; row < cells; row++) {
+  const quad = (
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    material?: number,
+  ): void => {
+    // Fitting the shoreline and banks can make a cell concave.
+    if (projectedArea(a, c, b) <= 0 || projectedArea(b, c, d) <= 0) {
+      emit(a, d, b, material);
+      emit(a, c, d, material);
+    } else {
+      emit(a, c, b, material);
+      emit(b, c, d, material);
+    }
+  };
+  const coastStart = coastRow * side;
+  for (let column = 0; column < cells; column++) {
+    const c = coastStart + column;
+    const floor = floorEdge + column;
+    const sea = seaEdge + column;
+    quad(floor, floor + 1, c, c + 1, SAND_ID);
+    quad(sea, sea + 1, water + c, water + c + 1, WATER_ID);
+  }
+  for (let row = coastRow; row < cells; row++) {
     for (let column = 0; column < cells; column++) {
       const a = row * side + column;
-      const b = a + 1;
       const c = a + side;
-      const d = c + 1;
-      const water =
-        row < coastRow || (column >= leftBank && column < rightBank);
-      // Fitting the shoreline and banks can make a cell concave.
-      if (projectedArea(a, c, b) <= 0 || projectedArea(b, c, d) <= 0) {
-        emit(a, d, b, water);
-        emit(a, c, d, water);
-      } else {
-        emit(a, c, b, water);
-        emit(b, c, d, water);
+      const river = column >= leftBank && column < rightBank;
+      quad(a, a + 1, c, c + 1, river ? SAND_ID : undefined);
+      if (river) {
+        quad(water + a, water + a + 1, water + c, water + c + 1, WATER_ID);
       }
     }
   }

@@ -68,10 +68,12 @@ const NumberControl = ({
 const SceneSlider = ({
   control,
   value,
+  settings,
   onChange,
 }: {
   readonly control: Extract<SceneControl, { kind: "slider" }>;
   readonly value: number;
+  readonly settings: SceneControlSettings;
   readonly onChange: (value: number) => void;
 }) => {
   const { min, max, step, label, format } = control;
@@ -87,7 +89,7 @@ const SceneSlider = ({
       min={min}
       max={max}
       step={onStep ? step : "any"}
-      format={format}
+      format={(shown) => format(shown, settings)}
       onChange={(next) =>
         onChange(onStep ? next : Math.min(max, nearestStep(next)))
       }
@@ -164,6 +166,7 @@ export const SceneControlsSection = ({
             key={key}
             control={control}
             value={value}
+            settings={{ ...settings, ...draft }}
             onChange={onChange}
           />
         );

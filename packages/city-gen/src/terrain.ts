@@ -1,3 +1,4 @@
+import { COAST_CENTER, COAST_WIDTH, gridLayout } from "./layout";
 import { fractalNoise, mix, smoothstep, valueNoise } from "./noise";
 import { resolveOptions } from "./options";
 import type { CityOptions } from "./types";
@@ -5,11 +6,9 @@ import type { CityOptions } from "./types";
 export const SEA_LEVEL = 0;
 const SEA_FLOOR = -0.12;
 const RIVER_DEPTH = 0.05;
-const COAST_CENTER = 0.2;
-const COAST_WIDTH = 0.18;
 const COAST_WOBBLE = 0.07;
 
-/** Row-major vertices. Water meets land along the coast row outside the mouth and the bank columns inland. */
+/** Row-major ground vertices. Water meets land along the coast row outside the mouth and the bank columns inland. */
 export type Terrain = {
   readonly cells: number;
   readonly side: number;
@@ -71,12 +70,8 @@ export const generateTerrain = (
 ): Terrain => {
   const { cells, width, depth, riverWidth } = resolveOptions(seed, options);
   const side = cells + 1;
-  const coastRow = Math.round(cells * (COAST_CENTER + COAST_WIDTH / 2));
   const riverFraction = riverWidth / width;
-  // Reserve at least one interior river vertex even at the minimum river width.
-  const riverCells = Math.max(2, Math.round(cells * riverFraction));
-  const leftBank = Math.floor((cells - riverCells) / 2);
-  const rightBank = leftBank + riverCells;
+  const { coastRow, leftBank, rightBank } = gridLayout(cells, riverFraction);
   const coast = Float64Array.from({ length: side }, (_, i) =>
     coastlineAt(i / cells, seed),
   );
