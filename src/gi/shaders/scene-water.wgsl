@@ -6,14 +6,34 @@ fn waterReflectionEnabled(hit: HitInfo) -> bool {
   return hit.water && (uni.flags & (FLAG_GI_ENABLED | FLAG_REFERENCE | FLAG_PATH_TRACED)) != 0u;
 }
 
+// World xz distance covered by one pixel step, right in column 0 and up in column 1.
+fn waterPixelFootprint(hit: HitInfo, incoming: vec3f) -> mat2x2f {
+  let size = 2.0 * camTanHalfFov(uni.cam) / vec2f(uni.resolution);
+  let right = uni.cam.right.xyz * (size.x * camAspect(uni.cam));
+  let up = uni.cam.up.xyz * size.y;
+  // Water is lit as level even on a slope, so the ray can be edge-on to the normal.
+  let facing = min(dot(hit.normal, incoming), -1e-4);
+  let depth = surfaceDepth(uni.cam, hit.pos);
+  let dx = depth * (right - incoming * (dot(hit.normal, right) / facing));
+  let dy = depth * (up - incoming * (dot(hit.normal, up) / facing));
+  return mat2x2f(dx.xz, dy.xz);
+}
+
+// A wave shorter than two pixels aliases into grain that crawls with the phase.
+fn rippleWave(wave: vec2f, phase: f32, p: vec2f, footprint: mat2x2f) -> f32 {
+  let radiansPerPixel = length(wave * footprint);
+  return (1.0 - smoothstep(0.5 * PI, PI, radiansPerPixel)) * sin(dot(p, wave) - phase);
+}
+
 // Keep visible reflections out of light sampling and secondary paths.
 fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
   if (!waterReflectionEnabled(hit)) { return vec3f(0.0); }
   let p = hit.pos.xz;
   let phase = max(uni.waterPhase, 0.0) * (2.0 * PI);
-  let slope = 0.036 * sin(dot(p, vec2f(308.0, 445.0)) - phase * 3.0) * vec2f(0.57, 0.82)
-    + 0.024 * sin(dot(p, vec2f(-592.0, 393.0)) - phase * 4.0) * vec2f(-0.83, 0.55)
-    + 0.016 * sin(dot(p, vec2f(961.0, -281.0)) - phase * 5.0) * vec2f(0.96, -0.28);
+  let footprint = waterPixelFootprint(hit, incoming);
+  let slope = 0.036 * rippleWave(vec2f(308.0, 445.0), phase * 3.0, p, footprint) * vec2f(0.57, 0.82)
+    + 0.024 * rippleWave(vec2f(-592.0, 393.0), phase * 4.0, p, footprint) * vec2f(-0.83, 0.55)
+    + 0.016 * rippleWave(vec2f(961.0, -281.0), phase * 5.0, p, footprint) * vec2f(0.96, -0.28);
   let ripple = normalize(hit.normal + vec3f(slope.x, 0.0, slope.y));
   let rippledDirection = reflect(incoming, ripple);
   let direction = select(reflect(incoming, hit.normal), rippledDirection, dot(rippledDirection, hit.normal) > 0.0);
