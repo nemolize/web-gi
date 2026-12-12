@@ -16,11 +16,11 @@ export const StatsOverlay = ({ stats, compact = false }: StatsOverlayProps) => {
       aria-label="Stats"
       className={`absolute top-3 z-20 rounded-lg bg-neutral-950/80 py-2 backdrop-blur ${
         compact
-          ? "left-2 max-w-[max(5rem,calc(100%-19.5rem))] overflow-x-auto px-2 max-sm:text-[10px] max-sm:[&_dd]:text-left max-sm:[&_dl]:grid-cols-1 max-sm:[&_dl]:text-[10px] max-sm:[&>details]:text-[10px]"
+          ? "left-1 max-w-[max(8.25rem,calc(100%-19.5rem))] overflow-x-auto px-1.5 max-sm:[&_dl]:gap-x-1.5 max-sm:[&_dl]:text-[10px] max-sm:[&>details]:text-[10px]"
           : "left-3 max-w-[calc(100vw-7rem)] px-3"
       }`}
     >
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 font-mono text-xs text-neutral-400">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 font-mono text-xs whitespace-nowrap text-neutral-400">
         <dt>resolution</dt>
         <dd className="text-right text-neutral-200">
           {stats.width}×{stats.height}
@@ -66,8 +66,8 @@ export const StatsOverlay = ({ stats, compact = false }: StatsOverlayProps) => {
       </dl>
       {stats.buffers.length > 0 && (
         <details className="mt-1 font-mono text-xs text-neutral-400">
-          <summary className="cursor-pointer">
-            render targets{" "}
+          <summary className="cursor-pointer whitespace-nowrap">
+            {compact ? "targets" : "render targets"}{" "}
             <span className="text-neutral-200">
               {formatBytes(
                 stats.buffers.reduce((sum, buffer) => sum + buffer.bytes, 0),

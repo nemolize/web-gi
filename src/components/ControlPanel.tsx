@@ -135,7 +135,7 @@ const Segmented = <T extends string>({
           onClick={() => {
             onChange(option.value);
           }}
-          className={`grow px-2 py-1 text-xs ${
+          className={`grow basis-0 px-0.5 py-1 text-xs ${
             option.value === value
               ? "bg-sky-500 text-white"
               : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
@@ -869,7 +869,7 @@ export const ControlPanel = ({
           }
         }}
         onKeyDown={handlePanelKeyDown}
-        className={`fixed inset-y-0 right-0 z-40 flex w-72 max-w-[calc(100vw-3rem)] flex-col gap-4 overflow-y-auto overscroll-contain border-l border-neutral-700 bg-neutral-950 p-4 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:translate-x-0 lg:border-neutral-800 lg:p-4 lg:shadow-none ${
+        className={`fixed inset-y-0 right-0 z-40 flex w-72 max-w-[calc(100vw-9rem)] flex-col gap-4 overflow-y-auto overscroll-contain border-l border-neutral-700 bg-neutral-950 p-4 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:translate-x-0 lg:border-neutral-800 lg:p-4 lg:shadow-none ${
           isOpen
             ? "visible translate-x-0"
             : "invisible translate-x-full lg:visible"

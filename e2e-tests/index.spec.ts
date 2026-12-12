@@ -450,7 +450,7 @@ test.describe("mobile controls", () => {
     await expect(closeButton).toBeFocused();
 
     const panelBox = await panel.boundingBox();
-    expect(panelBox).toEqual({ x: 102, y: 0, width: 288, height: 844 });
+    expect(panelBox).toEqual({ x: 144, y: 0, width: 246, height: 844 });
 
     await page.keyboard.press("Shift+Tab");
     await expect(

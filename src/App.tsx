@@ -99,7 +99,7 @@ export const App = () => {
           ref={setPinTray}
           role="group"
           aria-label="Pinned controls"
-          className="absolute top-16 right-2 z-20 flex max-h-[calc(100%-15rem)] w-72 max-w-[calc(100%-3rem)] flex-col gap-1 overflow-y-auto empty:hidden lg:top-3 lg:max-h-[calc(100%-11.75rem)] lg:w-80"
+          className="absolute top-16 right-2 z-20 flex max-h-[calc(100%-15rem)] w-72 max-w-[calc(100%-9rem)] flex-col gap-1 overflow-y-auto empty:hidden lg:top-3 lg:max-h-[calc(100%-11.75rem)] lg:w-80"
         />
         {status === "running" && (
           <>
