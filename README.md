@@ -73,9 +73,12 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   exception to "costs no rays": it traces one extra sub-pixel-jittered primary
   ray per pixel and, while the camera is still, accumulates what the filters
   cannot recover, the coverage of features narrower than a pixel.
-- The **Sun** section places the sun by latitude, longitude and date, and the
-  time-of-day slider over the view sets the clock of the time zone nearest the
-  longitude; scenes with a sun and sky respond.
+- The **Sun** section places the sun by latitude, longitude, date and time of
+  day (the clock of the time zone nearest the longitude); scenes with a sun and
+  sky respond.
+- **Pins** move a setting out of the controls and onto the view, for quick
+  changes. Time of day starts pinned; the choice is kept in the browser.
+  Scene-specific settings cannot be pinned.
 - A closed room is a box; primary rays cull back-facing surfaces, so the near
   wall becomes a cutaway and the interior stays visible from any angle.
 

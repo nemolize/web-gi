@@ -5,15 +5,12 @@ import { ControlPanel } from "@/components/ControlPanel";
 import { FailureReport } from "@/components/FailureReport";
 import { JoystickControls } from "@/components/JoystickControls";
 import { NavigationModeSelector } from "@/components/NavigationModeSelector";
+import { PinContext } from "@/components/Pinnable";
 import { RendererProgress } from "@/components/RendererProgress";
 import { StatsOverlay } from "@/components/StatsOverlay";
-import { TimeOfDaySlider } from "@/components/TimeOfDaySlider";
-import {
-  autoComparisonMode,
-  shouldAutoMeasure,
-  sunTimePatch,
-} from "@/gi/settings";
+import { autoComparisonMode, shouldAutoMeasure } from "@/gi/settings";
 import { useGiRenderer } from "@/hooks/useGiRenderer";
+import { usePins } from "@/hooks/usePins";
 import { defaultJoysticksVisible } from "@/utils/pointer";
 
 interface OverlayProps {
@@ -74,6 +71,8 @@ export const App = () => {
   const [joysticksVisible, setJoysticksVisible] = useState(
     defaultJoysticksVisible,
   );
+  const { pins, togglePin } = usePins();
+  const [pinTray, setPinTray] = useState<HTMLDivElement | null>(null);
 
   return (
     <div className="relative flex h-svh w-screen overflow-hidden bg-neutral-900 text-neutral-100">
@@ -83,24 +82,31 @@ export const App = () => {
           aria-label="Render output"
           className="block size-full cursor-grab touch-none active:cursor-grabbing"
         />
-        <TimeOfDaySlider
-          hour={settings.sunHour}
-          onChange={(sunHour) => {
-            updateSettings(sunTimePatch(settings, { sunHour }));
-          }}
-        />
-        {status !== "unsupported" && status !== "error" && (
-          <NavigationModeSelector
-            mode={navigationMode}
-            onChange={setNavigationMode}
+        {/* Stacked, so the joysticks rise as pinned controls are added. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3">
+          {joysticksVisible &&
+            status !== "unsupported" &&
+            status !== "error" && (
+              <div className="relative h-24 w-full">
+                <JoystickControls
+                  navigationMode={navigationMode}
+                  updateCamera={updateCamera}
+                />
+              </div>
+            )}
+          <div
+            ref={setPinTray}
+            role="group"
+            aria-label="Pinned controls"
+            className="pointer-events-auto flex max-h-[25svh] w-80 max-w-full flex-col gap-1 overflow-y-auto empty:hidden"
           />
-        )}
-        {joysticksVisible && status !== "unsupported" && status !== "error" && (
-          <JoystickControls
-            navigationMode={navigationMode}
-            updateCamera={updateCamera}
-          />
-        )}
+          {status !== "unsupported" && status !== "error" && (
+            <NavigationModeSelector
+              mode={navigationMode}
+              onChange={setNavigationMode}
+            />
+          )}
+        </div>
         {status === "running" && (
           <>
             <StatsOverlay stats={stats} />
@@ -135,15 +141,17 @@ export const App = () => {
           />
         )}
       </main>
-      <ControlPanel
-        settings={settings}
-        presentedScene={stats.presentedScene}
-        updateSettings={updateSettings}
-        resetView={resetView}
-        joysticksVisible={joysticksVisible}
-        onJoysticksVisibleChange={setJoysticksVisible}
-        meteredExposure={stats.meteredExposure}
-      />
+      <PinContext value={{ pins, togglePin, tray: pinTray }}>
+        <ControlPanel
+          settings={settings}
+          presentedScene={stats.presentedScene}
+          updateSettings={updateSettings}
+          resetView={resetView}
+          joysticksVisible={joysticksVisible}
+          onJoysticksVisibleChange={setJoysticksVisible}
+          meteredExposure={stats.meteredExposure}
+        />
+      </PinContext>
     </div>
   );
 };
