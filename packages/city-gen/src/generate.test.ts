@@ -221,7 +221,7 @@ describe("generateTerrain", () => {
         expect(heights[coastRow * side + column] ?? NaN).toBeLessThan(
           heights[cells * side + column] ?? NaN,
         );
-        for (let row = cells; row > coastRow; row--) {
+        for (let row = cells; row > 0; row--) {
           const upstream = heights[row * side + column] ?? NaN;
           const downstream = heights[(row - 1) * side + column] ?? NaN;
           expect(downstream).toBeLessThanOrEqual(upstream);

@@ -140,6 +140,13 @@ export const generateTerrain = (
       );
     }
   }
+  // Carry the bed out to sea, or the mouth is a pit below the sea floor.
+  for (let row = coastRow - 1; row >= 0; row--) {
+    for (let column = leftBank + 1; column < rightBank; column++) {
+      const index = row * side + column;
+      heights[index] = Math.min(base[index] ?? 0, heights[index + side] ?? 0);
+    }
+  }
 
   return {
     cells,
