@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalize, vec3 } from "@/gi/math";
+import { add, normalize, scale, vec3 } from "@/gi/math";
 import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
 import {
   buildBvh,
@@ -195,25 +195,29 @@ describe("the CPU mirror against a brute-force sweep", () => {
 
 describe("a closed mesh", () => {
   it("lets no ray aimed inside it through a shared edge", () => {
-    const sphere = makeSceneMesh(icosphere(vec3(0, 0, 0), 1, 4, GREY));
-    const random = makeRandom(3);
-    for (let i = 0; i < 300000; i++) {
-      const from = normalize(
-        vec3(random() - 0.5, random() - 0.5, random() - 0.5),
+    const mesh = icosphere(vec3(0, 0, 0), 1, 4, GREY);
+    const sphere = makeSceneMesh(mesh);
+    const corner = (i: number) =>
+      vec3(
+        mesh.positions[i * 3] ?? 0,
+        mesh.positions[i * 3 + 1] ?? 0,
+        mesh.positions[i * 3 + 2] ?? 0,
       );
-      const aim = vec3(
-        (random() - 0.5) * 1.2,
-        (random() - 0.5) * 1.2,
-        (random() - 0.5) * 1.2,
-      );
-      const origin = vec3(from.x * 4, from.y * 4, from.z * 4);
-      const toAim = normalize(
-        vec3(aim.x - origin.x, aim.y - origin.y, aim.z - origin.z),
-      );
-      const passesThrough = Math.hypot(aim.x, aim.y, aim.z) < 0.9;
-      if (!passesThrough) continue;
-      expect(traceMeshClosest(sphere, origin, toAim)).toBeDefined();
+    const distanceToCentre = 4;
+    let misses = 0;
+    for (let t = 0; t < mesh.materialIds.length; t++) {
+      for (let side = 0; side < 3; side++) {
+        const a = corner(t * 3 + side);
+        const b = corner(t * 3 + ((side + 1) % 3));
+        const out = normalize(add(a, b));
+        const origin = scale(out, distanceToCentre);
+        const inward = scale(out, -1);
+        // Ending at the centre keeps the far side from catching a ray the near side let through.
+        const hit = traceMeshClosest(sphere, origin, inward, distanceToCentre);
+        if (hit === undefined) misses++;
+      }
     }
+    expect(misses).toBe(0);
   });
 });
 
