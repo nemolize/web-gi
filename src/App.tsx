@@ -10,6 +10,7 @@ import { PinTray } from "@/components/PinTray";
 import { RendererProgress } from "@/components/RendererProgress";
 import { StatsOverlay } from "@/components/StatsOverlay";
 import { autoComparisonMode, shouldAutoMeasure } from "@/gi/settings";
+import { useRememberScene } from "@/hooks/lastScene";
 import { useGiRenderer } from "@/hooks/useGiRenderer";
 import { usePins } from "@/hooks/usePins";
 import { defaultJoysticksVisible } from "@/utils/pointer";
@@ -71,6 +72,11 @@ export const App = () => {
   } = useGiRenderer();
   const [joysticksVisible, setJoysticksVisible] = useState(
     defaultJoysticksVisible,
+  );
+  useRememberScene(
+    settings.scene,
+    stats.presentedScene,
+    stats.sceneLoadFailure !== null,
   );
   const { pins, togglePin } = usePins();
   const [pinTray, setPinTray] = useState<HTMLDivElement | null>(null);

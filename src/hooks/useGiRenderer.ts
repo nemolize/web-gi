@@ -24,9 +24,10 @@ import {
 import type { RendererActivity, RendererStats } from "@/gi/renderer";
 import { GiRenderer, WebGpuUnsupportedError } from "@/gi/renderer";
 import type { ComparisonMode, RenderSettings } from "@/gi/settings";
-import { DEFAULT_SETTINGS, settingsFromSearch } from "@/gi/settings";
+import { DEFAULT_SETTINGS } from "@/gi/settings";
 import type { WakeLockSession } from "@/gi/wake-lock";
 import { createWakeLockSession } from "@/gi/wake-lock";
+import { initialSettings } from "@/hooks/lastScene";
 import { useCameraNavigation } from "@/hooks/useCameraNavigation";
 
 export type RendererStatus =
@@ -145,7 +146,7 @@ export const useGiRenderer = (
   const cameraPresetRef = useRef<OrbitCamera>(DEFAULT_CAMERA);
 
   const [settings, setSettings] = useState<RenderSettings>(() =>
-    settingsFromSearch(window.location.search),
+    initialSettings(window.location.search),
   );
   const settingsRef = useRef<RenderSettings>(settings);
   const [activity, setActivity] = useState<RendererActivity | null>(null);

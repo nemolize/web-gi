@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import type { RendererActivity, RendererStats } from "@/gi/renderer";
 import { DEFAULT_SETTINGS, sunTimePatch } from "@/gi/settings";
+import { LAST_SCENE_STORAGE_KEY } from "@/hooks/lastScene";
 import type { RendererStatus, UseGiRenderer } from "@/hooks/useGiRenderer";
 import { PINS_STORAGE_KEY } from "@/hooks/usePins";
 
@@ -134,6 +135,30 @@ describe("navigation mode selector", () => {
       ).not.toBeInTheDocument();
     },
   );
+});
+
+describe("last scene", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("is remembered once it is on screen", () => {
+    renderApp("running", null, {
+      shownScene: "classic",
+      presentedScene: "classic",
+    });
+
+    expect(window.localStorage.getItem(LAST_SCENE_STORAGE_KEY)).toBe("classic");
+  });
+
+  it("is not replaced by the backdrop of a scene still loading", () => {
+    renderApp("running", null, {
+      shownScene: "outdoor",
+      presentedScene: "outdoor",
+    });
+
+    expect(window.localStorage.getItem(LAST_SCENE_STORAGE_KEY)).toBeNull();
+  });
 });
 
 describe("pinned controls", () => {

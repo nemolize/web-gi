@@ -1,5 +1,7 @@
 import { useCallback, useState } from "react";
 
+import { readStored, writeStored } from "@/utils/storage";
+
 export const PIN_SECTIONS = [
   { title: "Renderer", ids: ["mode", "restirMethod", "scene"] },
   { title: "Sun", ids: ["latitude", "longitude", "date", "sunHour"] },
@@ -59,19 +61,9 @@ const parsePins = (stored: string): readonly PinId[] => {
   return PIN_IDS.filter((id) => value.includes(id));
 };
 
-// Browsers that block site data throw a DOMException on any storage access.
-const ignoreBlockedStorage = (error: unknown): void => {
-  if (!(error instanceof DOMException)) throw error;
-};
-
 const loadPins = (): readonly PinId[] => {
-  try {
-    const stored = window.localStorage.getItem(PINS_STORAGE_KEY);
-    return stored === null ? DEFAULT_PINS : parsePins(stored);
-  } catch (error) {
-    ignoreBlockedStorage(error);
-    return DEFAULT_PINS;
-  }
+  const stored = readStored(PINS_STORAGE_KEY);
+  return stored === null ? DEFAULT_PINS : parsePins(stored);
 };
 
 export const usePins = () => {
@@ -82,11 +74,7 @@ export const usePins = () => {
       const next = current.includes(id)
         ? current.filter((pinned) => pinned !== id)
         : [...current, id];
-      try {
-        window.localStorage.setItem(PINS_STORAGE_KEY, JSON.stringify(next));
-      } catch (error) {
-        ignoreBlockedStorage(error);
-      }
+      writeStored(PINS_STORAGE_KEY, JSON.stringify(next));
       return next;
     });
   }, []);
