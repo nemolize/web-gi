@@ -12,6 +12,7 @@ import {
   MIN_CELLS,
   SAND_ID,
   SEA_LEVEL,
+  terrainToMesh,
   triangleCountFor,
   WATER_ID,
 } from "./index";
@@ -199,6 +200,39 @@ describe("water surfaces", () => {
     },
   );
 
+  it("tilts the water normals with the river and keeps the sea level", () => {
+    const terrain = generateTerrain(70, { riverWidth: 6 });
+    const { side, coastRow, x, z } = terrain;
+    const { positions, normals, materialIds } = terrainToMesh(terrain);
+    const coast = new Set(
+      Array.from({ length: side }, (_, column) => {
+        const i = coastRow * side + column;
+        return `${Math.fround(x[i] ?? 0)},${Math.fround(z[i] ?? 0)}`;
+      }),
+    );
+    let tilted = 0;
+    materialIds.forEach((material, triangle) => {
+      if (material !== WATER_ID) return;
+      corners(positions, triangle).forEach((corner, at) => {
+        const start = triangle * 9 + at * 3;
+        const [nx, ny, nz] = (normals ?? new Float32Array()).subarray(
+          start,
+          start + 3,
+        );
+        if (
+          corner.z === Math.fround(z[0] ?? 0) ||
+          coast.has(`${corner.x},${corner.z}`)
+        ) {
+          expect([nx, ny, nz]).toEqual([0, 1, 0]);
+        }
+        // The level never falls upstream (+z), so no normal leans that way.
+        expect(nz).toBeLessThanOrEqual(1e-6);
+        if ((nz ?? 0) < -0.01) tilted++;
+      });
+    });
+    expect(tilted).toBeGreaterThan(0);
+  });
+
   it("uses sand for the whole river bed", () => {
     const { side, coastRow, leftBank, rightBank, x, z } = generateTerrain(SEED);
     const { positions, materialIds } = generateCity({ seed: SEED });
@@ -216,33 +250,6 @@ describe("water surfaces", () => {
     });
     expect(coastRow).toBeGreaterThan(0);
     expect(materials).toEqual(new Set([SAND_ID, WATER_ID]));
-  });
-
-  it("follows the shore and both banks", () => {
-    const { side, coastRow, leftBank, rightBank, x, z, heights } =
-      generateTerrain(SEED);
-    const coast = Array.from(
-      { length: side },
-      (_, column) => coastRow * side + column,
-    ).filter((i) => heights[i] === SEA_LEVEL);
-    expect(new Set(coast.map((i) => z[i])).size).toBeGreaterThan(1);
-
-    const gridStep = DEFAULT_OPTIONS.width / (side - 1);
-    const bank = Array.from(
-      { length: side - coastRow },
-      (_, row) => x[(coastRow + row) * side + leftBank] ?? 0,
-    );
-    expect(Math.max(...bank) - Math.min(...bank)).toBeGreaterThan(gridStep);
-    for (let row = 1; row < bank.length; row++) {
-      expect(Math.abs((bank[row] ?? 0) - (bank[row - 1] ?? 0))).toBeLessThan(
-        gridStep,
-      );
-    }
-    const widthAt = (row: number) =>
-      (x[row * side + rightBank] ?? 0) - (x[row * side + leftBank] ?? 0);
-    for (let row = 0; row < side; row++) {
-      expect(widthAt(row)).toBeCloseTo(DEFAULT_OPTIONS.riverWidth, 5);
-    }
   });
 });
 
@@ -334,6 +341,33 @@ describe("generateTerrain", () => {
     for (let row = 0; row < side; row++) {
       expect(river[row * side]).toBe(0);
       expect(river[row * side + side - 1]).toBe(0);
+    }
+  });
+
+  it("follows the shore and both banks", () => {
+    const { side, coastRow, leftBank, rightBank, x, z, heights } =
+      generateTerrain(SEED);
+    const coast = Array.from(
+      { length: side },
+      (_, column) => coastRow * side + column,
+    ).filter((i) => heights[i] === SEA_LEVEL);
+    expect(new Set(coast.map((i) => z[i])).size).toBeGreaterThan(1);
+
+    const gridStep = DEFAULT_OPTIONS.width / (side - 1);
+    const bank = Array.from(
+      { length: side - coastRow },
+      (_, row) => x[(coastRow + row) * side + leftBank] ?? 0,
+    );
+    expect(Math.max(...bank) - Math.min(...bank)).toBeGreaterThan(gridStep);
+    for (let row = 1; row < bank.length; row++) {
+      expect(Math.abs((bank[row] ?? 0) - (bank[row - 1] ?? 0))).toBeLessThan(
+        gridStep,
+      );
+    }
+    const widthAt = (row: number) =>
+      (x[row * side + rightBank] ?? 0) - (x[row * side + leftBank] ?? 0);
+    for (let row = 0; row < side; row++) {
+      expect(widthAt(row)).toBeCloseTo(DEFAULT_OPTIONS.riverWidth, 5);
     }
   });
 });

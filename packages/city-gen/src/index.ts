@@ -4,9 +4,9 @@ export {
   GRASS_ID,
   SAND_ID,
   terrainToMesh,
+  triangleCountFor,
   WATER_ID,
 } from "./generate";
-export { triangleCountFor } from "./layout";
 export {
   DEFAULT_OPTIONS,
   MAX_CELLS,

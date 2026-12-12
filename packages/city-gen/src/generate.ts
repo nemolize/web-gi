@@ -1,4 +1,5 @@
-import { meshTriangleCount } from "./layout";
+import { gridLayout } from "./layout";
+import { DEFAULT_OPTIONS } from "./options";
 import { generateTerrain, SEA_LEVEL, type Terrain } from "./terrain";
 import type { CityMaterial, CityMesh, CityParams } from "./types";
 import { riverLevels } from "./water";
@@ -19,6 +20,31 @@ export const CITY_MATERIALS: readonly CityMaterial[] = [
 
 const BEACH_HEIGHT = 0.04;
 
+/** Land and river bed, the river surface, then one strip each of sea and sea floor. */
+export const meshTriangleCount = ({
+  cells,
+  coastRow,
+  leftBank,
+  rightBank,
+}: {
+  readonly cells: number;
+  readonly coastRow: number;
+  readonly leftBank: number;
+  readonly rightBank: number;
+}): number =>
+  2 * ((cells + rightBank - leftBank) * (cells - coastRow) + 2 * cells);
+
+export const triangleCountFor = ({
+  cells,
+  riverWidth,
+  width = DEFAULT_OPTIONS.width,
+}: {
+  readonly cells: number;
+  readonly riverWidth: number;
+  readonly width?: number;
+}): number =>
+  meshTriangleCount({ cells, ...gridLayout(cells, riverWidth / width) });
+
 export const terrainToMesh = (terrain: Terrain): CityMesh => {
   const { cells, side, coastRow, leftBank, rightBank, x, z, heights } = terrain;
   const water = side * side;
@@ -36,36 +62,53 @@ export const terrainToMesh = (terrain: Terrain): CityMesh => {
     vertices.set([px, py, pz], index * 3);
     vertexNormals.set(normal, index * 3);
   };
-  const positionDelta = (
-    from: number,
-    to: number,
-  ): [number, number, number] => [
-    (x[to] ?? 0) - (x[from] ?? 0),
-    (heights[to] ?? 0) - (heights[from] ?? 0),
-    (z[to] ?? 0) - (z[from] ?? 0),
-  ];
+  const normalAt = (
+    row: number,
+    column: number,
+    heightOf: (index: number) => number,
+  ): number[] => {
+    const i = row * side + column;
+    const delta = (from: number, to: number): [number, number, number] => [
+      (x[to] ?? 0) - (x[from] ?? 0),
+      heightOf(to) - heightOf(from),
+      (z[to] ?? 0) - (z[from] ?? 0),
+    ];
+    const [ax, ay, az] = delta(
+      column === 0 ? i : i - 1,
+      column === cells ? i : i + 1,
+    );
+    const [bx, by, bz] = delta(
+      row === 0 ? i : i - side,
+      row === cells ? i : i + side,
+    );
+    const nx = by * az - bz * ay;
+    const ny = bz * ax - bx * az;
+    const nz = bx * ay - by * ax;
+    const length = Math.hypot(nx, ny, nz);
+    return length > 0 ? [nx / length, ny / length, nz / length] : [0, 1, 0];
+  };
   const levels = riverLevels(terrain);
+  const groundHeight = (i: number): number => heights[i] ?? 0;
+  const surfaceHeight = (i: number): number =>
+    levels[Math.floor(i / side)] ?? 0;
   for (let row = 0; row < side; row++) {
     for (let column = 0; column < side; column++) {
       const i = row * side + column;
-      const left = column === 0 ? i : i - 1;
-      const right = column === cells ? i : i + 1;
-      const previous = row === 0 ? i : i - side;
-      const next = row === cells ? i : i + side;
-      const [ax, ay, az] = positionDelta(left, right);
-      const [bx, by, bz] = positionDelta(previous, next);
-      const nx = by * az - bz * ay;
-      const ny = bz * ax - bx * az;
-      const nz = bx * ay - by * ax;
-      const length = Math.hypot(nx, ny, nz);
       setVertex(
         i,
         x[i] ?? 0,
-        heights[i] ?? 0,
+        groundHeight(i),
         z[i] ?? 0,
-        length > 0 ? [nx / length, ny / length, nz / length] : [0, 1, 0],
+        normalAt(row, column, groundHeight),
       );
-      setVertex(water + i, x[i] ?? 0, levels[row] ?? 0, z[i] ?? 0);
+      // The coast row is shared with the flat sea, so it stays level.
+      setVertex(
+        water + i,
+        x[i] ?? 0,
+        surfaceHeight(i),
+        z[i] ?? 0,
+        row > coastRow ? normalAt(row, column, surfaceHeight) : undefined,
+      );
     }
   }
   const offshore = z[0] ?? 0;
