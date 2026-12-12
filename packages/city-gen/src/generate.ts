@@ -15,7 +15,7 @@ export const WATER_ID = 2;
 export const CITY_MATERIALS: readonly CityMaterial[] = [
   material(0.28, 0.42, 0.16),
   material(0.76, 0.68, 0.45),
-  { ...material(0.1, 0.28, 0.5), surface: "water" },
+  { ...material(0.08, 0.11, 0.095), surface: "water" },
 ];
 
 const BEACH_HEIGHT = 0.04;
