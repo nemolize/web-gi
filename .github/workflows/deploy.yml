@@ -42,24 +42,11 @@ jobs:
 
       - run: pnpm run build
 
-      - name: Assert the build still emits its asset exclusions
-        run: |
-          test -f dist/.assetsignore
-          grep -Fxq '.dev.vars' dist/.assetsignore
-
       - name: Upload the build output
         uses: actions/upload-artifact@v7.0.2
         with:
           name: worker-dist
-          # Deploy runs off the tracked wrangler.json, so dropping the generated
-          # one costs nothing and beats trusting .assetsignore, whose gitignore
-          # syntax could re-include it through a later negation.
-          path: |
-            dist/
-            !dist/wrangler.json
-            !dist/.dev.vars
-          # Hidden files are excluded by default, which would drop .assetsignore.
-          include-hidden-files: true
+          path: dist/
           if-no-files-found: error
           # Artifacts are immutable, so a re-run would otherwise fail on the name.
           overwrite: true
@@ -147,8 +134,8 @@ jobs:
             api.cloudflare.com
             release-assets.githubusercontent.com
 
-      # Deploying from the build's own dist/wrangler.json would let it pick what
-      # runs here, since a wrangler config can carry an executable build.command.
+      # Deploying with a config the build wrote would let it pick what runs here,
+      # since a wrangler config can carry an executable build.command.
       - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: |
@@ -165,12 +152,6 @@ jobs:
         with:
           name: worker-dist
           path: dist
-
-      - name: Assert nothing publishable slipped into the restored output
-        run: |
-          test ! -e dist/wrangler.json
-          test ! -e dist/.dev.vars
-          test -f dist/.assetsignore
 
       - uses: actions/setup-node@v7.2.0
         with:

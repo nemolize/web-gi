@@ -8,7 +8,7 @@
     "dev:tunnel": "run-p dev tunnel",
     "tunnel": "cloudflared tunnel --url http://localhost:${PLAYWRIGHT_PORT:-5173}",
     "build": "tsc && vite build",
-    "preview": "vite preview",
+    "preview": "wrangler dev -c wrangler.json --env= --port ${PLAYWRIGHT_PORT:-5173}",
     "lint": "run-p --continue-on-error \"lint:*\"",
     "lint:eslint": "eslint .",
     "lint:typecheck": "run-p --continue-on-error typecheck:app typecheck:node typecheck:e2e typecheck:city-gen",
@@ -33,7 +33,6 @@
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.44.0",
     "@eslint/compat": "^2.0.5",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.59.1",

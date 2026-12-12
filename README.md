@@ -142,7 +142,7 @@ in the `playwright-test-results` artifact for seven days.
 
 Two things the script names do not tell you:
 
-- `E2E_PREVIEW=1 pnpm run test:e2e` builds first and runs against `vite preview`
+- `E2E_PREVIEW=1 pnpm run test:e2e` builds first and runs against `wrangler dev`
   instead of the dev server. That is what CI does, and the only way to exercise
   Worker asset serving and the hashed production bundle locally.
 - Development builds expose `window.__gi` for scripted measurements and
