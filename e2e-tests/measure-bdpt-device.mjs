@@ -1,7 +1,8 @@
 // Frame time and stability of ReSTIR BDPT on an attached Android Chrome.
 //   adb forward tcp:9222 localabstract:chrome_devtools_remote
 //   adb reverse tcp:5198 tcp:5198
-//   node e2e-tests/measure-bdpt-device.mjs CDP_URL BASE_URL OUT_JSONL PLAN_JSON
+//   CDP_ENDPOINT=http://127.0.0.1:9222 node e2e-tests/measure-bdpt-device.mjs \
+//     http://localhost:5198 OUT_JSONL PLAN_JSON
 // PLAN_JSON is an array of conditions:
 //   { "scene": "classic", "neighbors": 4, "bounces": 3, "cap": 0, "resize": false }
 // Optional: "settings" (render settings patch), "query" (extra URL parameters).
@@ -10,9 +11,12 @@ import process from "node:process";
 
 import { chromium } from "playwright";
 
-const [cdpURL, baseURL, outputPath, planPath] = process.argv.slice(2);
+const [baseURL, outputPath, planPath] = process.argv.slice(2);
+const cdpURL = process.env["CDP_ENDPOINT"];
 if (!cdpURL || !baseURL || !outputPath || !planPath)
-  throw Error("Usage: measure-bdpt-device.mjs CDP_URL BASE_URL OUT PLAN");
+  throw Error(
+    "Usage: CDP_ENDPOINT=URL measure-bdpt-device.mjs BASE_URL OUT_JSONL PLAN_JSON",
+  );
 
 const STALL_MS = 30_000;
 const FIRST_FRAME_MS = 240_000;
@@ -58,7 +62,7 @@ const instrument = () => {
 
 const failures = (page) =>
   page.evaluate(() => [
-    ...(window.__probe?.errors ?? ["page was reloaded"]),
+    ...window.__probe.errors,
     ...[...document.querySelectorAll('[role="alert"]')].map(
       (node) => node.textContent,
     ),
@@ -125,19 +129,24 @@ const motion = async (page, events) => {
   let step = 0;
   let seen = since;
   let lastProgress = Date.now();
+  let maxInputMs = 0;
   try {
     while (Date.now() - start < MOTION_MS || seen - since < 10) {
+      const sent = Date.now();
       await page.mouse.move(x + 60 * Math.sin(++step / 8), y);
       await page.waitForTimeout(30);
       const now = await presentCount(page);
+      maxInputMs = Math.max(maxInputMs, Date.now() - sent);
       if (now > seen) {
         seen = now;
         lastProgress = Date.now();
         await check(page, events);
-      } else if (Date.now() - lastProgress > STALL_MS)
+      } else if (Date.now() - lastProgress > STALL_MS) {
+        await check(page, events);
         throw Error("stalled: no frame during camera motion");
+      }
     }
-    return await cadence(page, since);
+    return { ...(await cadence(page, since)), maxInputMs };
   } finally {
     await page.mouse.up();
   }
@@ -179,7 +188,7 @@ const size = (page) =>
     return [canvas.width, canvas.height];
   });
 
-const run = async (context, condition, index) => {
+const run = async (context, condition) => {
   const page = await context.newPage();
   const events = [];
   page.on("crash", () => events.push("page crashed"));
@@ -191,6 +200,7 @@ const run = async (context, condition, index) => {
     await page.goto(
       `${baseURL}/?restir=bdpt&bdptDispatchPixels=${condition.cap}${condition.query ?? ""}`,
     );
+    page.on("load", () => events.push("page was reloaded"));
     await page.waitForFunction(() => window.__gi !== undefined, null, {
       timeout: FIRST_FRAME_MS,
     });
@@ -220,7 +230,8 @@ const run = async (context, condition, index) => {
       await check(page, events);
     }
     result.framesIn5s = (await presentCount(page)) - fromRelease;
-    await page.screenshot({ path: `${outputPath}.${index}.png` });
+    result.screenshot = `${outputPath}.${result.startedAt.replaceAll(":", "-")}.png`;
+    await page.screenshot({ path: result.screenshot });
     await waitForPresents(page, events, 10);
     if (condition.resize) {
       phase = "resolution change";
@@ -257,7 +268,7 @@ const browser = await chromium.connectOverCDP(cdpURL);
 try {
   const context = browser.contexts()[0];
   for (const [index, condition] of plan.entries()) {
-    const result = await run(context, condition, index);
+    const result = await run(context, condition);
     appendFileSync(outputPath, JSON.stringify(result) + "\n");
     console.log(
       `[${index + 1}/${plan.length}] ${condition.scene} n=${condition.neighbors}` +

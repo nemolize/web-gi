@@ -66,6 +66,22 @@ Frame time is the mean interval between presented frames over at least 30
 frames (still) or while dragging the camera (motion), measured by
 `e2e-tests/measure-bdpt-device.mjs`.
 
+With `pnpm exec vite --host 127.0.0.1 --port 5198` running and Chrome open on the device:
+
+```sh
+adb forward tcp:9222 localabstract:chrome_devtools_remote
+adb reverse tcp:5198 tcp:5198
+CDP_ENDPOINT=http://127.0.0.1:9222 node e2e-tests/measure-bdpt-device.mjs \
+  http://localhost:5198 result.jsonl plan.json
+```
+
+`plan.json` lists one object per run, in order, for example
+`{"scene": "classic", "neighbors": 4, "bounces": 3, "cap": 4096, "resize": true}`.
+The first table ran (neighbors, cap) as (4, 4096), (4, 0), (0, 4096), (0, 0)
+twice, then (4, 4096) and (0, 4096). A lever run sets `"resize": false`,
+because the resize step needs a scale other than 0.25, and adds `"query":
+"&bdptSubmissionBatch=64"` or `"settings": {"resolutionScale": 0.25}`.
+
 | Neighbors | Cap   | Runs | Still (ms/frame) | Camera motion (ms/frame) |
 | --------- | ----- | ---: | ---------------- | ------------------------ |
 | 4         | 4,096 |    3 | 3604, 2205, 2204 | 4063, 2600, 2611         |
@@ -75,22 +91,23 @@ frames (still) or while dragging the camera (motion), measured by
 
 The runs were interleaved and ended on the 4,096 baseline. Mean image luminance
 matched between caps. The first four-neighbor run was slower than the later
-ones; the cause is unknown.
+ones; the cause is unknown. It ran before the first device loss, and every
+later run of that configuration ran after it.
 
 Levers with the cap at 4,096 and four neighbors, unless stated:
 
-| Change                                       | Still | Motion | Image            |
-| -------------------------------------------- | ----: | -----: | ---------------- |
-| none (repeat)                                |  2226 |   2592 | baseline         |
-| `bdptSubmissionBatch=64` (3 runs)            |  2068 |   2245 | same             |
-|                                              |  2072 |   2442 |                  |
-|                                              |  2078 |   2476 |                  |
-| 1 bounce                                     |  1461 |   1664 | darker           |
-| resolution scale 0.25 (225x517)              |  1105 |   1280 | coarser          |
-| 0 neighbors, 1 bounce, resolution scale 0.25 |   402 |    467 | all of the above |
+| Change                                       |            Still |     Motion | Image            |
+| -------------------------------------------- | ---------------: | ---------: | ---------------- |
+| none (2 repeats)                             |       2226, 2196 | 2592, 2564 | baseline         |
+| `bdptSubmissionBatch=64` (3 runs)            | 2068, 2072, 2078 | 2442, 2476 | same             |
+| 1 bounce                                     |             1461 |       1664 | darker           |
+| resolution scale 0.25 (225x517)              |             1105 |       1280 | coarser          |
+| 0 neighbors, 1 bounce, resolution scale 0.25 |              402 |        467 | all of the above |
 
 A resolution scale of 0.375 left the render size at 337x772, so it was not a
-measurement of resolution. The larger submission batch is not adopted: the gain
+measurement of resolution. One batch-64 run's
+motion figure is left out: its drag window ran about 70 s, far longer than any other
+run's, which suggests camera input stalled for part of it. The larger submission batch is not adopted: the gain
 is small and its stability was not tested.
 
 **The usable bar is not met.** The bar agreed with the owner is at least 10 fps
