@@ -125,7 +125,7 @@ export const simplifyRing = (
   return [...out.slice(0, -1), ...back.slice(0, -1)];
 };
 
-const side = (a: Point, b: Point, c: Point): number =>
+const orientation = (a: Point, b: Point, c: Point): number =>
   Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
 
 export const isSimple = (rings: Polygon): boolean => {
@@ -133,7 +133,7 @@ export const isSimple = (rings: Polygon): boolean => {
     ring.map((a, i) => ({ a, b: ring[(i + 1) % ring.length] ?? a })),
   );
   const onSegment = (a: Point, b: Point, p: Point) =>
-    side(a, b, p) === 0 &&
+    orientation(a, b, p) === 0 &&
     p[0] >= Math.min(a[0], b[0]) &&
     p[0] <= Math.max(a[0], b[0]) &&
     p[1] >= Math.min(a[1], b[1]) &&
@@ -145,7 +145,8 @@ export const isSimple = (rings: Polygon): boolean => {
       const adjacent = same(a, d) || same(b, c);
       if (adjacent) return !(onSegment(c, d, a) && onSegment(c, d, b));
       const crosses =
-        side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+        orientation(a, b, c) * orientation(a, b, d) < 0 &&
+        orientation(c, d, a) * orientation(c, d, b) < 0;
       return !(
         crosses ||
         onSegment(c, d, a) ||
@@ -157,10 +158,36 @@ export const isSimple = (rings: Polygon): boolean => {
   );
 };
 
+const DISC_SIDES = 24;
+
+export const discRing = (ring: readonly Point[]): Point[] => {
+  const xs = ring.map(([x]) => x);
+  const ys = ring.map(([, y]) => y);
+  let count = 0;
+  let sumX = 0;
+  let sumY = 0;
+  for (let y = Math.min(...ys) + 0.5; y < Math.max(...ys); y++) {
+    for (let x = Math.min(...xs) + 0.5; x < Math.max(...xs); x++) {
+      if (!polygonHas([ring], [x, y])) continue;
+      count++;
+      sumX += x;
+      sumY += y;
+    }
+  }
+  const step = (2 * Math.PI) / DISC_SIDES;
+  const radius = Math.sqrt((2 * count) / (DISC_SIDES * Math.sin(step)));
+  return Array.from({ length: DISC_SIDES }, (_, i) => [
+    sumX / count + radius * Math.cos(i * step),
+    sumY / count + radius * Math.sin(i * step),
+  ]);
+};
+
 export type OutlineOptions = {
   /** Outline error allowed when simplifying, in cells. */
   readonly tolerance: number;
   readonly minHoleCells: number;
+  /** The plan is known to be circular, which the traced steps cannot show. */
+  readonly round?: boolean;
 };
 
 export const polygonHas = (polygon: Polygon, [x, y]: Point): boolean => {
@@ -177,23 +204,23 @@ export const polygonHas = (polygon: Polygon, [x, y]: Point): boolean => {
 };
 
 /**
- * The polygons covering a region. `occupied` marks cells under any building:
- * a hole over a taller tier is filled, since that tier hides what is inside it.
+ * The polygons covering a region. `occupied` marks cells under a taller tier:
+ * such a hole is filled, since the tier hides what is inside it.
  */
 export const regionPolygons = (
   cells: readonly number[],
-  width: number,
+  side: number,
   occupied: (cell: number) => boolean,
-  { tolerance, minHoleCells }: OutlineOptions,
+  { tolerance, minHoleCells, round }: OutlineOptions,
 ): Polygon[] => {
-  const rings = traceRings(cells, width);
+  const rings = traceRings(cells, side);
   const shells = rings.filter((ring) => signedArea(ring) > 0);
   const holeCell = ([a, b]: readonly Point[]): number => {
     const [ax, ay] = a ?? [0, 0];
     const [bx, by] = b ?? [0, 0];
     const x = Math.floor((ax + bx) / 2 + (by - ay) / 2);
     const y = Math.floor((ay + by) / 2 - (bx - ax) / 2);
-    return y * width + x;
+    return y * side + x;
   };
   const holes = rings.filter(
     (ring) => -signedArea(ring) >= minHoleCells && !occupied(holeCell(ring)),
@@ -204,9 +231,13 @@ export const regionPolygons = (
       const at = holeCell(hole);
       return polygonHas(
         [shell],
-        [(at % width) + 0.5, Math.floor(at / width) + 0.5],
+        [(at % side) + 0.5, Math.floor(at / side) + 0.5],
       );
     });
+    if (round) {
+      const disc = [discRing(shell), ...own.map((r) => simplifyRing(r, 0))];
+      if (isSimple(disc)) return [disc];
+    }
     for (const limit of [tolerance, tolerance / 2, tolerance / 4, 0]) {
       const polygon = [shell, ...own].map((ring) => simplifyRing(ring, limit));
       if (polygon.every((ring) => ring.length >= 3) && isSimple(polygon)) {

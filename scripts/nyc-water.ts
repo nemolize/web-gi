@@ -60,11 +60,11 @@ export const partitionGround = (
   if (water.length === 0 || land.length === 0) {
     throw new Error("Expected both land and water inside the ground extent");
   }
-  const toStatePlane = (polygons: MultiPolygon): Polygon[] =>
+  const fromGroundOrigin = (polygons: MultiPolygon): Polygon[] =>
     polygons.map((polygon) =>
       polygon.map((ring) =>
         ring.slice(0, -1).map(([x, y]) => [x + minX, y + minY]),
       ),
     );
-  return { land: toStatePlane(land), water: toStatePlane(water) };
+  return { land: fromGroundOrigin(land), water: fromGroundOrigin(water) };
 };

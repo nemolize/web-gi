@@ -6,6 +6,8 @@ export type HeightGrid = {
   /** Highest building-evidence height per cell, row 0 south; -Infinity if none. */
   readonly roof: Float32Array;
   readonly vegetation: Float32Array;
+  /** Highest bridge deck seen per cell, the elevated railway's included. */
+  readonly deck: Float32Array;
 };
 
 // ASPRS classes. The 2017 Cook County survey leaves most towers unclassified.
@@ -13,6 +15,11 @@ export const UNCLASSIFIED = 1;
 export const GROUND = 2;
 export const HIGH_VEGETATION = 5;
 export const BUILDING = 6;
+export const BRIDGE_DECK = 17;
+// Trains, stations and railings stand this close above a deck and are not
+// classed as deck; a station is wider than the deck seen around it.
+const DECK_CLEARANCE = 8;
+const DECK_REACH_CELLS = 4;
 
 export const heightGrid = (halfWidth: number, cell: number): HeightGrid => {
   const side = Math.ceil((halfWidth * 2) / cell);
@@ -22,11 +29,12 @@ export const heightGrid = (halfWidth: number, cell: number): HeightGrid => {
     min: -(side * cell) / 2,
     roof: new Float32Array(side * side).fill(-Infinity),
     vegetation: new Float32Array(side * side).fill(-Infinity),
+    deck: new Float32Array(side * side).fill(-Infinity),
   };
 };
 
 export const addPoint = (
-  { side, cell, min, roof, vegetation }: HeightGrid,
+  { side, cell, min, roof, vegetation, deck }: HeightGrid,
   x: number,
   y: number,
   height: number,
@@ -38,12 +46,13 @@ export const addPoint = (
       : classification === HIGH_VEGETATION
         ? vegetation
         : undefined;
-  if (layer === undefined) return;
+  if (layer === undefined && classification !== BRIDGE_DECK) return;
   const i = Math.floor((x - min) / cell);
   const j = Math.floor((y - min) / cell);
   if (i < 0 || j < 0 || i >= side || j >= side) return;
   const at = j * side + i;
-  if (height > (layer[at] ?? -Infinity)) layer[at] = height;
+  const target = layer ?? deck;
+  if (height > (target[at] ?? -Infinity)) target[at] = height;
 };
 
 export const neighbours = (at: number, side: number): number[] => {
@@ -73,6 +82,8 @@ export type Segmentation = {
   /** Region index per cell, -1 outside every region. */
   readonly labels: Int32Array;
   readonly dropped: number;
+  /** Cells left out as part of an elevated structure. */
+  readonly elevatedCells: number;
 };
 
 const EDGE_PASSES = 2;
@@ -103,9 +114,50 @@ const buildingHeights = (
   return heights;
 };
 
+const removeElevated = (
+  heights: Float32Array,
+  { side, deck }: HeightGrid,
+): number => {
+  let removed = 0;
+  deck.forEach((level, at) => {
+    if (level === -Infinity) return;
+    const i = at % side;
+    const j = Math.floor(at / side);
+    const reach = DECK_REACH_CELLS;
+    for (let y = Math.max(0, j - reach); y <= j + reach && y < side; y++) {
+      for (let x = Math.max(0, i - reach); x <= i + reach && x < side; x++) {
+        const near = y * side + x;
+        const height = heights[near] ?? -Infinity;
+        if (height !== -Infinity && height - level <= DECK_CLEARANCE) {
+          heights[near] = -Infinity;
+          removed++;
+        }
+      }
+    }
+  });
+  return removed;
+};
+
 const median = (values: number[]): number => {
   values.sort((a, b) => a - b);
   return values[Math.floor(values.length / 2)] ?? 0;
+};
+
+/** Cell-corner bounds: `east` and `north` are one past the last cell. */
+export const cellBounds = (cells: readonly number[], side: number) => {
+  let west = Infinity;
+  let east = -Infinity;
+  let south = Infinity;
+  let north = -Infinity;
+  for (const at of cells) {
+    const i = at % side;
+    const j = Math.floor(at / side);
+    west = Math.min(west, i);
+    east = Math.max(east, i + 1);
+    south = Math.min(south, j);
+    north = Math.max(north, j + 1);
+  }
+  return { west, east, south, north };
 };
 
 export const segment = (
@@ -114,6 +166,7 @@ export const segment = (
 ): Segmentation => {
   const { side } = grid;
   const heights = buildingHeights(grid, options);
+  const elevatedCells = removeElevated(heights, grid);
   const labels = new Int32Array(heights.length).fill(-1);
   const groups: number[][] = [];
   for (let start = 0; start < heights.length; start++) {
@@ -172,5 +225,101 @@ export const segment = (
       height: median(cells.map((at) => heights[at] ?? 0)),
     });
   }
-  return { regions, labels, dropped };
+  return { regions, labels, dropped, elevatedCells };
+};
+
+export type Building = {
+  readonly regions: readonly number[];
+  readonly bounds: ReturnType<typeof cellBounds>;
+  /** Reaches the grid's edge, so its whole footprint is unknown. */
+  readonly clipped: boolean;
+};
+
+export const groupBuildings = (
+  { regions, labels }: Segmentation,
+  side: number,
+  include: (region: number) => boolean,
+): Building[] => {
+  const seen = new Set<number>();
+  const buildings: Building[] = [];
+  regions.forEach((_, first) => {
+    if (seen.has(first) || !include(first)) return;
+    seen.add(first);
+    const members = [first];
+    const cells: number[] = [];
+    for (let next = 0; next < members.length; next++) {
+      for (const at of regions[members[next] ?? 0]?.cells ?? []) {
+        cells.push(at);
+        for (const n of neighbours(at, side)) {
+          const other = labels[n] ?? -1;
+          if (other === -1 || seen.has(other) || !include(other)) continue;
+          seen.add(other);
+          members.push(other);
+        }
+      }
+    }
+    const bounds = cellBounds(cells, side);
+    buildings.push({
+      regions: members,
+      bounds,
+      clipped:
+        bounds.west === 0 ||
+        bounds.south === 0 ||
+        bounds.east === side ||
+        bounds.north === side,
+    });
+  });
+  return buildings;
+};
+
+// Far enough to cover the gap two independently simplified outlines can leave.
+const UNDERLAP_CELLS = 2;
+
+/**
+ * A region's cells plus a rim reaching under the taller tiers of its building,
+ * so that no slit opens between their outlines.
+ */
+export const underlapped = (
+  { regions, labels }: Segmentation,
+  side: number,
+  region: number,
+  { regions: members }: Building,
+): number[] => {
+  const height = regions[region]?.height ?? 0;
+  const taller = new Set(
+    members.filter((other) => {
+      const above = regions[other]?.height ?? 0;
+      return above > height || (above === height && other > region);
+    }),
+  );
+  const cells = new Set(regions[region]?.cells);
+  let rim = [...cells];
+  for (let pass = 0; pass < UNDERLAP_CELLS; pass++) {
+    const next: number[] = [];
+    for (const at of rim) {
+      for (const n of neighbours(at, side)) {
+        if (cells.has(n) || !taller.has(labels[n] ?? -1)) continue;
+        cells.add(n);
+        next.push(n);
+      }
+    }
+    rim = next;
+  }
+  return [...cells];
+};
+
+/** Judged over the whole building: one tier of a riverside tower may overhang. */
+export const mostlyOnWater = (
+  { regions }: Segmentation,
+  building: Building,
+  onWater: (region: number) => boolean,
+): boolean => {
+  let wet = 0;
+  let total = 0;
+  for (const region of building.regions) {
+    const size = regions[region]?.cells.length ?? 0;
+    total += size;
+    if (onWater(region)) wet += size;
+  }
+  return wet * 2 > total;
 };

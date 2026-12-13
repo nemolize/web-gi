@@ -3,7 +3,16 @@ import { readFile } from "node:fs/promises";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
 import { readPoints } from "./ept";
-import { addPoint, GROUND, heightGrid, segment } from "./lidar-grid";
+import {
+  addPoint,
+  cellBounds,
+  GROUND,
+  groupBuildings,
+  heightGrid,
+  mostlyOnWater,
+  segment,
+  underlapped,
+} from "./lidar-grid";
 import { polygonHas, regionPolygons } from "./lidar-outline";
 import { extrudeFootprint, triangulateSurface } from "./nyc-extrusion";
 import type { Point, Polygon, Projection } from "./nyc-geojson";
@@ -34,7 +43,8 @@ const SEGMENT = {
   edgeTolerance: 4,
 };
 const OUTLINE = { tolerance: 1.1, minHoleCells: 60 };
-const WALL_CREASE_DEGREES = 50;
+// Cut corners turn by 45°, which must stay a hard edge.
+const WALL_CREASE_DEGREES = 40;
 
 const EARTH_RADIUS = 6378137;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -72,6 +82,13 @@ const DARK_TOWERS = [
   { name: "875 North Michigan", lon: -87.62309, lat: 41.89878, radius: 45 },
 ];
 const DARK_MIN_HEIGHT = 40;
+// The two Marina City towers, drawn round.
+const ROUND_TOWERS = [
+  { lon: -87.62911, lat: 41.88795 },
+  { lon: -87.62846, lat: 41.8882 },
+].map(({ lon, lat }) => project(lon, lat));
+const ROUND_RADIUS = 20;
+const ROUND_MIN_HEIGHT = 100;
 
 const WATER_TYPES = new Map([
   [336, "canal"],
@@ -135,11 +152,12 @@ export const main = async (args: readonly string[]): Promise<void> => {
     .find((key) => (below += groundCounts.get(key) ?? 0) * 2 >= groundSamples);
   if (medianKey === undefined) throw new Error("No ground points in the crop");
   const ground = medianKey / 10;
-  for (const layer of [grid.roof, grid.vegetation]) {
+  for (const layer of [grid.roof, grid.vegetation, grid.deck]) {
     for (let i = 0; i < layer.length; i++) layer[i] = (layer[i] ?? 0) - ground;
   }
 
-  const { regions, labels, dropped } = segment(grid, SEGMENT);
+  const segmentation = segment(grid, SEGMENT);
+  const { regions, labels, dropped } = segmentation;
   const extent = rectAround(0, 0, EXTENT_HALF_WIDTH);
   const towers = DARK_TOWERS.map((tower) => ({
     ...tower,
@@ -150,31 +168,37 @@ export const main = async (args: readonly string[]): Promise<void> => {
     grid.min + i * CELL,
     grid.min + j * CELL,
   ];
+  const boundsCentre = ({
+    west,
+    east,
+    south,
+    north,
+  }: ReturnType<typeof cellBounds>) =>
+    toMetres([(west + east) / 2, (south + north) / 2]);
+  const centres = regions.map(({ cells }) =>
+    boundsCentre(cellBounds(cells, grid.side)),
+  );
+  const buildings = groupBuildings(segmentation, grid.side, () => true);
+  const onWater = (i: number) =>
+    waterways.some((water) => polygonHas(water, centres[i] ?? [0, 0]));
+  // Boats and breakwaters are unclassified returns too.
+  const ashore = buildings.filter(
+    (building) => !mostlyOnWater(segmentation, building, onWater),
+  );
+  const kept = ashore.filter(
+    ({ bounds, clipped }) =>
+      !clipped && rectHas(extent, ...boundsCentre(bounds)),
+  );
+
   let { minX, minY, maxX, maxY } = rectAround(0, 0, GROUND_HALF_WIDTH);
   const layers: Layer[] = [];
-  let buildings = 0;
-  let afloat = 0;
-  for (const { cells, height } of regions) {
-    let west = Infinity;
-    let east = -Infinity;
-    let south = Infinity;
-    let north = -Infinity;
-    for (const at of cells) {
-      const i = at % grid.side;
-      const j = Math.floor(at / grid.side);
-      west = Math.min(west, i);
-      east = Math.max(east, i + 1);
-      south = Math.min(south, j);
-      north = Math.max(north, j + 1);
-    }
-    const centre = toMetres([(west + east) / 2, (south + north) / 2]);
-    if (!rectHas(extent, ...centre)) continue;
-    // Boats and breakwaters are unclassified returns too.
-    if (waterways.some((water) => polygonHas(water, centre))) {
-      afloat++;
-      continue;
-    }
-    buildings++;
+  let roundRoofs = 0;
+  const roofs = kept.flatMap((building) =>
+    building.regions.map((i) => ({ i, building })),
+  );
+  for (const { i, building } of roofs) {
+    const height = regions[i]?.height ?? 0;
+    const centre = centres[i] ?? [0, 0];
     const tower = towers.find(
       ({ at, radius }) =>
         Math.hypot(centre[0] - at[0], centre[1] - at[1]) <= radius,
@@ -183,13 +207,23 @@ export const main = async (args: readonly string[]): Promise<void> => {
     const wall =
       tower && height >= DARK_MIN_HEIGHT ? MATERIAL.darkWall : MATERIAL.wall;
 
+    const members = new Set(building.regions);
     const occupied = (at: number) => {
-      const other = regions[labels[at] ?? -1];
-      return other !== undefined && other.height > height;
+      const other = labels[at] ?? -1;
+      return members.has(other) && (regions[other]?.height ?? 0) > height;
     };
-    const polygons = regionPolygons(cells, grid.side, occupied, OUTLINE).map(
-      (polygon) => polygon.map((ring) => ring.map(toMetres)),
-    );
+    const round =
+      height >= ROUND_MIN_HEIGHT &&
+      ROUND_TOWERS.some(
+        ([x, y]) => Math.hypot(centre[0] - x, centre[1] - y) <= ROUND_RADIUS,
+      );
+    if (round) roundRoofs++;
+    const polygons = regionPolygons(
+      underlapped(segmentation, grid.side, i, building),
+      grid.side,
+      occupied,
+      { ...OUTLINE, round },
+    ).map((polygon) => polygon.map((ring) => ring.map(toMetres)));
     for (const polygon of polygons) {
       for (const [x, y] of polygon[0] ?? []) {
         minX = Math.min(minX, x);
@@ -199,6 +233,15 @@ export const main = async (args: readonly string[]): Promise<void> => {
       }
       layers.push(...extrudeFootprint(polygon, 0, height, wall, MATERIAL.roof));
     }
+  }
+  if (roundRoofs < ROUND_TOWERS.length) {
+    throw new Error("A Marina City tower is missing from the crop");
+  }
+  const missing = towers.filter(({ height }) => height < DARK_MIN_HEIGHT);
+  if (missing.length > 0) {
+    throw new Error(
+      `No tower found for ${missing.map(({ name }) => name).join(", ")}`,
+    );
   }
 
   const groundExtent = { minX, minY, maxX, maxY };
@@ -228,9 +271,13 @@ export const main = async (args: readonly string[]): Promise<void> => {
       groundMetres: ground,
       groundSamples,
       regions: regions.length,
-      buildings,
+      buildings: kept.length,
+      roofs: roofs.length,
+      clippedBuildings: buildings.filter(({ clipped }) => clipped).length,
+      elevatedCells: segmentation.elevatedCells,
+      roundRoofs,
       droppedRegions: dropped,
-      regionsOnWater: afloat,
+      buildingsOnWater: buildings.length - ashore.length,
       towerHeights: towers.map(({ name, height }) => [name, height]),
       tallest: Math.max(...regions.map(({ height }) => height)),
       collapsedTriangles: layers.length - visibleLayers.length,

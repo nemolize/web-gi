@@ -101,3 +101,19 @@ it("counts a point in a hole as outside", () => {
   expect(polygonHas(polygon, [8, 8])).toBe(false);
   expect(polygonHas(polygon, [18, 8])).toBe(false);
 });
+
+it("replaces a ring known to be round with a polygon of the same area", () => {
+  const disc: number[] = [];
+  for (let j = 0; j < SIDE; j++) {
+    for (let i = 0; i < SIDE; i++) {
+      if (Math.hypot(i + 0.5 - 10, j + 0.5 - 10) <= 8) {
+        disc.push(j * SIDE + i);
+      }
+    }
+  }
+  const outline = (round: boolean) =>
+    regionPolygons(disc, SIDE, () => false, { ...options, round })[0]?.[0];
+  expect(outline(true)).toHaveLength(24);
+  expect(signedArea(outline(true) ?? [])).toBeCloseTo(disc.length);
+  expect(outline(false)?.length).toBeLessThan(24);
+});

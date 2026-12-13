@@ -2,12 +2,16 @@ import { expect, it } from "vitest";
 
 import {
   addPoint,
+  BRIDGE_DECK,
   BUILDING,
   GROUND,
+  groupBuildings,
   heightGrid,
   HIGH_VEGETATION,
+  mostlyOnWater,
   segment,
   UNCLASSIFIED,
+  underlapped,
 } from "./lidar-grid";
 
 const OPTIONS = {
@@ -71,4 +75,60 @@ it("splits tiers, merges roof clutter and drops lone clutter", () => {
   expect(labels[3 * grid.side + 3]).toBe(0);
   expect(labels[17 * grid.side + 17]).toBe(-1);
   expect(dropped).toBe(1);
+});
+
+it("leaves out what stands low over a deck, wider than the deck seen", () => {
+  const grid = heightGrid(20, 1);
+  block(grid, [2, 2, 30, 18], 11, UNCLASSIFIED);
+  for (const x of [8, 16, 24]) block(grid, [x, 10, x + 1, 11], 6, BRIDGE_DECK);
+  block(grid, [2, 24, 12, 34], 24, BUILDING);
+  block(grid, [12, 24, 13, 34], 6, BRIDGE_DECK);
+  const { regions, elevatedCells } = segment(grid, OPTIONS);
+  expect(elevatedCells).toBeGreaterThan(200);
+  expect(regions.some(({ height }) => height === 24)).toBe(true);
+  expect(regions.find(({ height }) => height === 24)?.cells.length).toBe(100);
+});
+
+it("joins touching tiers into one building and notes a clipped one", () => {
+  const grid = heightGrid(10, 1);
+  block(grid, [2, 2, 8, 8], 20, BUILDING);
+  block(grid, [8, 2, 14, 8], 60, BUILDING);
+  block(grid, [16, 2, 20, 8], 20, BUILDING);
+  const segmentation = segment(grid, OPTIONS);
+  const buildings = groupBuildings(segmentation, grid.side, () => true);
+  expect(buildings.map(({ regions, clipped }) => [regions, clipped])).toEqual([
+    [[0, 1], false],
+    [[2], true],
+  ]);
+  expect(buildings[0]?.bounds).toEqual({
+    west: 2,
+    east: 14,
+    south: 2,
+    north: 8,
+  });
+  expect(
+    groupBuildings(segmentation, grid.side, (i) => i !== 1)[0]?.regions,
+  ).toEqual([0]);
+});
+
+it("runs a lower roof under the taller tier beside it", () => {
+  const grid = heightGrid(10, 1);
+  block(grid, [2, 2, 8, 8], 20, BUILDING);
+  block(grid, [8, 2, 14, 8], 60, BUILDING);
+  const segmentation = segment(grid, OPTIONS);
+  const [building] = groupBuildings(segmentation, grid.side, () => true);
+  if (building === undefined) throw new Error("No building");
+  expect(underlapped(segmentation, grid.side, 0, building)).toHaveLength(48);
+  expect(underlapped(segmentation, grid.side, 1, building)).toHaveLength(36);
+});
+
+it("keeps a building with one tier over water and drops one mostly afloat", () => {
+  const grid = heightGrid(10, 1);
+  block(grid, [2, 2, 12, 8], 60, BUILDING);
+  block(grid, [12, 2, 14, 8], 20, BUILDING);
+  const segmentation = segment(grid, OPTIONS);
+  const [building] = groupBuildings(segmentation, grid.side, () => true);
+  if (building === undefined) throw new Error("No building");
+  expect(mostlyOnWater(segmentation, building, (i) => i === 1)).toBe(false);
+  expect(mostlyOnWater(segmentation, building, (i) => i === 0)).toBe(true);
 });

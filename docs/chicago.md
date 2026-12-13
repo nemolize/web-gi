@@ -55,20 +55,31 @@ point cloud, so the buildings are derived from it:
 - Neighbouring cells within 4 m of height form one roof region, extruded to
   its median height; a tower with setbacks becomes several regions. A region
   under 40 cells joins the neighbour it touches most, or is dropped.
+- A cell within 6 m of a bridge-deck return (class 17) and no more than 8 m
+  above it is left out: bridges, and the elevated railway with most of its
+  trains and stations.
+- Regions that touch are one building, kept or dropped whole by its centre. A
+  building that reaches the grid's edge, 100 m past the crop, cannot be judged
+  whole and is left out; Navy Pier is one.
 - Outlines are simplified with a 1.1-cell tolerance. Courtyards of 60 cells or
   more stay open.
-- Walls meeting at 50° or less share smooth normals, so round towers shade as
-  curves and square corners stay sharp.
-- A region whose centre is on the water (boats, breakwaters) is left out.
-- Land and water are triangulated separately at ground height. Bridges and the
-  elevated railway are not modelled.
+- The two Marina City towers become regular 24-sided polygons of the same
+  area. Other curved plans, Lake Point Tower among them, keep their traced
+  outline and shade as facets.
+- Walls meeting at 40° or less share smooth normals, so round towers shade as
+  curves while square and 45° cut corners stay sharp.
+- A building mostly on the water (boats, breakwaters) is left out.
+- Each lower roof runs 3 m under the taller tier beside it, so their separately
+  simplified outlines leave no slit.
+- Land and water are triangulated separately at ground height. Bridge decks
+  are not modelled.
 - Willis Tower and 875 North Michigan Avenue get a dark wall colour. Their
   heights come out as 445 m and 338 m.
 
-The crop keeps 3,073 roof regions; 65 on the water and 3,998 small clusters
-are left out. The model has 102,123 triangles, including 313 water triangles,
-and is 10,092,304 bytes (9.6 MiB), inside the 350,000 triangle and 35 MiB
-limits with no thinning.
+The model keeps 956 buildings made of 2,980 roof regions. 10 buildings on the
+water and 3,300 small clusters are left out. It has 104,131 triangles,
+including 313 water triangles, and is 10,286,064 bytes (9.8 MiB), inside the
+350,000 triangle and 35 MiB limits with no thinning.
 
 ## Rebuild
 
