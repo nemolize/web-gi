@@ -64,7 +64,9 @@ test("loads the heavy benchmark preset from a short query", async ({
   await expect(
     page.getByRole("radio", { name: "Denoised PT" }),
   ).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByLabel("Scene")).toHaveValue("manyLights");
+  await expect(
+    page.locator("#render-controls").getByLabel("Scene"),
+  ).toHaveValue("manyLights");
   await expect(page.getByLabel("RIS candidates")).toHaveValue("32");
   await expect(page.getByLabel("Spatial neighbours")).toHaveValue("8");
   await expect(page.getByLabel("Bounces")).toHaveValue("6");
@@ -79,7 +81,9 @@ test("starts an automatic comparison from the reference renderer", async ({
   await expect(
     page.getByRole("radio", { name: "Reference PT" }),
   ).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByLabel("Scene")).toHaveValue("manyLights");
+  await expect(
+    page.locator("#render-controls").getByLabel("Scene"),
+  ).toHaveValue("manyLights");
   await expect(page.getByLabel("Bounces")).toHaveValue("6");
 });
 
@@ -91,7 +95,9 @@ test("restores the Generated terrain controls from a direct link", async ({
   );
 
   const terrain = page.getByRole("region", { name: "Terrain generation" });
-  await expect(page.getByLabel("Scene")).toHaveValue("generatedTerrain");
+  await expect(
+    page.locator("#render-controls").getByLabel("Scene"),
+  ).toHaveValue("generatedTerrain");
   await expect(terrain.getByRole("spinbutton", { name: "Seed" })).toHaveValue(
     "42",
   );
@@ -117,7 +123,9 @@ test("preserves a typed exponent while editing the terrain seed", async ({
   page,
 }) => {
   await page.goto("/?scene=generatedTerrain");
-  const scene = page.getByLabel("Scene", { exact: true });
+  const scene = page
+    .locator("#render-controls")
+    .getByLabel("Scene", { exact: true });
   const seed = page.getByRole("spinbutton", { name: "Seed" });
   await seed.fill("");
   await seed.pressSequentially("1e03");
@@ -227,7 +235,7 @@ test("renders finite glass-shape output when WebGPU is available", async ({
   const accumulated = page.getByTestId("stat-accumulated");
   await requireRenderer(page, { minFrames: 30 });
 
-  const scene = page.getByLabel("Scene");
+  const scene = page.locator("#render-controls").getByLabel("Scene");
   const beforeSceneChange = Number((await accumulated.textContent()) ?? "0");
   await scene.selectOption("glassShapes");
   await expect(scene).toHaveValue("glassShapes");
@@ -328,7 +336,7 @@ test("offers every picker scene and switches between them", async ({
 }) => {
   await page.goto("/");
 
-  const scene = page.getByLabel("Scene");
+  const scene = page.locator("#render-controls").getByLabel("Scene");
   await expect(scene).toHaveValue("classic");
   await expect(scene.locator("option")).toHaveCount(23);
   await expect(scene.locator('option[value="sponza"]')).toHaveText("Sponza");

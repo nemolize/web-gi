@@ -76,7 +76,7 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
 - The **Sun** section places the sun by latitude, longitude, date and time of
   day (the clock of the time zone nearest the longitude); scenes with a sun and
   sky respond.
-- **Pins** also show a setting at the top right of the view, for quick changes. Time of day starts pinned; the choice is kept in the browser.
+- **Pins** also show a setting at the top right of the view, for quick changes. Scene and Time of day start pinned; the choice is kept in the browser.
   Scene-specific settings cannot be pinned.
 - The last scene shown is kept in the browser and opens next time, unless the
   link names a scene or a benchmark.

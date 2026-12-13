@@ -51,7 +51,10 @@ test("switches all ReSTIR methods and renders BDPT through motion and resize", a
   );
   test.skip(!adapter, "WebGPU is unavailable in this browser.");
   await page.getByLabel("Resolution scale").fill("0.25");
-  await page.getByLabel("Scene", { exact: true }).selectOption("glassShapes");
+  await page
+    .locator("#render-controls")
+    .getByLabel("Scene", { exact: true })
+    .selectOption("glassShapes");
   const method = page.getByLabel("ReSTIR method");
   const smoothMotion = page.getByLabel("Smooth camera motion");
   await expect(method.locator("option")).toHaveText([
@@ -217,7 +220,10 @@ test("Sphere field completes tiled BDPT frames when area-light pipelines cannot 
     "WebGPU is unavailable in this browser.",
   );
   await page.getByLabel("Resolution scale").fill("0.25");
-  await page.getByLabel("Scene", { exact: true }).selectOption("sphereField");
+  await page
+    .locator("#render-controls")
+    .getByLabel("Scene", { exact: true })
+    .selectOption("sphereField");
   await page.getByLabel("ReSTIR method").selectOption("bdpt");
   await expect
     .poll(() => page.evaluate(() => globalThis.bdptSkyCompiled), {
@@ -265,7 +271,10 @@ test("BDPT renders every pixel after internal compiler failures at larger workgr
     "WebGPU is unavailable in this browser.",
   );
   await page.getByLabel("Resolution scale").fill("0.25");
-  await page.getByLabel("Scene", { exact: true }).selectOption("glassShapes");
+  await page
+    .locator("#render-controls")
+    .getByLabel("Scene", { exact: true })
+    .selectOption("glassShapes");
   await page.getByLabel("ReSTIR method").selectOption("bdpt");
   await waitForFrames(page);
   const result = await capture(page);

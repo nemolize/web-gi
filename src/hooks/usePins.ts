@@ -5,7 +5,7 @@ import { readStored, writeStored } from "@/utils/storage";
 
 export const PINS_STORAGE_KEY = "web-gi.pinned-controls";
 
-const DEFAULT_PINS: readonly PinId[] = ["sunHour"];
+const DEFAULT_PINS: readonly PinId[] = ["scene", "sunHour"];
 
 const parsePins = (stored: string): readonly PinId[] => {
   let value: unknown;
