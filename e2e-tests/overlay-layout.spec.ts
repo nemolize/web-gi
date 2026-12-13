@@ -144,17 +144,31 @@ for (const size of [
     page,
   }) => {
     await page.setViewportSize(size);
-    // Never answered, so the card stays up.
-    await page.route("**/*.wgmb", () => {});
+    // A download that stalls after its first bytes, so the line has a percentage.
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      window.fetch = (input, init) =>
+        typeof input === "string" && input.endsWith(".wgmb")
+          ? Promise.resolve(
+              new Response(
+                new ReadableStream({
+                  start(stream) {
+                    stream.enqueue(new Uint8Array(1024));
+                  },
+                }),
+              ),
+            )
+          : real(input, init);
+    });
     await page.goto("/");
     await requireRenderer(page);
     const tray = page.getByRole("group", { name: "Pinned controls" });
     // The longest model name, so the longest detail line.
     await tray
       .getByRole("combobox", { name: "Scene" })
-      .selectOption("tokyoStation");
+      .selectOption("whiteRoom");
     const status = page.getByRole("status").filter({ hasText: "Loading" });
-    await expect(status).toBeVisible();
+    await expect(status).toContainText("(0%)");
 
     const card = status.locator("..");
     await expect(card).toBeInViewport({ ratio: 1 });
