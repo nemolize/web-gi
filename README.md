@@ -111,6 +111,7 @@ white furnace for checking energy conservation.
 | **London**                 | London Bridge, The Shard and the Thames from AccuCities ([source](docs/london.md))              |
 | **New York**               | Grand Central and the Midtown street grid ([source](docs/new-york.md))                          |
 | **Chicago**                | Downtown towers from lidar, with the river and lake from NHD ([source](docs/chicago.md))        |
+| **Berlin**                 | Museum Island to Alexanderplatz from the city's LoD2 buildings ([source](docs/berlin.md))       |
 
 To share a Generated terrain configuration, open a URL with
 `?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.25`.
@@ -242,6 +243,7 @@ PR; skipping keeps that signal honest.
   — why distant ripples fade and the sun's reflection widens in their place.
 - [ADR 0004: Chicago's buildings are derived from lidar](docs/adr/0004-buildings-from-lidar.md)
   — which corrections turn the point cloud into buildings, and what remains.
+- [ADR 0006: Berlin's TV Tower and cathedral dome are modelled by hand](docs/adr/0006-berlin-landmarks-by-hand.md)
 
 ## Known limitations
 

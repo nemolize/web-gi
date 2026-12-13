@@ -67,6 +67,14 @@ const CHICAGO_CAMERA: OrbitCamera = {
   fovY: (46 * Math.PI) / 180,
 };
 
+const BERLIN_CAMERA: OrbitCamera = {
+  target: vec3(0.6, 0.3, 0.52),
+  radius: 1.6,
+  yaw: (-68 * Math.PI) / 180,
+  pitch: (17 * Math.PI) / 180,
+  fovY: (46 * Math.PI) / 180,
+};
+
 export const cameraForScene = (scene: SelectableScene): OrbitCamera => {
   switch (scene) {
     case "london":
@@ -75,6 +83,8 @@ export const cameraForScene = (scene: SelectableScene): OrbitCamera => {
       return NEW_YORK_CAMERA;
     case "chicago":
       return CHICAGO_CAMERA;
+    case "berlin":
+      return BERLIN_CAMERA;
     default:
       return DEFAULT_CAMERA;
   }

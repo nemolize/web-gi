@@ -91,6 +91,17 @@ export const MESH_SCENE_CREDITS: Partial<
       url: "https://www.fisheries.noaa.gov/inport/item/59012",
     },
   },
+  berlin: {
+    text: "3D building models (LoD2) and water map, Geoportal Berlin. Cropped to 2 km from Museum Island to Alexanderplatz; flat colours, flat land and reflective water.",
+    licence: {
+      name: "dl-de/zero-2.0",
+      url: "https://www.govdata.de/dl-de/zero-2-0",
+    },
+    source: {
+      name: "Source data",
+      url: "https://gdi.berlin.de/data/a_lod2/atom/",
+    },
+  },
 };
 
 const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
@@ -172,6 +183,16 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
       bytes: 21600552,
       sha256:
         "adb93374c921c6dc08cf7ab2ed80db0b281d480eb8f7faf59726937ec0876b6c",
+    },
+  ],
+  [
+    "berlin",
+    {
+      name: "Berlin",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/berlin-49e05eb0.wgmb",
+      bytes: 25221608,
+      sha256:
+        "49e05eb01f287f616e28c08c4520f98e3f47e8ca0aea52954d520b460e2c61b4",
     },
   ],
   [
