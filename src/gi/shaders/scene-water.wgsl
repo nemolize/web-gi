@@ -91,9 +91,23 @@ fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
   var footprint: mat2x2f;
   if ((uni.flags & FLAG_REFERENCE) == 0u) { footprint = waterPixelFootprint(hit, incoming); }
   var ripples: Ripples;
-  addRipple(&ripples, vec2f(308.0, 445.0), 0.036 * vec2f(0.57, 0.82), phase * 3.0, p, footprint);
-  addRipple(&ripples, vec2f(-592.0, 393.0), 0.024 * vec2f(-0.83, 0.55), phase * 4.0, p, footprint);
-  addRipple(&ripples, vec2f(961.0, -281.0), 0.016 * vec2f(0.96, -0.28), phase * 5.0, p, footprint);
+  // How these waves are derived: docs/adr/0005.
+  addRipple(&ripples, vec2f(523.5, -170.3), vec2f(0.01086, -0.00353), phase * 3.0 + 3.883, p, footprint);
+  addRipple(&ripples, vec2f(493.9, 56.1), vec2f(0.01253, 0.00142), phase * 3.0 + 1.483, p, footprint);
+  addRipple(&ripples, vec2f(526.8, 263.9), vec2f(0.01230, 0.00616), phase * 3.0 + 5.366, p, footprint);
+  addRipple(&ripples, vec2f(380.6, 371.8), vec2f(0.01020, 0.00996), phase * 3.0 + 2.967, p, footprint);
+  addRipple(&ripples, vec2f(226.3, 423.8), vec2f(0.00654, 0.01225), phase * 3.0 + 0.567, p, footprint);
+  addRipple(&ripples, vec2f(84.0, 563.3), vec2f(0.00189, 0.01267), phase * 3.0 + 4.450, p, footprint);
+  addRipple(&ripples, vec2f(-135.7, 496.0), vec2f(-0.00305, 0.01116), phase * 3.0 + 2.050, p, footprint);
+  addRipple(&ripples, vec2f(-419.2, 442.7), vec2f(-0.00753, 0.00795), phase * 3.0 + 5.933, p, footprint);
+  addRipple(&ripples, vec2f(719.3, -272.3), vec2f(0.00891, -0.00337), phase * 4.0 + 3.533, p, footprint);
+  addRipple(&ripples, vec2f(650.4, 198.7), vec2f(0.01065, 0.00325), phase * 4.0 + 1.133, p, footprint);
+  addRipple(&ripples, vec2f(567.5, 589.0), vec2f(0.00832, 0.00863), phase * 4.0 + 5.016, p, footprint);
+  addRipple(&ripples, vec2f(183.7, 699.5), vec2f(0.00282, 0.01072), phase * 4.0 + 2.616, p, footprint);
+  addRipple(&ripples, vec2f(-253.8, 587.0), vec2f(-0.00376, 0.00871), phase * 4.0 + 0.216, p, footprint);
+  addRipple(&ripples, vec2f(957.5, 292.6), vec2f(0.00920, 0.00281), phase * 5.0 + 4.100, p, footprint);
+  addRipple(&ripples, vec2f(378.0, 809.2), vec2f(0.00423, 0.00905), phase * 5.0 + 1.700, p, footprint);
+  addRipple(&ripples, vec2f(-699.8, 877.7), vec2f(-0.00497, 0.00624), phase * 5.0 + 5.583, p, footprint);
   let tilted = hit.normal + vec3f(ripples.slope.x, 0.0, ripples.slope.y);
   let rippledNormal = normalize(tilted);
   let rippledDirection = reflect(incoming, rippledNormal);

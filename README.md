@@ -242,6 +242,8 @@ PR; skipping keeps that signal honest.
   — why distant ripples fade and the sun's reflection widens in their place.
 - [ADR 0004: Chicago's buildings are derived from lidar](docs/adr/0004-buildings-from-lidar.md)
   — which corrections turn the point cloud into buildings, and what remains.
+- [ADR 0005: water ripples are a spread of many waves](docs/adr/0005-water-ripple-spectrum.md)
+  — why three waves drew stripes across the sun's reflection.
 
 ## Known limitations
 

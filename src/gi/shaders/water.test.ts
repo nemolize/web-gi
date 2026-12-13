@@ -45,6 +45,51 @@ describe("visible water", () => {
     );
   });
 
+  describe("ripple spectrum", () => {
+    const ripples = [
+      ...waterWgsl.matchAll(
+        /addRipple\(&ripples, vec2f\(([^)]*)\), vec2f\(([^)]*)\), phase \* (\d+)\.0 \+/g,
+      ),
+    ].map((match) => {
+      const [kx = NaN, kz = NaN] = (match[1] ?? "").split(",").map(Number);
+      const [sx = NaN, sz = NaN] = (match[2] ?? "").split(",").map(Number);
+      return { kx, kz, sx, sz };
+    });
+    const covariance = (waves: readonly { sx: number; sz: number }[]) =>
+      [
+        waves.reduce((sum, { sx }) => sum + (sx * sx) / 2, 0),
+        waves.reduce((sum, { sx, sz }) => sum + (sx * sz) / 2, 0),
+        waves.reduce((sum, { sz }) => sum + (sz * sz) / 2, 0),
+      ] as const;
+    const replaced = covariance([
+      { sx: 0.036 * 0.57, sz: 0.036 * 0.82 },
+      { sx: 0.024 * -0.83, sz: 0.024 * 0.55 },
+      { sx: 0.016 * 0.96, sz: 0.016 * -0.28 },
+    ]);
+
+    it("keeps the slope covariance of the three waves it replaced", () => {
+      expect(ripples).toHaveLength(16);
+      covariance(ripples).forEach((value, i) => {
+        expect(value).toBeCloseTo(replaced[i] ?? NaN, 6);
+      });
+    });
+
+    it("leaves no wave strong enough to show as bands of its own", () => {
+      const total = replaced[0] + replaced[2];
+      for (const { sx, sz } of ripples) {
+        expect((sx * sx + sz * sz) / 2 / total).toBeLessThan(0.1);
+      }
+    });
+
+    it("slopes each wave along its wavevector, as a height field does", () => {
+      for (const { kx, kz, sx, sz } of ripples) {
+        const sine =
+          (kx * sz - kz * sx) / Math.hypot(kx, kz) / Math.hypot(sx, sz);
+        expect(Math.abs(sine)).toBeLessThan(0.002);
+      }
+    });
+  });
+
   it("advertises water only when a mesh material declares it", () => {
     const scene = buildFurnaceMeshScene(vec3(1, 1, 1), vec3(0, 0, 0));
     expect(sceneFlags(scene)).toBe(FLAG_HAS_MESH);

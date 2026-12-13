@@ -5,8 +5,9 @@
 
 ## Context
 
-Visible water tilts a level normal with three sinusoidal ripples and traces one
-mirror ray per pixel. The ripple wavelengths are fixed in scene units and are
+Visible water tilted a level normal with three sinusoidal ripples and traced one
+mirror ray per pixel ([ADR 0005](0005-water-ripple-spectrum.md) later split
+them into more waves). The ripple wavelengths are fixed in scene units and are
 shorter than a pixel on distant or grazing water. Sampling them once per pixel
 drew a grain that changed with the ripple phase. The water also keeps almost no
 temporal history while it animates, so nothing averaged the grain away.
