@@ -19,10 +19,49 @@ fn waterPixelFootprint(hit: HitInfo, incoming: vec3f) -> mat2x2f {
   return mat2x2f(dx.xz, dy.xz);
 }
 
-// A wave shorter than two pixels aliases into grain that crawls with the phase.
-fn rippleWave(wave: vec2f, phase: f32, p: vec2f, footprint: mat2x2f) -> f32 {
-  let radiansPerPixel = length(wave * footprint);
-  return (1.0 - smoothstep(0.5 * PI, PI, radiansPerPixel)) * sin(dot(p, wave) - phase);
+struct Ripples {
+  slope: vec2f,
+  lostVariance: vec3f, // xx, xz, zz of the slope the fade removed
+}
+
+// Unfaded, a wave under two pixels long aliases into crawling grain (docs/adr/0003).
+fn addRipple(
+  ripples: ptr<function, Ripples>,
+  wave: vec2f,
+  steepness: vec2f,
+  phase: f32,
+  p: vec2f,
+  footprint: mat2x2f,
+) {
+  let kept = 1.0 - smoothstep(0.5 * PI, PI, length(wave * footprint));
+  (*ripples).slope += kept * sin(dot(p, wave) - phase) * steepness;
+  let lost = 0.5 * (1.0 - kept * kept);
+  (*ripples).lostVariance += lost * vec3f(steepness.x * steepness, steepness.y * steepness.y);
+}
+
+// Ashikhmin-Shirley anisotropic Phong: the sun lobe around `direction`, widened by
+// the reflections of the slopes in `lost` about the unnormalised water normal `m`.
+fn waterSunLobe(direction: vec3f, incoming: vec3f, m: vec3f, lost: vec3f, gloss: f32) -> f32 {
+  let cosine = dot(direction, uni.sunDirection.xyz);
+  if (cosine <= 0.0) { return 0.0; }
+  let axis = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(direction.y) > 0.9);
+  let side = normalize(cross(direction, axis));
+  let tangent = mat2x3f(side, cross(direction, side));
+  let n = normalize(m);
+  let dnx = (vec3f(1.0, 0.0, 0.0) - n * n.x) / length(m);
+  let dnz = (vec3f(0.0, 0.0, 1.0) - n * n.z) / length(m);
+  let drx = -2.0 * (dot(incoming, dnx) * n + dot(incoming, n) * dnx);
+  let drz = -2.0 * (dot(incoming, dnz) * n + dot(incoming, n) * dnz);
+  let jacobian = mat2x2f(drx * tangent, drz * tangent);
+  let spread = jacobian * mat2x2f(lost.x, lost.y, lost.y, lost.z) * transpose(jacobian);
+  let cxx = spread[0][0] + 1.0 / gloss;
+  let cyy = spread[1][1] + 1.0 / gloss;
+  let cxy = spread[0][1];
+  let exponents = mat2x2f(cyy, -cxy, -cxy, cxx) * (1.0 / (cxx * cyy - cxy * cxy));
+  let toSun = uni.sunDirection.xyz * tangent;
+  let exponent = dot(toSun, exponents * toSun) / max(dot(toSun, toSun), 1e-8);
+  let peak = sqrt((1.0 + exponents[0][0]) * (1.0 + exponents[1][1]) - exponents[0][1] * exponents[0][1]);
+  return peak * (0.5 * INV_PI) * pow(cosine, exponent);
 }
 
 // Keep visible reflections out of light sampling and secondary paths.
@@ -31,10 +70,12 @@ fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
   let p = hit.pos.xz;
   let phase = max(uni.waterPhase, 0.0) * (2.0 * PI);
   let footprint = waterPixelFootprint(hit, incoming);
-  let slope = 0.036 * rippleWave(vec2f(308.0, 445.0), phase * 3.0, p, footprint) * vec2f(0.57, 0.82)
-    + 0.024 * rippleWave(vec2f(-592.0, 393.0), phase * 4.0, p, footprint) * vec2f(-0.83, 0.55)
-    + 0.016 * rippleWave(vec2f(961.0, -281.0), phase * 5.0, p, footprint) * vec2f(0.96, -0.28);
-  let ripple = normalize(hit.normal + vec3f(slope.x, 0.0, slope.y));
+  var ripples: Ripples;
+  addRipple(&ripples, vec2f(308.0, 445.0), 0.036 * vec2f(0.57, 0.82), phase * 3.0, p, footprint);
+  addRipple(&ripples, vec2f(-592.0, 393.0), 0.024 * vec2f(-0.83, 0.55), phase * 4.0, p, footprint);
+  addRipple(&ripples, vec2f(961.0, -281.0), 0.016 * vec2f(0.96, -0.28), phase * 5.0, p, footprint);
+  let tilted = hit.normal + vec3f(ripples.slope.x, 0.0, ripples.slope.y);
+  let ripple = normalize(tilted);
   let rippledDirection = reflect(incoming, ripple);
   let direction = select(reflect(incoming, hit.normal), rippledDirection, dot(rippledDirection, hit.normal) > 0.0);
   let reflected = traceScene(hit.pos + hit.normal * SURFACE_EPS, direction);
@@ -45,9 +86,8 @@ fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
     let skylight = skyRadiance(vec3f(0.0, 1.0, 0.0)) * 0.35;
     radiance = reflected.emission + reflected.albedo * (sunlight + skylight);
   } else {
-    let gloss = 192.0;
-    let sun = pow(max(dot(direction, uni.sunDirection.xyz), 0.0), gloss);
-    radiance = skyRadiance(direction) + uni.sunIrradiance.xyz * ((gloss + 1.0) * (0.5 * INV_PI) * sun);
+    let sun = waterSunLobe(direction, incoming, tilted, ripples.lostVariance, 192.0);
+    radiance = skyRadiance(direction) + uni.sunIrradiance.xyz * sun;
   }
   return radiance * waterFresnel(dot(hit.normal, -incoming));
 }
