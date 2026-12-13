@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+@custom-variant short (@media (max-height: 32rem));
+
+/* Short screens: the pin tray sits left of Rise/Descend (2.75rem + gap) and
+   the stats panel stops left of the tray, so these move together. */
+:root {
+  --rise-column-right: 7.25rem;
+  --pin-tray-short-right: calc(var(--rise-column-right) + 3.25rem);
+  --pin-tray-short-width: 14rem;
+}

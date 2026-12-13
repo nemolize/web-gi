@@ -20,10 +20,10 @@ export const StatsOverlay = ({ stats, compact = false }: StatsOverlayProps) => {
     <section
       ref={panelRef}
       aria-label="Stats"
-      // 11.25rem clears the move joystick; 25.25rem is PinTray on short screens.
+      // 11.25rem clears the move joystick below the panel.
       className={`absolute top-3 z-20 max-h-[calc(100%-11.25rem)] overflow-auto rounded-lg bg-neutral-950/80 py-2 backdrop-blur ${
         compact
-          ? "left-1 max-w-[max(8.25rem,calc(100%-19.5rem))] px-1.5 max-sm:[&_dl]:gap-x-1 max-sm:[&_dl]:text-[10px] max-sm:[&>details]:text-[10px] [@media(max-height:32rem)]:max-w-[max(8.25rem,calc(100%-25.25rem))]"
+          ? "short:max-w-[max(8.25rem,calc(100%-var(--pin-tray-short-right)-var(--pin-tray-short-width)-0.75rem))] left-1 max-w-[max(8.25rem,calc(100%-19.5rem))] px-1.5 max-sm:[&_dl]:gap-x-1 max-sm:[&_dl]:text-[10px] max-sm:[&>details]:text-[10px]"
           : "left-3 max-w-[calc(100vw-7rem)] px-3"
       }`}
     >

@@ -9,7 +9,7 @@ export const PinTray = ({ ref }: { readonly ref: Ref<HTMLDivElement> }) => (
     ref={ref}
     role="group"
     aria-label="Pinned controls"
-    className="absolute top-16 right-2 z-20 flex max-h-[calc(100%-15rem)] w-72 max-w-[calc(100%-9rem)] flex-col gap-1 overflow-y-auto lg:top-3 lg:max-h-[calc(100%-11.75rem)] lg:w-80 [@media(max-height:32rem)]:top-3 [@media(max-height:32rem)]:right-[10.5rem] [@media(max-height:32rem)]:max-h-[calc(100%-4.75rem)] [@media(max-height:32rem)]:w-56"
+    className="short:top-3 short:right-(--pin-tray-short-right) short:max-h-[calc(100%-4.75rem)] short:w-(--pin-tray-short-width) absolute top-16 right-2 z-20 flex max-h-[calc(100%-15rem)] w-72 max-w-[calc(100%-9rem)] flex-col gap-1 overflow-y-auto lg:top-3 lg:max-h-[calc(100%-11.75rem)] lg:w-80"
   >
     {PIN_SECTIONS.map(({ title, ids }) => (
       <div

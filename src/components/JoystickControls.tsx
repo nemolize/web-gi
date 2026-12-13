@@ -81,7 +81,7 @@ export const JoystickControls = ({
           lookRef.current = stick;
         }}
       />
-      <div className="absolute right-[7.25rem] bottom-16 z-20 flex flex-col gap-2">
+      <div className="absolute right-(--rise-column-right) bottom-16 z-20 flex flex-col gap-2">
         <HoldButton
           label="Rise"
           glyph="▲"
