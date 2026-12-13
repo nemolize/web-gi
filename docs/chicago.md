@@ -43,6 +43,8 @@ the rectangle and building-centre rule, mesh placement, device and triangle
 checks, WGMB writer, and model registration and publication. The input is a
 point cloud, so the buildings are derived from it:
 
+- The scene is placed at one unit per kilometre, as `New York` is; Shibuya uses
+  two.
 - Read the octree nodes over the crop down to depth 9, a point about every
   1.2 m. Coordinates are Web Mercator, scaled by the cosine of the centre
   latitude to local metres.
