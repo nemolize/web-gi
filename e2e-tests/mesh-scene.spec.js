@@ -58,7 +58,7 @@ test("renders the Cornell torus knot without fetching a model", async ({
       downloads.push(request.url());
   });
 
-  const picker = page.getByLabel("Scene");
+  const picker = page.locator("#render-controls").getByLabel("Scene");
   await page.getByLabel("Lighting resolution").selectOption("1");
   await page.getByLabel("Resolution scale").fill("0.5");
   await picker.selectOption("cornellKnot");
@@ -109,7 +109,7 @@ test("renders the procedural Menger sponge without fetching a model", async ({
     )
       requests.push(request.url());
   });
-  const picker = page.getByLabel("Scene");
+  const picker = page.locator("#render-controls").getByLabel("Scene");
   await picker.selectOption({ label: "Menger sponge" });
   await expect(picker).toHaveValue("mengerSponge");
   await expect(page.getByTestId("stat-triangles")).toHaveText("36,096");
@@ -168,7 +168,7 @@ test("restores the scene picker after a fetched mesh fails to load", async ({
     }),
   );
 
-  const picker = page.getByLabel("Scene");
+  const picker = page.locator("#render-controls").getByLabel("Scene");
   const triangles = page.getByTestId("stat-triangles");
   await picker.selectOption("mengerSponge");
   await expect(triangles).toHaveText("36,096", { timeout: 30_000 });
@@ -200,7 +200,7 @@ test("renders Sunset dunes and lets the user move the sun", async ({
     if (["fetch", "xhr"].includes(request.resourceType()))
       downloads.push(request.url());
   });
-  const picker = page.getByLabel("Scene");
+  const picker = page.locator("#render-controls").getByLabel("Scene");
   await picker.selectOption({ label: "Sunset dunes" });
   await expect(page.getByTestId("stat-triangles")).toHaveText("131,072", {
     timeout: 30_000,
@@ -254,7 +254,10 @@ test.describe("Rooftop city", () => {
         (patch) => globalThis.__gi.configure(patch),
         technique.patch,
       );
-      await page.getByLabel("Scene").selectOption("rooftopCity");
+      await page
+        .locator("#render-controls")
+        .getByLabel("Scene")
+        .selectOption("rooftopCity");
       await expect(page.getByTestId("stat-triangles")).toHaveText("24,810", {
         timeout: 30_000,
       });

@@ -185,6 +185,12 @@ describe("pinned controls", () => {
     );
   });
 
+  it("start with the scene picker", () => {
+    renderApp("running");
+
+    expect(tray().getByRole("combobox", { name: "Scene" })).toBeInTheDocument();
+  });
+
   it("group pinned controls under their section", () => {
     renderApp("running");
     fireEvent.click(screen.getByRole("button", { name: "Pin Latitude" }));
@@ -212,11 +218,13 @@ describe("pinned controls", () => {
 
   it("stay removed after the last one is unpinned", () => {
     renderApp("running");
+    fireEvent.click(screen.getByRole("button", { name: "Pin Scene" }));
     fireEvent.click(screen.getByRole("button", { name: "Pin Time of day" }));
 
     cleanup();
     renderApp("running");
 
+    expect(tray().queryByRole("combobox")).not.toBeInTheDocument();
     expect(tray().queryByRole("slider")).not.toBeInTheDocument();
   });
 
