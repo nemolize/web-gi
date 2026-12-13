@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { StatsOverlay } from "@/components/StatsOverlay";
 import type { RendererStats } from "@/gi/renderer";
@@ -68,5 +68,29 @@ describe("StatsOverlay buffers", () => {
   it("hides the buffer list before any target exists", () => {
     render(<StatsOverlay stats={stats()} />);
     expect(screen.queryByTestId("stat-buffers")).toBeNull();
+  });
+});
+
+describe("StatsOverlay load failure", () => {
+  const failure = () => ({
+    scene: "sponza" as const,
+    message: "Could not load.",
+  });
+
+  it("scrolls back to each new failure, and only then", () => {
+    const scrollTo = vi.spyOn(Element.prototype, "scrollTo");
+    const first = failure();
+    const { rerender } = render(
+      <StatsOverlay stats={stats({ sceneLoadFailure: first })} />,
+    );
+    scrollTo.mockClear();
+
+    // The stats publish again with the same failure still standing.
+    rerender(<StatsOverlay stats={stats({ sceneLoadFailure: first })} />);
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    rerender(<StatsOverlay stats={stats({ sceneLoadFailure: failure() })} />);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+    scrollTo.mockRestore();
   });
 });
