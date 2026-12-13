@@ -24,6 +24,7 @@ export const bdptDispatchPixelLimit = (
   search: string,
   adapter: Pick<GPUAdapterInfo, "vendor" | "architecture" | "description">,
 ): number => {
+  // Works around an Adreno device loss; re-test and remove: nemolize/web-gi#606.
   const fallback = /qualcomm|adreno/i.test(
     `${adapter.vendor} ${adapter.architecture} ${adapter.description}`,
   )
