@@ -73,7 +73,8 @@ point cloud, so the buildings are derived from it:
   more stay open.
 - The two Marina City towers become regular 24-sided polygons of the same
   area.
-- Six other curved plans, Lake Point Tower among them, are listed by position.
+- Seven other curved plans, Lake Point Tower and 333 West Wacker Drive among
+  them, are listed by position.
   Their traced outline is averaged and its corners cut, except between straight
   edges of 9 cells or more. A curved building not in the list shades as facets.
 - Walls meeting at 40° or less share smooth normals, so round towers shade as
@@ -88,8 +89,8 @@ point cloud, so the buildings are derived from it:
   heights come out as 445 m and 338 m.
 
 The model keeps 1,143 buildings made of 3,422 roof regions and 4,702 trees. 10 buildings on the
-water and 3,963 small clusters are left out. It has 218,200 triangles,
-including 363 water triangles, and is 21,578,880 bytes (20.6 MiB), inside the
+water and 3,963 small clusters are left out. It has 218,422 triangles,
+including 363 water triangles, and is 21,600,552 bytes (20.6 MiB), inside the
 350,000 triangle and 35 MiB limits with no thinning.
 
 ## Rebuild

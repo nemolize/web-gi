@@ -21,7 +21,7 @@ is built from the public-domain USGS point cloud. The survey's classes and a
    deck, which leaves 41,061 cells out.
 3. **Curved towers are named.** The traced outline turns too sharply at each
    step to shade as a curve, so the two Marina City towers are drawn round and
-   six other curved plans have their outline averaged, keeping the corners
+   seven other curved plans have their outline averaged, keeping the corners
    between straight edges.
 4. **A lower roof runs under the taller tier beside it.** Each outline is
    simplified on its own, which otherwise leaves slits down to the ground.

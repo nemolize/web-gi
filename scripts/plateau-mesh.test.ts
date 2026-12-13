@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { canopyLayers } from "./lidar-trees";
+import { canopyLayers } from "./crown-mesh";
 import { normalsByAngle } from "./mesh-normals";
 import { buildCitySceneMesh, cityMaterial } from "./plateau-mesh";
 

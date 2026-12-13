@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
+import { canopyLayers, LEAF_CREASE_DEGREES } from "./crown-mesh";
 import { readPoints } from "./ept";
 import {
   addPoint,
@@ -14,7 +15,7 @@ import {
   underlapped,
 } from "./lidar-grid";
 import { polygonHas, regionPolygons } from "./lidar-outline";
-import { canopyLayers, findTrees } from "./lidar-trees";
+import { findTrees } from "./lidar-trees";
 import { extrudeFootprint, triangulateSurface } from "./nyc-extrusion";
 import type { Point, Polygon, Projection } from "./nyc-geojson";
 import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
@@ -104,6 +105,7 @@ const CURVED_TOWERS = [
   { lon: -87.62627, lat: 41.89729 },
   { lon: -87.61613, lat: 41.88718 },
   { lon: -87.61818, lat: 41.89146 },
+  { lon: -87.63596, lat: 41.88614 }, // 333 West Wacker Drive
 ].map(({ lon, lat }) => project(lon, lat));
 const CURVED_RADIUS = 25;
 const CURVED_MIN_HEIGHT = 40;
@@ -120,8 +122,6 @@ const TRELLIS = {
   north: 41.8835,
 };
 const TREES = { minHeight: 3, maxHeight: 25, spacing: 8, minCover: 0.6 };
-// The icosahedron's faces meet at 42°; squashing it widens that further.
-const LEAF_CREASE_DEGREES = 90;
 const boxed = ({ west, east, south, north }: typeof PARK) => {
   const [minX, minY] = project(west, south);
   const [maxX, maxY] = project(east, north);
@@ -238,10 +238,9 @@ export const main = async (args: readonly string[]): Promise<void> => {
   for (const { i, building } of roofs) {
     const height = regions[i]?.height ?? 0;
     const centre = centres[i] ?? [0, 0];
-    const tower = towers.find(
-      ({ at, radius }) =>
-        Math.hypot(centre[0] - at[0], centre[1] - at[1]) <= radius,
-    );
+    const near = ([x, y]: Point, radius: number) =>
+      Math.hypot(centre[0] - x, centre[1] - y) <= radius;
+    const tower = towers.find(({ at, radius }) => near(at, radius));
     if (tower) tower.height = Math.max(tower.height, height);
     const wall =
       tower && height >= DARK_MIN_HEIGHT ? MATERIAL.darkWall : MATERIAL.wall;
@@ -251,19 +250,20 @@ export const main = async (args: readonly string[]): Promise<void> => {
       const other = labels[at] ?? -1;
       return members.has(other) && (regions[other]?.height ?? 0) > height;
     };
-    const named = (at: readonly Point[], radius: number) =>
-      at.findIndex(
-        ([x, y]) => Math.hypot(centre[0] - x, centre[1] - y) <= radius,
-      );
     let shape: "round" | "curved" | undefined;
-    if (height >= ROUND_MIN_HEIGHT && named(ROUND_TOWERS, ROUND_RADIUS) >= 0) {
+    if (
+      height >= ROUND_MIN_HEIGHT &&
+      ROUND_TOWERS.some((at) => near(at, ROUND_RADIUS))
+    ) {
       shape = "round";
       roundRoofs++;
     }
-    const curved = named(CURVED_TOWERS, CURVED_RADIUS);
-    if (height >= CURVED_MIN_HEIGHT && curved >= 0) {
+    const curvedIndex = CURVED_TOWERS.findIndex((at) =>
+      near(at, CURVED_RADIUS),
+    );
+    if (height >= CURVED_MIN_HEIGHT && curvedIndex >= 0) {
       shape = "curved";
-      curvedFound.add(curved);
+      curvedFound.add(curvedIndex);
     }
     const polygons = regionPolygons(
       underlapped(segmentation, grid.side, i, building),
@@ -284,8 +284,12 @@ export const main = async (args: readonly string[]): Promise<void> => {
   if (roundRoofs < ROUND_TOWERS.length) {
     throw new Error("A Marina City tower is missing from the crop");
   }
-  if (curvedFound.size < CURVED_TOWERS.length) {
-    throw new Error("A curved tower is missing from the crop");
+  const unfound = CURVED_TOWERS.filter((_, i) => !curvedFound.has(i));
+  if (unfound.length > 0) {
+    const positions = unfound.map((at) => at.map(Math.round).join(", "));
+    throw new Error(
+      `No curved tower at ${positions.join("; ")} metres from the centre`,
+    );
   }
   const missing = towers.filter(({ height }) => height < DARK_MIN_HEIGHT);
   if (missing.length > 0) {
