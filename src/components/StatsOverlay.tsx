@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 
 import { formatBytes } from "@/gi/buffer-sizes";
 import type { RendererStats } from "@/gi/renderer";
@@ -10,11 +10,17 @@ export type StatsOverlayProps = {
 
 export const StatsOverlay = ({ stats, compact = false }: StatsOverlayProps) => {
   const fps = stats.frameMs > 0 ? 1000 / stats.frameMs : 0;
+  const panelRef = useRef<HTMLElement>(null);
+  // Each failed load is a new object, so a repeat of the same message counts.
+  useLayoutEffect(() => {
+    if (stats.sceneLoadFailure !== null) panelRef.current?.scrollTo({ top: 0 });
+  }, [stats.sceneLoadFailure]);
 
   return (
     <section
+      ref={panelRef}
       aria-label="Stats"
-      // On short screens 25.25rem is what PinTray takes from the right, plus gaps.
+      // 11.25rem clears the move joystick; 25.25rem is PinTray on short screens.
       className={`absolute top-3 z-20 max-h-[calc(100%-11.25rem)] overflow-auto rounded-lg bg-neutral-950/80 py-2 backdrop-blur ${
         compact
           ? "left-1 max-w-[max(8.25rem,calc(100%-19.5rem))] px-1.5 max-sm:[&_dl]:gap-x-1 max-sm:[&_dl]:text-[10px] max-sm:[&>details]:text-[10px] [@media(max-height:32rem)]:max-w-[max(8.25rem,calc(100%-25.25rem))]"
