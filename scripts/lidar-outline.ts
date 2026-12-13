@@ -194,13 +194,18 @@ const averaged = (ring: readonly Point[]): Point[] =>
   });
 
 /** Chaikin's corner cutting, except where two facades meet. */
-const cutCorners = (ring: readonly Point[]): Point[] =>
+const cutCorners = (ring: readonly Point[], kept: Set<Point>): Point[] =>
   ring.flatMap((point, i) => {
     const [x, y] = point;
     const beside = [ring.length - 1, 1].map(
       (step) => ring[(i + step) % ring.length] ?? point,
     );
-    if (beside.every(([u, v]) => Math.hypot(u - x, v - y) >= FACADE_CELLS)) {
+    // Remembered, because cutting a neighbour shortens a facade.
+    if (
+      kept.has(point) ||
+      beside.every(([u, v]) => Math.hypot(u - x, v - y) >= FACADE_CELLS)
+    ) {
+      kept.add(point);
       return [point];
     }
     return beside.map(([u, v]): Point => [(3 * x + u) / 4, (3 * y + v) / 4]);
@@ -218,7 +223,9 @@ export const curvedRing = (ring: readonly Point[]): Point[] => {
     ]);
   });
   const smooth = averaged(averaged(averaged(steps)));
-  return cutCorners(cutCorners(simplifyRing(smooth, CURVE_TOLERANCE_CELLS)));
+  const corners = new Set<Point>();
+  const simple = simplifyRing(smooth, CURVE_TOLERANCE_CELLS);
+  return cutCorners(cutCorners(simple, corners), corners);
 };
 
 export type OutlineOptions = {

@@ -165,3 +165,15 @@ it("rounds the join of a long facade and a curved end", () => {
     if (x > 10) expect(angles[i]).toBeLessThan(40);
   });
 });
+
+it("keeps a facade corner after the corner beside it is cut", () => {
+  const curved = curvedRing([
+    [0, 0],
+    [10, 0],
+    [10, 9],
+    [9, 11],
+    [7, 12],
+    [0, 12],
+  ]);
+  expect(Math.max(...turns(curved))).toBeGreaterThan(80);
+});
