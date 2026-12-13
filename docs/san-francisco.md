@@ -5,6 +5,17 @@ at 37.7946 N, 122.4085 W, down to the Financial District with the Transamerica
 Pyramid. It is the city scene with hills: the terrain under the crop runs from
 about 2 m to 114 m above sea level.
 
+Around that city the scene is a stylised postcard, not a map. Water lies to the
+north and east, and the landmarks below are modelled in code, out of scale, and
+mostly moved next to the city:
+
+- the Golden Gate Bridge, shortened, with thickened towers and cables, and a
+  smaller grey Bay Bridge;
+- the Ferry Building, piers and palm trees along the Embarcadero;
+- Alcatraz with its lighthouse;
+- Coit Tower on Telegraph Hill and three cable cars on California Street, near
+  their real places but enlarged.
+
 The buildings come from
 [DataSF Building Footprints (`ynuv-fyni`)](https://data.sf.gov/d/ynuv-fyni),
 published by the City and County of San Francisco under the
@@ -43,11 +54,13 @@ writer, registration and publication.
   [published height](https://www.skyscrapercenter.com/building/transamerica-pyramid/772).
 - Smooth the ground's normals across edges up to 30°; flat ones would show the
   10 m grid on the hillsides.
-- Roofs are flat and there are no streets, trees or water; streets are the gaps
-  between footprints.
+- Roofs are flat and there are no streets or trees beyond the palms; streets are
+  the gaps between footprints.
+- Add the shores, water and landmarks (`scripts/sf-waterfront.ts`). They come
+  from no dataset.
 
-The WGMB has 273,854 triangles, including 64,800 for the ground, and is
-26,895,240 bytes (25.6 MiB), inside the 350,000 triangle and 35 MiB limits with
+The WGMB has 279,943 triangles, including 64,800 for the ground grid, and is
+27,511,140 bytes (26.2 MiB), inside the 350,000 triangle and 35 MiB limits with
 no thinning.
 
 ## Rebuild

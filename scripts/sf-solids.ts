@@ -1,0 +1,65 @@
+import type { Vec3 } from "@/gi/math";
+import { add, cross, dot, normalize, scale, sub, vec3 } from "@/gi/math";
+
+import { soupTriangle } from "./plateau-city";
+import type { Layer } from "./plateau-mesh";
+
+export const quad = (
+  [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3],
+  material: number,
+): Layer[] => {
+  const vertices = [a, b, c, d].flatMap(({ x, y, z }) => [x, y, z]);
+  return [
+    { material, triangle: soupTriangle(vertices, 0, 1, 2) },
+    { material, triangle: soupTriangle(vertices, 0, 2, 3) },
+  ];
+};
+
+export const beam = (
+  from: Vec3,
+  to: Vec3,
+  width: number,
+  depth: number,
+  material: number,
+): Layer[] => {
+  const axis = normalize(sub(to, from));
+  const up = Math.abs(axis.z) > 0.99 ? vec3(1, 0, 0) : vec3(0, 0, 1);
+  const side = normalize(cross(axis, up));
+  const lift = cross(side, axis);
+  const ring = (at: Vec3): [Vec3, Vec3, Vec3, Vec3] => {
+    const corner = (u: number, v: number) =>
+      add(at, add(scale(side, (u * width) / 2), scale(lift, (v * depth) / 2)));
+    return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+  };
+  const start = ring(from);
+  const end = ring(to);
+  const faces: [Vec3, Vec3, Vec3, Vec3][] = [
+    start,
+    end,
+    ...start.map((corner, i): [Vec3, Vec3, Vec3, Vec3] => {
+      const next = (i + 1) % 4;
+      return [
+        corner,
+        start[next] ?? corner,
+        end[next] ?? corner,
+        end[i] ?? corner,
+      ];
+    }),
+  ];
+  const middle = scale(add(from, to), 0.5);
+  return faces.flatMap((face) => {
+    const [a, b, c, d] = face;
+    const normal = cross(sub(b, a), sub(c, a));
+    return quad(
+      dot(normal, sub(a, middle)) > 0 ? face : [a, d, c, b],
+      material,
+    );
+  });
+};
+
+/** `wide` runs east to west and `long` north to south. */
+export const box = (
+  [x, y, z]: readonly [number, number, number],
+  [wide, long, high]: readonly [number, number, number],
+  material: number,
+): Layer[] => beam(vec3(x, y, z), vec3(x, y, z + high), long, wide, material);

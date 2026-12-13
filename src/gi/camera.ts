@@ -60,11 +60,11 @@ const NEW_YORK_CAMERA: OrbitCamera = {
 };
 
 const SAN_FRANCISCO_CAMERA: OrbitCamera = {
-  target: vec3(0.5, 0.28, 0.5),
-  radius: 1.9,
-  yaw: (125 * Math.PI) / 180,
-  pitch: (20 * Math.PI) / 180,
-  fovY: (44 * Math.PI) / 180,
+  target: vec3(0.85, 0.25, 0.27),
+  radius: 3.05,
+  yaw: (38 * Math.PI) / 180,
+  pitch: (25 * Math.PI) / 180,
+  fovY: (48 * Math.PI) / 180,
 };
 
 export const cameraForScene = (scene: SelectableScene): OrbitCamera => {

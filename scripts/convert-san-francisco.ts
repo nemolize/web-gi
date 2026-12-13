@@ -17,6 +17,11 @@ import { readBuildings } from "./sf-buildings";
 import { readElevation } from "./sf-elevation-tiff";
 import { fourSides, pyramidLayers } from "./sf-pyramid";
 import { flattenSeaBed, heightRangeUnder, terrainLayers } from "./sf-terrain";
+import {
+  WATERFRONT,
+  WATERFRONT_ALBEDOS,
+  waterfrontLayers,
+} from "./sf-waterfront";
 
 const NAME = "San Francisco";
 const CENTRE_LON_LAT: [number, number] = [-122.4085, 37.7946];
@@ -28,12 +33,14 @@ const UNITS_PER_METRE = 0.001;
 const ROOF_CLEARANCE_METRES = 2;
 const TRANSAMERICA = "201006.0000687";
 const TRANSAMERICA_METRES = 260;
-const MATERIAL = { ground: 0, wall: 1, roof: 2, pyramid: 3 } as const;
+const CITY = { ground: 0, wall: 1, roof: 2, pyramid: 3 } as const;
+const MATERIAL = { ...CITY, ...WATERFRONT };
 const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.ground]: [0.24, 0.25, 0.22],
   [MATERIAL.wall]: [0.66, 0.61, 0.53],
   [MATERIAL.roof]: [0.52, 0.45, 0.39],
   [MATERIAL.pyramid]: [0.79, 0.78, 0.73],
+  ...WATERFRONT_ALBEDOS,
 };
 
 const utm = proj4(
@@ -115,6 +122,8 @@ export const main = async (args: readonly string[]): Promise<void> => {
     }
   }
 
+  layers.push(...waterfrontLayers(terrain, [x, y], toUtm, MATERIAL.ground));
+
   const floor = terrain.heights.reduce((a, b) => Math.min(a, b));
   const placement = {
     originX: x,
@@ -140,11 +149,13 @@ export const main = async (args: readonly string[]): Promise<void> => {
       triangles: visibleLayers.length,
     }),
   );
-  const mesh = buildCitySceneMesh(
-    Object.values(ALBEDOS).map(cityMaterial),
-    placement,
-    visibleLayers,
-    { includes: ({ material }) => material === MATERIAL.ground },
-  );
+  const materials = Object.values(ALBEDOS).map(cityMaterial);
+  materials[MATERIAL.water] = {
+    ...cityMaterial(ALBEDOS[MATERIAL.water]),
+    surface: "water",
+  };
+  const mesh = buildCitySceneMesh(materials, placement, visibleLayers, {
+    includes: ({ material }) => material === MATERIAL.ground,
+  });
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
 };
