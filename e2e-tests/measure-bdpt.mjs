@@ -107,11 +107,17 @@ try {
     console.log("Starting", variant);
     await page.goto(baseURL + "/?restir=bdpt&bdptDispatchPixels=" + cap);
     await page.getByRole("button", { name: "Controls", exact: true }).click();
-    await page.getByLabel("Scene", { exact: true }).selectOption(scene);
+    await page
+      .locator("#render-controls")
+      .getByLabel("Scene", { exact: true })
+      .selectOption(scene);
     await page.getByLabel("Spatial neighbours").fill(samples);
     await page.getByLabel("Bounces").fill(bounces);
     const effectiveSettings = {
-      scene: await page.getByLabel("Scene", { exact: true }).inputValue(),
+      scene: await page
+        .locator("#render-controls")
+        .getByLabel("Scene", { exact: true })
+        .inputValue(),
       samples: await page.getByLabel("Spatial neighbours").inputValue(),
       bounces: await page.getByLabel("Bounces").inputValue(),
     };

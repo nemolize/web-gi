@@ -59,7 +59,10 @@ test("batched BDPT defers scene changes while a tile is pending and exposes prog
   await expect(page.getByText(/Step \d+\/\d+/)).toBeVisible({
     timeout: 10_000,
   });
-  await page.getByLabel("Scene", { exact: true }).selectOption("glassShapes");
+  await page
+    .locator("#render-controls")
+    .getByLabel("Scene", { exact: true })
+    .selectOption("glassShapes");
   await page.setViewportSize({ width: 1200, height: 540 });
   await page.evaluate(() => window.__releaseTile());
   await expect

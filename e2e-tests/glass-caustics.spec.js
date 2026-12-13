@@ -208,7 +208,10 @@ test("switches ReSTIR methods and resets the glass-scene accumulation", async ({
   await page.goto("/?restir=gi");
   const method = page.getByLabel("ReSTIR method", { exact: true });
   await expect(method).toHaveValue("gi");
-  await page.getByLabel("Scene", { exact: true }).selectOption("glassShapes");
+  await page
+    .locator("#render-controls")
+    .getByLabel("Scene", { exact: true })
+    .selectOption("glassShapes");
   const accumulated = page.getByTestId("stat-accumulated");
   await requireRenderer(page, { minFrames: 60 });
   for (const value of ["pt-fallback", "gi"]) {
