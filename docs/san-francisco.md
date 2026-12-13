@@ -13,7 +13,7 @@ mostly moved next to the city:
   smaller grey Bay Bridge;
 - the Ferry Building, piers and palm trees along the Embarcadero;
 - Alcatraz with its lighthouse;
-- Coit Tower on Telegraph Hill and three cable cars on California Street, near
+- Coit Tower on Telegraph Hill and four cable cars on California Street, near
   their real places but enlarged.
 
 The buildings come from
@@ -59,8 +59,8 @@ writer, registration and publication.
 - Add the shores, water and landmarks (`scripts/sf-waterfront.ts`). They come
   from no dataset.
 
-The WGMB has 279,943 triangles, including 64,800 for the ground grid, and is
-27,511,140 bytes (26.2 MiB), inside the 350,000 triangle and 35 MiB limits with
+The WGMB has 279,945 triangles, including 64,800 for the ground grid, and is
+27,513,596 bytes (26.2 MiB), inside the 350,000 triangle and 35 MiB limits with
 no thinning.
 
 ## Rebuild

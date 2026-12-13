@@ -103,12 +103,12 @@ export const cableCar = (
   [dx, dy]: Point,
   paint: Paint,
 ): Layer[] => {
-  const size = Math.hypot(dx, dy);
+  const length = Math.hypot(dx, dy);
   const at = (along: number, height: number) =>
-    vec3(x + (dx / size) * along, y + (dy / size) * along, z + height);
+    vec3(x + (dx / length) * along, y + (dy / length) * along, z + height);
   return [
-    ...beam(at(-40, 20), at(40, 20), 30, 22, paint.red),
-    ...beam(at(-30, 38), at(30, 38), 28, 16, paint.white),
-    ...beam(at(-42, 49), at(42, 49), 34, 7, paint.red),
+    ...beam(at(-40, 6), at(40, 6), 30, 22, paint.red),
+    ...beam(at(-30, 24), at(30, 24), 28, 16, paint.white),
+    ...beam(at(-42, 35), at(42, 35), 34, 7, paint.red),
   ];
 };

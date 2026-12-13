@@ -17,11 +17,7 @@ import { readBuildings } from "./sf-buildings";
 import { readElevation } from "./sf-elevation-tiff";
 import { fourSides, pyramidLayers } from "./sf-pyramid";
 import { flattenSeaBed, heightRangeUnder, terrainLayers } from "./sf-terrain";
-import {
-  WATERFRONT,
-  WATERFRONT_ALBEDOS,
-  waterfrontLayers,
-} from "./sf-waterfront";
+import { waterfrontLayers } from "./sf-waterfront";
 
 const NAME = "San Francisco";
 const CENTRE_LON_LAT: [number, number] = [-122.4085, 37.7946];
@@ -33,14 +29,33 @@ const UNITS_PER_METRE = 0.001;
 const ROOF_CLEARANCE_METRES = 2;
 const TRANSAMERICA = "201006.0000687";
 const TRANSAMERICA_METRES = 260;
-const CITY = { ground: 0, wall: 1, roof: 2, pyramid: 3 } as const;
-const MATERIAL = { ...CITY, ...WATERFRONT };
+const MATERIAL = {
+  ground: 0,
+  wall: 1,
+  roof: 2,
+  pyramid: 3,
+  goldenGate: 4,
+  water: 5,
+  white: 6,
+  dark: 7,
+  red: 8,
+  green: 9,
+  rock: 10,
+  bayBridge: 11,
+} as const;
 const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.ground]: [0.24, 0.25, 0.22],
   [MATERIAL.wall]: [0.66, 0.61, 0.53],
   [MATERIAL.roof]: [0.52, 0.45, 0.39],
   [MATERIAL.pyramid]: [0.79, 0.78, 0.73],
-  ...WATERFRONT_ALBEDOS,
+  [MATERIAL.goldenGate]: [0.66, 0.11, 0.04],
+  [MATERIAL.water]: [0.04, 0.07, 0.09],
+  [MATERIAL.white]: [0.85, 0.83, 0.77],
+  [MATERIAL.dark]: [0.06, 0.06, 0.07],
+  [MATERIAL.red]: [0.5, 0.05, 0.05],
+  [MATERIAL.green]: [0.1, 0.3, 0.12],
+  [MATERIAL.rock]: [0.3, 0.25, 0.19],
+  [MATERIAL.bayBridge]: [0.45, 0.47, 0.5],
 };
 
 const utm = proj4(
@@ -122,7 +137,12 @@ export const main = async (args: readonly string[]): Promise<void> => {
     }
   }
 
-  layers.push(...waterfrontLayers(terrain, [x, y], toUtm, MATERIAL.ground));
+  layers.push(
+    ...waterfrontLayers(terrain, [x, y], toUtm, {
+      ...MATERIAL,
+      roof: MATERIAL.goldenGate,
+    }),
+  );
 
   const floor = terrain.heights.reduce((a, b) => Math.min(a, b));
   const placement = {

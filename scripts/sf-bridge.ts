@@ -16,6 +16,7 @@ const HANGER_SPACING = 50;
 const LEG_WIDTH = 26;
 const CROSSBARS = [135, 185, 228, 254];
 const CABLE_LOW = DECK_TOP + 12;
+const SIDE_SPAN_SAG = 30;
 
 const cableHeight = (along: number): number => {
   const distance = Math.abs(along);
@@ -23,24 +24,28 @@ const cableHeight = (along: number): number => {
     return CABLE_LOW + (TOWER_TOP - CABLE_LOW) * (distance / TOWER_X) ** 2;
   }
   const down = (distance - TOWER_X) / (END_X - TOWER_X);
-  return TOWER_TOP + (DECK_TOP - TOWER_TOP) * down - 30 * down * (1 - down);
+  return (
+    TOWER_TOP +
+    (DECK_TOP - TOWER_TOP) * down -
+    SIDE_SPAN_SAG * down * (1 - down)
+  );
 };
 
 export const bridgeLayers = (
   x: number,
   y: number,
   material: number,
-  size = 1,
+  scale = 1,
 ): Layer[] => {
   const at = (dx: number, dy: number, z: number) =>
-    vec3(x + dx * size, y + dy * size, z * size);
+    vec3(x + dx * scale, y + dy * scale, z * scale);
   const layers: Layer[] = [];
   const bar = (
     from: ReturnType<typeof vec3>,
     to: ReturnType<typeof vec3>,
     width: number,
     depth: number,
-  ) => beam(from, to, width * size, depth * size, material);
+  ) => beam(from, to, width * scale, depth * scale, material);
   layers.push(
     ...bar(
       at(-END_X, 0, DECK_TOP - DECK_DEPTH / 2),

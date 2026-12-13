@@ -6,13 +6,13 @@ import type { Terrain } from "./sf-terrain";
 
 export type Bay = {
   readonly shore: number;
-  readonly north: number;
-  readonly east: number;
+  readonly northReach: number;
+  readonly eastReach: number;
 };
 
 export const coastLayers = (
   terrain: Terrain,
-  { shore, north, east }: Bay,
+  { shore, northReach, eastReach }: Bay,
   material: { readonly ground: number; readonly water: number },
 ): Layer[] => {
   const { west, south, spacing, size, heights } = terrain;
@@ -44,14 +44,25 @@ export const coastLayers = (
       ),
     );
   }
+  layers.push(
+    ...quad(
+      [
+        vec3(right, top, at(size - 1, size - 1)),
+        vec3(right + shore, top, 0),
+        vec3(right + shore, top + shore, 0),
+        vec3(right, top + shore, 0),
+      ],
+      material.ground,
+    ),
+  );
   const sheet = (x0: number, y0: number, x1: number, y1: number) =>
     quad(
       [vec3(x0, y0, 0), vec3(x1, y0, 0), vec3(x1, y1, 0), vec3(x0, y1, 0)],
       material.water,
     );
   layers.push(
-    ...sheet(west, top + shore, right + shore, top + north),
-    ...sheet(right + shore, south, right + east, top + north),
+    ...sheet(west, top + shore, right + shore, top + northReach),
+    ...sheet(right + shore, south, right + eastReach, top + northReach),
   );
   return layers;
 };
