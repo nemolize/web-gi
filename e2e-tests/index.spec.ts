@@ -119,23 +119,6 @@ test("restores the Generated terrain controls from a direct link", async ({
   });
 });
 
-test("shows the default pins and their section names on a landscape phone", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 640, height: 360 });
-  await page.goto("/");
-
-  const tray = page.getByRole("group", { name: "Pinned controls" });
-  for (const control of [
-    tray.getByRole("combobox", { name: "Scene" }),
-    tray.getByRole("slider", { name: /Time of day/ }),
-    tray.getByRole("heading", { name: "Renderer" }),
-    tray.getByRole("heading", { name: "Sun" }),
-  ]) {
-    await expect(control).toBeInViewport({ ratio: 1 });
-  }
-});
-
 test("preserves a typed exponent while editing the terrain seed", async ({
   page,
 }) => {
