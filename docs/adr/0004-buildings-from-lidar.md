@@ -25,6 +25,9 @@ is built from the public-domain USGS point cloud. The survey's classes and a
    between straight edges.
 4. **A lower roof runs under the taller tier beside it.** Each outline is
    simplified on its own, which otherwise leaves slits down to the ground.
+5. **Only dense vegetation in the parks becomes trees.** Wires, lamp posts and
+   lattices are classed as vegetation too but do not fill their surroundings.
+   The Pritzker Pavilion trellis is left out by name.
 
 ## Rejected
 
@@ -42,5 +45,7 @@ is built from the public-domain USGS point cloud. The survey's classes and a
 - A few elevated-railway stations can remain as small blocks.
 - A building far below a neighbouring deck loses the cells beside it.
 - A curved building that is not named shades as facets.
+- Trees outside the parks, trunks, lawns and park landmarks such as Cloud Gate
+  are not modelled.
 
 The thresholds were chosen empirically on this survey.

@@ -6,6 +6,8 @@ export type HeightGrid = {
   /** Highest building-evidence height per cell, row 0 south; -Infinity if none. */
   readonly roof: Float32Array;
   readonly vegetation: Float32Array;
+  /** Highest medium or high vegetation per cell, for trees. */
+  readonly canopy: Float32Array;
   /** Highest bridge deck seen per cell, the elevated railway's included. */
   readonly deck: Float32Array;
 };
@@ -13,6 +15,7 @@ export type HeightGrid = {
 // ASPRS classes. The 2017 Cook County survey leaves most towers unclassified.
 export const UNCLASSIFIED = 1;
 export const GROUND = 2;
+export const MEDIUM_VEGETATION = 4;
 export const HIGH_VEGETATION = 5;
 export const BUILDING = 6;
 export const BRIDGE_DECK = 17;
@@ -29,30 +32,35 @@ export const heightGrid = (halfWidth: number, cell: number): HeightGrid => {
     min: -(side * cell) / 2,
     roof: new Float32Array(side * side).fill(-Infinity),
     vegetation: new Float32Array(side * side).fill(-Infinity),
+    canopy: new Float32Array(side * side).fill(-Infinity),
     deck: new Float32Array(side * side).fill(-Infinity),
   };
 };
 
 export const addPoint = (
-  { side, cell, min, roof, vegetation, deck }: HeightGrid,
+  { side, cell, min, roof, vegetation, canopy, deck }: HeightGrid,
   x: number,
   y: number,
   height: number,
   classification: number,
 ): void => {
-  const layer =
+  const layers =
     classification === UNCLASSIFIED || classification === BUILDING
-      ? roof
+      ? [roof]
       : classification === HIGH_VEGETATION
-        ? vegetation
-        : undefined;
-  if (layer === undefined && classification !== BRIDGE_DECK) return;
+        ? [vegetation, canopy]
+        : classification === MEDIUM_VEGETATION
+          ? [canopy]
+          : classification === BRIDGE_DECK
+            ? [deck]
+            : [];
   const i = Math.floor((x - min) / cell);
   const j = Math.floor((y - min) / cell);
   if (i < 0 || j < 0 || i >= side || j >= side) return;
   const at = j * side + i;
-  const target = layer ?? deck;
-  if (height > (target[at] ?? -Infinity)) target[at] = height;
+  for (const layer of layers) {
+    if (height > (layer[at] ?? -Infinity)) layer[at] = height;
+  }
 };
 
 export const neighbours = (at: number, side: number): number[] => {

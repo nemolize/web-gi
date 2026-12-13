@@ -14,6 +14,7 @@ import {
   underlapped,
 } from "./lidar-grid";
 import { polygonHas, regionPolygons } from "./lidar-outline";
+import { canopyLayers, findTrees } from "./lidar-trees";
 import { extrudeFootprint, triangulateSurface } from "./nyc-extrusion";
 import type { Point, Polygon, Projection } from "./nyc-geojson";
 import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
@@ -68,6 +69,9 @@ const MATERIAL = {
   roof: 2,
   darkWall: 3,
   water: 4,
+  leaves: 5,
+  darkLeaves: 6,
+  lightLeaves: 7,
 } as const;
 const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.ground]: [0.25, 0.25, 0.24],
@@ -75,6 +79,9 @@ const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.roof]: [0.47, 0.46, 0.44],
   [MATERIAL.darkWall]: [0.12, 0.13, 0.15],
   [MATERIAL.water]: [0.0336, 0.0462, 0.0399],
+  [MATERIAL.leaves]: [0.08, 0.12, 0.04],
+  [MATERIAL.darkLeaves]: [0.055, 0.09, 0.035],
+  [MATERIAL.lightLeaves]: [0.11, 0.15, 0.05],
 };
 
 const DARK_TOWERS = [
@@ -100,6 +107,26 @@ const CURVED_TOWERS = [
 ].map(({ lon, lat }) => project(lon, lat));
 const CURVED_RADIUS = 25;
 const CURVED_MIN_HEIGHT = 40;
+
+const LEAVES = [MATERIAL.leaves, MATERIAL.darkLeaves, MATERIAL.lightLeaves];
+const isLeaf = (material: number) => LEAVES.some((leaf) => leaf === material);
+// Parks only: the whole crop's vegetation would not fit the triangle budget.
+const PARK = { west: -87.6242, east: -87.6135, south: 41.866, north: 41.8844 };
+// The steel trellis over the Pritzker Pavilion lawn is classed as vegetation.
+const TRELLIS = {
+  west: -87.6225,
+  east: -87.6212,
+  south: 41.8818,
+  north: 41.8835,
+};
+const TREES = { minHeight: 3, maxHeight: 25, spacing: 8, minCover: 0.6 };
+// The icosahedron's faces meet at 42°; squashing it widens that further.
+const LEAF_CREASE_DEGREES = 90;
+const boxed = ({ west, east, south, north }: typeof PARK) => {
+  const [minX, minY] = project(west, south);
+  const [maxX, maxY] = project(east, north);
+  return { minX, minY, maxX, maxY };
+};
 
 const WATER_TYPES = new Map([
   [336, "canal"],
@@ -163,7 +190,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
     .find((key) => (below += groundCounts.get(key) ?? 0) * 2 >= groundSamples);
   if (medianKey === undefined) throw new Error("No ground points in the crop");
   const ground = medianKey / 10;
-  for (const layer of [grid.roof, grid.vegetation, grid.deck]) {
+  for (const layer of [grid.roof, grid.vegetation, grid.canopy, grid.deck]) {
     for (let i = 0; i < layer.length; i++) layer[i] = (layer[i] ?? 0) - ground;
   }
 
@@ -267,6 +294,21 @@ export const main = async (args: readonly string[]): Promise<void> => {
     );
   }
 
+  const park = boxed(PARK);
+  const trellis = boxed(TRELLIS);
+  const trees = findTrees(grid, TREES, (x, y, at) => {
+    return (
+      rectHas(park, x, y) &&
+      !rectHas(trellis, x, y) &&
+      (labels[at] ?? -1) === -1 &&
+      !waterways.some((water) => polygonHas(water, [x, y]))
+    );
+  });
+  if (trees.length === 0) throw new Error("No trees found in the parks");
+  trees.forEach((tree, i) => {
+    layers.push(...canopyLayers(tree, LEAVES[i % LEAVES.length] ?? 0));
+  });
+
   const groundExtent = { minX, minY, maxX, maxY };
   const { land, water } = partitionGround(groundExtent, waterways);
   layers.unshift(
@@ -296,6 +338,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
       regions: regions.length,
       buildings: kept.length,
       roofs: roofs.length,
+      trees: trees.length,
       clippedBuildings: buildings.filter(({ clipped }) => clipped).length,
       elevatedCells: segmentation.elevatedCells,
       roundRoofs,
@@ -317,10 +360,16 @@ export const main = async (args: readonly string[]): Promise<void> => {
     ...cityMaterial(ALBEDOS[MATERIAL.water]),
     surface: "water",
   };
-  const mesh = buildCitySceneMesh(materials, placement, visibleLayers, {
-    includes: ({ material }) =>
-      material === MATERIAL.wall || material === MATERIAL.darkWall,
-    angleDegrees: WALL_CREASE_DEGREES,
-  });
+  const mesh = buildCitySceneMesh(materials, placement, visibleLayers, [
+    {
+      includes: ({ material }) =>
+        material === MATERIAL.wall || material === MATERIAL.darkWall,
+      angleDegrees: WALL_CREASE_DEGREES,
+    },
+    {
+      includes: ({ material }) => isLeaf(material),
+      angleDegrees: LEAF_CREASE_DEGREES,
+    },
+  ]);
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
 };
