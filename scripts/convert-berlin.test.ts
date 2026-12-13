@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
 import {
+  buildingLayers,
   footprintCentre,
   groundedLayers,
   readTile,
@@ -94,4 +95,57 @@ it.each([
   ],
 ])("stops on %s", (_, source, message) => {
   expect(() => readWater(source)).toThrow(message);
+});
+
+const block = (id: string) => {
+  const at = (x: number, y: number, z: number) =>
+    [391600 + x, 5820000 + y, 30 + z] as const;
+  return {
+    id,
+    polygons: [
+      {
+        surface: "wall" as const,
+        rings: [[at(0, 0, 0), at(100, 0, 0), at(100, 0, 40), at(0, 0, 40)]],
+      },
+      {
+        surface: "roof" as const,
+        rings: [[at(0, 0, 40), at(100, 0, 40), at(100, 100, 40)]],
+      },
+    ],
+  };
+};
+
+const heightsOf = (layers: ReturnType<typeof buildingLayers>, id: number) =>
+  layers
+    .filter(({ material }) => material === id)
+    .flatMap(({ triangle: { corners } }) => [
+      corners[2],
+      corners[5],
+      corners[8],
+    ]);
+
+// Material ids, as the converter writes them into the file.
+const [WALL, ROOF, CONCRETE, STEEL, COPPER, GILT] = [1, 2, 4, 5, 6, 7];
+
+it("replaces the TV Tower's building with the hand-made tower", () => {
+  const layers = buildingLayers(block("DEBE01YYK0000B8a"));
+  expect(new Set(layers.map(({ material }) => material))).toEqual(
+    new Set([CONCRETE, STEEL]),
+  );
+  expect(Math.max(...heightsOf(layers, CONCRETE))).toBeCloseTo(248.78);
+  expect(Math.max(...heightsOf(layers, STEEL))).toBeCloseTo(368.03);
+});
+
+it("keeps the cathedral's block and stands the dome on its roof", () => {
+  const layers = buildingLayers(block("DEBE01YYK000000D"));
+  expect(heightsOf(layers, ROOF)).toEqual([40, 40, 40]);
+  // The drum is stone, as the walls are: it runs from the roof to the dome.
+  expect(Math.max(...heightsOf(layers, WALL))).toBeCloseTo(55);
+  expect(Math.min(...heightsOf(layers, COPPER))).toBeCloseTo(55);
+  expect(Math.max(...heightsOf(layers, GILT))).toBeCloseTo(98);
+});
+
+it("leaves any other building as the data has it", () => {
+  const building = block("B");
+  expect(buildingLayers(building)).toEqual(groundedLayers(building));
 });

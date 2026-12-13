@@ -5,14 +5,13 @@ import proj4 from "proj4";
 
 import { cathedralDomeLayers, tvTowerLayers } from "./berlin-landmarks";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
+import { groundAndWater, WATER_ALBEDO, waterMaterial } from "./city-water";
 import type { CityBuilding } from "./citygml";
 import { readCityGml } from "./citygml";
 import { writeMeshFile } from "./convert-obj";
 import { triangulateFacet } from "./facet";
-import { triangulateSurface } from "./nyc-extrusion";
 import type { Polygon, Projection } from "./nyc-geojson";
 import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
-import { partitionGround } from "./nyc-water";
 import { rectAround, rectHas } from "./plateau-city";
 import type { Layer, Rgb } from "./plateau-mesh";
 import {
@@ -31,8 +30,9 @@ const EXTENT_HALF_WIDTH = 1000;
 const GROUND_HALF_WIDTH = EXTENT_HALF_WIDTH + 100;
 const TILE_METRES = 1000;
 const UNITS_PER_METRE = 0.001;
-// Cut corners turn by 45°, which must stay a hard edge.
-const WALL_CREASE_DEGREES = 40;
+// Cut corners turn by 45°, which must stay a hard edge; the landmarks' curves
+// turn by less from face to face, so they shade round at the same angle.
+const CREASE_DEGREES = 40;
 
 // LoD2 draws the TV Tower as a column as wide as its sphere, and the cathedral
 // as a block with a flat roof (ADR 0006).
@@ -53,12 +53,20 @@ const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.ground]: [0.25, 0.25, 0.24],
   [MATERIAL.wall]: [0.62, 0.57, 0.49],
   [MATERIAL.roof]: [0.42, 0.27, 0.21],
-  [MATERIAL.water]: [0.0336, 0.0462, 0.0399],
+  [MATERIAL.water]: WATER_ALBEDO,
   [MATERIAL.towerConcrete]: [0.55, 0.54, 0.52],
   [MATERIAL.towerSteel]: [0.42, 0.45, 0.49],
   [MATERIAL.domeCopper]: [0.19, 0.33, 0.28],
   [MATERIAL.gilt]: [0.6, 0.45, 0.15],
 };
+
+const SMOOTHED = new Set<number>([
+  MATERIAL.wall,
+  MATERIAL.towerConcrete,
+  MATERIAL.towerSteel,
+  MATERIAL.domeCopper,
+  MATERIAL.gilt,
+]);
 
 const utm = proj4(
   "EPSG:4326",
@@ -232,15 +240,12 @@ export const main = async (args: readonly string[]): Promise<void> => {
     if (!found.has(id)) throw new Error(`No building ${id} in the crop`);
   }
 
-  const ground = partitionGround({ minX, minY, maxX, maxY }, waterways);
-  const groundLayers = [
-    ...ground.land.flatMap((polygon) =>
-      triangulateSurface(polygon, 0, MATERIAL.ground),
-    ),
-    ...ground.water.flatMap((polygon) =>
-      triangulateSurface(polygon, 0, MATERIAL.water),
-    ),
-  ];
+  const groundLayers = groundAndWater(
+    { minX, minY, maxX, maxY },
+    waterways,
+    0,
+    MATERIAL,
+  );
   const placement = {
     originX: 0,
     originY: 0,
@@ -265,17 +270,11 @@ export const main = async (args: readonly string[]): Promise<void> => {
   );
   assertCityTriangleBudget(NAME, visible.length);
   const materials = Object.values(ALBEDOS).map(cityMaterial);
-  materials[MATERIAL.water] = {
-    ...cityMaterial(ALBEDOS[MATERIAL.water]),
-    surface: "water",
-  };
+  materials[MATERIAL.water] = waterMaterial();
   const mesh = buildCitySceneMesh(materials, placement, visible, [
     {
-      includes: ({ material }) =>
-        material !== MATERIAL.ground &&
-        material !== MATERIAL.roof &&
-        material !== MATERIAL.water,
-      angleDegrees: WALL_CREASE_DEGREES,
+      includes: ({ material }) => SMOOTHED.has(material),
+      angleDegrees: CREASE_DEGREES,
     },
   ]);
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);

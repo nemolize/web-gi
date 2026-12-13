@@ -21,14 +21,14 @@ export const CATHEDRAL = {
   top: 98,
 };
 
-type Ring = readonly [radius: number, height: number];
+type ProfilePoint = readonly [radius: number, height: number];
 
 const revolve = (
-  profile: readonly Ring[],
+  profile: readonly ProfilePoint[],
   [x, y]: readonly [number, number],
   material: number,
 ): Layer[] => {
-  const corner = ([radius, height]: Ring, step: number) => {
+  const corner = ([radius, height]: ProfilePoint, step: number) => {
     const angle = ((step % SEGMENTS) * 2 * Math.PI) / SEGMENTS;
     return [x + radius * Math.cos(angle), y + radius * Math.sin(angle), height];
   };
@@ -51,8 +51,12 @@ const revolve = (
 };
 
 // From the rim to the pole, which a negative `rise` puts below it.
-const halfEllipse = (radius: number, springs: number, rise: number): Ring[] =>
-  Array.from({ length: DOME_BANDS + 1 }, (_, i): Ring => {
+const halfEllipse = (
+  radius: number,
+  springs: number,
+  rise: number,
+): ProfilePoint[] =>
+  Array.from({ length: DOME_BANDS + 1 }, (_, i): ProfilePoint => {
     const latitude = (i * Math.PI) / (2 * DOME_BANDS);
     return [
       i === DOME_BANDS ? 0 : radius * Math.cos(latitude),

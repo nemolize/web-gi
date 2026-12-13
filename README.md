@@ -244,6 +244,8 @@ PR; skipping keeps that signal honest.
 - [ADR 0004: Chicago's buildings are derived from lidar](docs/adr/0004-buildings-from-lidar.md)
   — which corrections turn the point cloud into buildings, and what remains.
 - [ADR 0006: Berlin's TV Tower and cathedral dome are modelled by hand](docs/adr/0006-berlin-landmarks-by-hand.md)
+  — why the two landmarks replace or extend the source buildings, and what is
+  still missing.
 
 ## Known limitations
 

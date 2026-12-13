@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
+import { groundAndWater, WATER_ALBEDO, waterMaterial } from "./city-water";
 import { writeMeshFile } from "./convert-obj";
 import { canopyLayers, LEAF_CREASE_DEGREES } from "./crown-mesh";
 import { readPoints } from "./ept";
@@ -16,10 +17,9 @@ import {
 } from "./lidar-grid";
 import { polygonHas, regionPolygons } from "./lidar-outline";
 import { findTrees } from "./lidar-trees";
-import { extrudeFootprint, triangulateSurface } from "./nyc-extrusion";
+import { extrudeFootprint } from "./nyc-extrusion";
 import type { Point, Polygon, Projection } from "./nyc-geojson";
 import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
-import { partitionGround } from "./nyc-water";
 import { rectAround, rectHas } from "./plateau-city";
 import type { Layer, Rgb } from "./plateau-mesh";
 import {
@@ -79,7 +79,7 @@ const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.wall]: [0.6, 0.57, 0.52],
   [MATERIAL.roof]: [0.47, 0.46, 0.44],
   [MATERIAL.darkWall]: [0.12, 0.13, 0.15],
-  [MATERIAL.water]: [0.0336, 0.0462, 0.0399],
+  [MATERIAL.water]: WATER_ALBEDO,
   [MATERIAL.leaves]: [0.08, 0.12, 0.04],
   [MATERIAL.darkLeaves]: [0.055, 0.09, 0.035],
   [MATERIAL.lightLeaves]: [0.11, 0.15, 0.05],
@@ -314,15 +314,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
   });
 
   const groundExtent = { minX, minY, maxX, maxY };
-  const { land, water } = partitionGround(groundExtent, waterways);
-  layers.unshift(
-    ...land.flatMap((polygon) =>
-      triangulateSurface(polygon, 0, MATERIAL.ground),
-    ),
-    ...water.flatMap((polygon) =>
-      triangulateSurface(polygon, 0, MATERIAL.water),
-    ),
-  );
+  layers.unshift(...groundAndWater(groundExtent, waterways, 0, MATERIAL));
   const placement = {
     originX: 0,
     originY: 0,
@@ -360,10 +352,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
   );
   assertCityTriangleBudget(NAME, visibleLayers.length);
   const materials = Object.values(ALBEDOS).map(cityMaterial);
-  materials[MATERIAL.water] = {
-    ...cityMaterial(ALBEDOS[MATERIAL.water]),
-    surface: "water",
-  };
+  materials[MATERIAL.water] = waterMaterial();
   const mesh = buildCitySceneMesh(materials, placement, visibleLayers, [
     {
       includes: ({ material }) =>
