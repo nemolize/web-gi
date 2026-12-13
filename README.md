@@ -110,6 +110,7 @@ white furnace for checking energy conservation.
 | **Shinjuku**               | Nishi-Shinjuku's high-rise towers beside low-rise blocks ([source](docs/shinjuku.md))                    |
 | **London**                 | London Bridge, The Shard and the Thames from AccuCities ([source](docs/london.md))                       |
 | **New York**               | Grand Central and the Midtown street grid ([source](docs/new-york.md))                                   |
+| **Chicago**                | Downtown towers from lidar, with the river and lake from NHD ([source](docs/chicago.md))                 |
 | **San Francisco**          | A stylised postcard: the Golden Gate Bridge, the Embarcadero and hills ([source](docs/san-francisco.md)) |
 
 To share a Generated terrain configuration, open a URL with
@@ -240,6 +241,8 @@ PR; skipping keeps that signal honest.
   — where converters can smooth neighbouring faces and preserve sharp edges.
 - [ADR 0003: water ripples are filtered by the pixel footprint](docs/adr/0003-water-ripple-prefiltering.md)
   — why distant ripples fade and the sun's reflection widens in their place.
+- [ADR 0004: Chicago's buildings are derived from lidar](docs/adr/0004-buildings-from-lidar.md)
+  — which corrections turn the point cloud into buildings, and what remains.
 
 ## Known limitations
 

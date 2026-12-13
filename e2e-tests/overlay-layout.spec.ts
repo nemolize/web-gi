@@ -140,32 +140,67 @@ for (const size of [
   { width: 640, height: 300 },
   { width: 568, height: 320 },
 ]) {
-  test(`keeps the loading card under the controls at ${String(size.width)}x${String(size.height)}`, async ({
+  test(`shows the whole loading card clear of the controls at ${String(size.width)}x${String(size.height)}`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
-    // Never answered, so the card stays up.
-    await page.route("**/*.wgmb", () => {});
+    // A download that stalls after its first bytes, so the line has a percentage.
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      window.fetch = (input, init) =>
+        typeof input === "string" && input.endsWith(".wgmb")
+          ? Promise.resolve(
+              new Response(
+                new ReadableStream({
+                  start(stream) {
+                    stream.enqueue(new Uint8Array(1024));
+                  },
+                }),
+              ),
+            )
+          : real(input, init);
+    });
     await page.goto("/");
     await requireRenderer(page);
     const tray = page.getByRole("group", { name: "Pinned controls" });
-    await tray.getByRole("combobox", { name: "Scene" }).selectOption("sponza");
+    // The longest model name, so the longest detail line.
+    await tray
+      .getByRole("combobox", { name: "Scene" })
+      .selectOption("whiteRoom");
     const status = page.getByRole("status").filter({ hasText: "Loading" });
-    await expect(status).toBeVisible();
-    // The card ignores the pointer, which would hide it from the hit test.
-    await status.evaluate((node) => {
-      node.parentElement?.parentElement?.style.setProperty(
-        "pointer-events",
-        "auto",
-      );
-    });
+    await expect(status).toContainText("(0%)");
 
-    for (const control of [
-      tray.getByRole("slider", { name: /Time of day/ }),
+    const card = status.locator("..");
+    await expect(card).toBeInViewport({ ratio: 1 });
+    expect(
+      await card.evaluate((node) => [
+        node.scrollWidth - node.clientWidth,
+        node.scrollHeight - node.clientHeight,
+      ]),
+    ).toEqual([0, 0]);
+    await expect(card.getByText("This can take a while")).toBeHidden();
+    // Extra pins can grow the tray down to this band, but not into it.
+    const box = await card.boundingBox();
+    expect(box?.y ?? 0).toBeGreaterThanOrEqual(size.height - 64);
+
+    const controls = [
+      page.getByRole("application", { name: "Move joystick" }),
+      page.getByRole("application", { name: "Look joystick" }),
       page.getByRole("button", { name: "Rise" }),
       page.getByRole("button", { name: "Descend" }),
+      page.getByRole("group", { name: "Navigation mode" }),
+      page.getByRole("button", { name: "Controls" }),
+    ];
+    await expectClearOfTray(page, [card, ...controls]);
+    for (const other of [
+      page.getByRole("region", { name: "Stats" }),
+      ...controls,
     ]) {
-      await control.click({ trial: true, timeout: 2_000 });
+      await expect(other).toBeInViewport({ ratio: 1 });
+      expect(await overlaps(card, other), String(other)).toBe(false);
     }
+    await page
+      .getByRole("button", { name: "Look around" })
+      .click({ trial: true, timeout: 2_000 });
   });
 }

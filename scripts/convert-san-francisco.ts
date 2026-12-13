@@ -174,8 +174,8 @@ export const main = async (args: readonly string[]): Promise<void> => {
     ...cityMaterial(ALBEDOS[MATERIAL.water]),
     surface: "water",
   };
-  const mesh = buildCitySceneMesh(materials, placement, visibleLayers, {
-    includes: ({ material }) => material === MATERIAL.ground,
-  });
+  const mesh = buildCitySceneMesh(materials, placement, visibleLayers, [
+    { includes: ({ material }) => material === MATERIAL.ground },
+  ]);
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
 };

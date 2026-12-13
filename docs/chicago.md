@@ -1,0 +1,137 @@
+# Chicago scene
+
+`Chicago` covers a 4.25 km square of downtown Chicago, centred near
+41.885° N, 87.620° W: the Loop and Near North Side, with Willis Tower,
+875 North Michigan Avenue, Marina City, Lake Point Tower, the Chicago River,
+the Lake Michigan shore and the whole of Navy Pier. Streets are the gaps between buildings. The river and lake
+use the same reflective water material and ripples as the
+[London scene](london.md).
+
+The sources are U.S. Geological Survey data, which is in the
+[public domain](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map):
+
+- the 3D Elevation Program lidar survey of Cook County, flown April-May 2017
+  ([dataset description](https://www.fisheries.noaa.gov/inport/item/59012)),
+  read from the public
+  [Entwine Point Tile copy](https://registry.opendata.aws/usgs-lidar/)
+  `USGS_LPC_IL_4County_Cook_2017_LAS_2019`;
+- the [National Hydrography Dataset](https://www.usgs.gov/national-hydrography/national-hydrography-dataset)
+  river, canal and Lake Michigan polygons.
+
+No credit is required; the app names the sources and the changes. Buildings
+finished after spring 2017 are not in the model.
+
+## Other sources considered
+
+The [investigation for #546](https://github.com/nemolize/web-gi/issues/546)
+left two licences unverified. Both were read on 2026-12-13 and neither source
+is used:
+
+- Cook County Building Footprints 2022: the item's licence text is only a
+  disclaimer. [Cook County Code §2-220](https://cook-county.legistar.com/LegislationDetail.aspx?FullText=1&GUID=D6FA0EDA-DAEB-4FB4-8EFD-22DE71782D79&ID=1526439)
+  names commercial and noncommercial users and does not clearly permit an
+  individual to publish a derived model.
+- City of Chicago Building Footprints: the
+  [Data Terms of Use](https://www.chicago.gov/city/en/narr/foia/data_disclaimer.html)
+  let the City require any distribution to stop, and the layer gives storeys,
+  not heights.
+
+## Build differences
+
+This follows the [Shibuya city build steps](plateau-city-scenes.md), reusing
+the rectangle and building-centre rule, mesh placement, device and triangle
+checks, WGMB writer, and model registration and publication. The input is a
+point cloud, so the buildings are derived from it:
+
+- The scene is placed at one unit per kilometre, as `New York` is; Shibuya uses
+  two.
+- Read the octree nodes over the crop down to depth 9, a point about every
+  1.2 m. Coordinates are Web Mercator, scaled by the cosine of the centre
+  latitude to local metres.
+- The ground is one plane at the median height of the ground points (180.5 m).
+- On a 1.5 m grid, keep the highest unclassified (class 1) or building
+  (class 6) return per cell that stands 4 m or more above ground. The survey
+  leaves most towers unclassified, so class 6 alone has no high-rises.
+  Vegetation (class 5) also completes a roof edge at a similar height.
+- Trees are drawn only in the parks east of Michigan Avenue (Millennium and
+  Grant Park); those of the whole crop would not fit the triangle budget. On the
+  same grid, a high point of medium or high vegetation (classes 4 and 5) 3 to
+  25 m up becomes a tree if 60% of the surrounding 5 × 5 cells are vegetation
+  too and no taller tree stands within 8 m. Each is a smooth-shaded 20-triangle
+  crown without a trunk, as tall as that point, in one of three greens. The
+  steel trellis over the Pritzker Pavilion lawn is classed as vegetation and is
+  left out by a rectangle around it.
+- Neighbouring cells within 4 m of height form one roof region, extruded to
+  its median height; a tower with setbacks becomes several regions. A region
+  under 40 cells joins the neighbour it touches most, or is dropped.
+- A cell within 6 m east-west and north-south of a bridge-deck return (class 17) and no more than 8 m above it, or anywhere below it, is left out:
+  bridges, and the elevated railway with most of its trains and stations.
+- Regions that touch are one building, kept or dropped whole by its centre. A
+  building that reaches the grid's edge, 100 m past the crop, cannot be judged
+  whole and is left out.
+- Outlines are simplified with a 1.1-cell tolerance. Courtyards of 60 cells or
+  more stay open.
+- The two Marina City towers become regular 24-sided polygons of the same
+  area.
+- Seven other curved plans, Lake Point Tower and 333 West Wacker Drive among
+  them, are listed by position.
+  Their traced outline is averaged and its corners cut, except between straight
+  edges of 9 cells or more. A curved building not in the list shades as facets.
+- Walls meeting at 40° or less share smooth normals, so round towers shade as
+  curves while square and 45° cut corners stay sharp.
+- A building is left out when most of its cells belong to roof regions whose
+  bounding-box centre is on the water (boats, breakwaters).
+- Each lower roof runs 3 m under the taller tier beside it, so their separately
+  simplified outlines leave no slit.
+- Land and water are triangulated separately at ground height. Bridge decks
+  are not modelled.
+- Willis Tower and 875 North Michigan Avenue get a dark wall colour. Their
+  heights come out as 445 m and 338 m.
+
+The model keeps 1,143 buildings made of 3,422 roof regions and 4,702 trees. 10 buildings on the
+water and 3,963 small clusters are left out. It has 218,422 triangles,
+including 363 water triangles, and is 21,600,552 bytes (20.6 MiB), inside the
+350,000 triangle and 35 MiB limits with no thinning.
+
+## Rebuild
+
+Fetch the water polygons, then convert, all under the ignored `models/`
+directory. The converter downloads about 260 MiB of survey tiles into the
+cache directory and reuses them on the next run.
+
+```sh
+set -e
+pnpm install --frozen-lockfile
+mkdir -p models/chicago
+nhd=https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer
+curl --fail --silent --show-error --get "$nhd/9/query" \
+  --data-urlencode 'where=1=1' \
+  --data-urlencode 'geometry=-87.66,41.865,-87.59,41.906' \
+  --data-urlencode 'geometryType=esriGeometryEnvelope' \
+  --data-urlencode 'inSR=4326' --data-urlencode 'spatialRel=esriSpatialRelIntersects' \
+  --data-urlencode 'outFields=*' --data-urlencode 'outSR=4326' \
+  --data-urlencode 'f=geojson' --output models/chicago/rivers.geojson
+curl --fail --silent --show-error --get "$nhd/12/query" \
+  --data-urlencode "where=PERMANENT_IDENTIFIER='{0BB28A37-D665-4735-A2DA-5C08014F9EEF}'" \
+  --data-urlencode 'outFields=gnis_name,ftype,permanent_identifier' \
+  --data-urlencode 'outSR=4326' --data-urlencode 'geometryPrecision=6' \
+  --data-urlencode 'maxAllowableOffset=0.00003' \
+  --data-urlencode 'f=geojson' --output models/chicago/lake.geojson
+node scripts/run-ts.mjs scripts/convert-chicago.ts \
+  models/chicago/cache models/chicago/rivers.geojson \
+  models/chicago/lake.geojson models/chicago/chicago.wgmb
+```
+
+The recorded build used water downloads with SHA-256
+`2c9b196dfc487cfddbbd6de271db44e93ff21441be432d3b7faa739135bb9d82`
+(rivers) and
+`fb2547fdcaf6a84ed48b2097e9ae561a09bdddf0653e83d8c6681619adbc5754`
+(lake). Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` for the converter.
+
+## Publish
+
+With authorised access to the Bantex Cloudflare account, follow the
+[Shibuya publish steps](shibuya.md#publish) using `chicago` as the object
+name prefix. Download the resulting URL with an `Origin` request header
+and check its byte count, SHA-256 and `Access-Control-Allow-Origin` response
+header before updating the `chicago` manifest in `src/gi/mesh-models.ts`.
