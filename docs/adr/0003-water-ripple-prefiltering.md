@@ -38,9 +38,11 @@ The second step is the same idea as
 
 ## Consequences
 
-The reference is the unfiltered shader in Reference mode, which averages many
-samples inside each pixel. It shares this renderer's simplified water lighting,
-so agreement with it says nothing about real water.
+Reference mode does not filter: it averages many samples inside each pixel, so
+it is the reference the filtered renderers are judged against. It shares this
+renderer's simplified water lighting, so agreement with it says nothing about
+real water. The "Fade alone" and "widened lobe" luminance figures below came
+from a temporary build that also filtered Reference mode.
 
 Measured on the generated terrain from a low camera over the river mouth:
 
@@ -54,6 +56,10 @@ Measured on the generated terrain from a low camera over the river mouth:
 - The widening uses the variance over all phases, not the slopes inside one
   pixel. With a low sun in view, single mid-distance pixels can still differ
   widely from the reference (up to 94% at worst, 8% on average).
+- Within about 1 degree of the horizon, with that low sun, the far sea came out
+  2 to 9% darker than the reference. Reflected rays that would point below the
+  water fall back to the mirror direction, which the widened lobe does not
+  model.
 - Only the sun is widened. The sky and reflected geometry are still looked up
   along one ray.
 - A new or changed ripple must go through `addRipple`, which does both steps.

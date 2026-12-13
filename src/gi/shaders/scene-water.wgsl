@@ -39,21 +39,39 @@ fn addRipple(
   (*ripples).lostVariance += lost * vec3f(steepness.x * steepness, steepness.y * steepness.y);
 }
 
+// How `lostVariance` of the slopes spreads the reflected ray across `tangent`,
+// linearised about the unnormalised water normal `tilted`.
+fn reflectedSlopeSpread(
+  incoming: vec3f,
+  tilted: vec3f,
+  lostVariance: vec3f,
+  tangent: mat2x3f,
+) -> mat2x2f {
+  let n = normalize(tilted);
+  let dnx = (vec3f(1.0, 0.0, 0.0) - n * n.x) / length(tilted);
+  let dnz = (vec3f(0.0, 0.0, 1.0) - n * n.z) / length(tilted);
+  let drx = -2.0 * (dot(incoming, dnx) * n + dot(incoming, n) * dnx);
+  let drz = -2.0 * (dot(incoming, dnz) * n + dot(incoming, n) * dnz);
+  let jacobian = mat2x2f(drx * tangent, drz * tangent);
+  let slopes = mat2x2f(lostVariance.x, lostVariance.y, lostVariance.y, lostVariance.z);
+  return jacobian * slopes * transpose(jacobian);
+}
+
 // Ashikhmin-Shirley anisotropic Phong: the sun lobe around `direction`, widened by
-// the reflections of the slopes in `lost` about the unnormalised water normal `m`.
-fn waterSunLobe(direction: vec3f, incoming: vec3f, m: vec3f, lost: vec3f, gloss: f32) -> f32 {
+// the slopes the ripple fade removed.
+fn waterSunLobe(
+  direction: vec3f,
+  incoming: vec3f,
+  tilted: vec3f,
+  lostVariance: vec3f,
+  gloss: f32,
+) -> f32 {
   let cosine = dot(direction, uni.sunDirection.xyz);
   if (cosine <= 0.0) { return 0.0; }
   let axis = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(direction.y) > 0.9);
   let side = normalize(cross(direction, axis));
   let tangent = mat2x3f(side, cross(direction, side));
-  let n = normalize(m);
-  let dnx = (vec3f(1.0, 0.0, 0.0) - n * n.x) / length(m);
-  let dnz = (vec3f(0.0, 0.0, 1.0) - n * n.z) / length(m);
-  let drx = -2.0 * (dot(incoming, dnx) * n + dot(incoming, n) * dnx);
-  let drz = -2.0 * (dot(incoming, dnz) * n + dot(incoming, n) * dnz);
-  let jacobian = mat2x2f(drx * tangent, drz * tangent);
-  let spread = jacobian * mat2x2f(lost.x, lost.y, lost.y, lost.z) * transpose(jacobian);
+  let spread = reflectedSlopeSpread(incoming, tilted, lostVariance, tangent);
   let cxx = spread[0][0] + 1.0 / gloss;
   let cyy = spread[1][1] + 1.0 / gloss;
   let cxy = spread[0][1];
@@ -69,14 +87,16 @@ fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
   if (!waterReflectionEnabled(hit)) { return vec3f(0.0); }
   let p = hit.pos.xz;
   let phase = max(uni.waterPhase, 0.0) * (2.0 * PI);
-  let footprint = waterPixelFootprint(hit, incoming);
+  // Reference averages inside the pixel, so it keeps every ripple to stay the ground truth.
+  var footprint: mat2x2f;
+  if ((uni.flags & FLAG_REFERENCE) == 0u) { footprint = waterPixelFootprint(hit, incoming); }
   var ripples: Ripples;
   addRipple(&ripples, vec2f(308.0, 445.0), 0.036 * vec2f(0.57, 0.82), phase * 3.0, p, footprint);
   addRipple(&ripples, vec2f(-592.0, 393.0), 0.024 * vec2f(-0.83, 0.55), phase * 4.0, p, footprint);
   addRipple(&ripples, vec2f(961.0, -281.0), 0.016 * vec2f(0.96, -0.28), phase * 5.0, p, footprint);
   let tilted = hit.normal + vec3f(ripples.slope.x, 0.0, ripples.slope.y);
-  let ripple = normalize(tilted);
-  let rippledDirection = reflect(incoming, ripple);
+  let rippledNormal = normalize(tilted);
+  let rippledDirection = reflect(incoming, rippledNormal);
   let direction = select(reflect(incoming, hit.normal), rippledDirection, dot(rippledDirection, hit.normal) > 0.0);
   let reflected = traceScene(hit.pos + hit.normal * SURFACE_EPS, direction);
   var radiance: vec3f;
