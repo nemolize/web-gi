@@ -30,6 +30,11 @@ export type Layer = {
   readonly triangle: SoupTriangle;
 };
 
+type FaceSmoothing = {
+  readonly includes: (layer: Layer) => boolean;
+  readonly angleDegrees?: number;
+};
+
 export type WallSmoothing = {
   readonly includes: (triangle: SoupTriangle) => boolean;
   readonly angleDegrees?: number;
@@ -59,18 +64,18 @@ export const buildCitySceneMesh = (
   materials: readonly MeshMaterial[],
   placement: Placement,
   layers: readonly Layer[],
-  smoothing?: {
-    readonly includes: (layer: Layer) => boolean;
-    readonly angleDegrees?: number;
-  },
+  // Each entry has its own crease angle; no face may match two.
+  smoothing: readonly FaceSmoothing[] = [],
 ): SceneMesh => {
   const positions = new Float32Array(layers.length * 9);
   const materialIds = new Uint32Array(layers.length);
-  const smoothFaces: number[] = [];
+  const smoothFaces = smoothing.map((): number[] => []);
   layers.forEach((layer, t) => {
     const { material, triangle } = layer;
     materialIds[t] = material;
-    if (smoothing?.includes(layer)) smoothFaces.push(t);
+    smoothing.forEach(({ includes }, group) => {
+      if (includes(layer)) smoothFaces[group]?.push(t);
+    });
     for (let corner = 0; corner < 3; corner++) {
       const position = placeMeshCorner(
         placement,
@@ -81,21 +86,24 @@ export const buildCitySceneMesh = (
       positions.set(position, t * 9 + corner * 3);
     }
   });
-  if (smoothing !== undefined && smoothFaces.length === 0) {
-    throw new Error("No building wall faces match the smoothing selection");
+  if (smoothFaces.some((faces) => faces.length === 0)) {
+    throw new Error("No faces match a smoothing selection");
   }
+  let normals: Float32Array | undefined;
+  smoothing.forEach(({ angleDegrees }, group) => {
+    const faces = smoothFaces[group] ?? [];
+    const smoothed = normalsByAngle(positions, faces, angleDegrees);
+    if (normals === undefined) normals = smoothed;
+    else {
+      for (const t of faces) {
+        normals.set(smoothed.subarray(t * 9, t * 9 + 9), t * 9);
+      }
+    }
+  });
   const sceneMesh = makeSceneMesh({
     positions,
     materialIds,
-    ...(smoothing === undefined
-      ? {}
-      : {
-          normals: normalsByAngle(
-            positions,
-            smoothFaces,
-            smoothing.angleDegrees,
-          ),
-        }),
+    ...(normals === undefined ? {} : { normals }),
     materials,
   });
   assertCityMeshFitsDevice(sceneMesh);
@@ -113,10 +121,12 @@ export const buildPlateauSceneMesh = (
     placement,
     layers,
     wallSmoothing === undefined
-      ? undefined
-      : {
-          ...wallSmoothing,
-          includes: ({ material, triangle }) =>
-            material === slots.wall && wallSmoothing.includes(triangle),
-        },
+      ? []
+      : [
+          {
+            ...wallSmoothing,
+            includes: ({ material, triangle }) =>
+              material === slots.wall && wallSmoothing.includes(triangle),
+          },
+        ],
   );

@@ -24,7 +24,17 @@ const entries = (value: unknown): unknown[] => {
   return value;
 };
 
-const project = (position: unknown): Point => {
+export type Projection = (lon: number, lat: number) => Point;
+
+const toStatePlane: Projection = (lon, lat) => {
+  const [x, y] = statePlane.forward<[number, number]>([lon, lat]);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new Error("Position could not be projected to State Plane");
+  }
+  return [x * METRES_PER_SURVEY_FOOT, y * METRES_PER_SURVEY_FOOT];
+};
+
+const project = (position: unknown, projection: Projection): Point => {
   const [lon, lat] = entries(position);
   if (
     typeof lon !== "number" ||
@@ -36,11 +46,7 @@ const project = (position: unknown): Point => {
   ) {
     throw new Error("Invalid longitude or latitude");
   }
-  const [x, y] = statePlane.forward<[number, number]>([lon, lat]);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    throw new Error("Position could not be projected to State Plane");
-  }
-  return [x * METRES_PER_SURVEY_FOOT, y * METRES_PER_SURVEY_FOOT];
+  return projection(lon, lat);
 };
 
 export const signedArea = (ring: readonly Point[]): number => {
@@ -53,8 +59,14 @@ export const signedArea = (ring: readonly Point[]): number => {
   );
 };
 
-const parseRing = (value: unknown, isShell: boolean): readonly Point[] => {
-  const projected = entries(value).map(project);
+const parseRing = (
+  value: unknown,
+  isShell: boolean,
+  projection: Projection,
+): readonly Point[] => {
+  const projected = entries(value).map((position) =>
+    project(position, projection),
+  );
   const first = projected[0];
   const last = projected.pop();
   if (first?.[0] !== last?.[0] || first?.[1] !== last?.[1]) {
@@ -73,16 +85,21 @@ const parseRing = (value: unknown, isShell: boolean): readonly Point[] => {
   return area > 0 === isShell ? ring : ring.reverse();
 };
 
-const parsePolygon = (value: unknown): Polygon =>
-  entries(value).map((ring, i) => parseRing(ring, i === 0));
+const parsePolygon = (value: unknown, projection: Projection): Polygon =>
+  entries(value).map((ring, i) => parseRing(ring, i === 0, projection));
 
-export const projectedPolygons = (value: unknown): Polygon[] => {
+export const projectedPolygons = (
+  value: unknown,
+  projection: Projection = toStatePlane,
+): Polygon[] => {
   const { type, coordinates } = object(value);
   switch (type) {
     case "Polygon":
-      return [parsePolygon(coordinates)];
+      return [parsePolygon(coordinates, projection)];
     case "MultiPolygon":
-      return entries(coordinates).map(parsePolygon);
+      return entries(coordinates).map((polygon) =>
+        parsePolygon(polygon, projection),
+      );
     default:
       throw new Error("Expected Polygon or MultiPolygon geometry");
   }
