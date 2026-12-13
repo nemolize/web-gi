@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { vec3 } from "@/gi/math";
-import rendererSource from "@/gi/renderer.ts?raw";
+import { WATER_CYCLE_MS } from "@/gi/renderer";
 import { buildFurnaceMeshScene } from "@/gi/scene";
 import { FLAG_HAS_MESH, FLAG_HAS_WATER } from "@/gi/settings";
 import bdptCandidateWgsl from "@/gi/shaders/bdpt-candidate.wgsl?raw";
@@ -100,8 +100,7 @@ describe("visible water", () => {
       const order = Array.from({ length: n }, (_, j) => j).sort(
         (a, b) => frac((a + 1) * golden) - frac((b + 1) * golden),
       );
-      const loop = /WATER_CYCLE_MS = ([\d_]+);/.exec(rendererSource)?.[1];
-      const loopSeconds = Number(loop?.replaceAll("_", "")) / 1000;
+      const loopSeconds = WATER_CYCLE_MS / 1000;
       ripples.forEach((wave, j) => {
         const k = low * 2 ** ((3 * (order.indexOf(j) + 0.5)) / n);
         const angle = heading + Math.PI * ((j + 0.5) / n - 0.5);

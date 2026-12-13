@@ -17,9 +17,10 @@ and added a fine grid in Reference mode.
 The three waves are replaced by 24 whose wavenumbers cover three octaves, from
 just below the old longest wave to about four times the old shortest: 493 to
 3618 radians per scene unit, about 13 m to 1.7 m where a unit is a kilometre.
-Each wave carries the same slope variance, so each octave does too, and the
-short waves are no longer a small remainder. The slope covariance `C` over all
-of them equals that of the three, so where every wave has faded the widened sun
+Each octave carries about a third of the slope variance (34, 33 and 33%), so
+the short waves are no longer a small remainder. Single waves differ by up to
+1.7 times with their heading, `C` not being the same in every direction. The
+slope covariance `C` over all of them equals that of the three, so where every wave has faded the widened sun
 lobe of [ADR 0003](0003-water-ripple-prefiltering.md) is as wide as before.
 Where only some have, it differs. The spread follows no measured sea spectrum.
 
