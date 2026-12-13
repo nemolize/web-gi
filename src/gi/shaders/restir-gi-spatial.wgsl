@@ -101,8 +101,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         other.samplePos.xyz,
         other.sampleNormal.xyz,
       );
-      // A rejected shift drops the neighbour outright: folding it in with a zero
-      // weight would still raise M and Z, darkening the pixel instead.
+      // Deliberate bias: the support test below does not reject this shift, so
+      // counting the neighbour would darken the pixel.
       if (jacobian <= 0.0) {
         continue;
       }
@@ -169,7 +169,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       z += giM(srcReservoirs[reservoirIndex(vec2u(coord))]);
     }
   }
-  giSetM(&reservoir, z);
+  // With no sample to normalise, keep every candidate's M for temporal reuse.
+  if (giWSum(reservoir) > 0.0) {
+    giSetM(&reservoir, z);
+  }
 
   dstReservoirs[index] = reservoir;
 }
