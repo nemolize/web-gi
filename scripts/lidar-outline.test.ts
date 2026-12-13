@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
+  curvedRing,
   isSimple,
   polygonHas,
   regionPolygons,
@@ -111,9 +112,56 @@ it("replaces a ring known to be round with a polygon of the same area", () => {
       }
     }
   }
-  const outline = (round: boolean) =>
-    regionPolygons(disc, SIDE, () => false, { ...options, round })[0]?.[0];
-  expect(outline(true)).toHaveLength(24);
-  expect(signedArea(outline(true) ?? [])).toBeCloseTo(disc.length);
-  expect(outline(false)?.length).toBeLessThan(24);
+  const outline = (shape?: "round") =>
+    regionPolygons(disc, SIDE, () => false, { ...options, shape })[0]?.[0];
+  expect(outline("round")).toHaveLength(24);
+  expect(signedArea(outline("round") ?? [])).toBeCloseTo(disc.length);
+  expect(outline()?.length).toBeLessThan(24);
+});
+
+/** The change of direction at each corner of a ring, in degrees. */
+const turns = (ring: readonly Point[]) =>
+  ring.map(([x, y], i) => {
+    const [px, py] = ring[(i + ring.length - 1) % ring.length] ?? [x, y];
+    const [nx, ny] = ring[(i + 1) % ring.length] ?? [x, y];
+    const turn = Math.atan2(ny - y, nx - x) - Math.atan2(y - py, x - px);
+    return (
+      (Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) * 180) / Math.PI
+    );
+  });
+const sharpest = (ring: readonly Point[]) => Math.max(...turns(ring));
+
+it("turns gently round a traced curve", () => {
+  const lens: number[] = [];
+  for (let j = 0; j < SIDE; j++) {
+    for (let i = 0; i < SIDE; i++) {
+      if (Math.hypot((i + 0.5 - 10) / 9, (j + 0.5 - 10) / 7) <= 1) {
+        lens.push(j * SIDE + i);
+      }
+    }
+  }
+  const [ring = []] = traceRings(lens, SIDE);
+  expect(sharpest(curvedRing(ring))).toBeLessThan(40);
+});
+
+it("keeps the corners between long facades of a curved plan", () => {
+  const [ring = []] = traceRings(rectangle(2, 2, 16, 16), SIDE);
+  const curved = curvedRing(ring);
+  expect(sharpest(curved)).toBeCloseTo(90);
+  expect(curved).toHaveLength(4);
+});
+
+it("rounds the join of a long facade and a curved end", () => {
+  const curved = curvedRing([
+    [0, 0],
+    [20, 0],
+    [22, 6],
+    [22, 8],
+    [20, 14],
+    [0, 14],
+  ]);
+  const angles = turns(curved);
+  curved.forEach(([x], i) => {
+    if (x > 10) expect(angles[i]).toBeLessThan(40);
+  });
 });

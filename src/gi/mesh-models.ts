@@ -85,7 +85,7 @@ export const MESH_SCENE_CREDITS: Partial<
     },
   },
   chicago: {
-    text: "USGS 3D Elevation Program lidar (Cook County, 2017) and National Hydrography Dataset, U.S. Geological Survey. Cropped to 3.5 km of downtown Chicago; buildings extruded from the point cloud with flat colours, flat land and reflective water",
+    text: "USGS 3D Elevation Program lidar (Cook County, 2017) and National Hydrography Dataset, U.S. Geological Survey. Cropped to 4.25 km of downtown Chicago; buildings extruded from the point cloud with flat colours, flat land and reflective water",
     source: {
       name: "Lidar survey",
       url: "https://www.fisheries.noaa.gov/inport/item/59012",
@@ -168,10 +168,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "chicago",
     {
       name: "Chicago",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/chicago-61a7029e.wgmb",
-      bytes: 10286064,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/chicago-46d2fa37.wgmb",
+      bytes: 12273424,
       sha256:
-        "61a7029e128d79501036420a573c849f80292ae6bbca3d242de8dec79400d4bd",
+        "46d2fa37d9076cfdc3fc3cc0d945d5d0e041cb98baa72d38113d4a636c196a19",
     },
   ],
   [

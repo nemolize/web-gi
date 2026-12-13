@@ -182,12 +182,51 @@ export const discRing = (ring: readonly Point[]): Point[] => {
   ]);
 };
 
+// Edges at least this long are straight facades, whose corners stay.
+const FACADE_CELLS = 9;
+const CURVE_TOLERANCE_CELLS = 0.8;
+
+const averaged = (ring: readonly Point[]): Point[] =>
+  ring.map(([x, y], i) => {
+    const [px, py] = ring[(i + ring.length - 1) % ring.length] ?? [x, y];
+    const [nx, ny] = ring[(i + 1) % ring.length] ?? [x, y];
+    return [(px + 2 * x + nx) / 4, (py + 2 * y + ny) / 4];
+  });
+
+/** Chaikin's corner cutting, except where two facades meet. */
+const cutCorners = (ring: readonly Point[]): Point[] =>
+  ring.flatMap((point, i) => {
+    const [x, y] = point;
+    const beside = [ring.length - 1, 1].map(
+      (step) => ring[(i + step) % ring.length] ?? point,
+    );
+    if (beside.every(([u, v]) => Math.hypot(u - x, v - y) >= FACADE_CELLS)) {
+      return [point];
+    }
+    return beside.map(([u, v]): Point => [(3 * x + u) / 4, (3 * y + v) / 4]);
+  });
+
+/** The outline of a plan known to be curved, without the traced steps. */
+export const curvedRing = (ring: readonly Point[]): Point[] => {
+  // Steps of one cell, so that averaging acts evenly along the outline.
+  const steps = ring.flatMap(([x, y], i) => {
+    const [nx, ny] = ring[(i + 1) % ring.length] ?? [x, y];
+    const count = Math.max(1, Math.round(Math.hypot(nx - x, ny - y)));
+    return Array.from({ length: count }, (_, k): Point => [
+      x + ((nx - x) * k) / count,
+      y + ((ny - y) * k) / count,
+    ]);
+  });
+  const smooth = averaged(averaged(averaged(steps)));
+  return cutCorners(cutCorners(simplifyRing(smooth, CURVE_TOLERANCE_CELLS)));
+};
+
 export type OutlineOptions = {
   /** Outline error allowed when simplifying, in cells. */
   readonly tolerance: number;
   readonly minHoleCells: number;
-  /** The plan is known to be circular, which the traced steps cannot show. */
-  readonly round?: boolean;
+  /** The plan is known to be circular or curved: the traced steps cannot tell. */
+  readonly shape?: "round" | "curved" | undefined;
 };
 
 export const polygonHas = (polygon: Polygon, [x, y]: Point): boolean => {
@@ -211,7 +250,7 @@ export const regionPolygons = (
   cells: readonly number[],
   side: number,
   occupied: (cell: number) => boolean,
-  { tolerance, minHoleCells, round }: OutlineOptions,
+  { tolerance, minHoleCells, shape }: OutlineOptions,
 ): Polygon[] => {
   const rings = traceRings(cells, side);
   const shells = rings.filter((ring) => signedArea(ring) > 0);
@@ -234,9 +273,10 @@ export const regionPolygons = (
         [(at % side) + 0.5, Math.floor(at / side) + 0.5],
       );
     });
-    if (round) {
-      const disc = [discRing(shell), ...own.map((r) => simplifyRing(r, 0))];
-      if (isSimple(disc)) return [disc];
+    if (shape) {
+      const outer = shape === "round" ? discRing(shell) : curvedRing(shell);
+      const curved = [outer, ...own.map((r) => simplifyRing(r, 0))];
+      if (isSimple(curved)) return [curved];
     }
     for (const limit of [tolerance, tolerance / 2, tolerance / 4, 0]) {
       const polygon = [shell, ...own].map((ring) => simplifyRing(ring, limit));

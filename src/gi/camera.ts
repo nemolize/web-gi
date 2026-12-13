@@ -61,7 +61,7 @@ const NEW_YORK_CAMERA: OrbitCamera = {
 
 const CHICAGO_CAMERA: OrbitCamera = {
   target: vec3(0.5, 0.3, 0.5),
-  radius: 3.4,
+  radius: 4.2,
   yaw: (68 * Math.PI) / 180,
   pitch: (27 * Math.PI) / 180,
   fovY: (46 * Math.PI) / 180,

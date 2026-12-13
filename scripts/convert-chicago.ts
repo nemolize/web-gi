@@ -29,8 +29,8 @@ import {
 const NAME = "Chicago";
 const SURVEY =
   "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_IL_4County_Cook_2017_LAS_2019";
-const CENTRE = { lon: -87.625, lat: 41.885 };
-const EXTENT_HALF_WIDTH = 1750;
+const CENTRE = { lon: -87.62048, lat: 41.885 };
+const EXTENT_HALF_WIDTH = 2125;
 const GROUND_HALF_WIDTH = EXTENT_HALF_WIDTH + 100;
 const UNITS_PER_METRE = 0.001;
 // Octree depth 9 puts a point about every 1.2 m.
@@ -89,6 +89,17 @@ const ROUND_TOWERS = [
 ].map(({ lon, lat }) => project(lon, lat));
 const ROUND_RADIUS = 20;
 const ROUND_MIN_HEIGHT = 100;
+// Curved plans, picked from a top view of the roofs.
+const CURVED_TOWERS = [
+  { lon: -87.61231, lat: 41.8915 }, // Lake Point Tower
+  { lon: -87.63604, lat: 41.8809 },
+  { lon: -87.63941, lat: 41.88623 },
+  { lon: -87.62627, lat: 41.89729 },
+  { lon: -87.61613, lat: 41.88718 },
+  { lon: -87.61818, lat: 41.89146 },
+].map(({ lon, lat }) => project(lon, lat));
+const CURVED_RADIUS = 25;
+const CURVED_MIN_HEIGHT = 40;
 
 const WATER_TYPES = new Map([
   [336, "canal"],
@@ -193,6 +204,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
   let { minX, minY, maxX, maxY } = rectAround(0, 0, GROUND_HALF_WIDTH);
   const layers: Layer[] = [];
   let roundRoofs = 0;
+  const curvedFound = new Set<number>();
   const roofs = kept.flatMap((building) =>
     building.regions.map((i) => ({ i, building })),
   );
@@ -212,17 +224,25 @@ export const main = async (args: readonly string[]): Promise<void> => {
       const other = labels[at] ?? -1;
       return members.has(other) && (regions[other]?.height ?? 0) > height;
     };
-    const round =
-      height >= ROUND_MIN_HEIGHT &&
-      ROUND_TOWERS.some(
-        ([x, y]) => Math.hypot(centre[0] - x, centre[1] - y) <= ROUND_RADIUS,
+    const named = (at: readonly Point[], radius: number) =>
+      at.findIndex(
+        ([x, y]) => Math.hypot(centre[0] - x, centre[1] - y) <= radius,
       );
-    if (round) roundRoofs++;
+    let shape: "round" | "curved" | undefined;
+    if (height >= ROUND_MIN_HEIGHT && named(ROUND_TOWERS, ROUND_RADIUS) >= 0) {
+      shape = "round";
+      roundRoofs++;
+    }
+    const curved = named(CURVED_TOWERS, CURVED_RADIUS);
+    if (height >= CURVED_MIN_HEIGHT && curved >= 0) {
+      shape = "curved";
+      curvedFound.add(curved);
+    }
     const polygons = regionPolygons(
       underlapped(segmentation, grid.side, i, building),
       grid.side,
       occupied,
-      { ...OUTLINE, round },
+      { ...OUTLINE, shape },
     ).map((polygon) => polygon.map((ring) => ring.map(toMetres)));
     for (const polygon of polygons) {
       for (const [x, y] of polygon[0] ?? []) {
@@ -236,6 +256,9 @@ export const main = async (args: readonly string[]): Promise<void> => {
   }
   if (roundRoofs < ROUND_TOWERS.length) {
     throw new Error("A Marina City tower is missing from the crop");
+  }
+  if (curvedFound.size < CURVED_TOWERS.length) {
+    throw new Error("A curved tower is missing from the crop");
   }
   const missing = towers.filter(({ height }) => height < DARK_MIN_HEIGHT);
   if (missing.length > 0) {
@@ -276,6 +299,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
       clippedBuildings: buildings.filter(({ clipped }) => clipped).length,
       elevatedCells: segmentation.elevatedCells,
       roundRoofs,
+      curvedTowers: [...curvedFound].sort(),
       droppedRegions: dropped,
       buildingsOnWater: buildings.length - ashore.length,
       towerHeights: towers.map(({ name, height }) => [name, height]),

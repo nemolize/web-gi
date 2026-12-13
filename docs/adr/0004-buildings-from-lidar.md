@@ -18,9 +18,11 @@ is built from the public-domain USGS point cloud. The survey's classes and a
    Tower among them, unclassified, so the building class alone loses them.
 2. **Cells low over a bridge deck are left out.** Trains, stations and railings
    are not classed as deck. A cell is judged by its own height above a nearby
-   deck, which leaves 36,968 cells out.
-3. **The two Marina City towers are named and drawn round.** Their traced
-   outline turns too sharply at each step to shade as a curve.
+   deck, which leaves 41,061 cells out.
+3. **Curved towers are named.** The traced outline turns too sharply at each
+   step to shade as a curve, so the two Marina City towers are drawn round and
+   six other curved plans have their outline averaged, keeping the corners
+   between straight edges.
 4. **A lower roof runs under the taller tier beside it.** Each outline is
    simplified on its own, which otherwise leaves slits down to the ground.
 
@@ -39,6 +41,6 @@ is built from the public-domain USGS point cloud. The survey's classes and a
 
 - A few elevated-railway stations can remain as small blocks.
 - A building far below a neighbouring deck loses the cells beside it.
-- Other curved plans, such as Lake Point Tower, shade as facets.
+- A curved building that is not named shades as facets.
 
 The thresholds were chosen empirically on this survey.

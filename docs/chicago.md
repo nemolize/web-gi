@@ -1,9 +1,9 @@
 # Chicago scene
 
-`Chicago` covers a 3.5 km square of downtown Chicago, centred near
-41.885° N, 87.625° W: the Loop and Near North Side, with Willis Tower,
-875 North Michigan Avenue, Marina City, the Chicago River and the Lake
-Michigan shore. Streets are the gaps between buildings. The river and lake
+`Chicago` covers a 4.25 km square of downtown Chicago, centred near
+41.885° N, 87.620° W: the Loop and Near North Side, with Willis Tower,
+875 North Michigan Avenue, Marina City, Lake Point Tower, the Chicago River,
+the Lake Michigan shore and the whole of Navy Pier. Streets are the gaps between buildings. The river and lake
 use the same reflective water material and ripples as the
 [London scene](london.md).
 
@@ -48,7 +48,7 @@ point cloud, so the buildings are derived from it:
 - Read the octree nodes over the crop down to depth 9, a point about every
   1.2 m. Coordinates are Web Mercator, scaled by the cosine of the centre
   latitude to local metres.
-- The ground is one plane at the median height of the ground points (180.7 m).
+- The ground is one plane at the median height of the ground points (180.5 m).
 - On a 1.5 m grid, keep the highest unclassified (class 1) or building
   (class 6) return per cell that stands 4 m or more above ground. The survey
   leaves most towers unclassified, so class 6 alone has no high-rises.
@@ -61,12 +61,14 @@ point cloud, so the buildings are derived from it:
   bridges, and the elevated railway with most of its trains and stations.
 - Regions that touch are one building, kept or dropped whole by its centre. A
   building that reaches the grid's edge, 100 m past the crop, cannot be judged
-  whole and is left out; Navy Pier is one.
+  whole and is left out.
 - Outlines are simplified with a 1.1-cell tolerance. Courtyards of 60 cells or
   more stay open.
 - The two Marina City towers become regular 24-sided polygons of the same
-  area. Other curved plans, Lake Point Tower among them, keep their traced
-  outline and shade as facets.
+  area.
+- Six other curved plans, Lake Point Tower among them, are listed by position.
+  Their traced outline is averaged and its corners cut, except between straight
+  edges of 9 cells or more. A curved building not in the list shades as facets.
 - Walls meeting at 40° or less share smooth normals, so round towers shade as
   curves while square and 45° cut corners stay sharp.
 - A building is left out when most of its cells belong to roof regions whose
@@ -78,15 +80,15 @@ point cloud, so the buildings are derived from it:
 - Willis Tower and 875 North Michigan Avenue get a dark wall colour. Their
   heights come out as 445 m and 338 m.
 
-The model keeps 956 buildings made of 2,980 roof regions. 10 buildings on the
-water and 3,300 small clusters are left out. It has 104,131 triangles,
-including 313 water triangles, and is 10,286,064 bytes (9.8 MiB), inside the
+The model keeps 1,143 buildings made of 3,422 roof regions. 10 buildings on the
+water and 3,963 small clusters are left out. It has 124,187 triangles,
+including 363 water triangles, and is 12,273,424 bytes (11.7 MiB), inside the
 350,000 triangle and 35 MiB limits with no thinning.
 
 ## Rebuild
 
 Fetch the water polygons, then convert, all under the ignored `models/`
-directory. The converter downloads about 220 MiB of survey tiles into the
+directory. The converter downloads about 260 MiB of survey tiles into the
 cache directory and reuses them on the next run.
 
 ```sh
