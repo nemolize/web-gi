@@ -39,6 +39,12 @@ describe("visible water", () => {
     expect(waterWgsl).toContain("if (reflected.hit && !reflected.water) {");
   });
 
+  it("leaves the ripples unfiltered in Reference mode, which is the ground truth", () => {
+    expect(waterWgsl).toMatch(
+      /var footprint: mat2x2f;\s*if \(\(uni\.flags & FLAG_REFERENCE\) == 0u\) \{\s*footprint = waterPixelFootprint\(hit, incoming\);\s*\}/,
+    );
+  });
+
   it("advertises water only when a mesh material declares it", () => {
     const scene = buildFurnaceMeshScene(vec3(1, 1, 1), vec3(0, 0, 0));
     expect(sceneFlags(scene)).toBe(FLAG_HAS_MESH);

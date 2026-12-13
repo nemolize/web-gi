@@ -237,6 +237,8 @@ PR; skipping keeps that signal honest.
   — why FXAA and SMAA keep one fixed search distance.
 - [ADR 0002: angle-based smoothing during mesh conversion](docs/adr/0002-angle-based-mesh-normals.md)
   — where converters can smooth neighbouring faces and preserve sharp edges.
+- [ADR 0003: water ripples are filtered by the pixel footprint](docs/adr/0003-water-ripple-prefiltering.md)
+  — why distant ripples fade and the sun's reflection widens in their place.
 
 ## Known limitations
 
