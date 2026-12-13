@@ -55,9 +55,8 @@ point cloud, so the buildings are derived from it:
 - Neighbouring cells within 4 m of height form one roof region, extruded to
   its median height; a tower with setbacks becomes several regions. A region
   under 40 cells joins the neighbour it touches most, or is dropped.
-- A cell within 6 m of a bridge-deck return (class 17) and no more than 8 m
-  above it is left out: bridges, and the elevated railway with most of its
-  trains and stations.
+- A cell within 6 m east-west and north-south of a bridge-deck return (class 17) and no more than 8 m above it, or anywhere below it, is left out:
+  bridges, and the elevated railway with most of its trains and stations.
 - Regions that touch are one building, kept or dropped whole by its centre. A
   building that reaches the grid's edge, 100 m past the crop, cannot be judged
   whole and is left out; Navy Pier is one.
@@ -68,7 +67,8 @@ point cloud, so the buildings are derived from it:
   outline and shade as facets.
 - Walls meeting at 40° or less share smooth normals, so round towers shade as
   curves while square and 45° cut corners stay sharp.
-- A building mostly on the water (boats, breakwaters) is left out.
+- A building is left out when most of its cells belong to roof regions whose
+  bounding-box centre is on the water (boats, breakwaters).
 - Each lower roof runs 3 m under the taller tier beside it, so their separately
   simplified outlines leave no slit.
 - Land and water are triangulated separately at ground height. Bridge decks
@@ -83,12 +83,14 @@ including 313 water triangles, and is 10,286,064 bytes (9.8 MiB), inside the
 
 ## Rebuild
 
-Fetch the water polygons, then convert. The converter downloads about 220 MiB
-of survey tiles into the cache directory and reuses them on the next run.
+Fetch the water polygons, then convert, all under the ignored `models/`
+directory. The converter downloads about 220 MiB of survey tiles into the
+cache directory and reuses them on the next run.
 
 ```sh
 set -e
 pnpm install --frozen-lockfile
+mkdir -p models/chicago
 nhd=https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer
 curl --fail --silent --show-error --get "$nhd/9/query" \
   --data-urlencode 'where=1=1' \
@@ -96,15 +98,16 @@ curl --fail --silent --show-error --get "$nhd/9/query" \
   --data-urlencode 'geometryType=esriGeometryEnvelope' \
   --data-urlencode 'inSR=4326' --data-urlencode 'spatialRel=esriSpatialRelIntersects' \
   --data-urlencode 'outFields=*' --data-urlencode 'outSR=4326' \
-  --data-urlencode 'f=geojson' --output rivers.geojson
+  --data-urlencode 'f=geojson' --output models/chicago/rivers.geojson
 curl --fail --silent --show-error --get "$nhd/12/query" \
   --data-urlencode "where=PERMANENT_IDENTIFIER='{0BB28A37-D665-4735-A2DA-5C08014F9EEF}'" \
   --data-urlencode 'outFields=gnis_name,ftype,permanent_identifier' \
   --data-urlencode 'outSR=4326' --data-urlencode 'geometryPrecision=6' \
   --data-urlencode 'maxAllowableOffset=0.00003' \
-  --data-urlencode 'f=geojson' --output lake.geojson
+  --data-urlencode 'f=geojson' --output models/chicago/lake.geojson
 node scripts/run-ts.mjs scripts/convert-chicago.ts \
-  lidar-cache rivers.geojson lake.geojson chicago.wgmb
+  models/chicago/cache models/chicago/rivers.geojson \
+  models/chicago/lake.geojson models/chicago/chicago.wgmb
 ```
 
 The recorded build used water downloads with SHA-256
