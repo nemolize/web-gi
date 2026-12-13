@@ -96,8 +96,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     var jacobian = 0.0;
     if (targetPdf > 0.0) {
       jacobian = reconnectionJacobian(
-        neighborPosition,
-        x,
+        giVisiblePoint(neighborPosition, neighborNormal),
+        giVisiblePoint(x, n),
         other.samplePos.xyz,
         other.sampleNormal.xyz,
       );

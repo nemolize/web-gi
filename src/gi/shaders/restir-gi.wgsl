@@ -42,7 +42,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
   let dir = cosineSampleHemisphere(n, rand(), rand());
   let cosTheta = dot(n, dir);
-  let hit = traceScene(x + n * SURFACE_EPS, dir);
+  let hit = traceScene(giVisiblePoint(x, n), dir);
   if (hit.hit && hit.materialIndex == 0u && cosTheta > 0.0) {
     // Emissive hits contribute nothing: direct light is ReSTIR DI's job, so
     // counting it again here would double the first bounce.
@@ -90,8 +90,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         var jacobian = 0.0;
         if (targetPdf > 0.0) {
           jacobian = reconnectionJacobian(
-            prevPosition,
-            x,
+            giVisiblePoint(prevPosition, prevNormal),
+            giVisiblePoint(x, n),
             prev.samplePos.xyz,
             prev.sampleNormal.xyz,
           );

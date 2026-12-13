@@ -492,9 +492,15 @@ fn diSupported(x: vec3f, n: vec3f, albedo: vec3f, lightPos: vec3f, lightQuad: u3
     && luminance(albedo * q.emission.xyz) > 0.0;
 }
 
+// GI candidate rays leave from here, so weights are measured from here too:
+// measured from `x`, a grazing sample's target keeps an angle its pdf lacks.
+fn giVisiblePoint(x: vec3f, n: vec3f) -> vec3f {
+  return x + n * SURFACE_EPS;
+}
+
 /** Reflected radiance towards the visible point for a stored GI sample. */
 fn giContribution(x: vec3f, n: vec3f, albedo: vec3f, r: GiReservoir) -> vec3f {
-  let d = r.samplePos.xyz - x;
+  let d = r.samplePos.xyz - giVisiblePoint(x, n);
   let dist2 = max(dot(d, d), 1e-9);
   let wi = d * inverseSqrt(dist2);
   let cosX = dot(n, wi);
@@ -511,7 +517,7 @@ fn giTargetPdf(x: vec3f, n: vec3f, albedo: vec3f, r: GiReservoir) -> f32 {
 
 /** See `diSupported`; the same reduction, for a stored GI sample. */
 fn giSupported(x: vec3f, n: vec3f, albedo: vec3f, r: GiReservoir) -> bool {
-  let d = r.samplePos.xyz - x;
+  let d = r.samplePos.xyz - giVisiblePoint(x, n);
   return dot(n, d) > 0.0
     && dot(r.sampleNormal.xyz, -d) > 0.0
     && luminance(albedo * r.radiance.xyz) > 0.0;
