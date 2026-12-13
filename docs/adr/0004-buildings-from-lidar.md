@@ -1,0 +1,44 @@
+# ADR 0004 — Chicago's buildings are derived from lidar, with corrections
+
+- Status: accepted
+- Date: 2026-12-13
+
+## Context
+
+Chicago has no building dataset whose terms clearly allow publishing a derived
+model ([Chicago scene](../chicago.md#other-sources-considered)), so the scene
+is built from the public-domain USGS point cloud. The survey's classes and a
+1.5 m grid do not describe buildings on their own.
+
+## Decision
+
+`scripts/convert-chicago.ts` corrects for the following.
+
+1. **Unclassified returns are roofs.** The survey leaves most towers, Willis
+   Tower among them, unclassified, so the building class alone loses them.
+2. **Cells low over a bridge deck are left out.** Trains, stations and railings
+   are not classed as deck. A cell is judged by its own height above a nearby
+   deck, which leaves 36,968 cells out.
+3. **The two Marina City towers are named and drawn round.** Their traced
+   outline turns too sharply at each step to shade as a curve.
+4. **A lower roof runs under the taller tier beside it.** Each outline is
+   simplified on its own, which otherwise leaves slits down to the ground.
+
+## Rejected
+
+- **A share of deck returns per roof region.** It dropped whole buildings that
+  stand beside a low ramp, and with a higher share it kept wide stations as
+  blocks in the street.
+- **Detecting round plans by their overlap with a disc.** It also rounded
+  squares with cut or ragged corners: 20 outlines were replaced, of which only
+  the two Marina City towers were clearly round.
+- **A wider smoothing crease instead of named towers.** It smooths the 45° cut
+  corners that must stay sharp.
+
+## Known limits
+
+- A few elevated-railway stations can remain as small blocks.
+- A building far below a neighbouring deck loses the cells beside it.
+- Other curved plans, such as Lake Point Tower, shade as facets.
+
+The thresholds were chosen empirically on this survey.

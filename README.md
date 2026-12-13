@@ -240,6 +240,8 @@ PR; skipping keeps that signal honest.
   — where converters can smooth neighbouring faces and preserve sharp edges.
 - [ADR 0003: water ripples are filtered by the pixel footprint](docs/adr/0003-water-ripple-prefiltering.md)
   — why distant ripples fade and the sun's reflection widens in their place.
+- [ADR 0004: Chicago's buildings are derived from lidar](docs/adr/0004-buildings-from-lidar.md)
+  — which corrections turn the point cloud into buildings, and what remains.
 
 ## Known limitations
 
