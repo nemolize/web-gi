@@ -14,41 +14,42 @@ and added a fine grid in Reference mode.
 
 ## Decision
 
-Each of the three waves is split into a band of waves around its wavenumber, 16
-in all: 8, 5 and 3. A band keeps its share `w` of the total slope variance, and
-the slope covariance `C` over all 16 waves equals that of the three, so where
-every wave has faded the widened sun lobe of
-[ADR 0003](0003-water-ripple-prefiltering.md) is as wide as before. Where only
-some have, it can differ: the wavenumbers now run from 480 to 1123 radians per
-scene unit, against 541 to 1001. The spread approximates no measured sea
-spectrum.
+The three waves are replaced by 24 whose wavenumbers cover three octaves, from
+just below the old longest wave to about four times the old shortest: 493 to
+3618 radians per scene unit, about 13 m to 1.7 m where a unit is a kilometre.
+Each wave carries the same slope variance, so each octave does too, and the
+short waves are no longer a small remainder. The slope covariance `C` over all
+of them equals that of the three, so where every wave has faded the widened sun
+lobe of [ADR 0003](0003-water-ripple-prefiltering.md) is as wide as before.
+Where only some have, it differs. The spread follows no measured sea spectrum.
 
-For wave `j` (from 0) of a band with `n` waves:
+For wave `j` (from 0) of the `n = 24`:
 
-- **Wavenumber.** The band edges are the geometric means of neighbouring old
-  wavenumbers, and each outer edge mirrors the inner one around its old
-  wavenumber. The band is cut into `n` equal steps in the logarithm, and the
-  waves take the step centres in the order of `frac((j + 1) / phi)`, `phi` being
-  the golden ratio.
-- **Slope vector.** `2 * sqrt(w / n) * sqrt(C) * u`, where the unit heading `u`
-  is at `h + pi * ((j + o) / n - 1/2)`. `h` is the longest wave's old heading and
-  `o` is 1/2, 1/4 and 3/4 for the three bands. The wavevector points along it.
-- **Cycles per loop.** `round(63 * sqrt(k / k0))`, `k0` being the longest old
-  wavenumber: deep-water dispersion, frequency proportional to `sqrt(k)`. 63 is
-  the smallest multiple of 3 that gives all 16 waves different counts; waves
-  sharing one leave their rough and calm patches standing still. The loop is
-  336 s, 21 times the old one, so the old longest wave keeps its speed.
-- **Phase.** `2 * pi * frac(i / phi)`, `i` counting all waves from 1.
+- **Wavenumber.** `low * 2 ^ (3 * (r + 0.5) / n)`, `low` being
+  `k0 * sqrt(k0 / k1)` of the two longest old wavenumbers. `r` is the rank of
+  `j` when the waves are ordered by `frac((j + 1) / phi)`, `phi` being the
+  golden ratio.
+- **Slope vector.** `2 / sqrt(n) * sqrt(C) * u`, where the unit heading `u` is
+  at `h + pi * ((j + 0.5) / n - 1/2)`, `h` being the longest wave's old heading.
+  The wavevector points along it.
+- **Cycles per loop.** The deep-water frequency `sqrt(9.81 * k / 1000)` radians
+  per second, rounded to whole cycles in the loop. It takes a scene unit as a
+  kilometre, as in Chicago and New York; a scene with a smaller unit moves
+  slower than real water. The loop is 52 s, the shortest whole number of seconds
+  that gives all 24 waves different counts: waves sharing one leave their rough
+  and calm patches standing still.
+- **Phase.** `2 * pi * frac((j + 1) / phi)`.
 
-The split of 16 over the bands and the offsets `o` were chosen empirically, and
-so was 16 itself, by how the reflection looked.
+The three octaves and the 24 waves were chosen by how the water looked.
 
 ## Rejected
 
 - **Keep three waves and record why.** The stripes are a faithful render of that
   model, but no real water repeats that regularly.
-- **8 or 12 waves.** 8 still drew a cross-hatch on the Chicago lake, and 12 a
-  honeycomb in ReSTIR.
+- **Split each old wave into a band (16 in all).** The stripes went, but most of
+  the slope stayed in the long waves and the water looked sluggish.
+- **The old waves' speed.** About half that of real water at a kilometre a unit,
+  which added to the sluggish look.
 - **Fading the waves out sooner.** The coarsest stripes came from a wave two to
   four pixels long, which a pixel does resolve, and Reference would keep them.
 - **An FFT ocean.** It needs extra passes and textures.
@@ -57,12 +58,12 @@ so was 16 itself, by how the reflection looked.
 
 Measured on the initial Chicago view:
 
-| Sun's reflection, mean linear luminance | Three waves | 16 waves |
+| Sun's reflection, mean linear luminance | Three waves | 24 waves |
 | --------------------------------------- | ----------- | -------- |
 | Reference                               | 1.221       | 1.221    |
-| ReSTIR                                  | 1.219       | 1.223    |
+| ReSTIR                                  | 1.219       | 1.225    |
 
-- Median GPU frame time in ReSTIR went from 7.80 ms to 7.86 ms (one capture
+- Median GPU frame time in ReSTIR went from 11.08 ms to 11.21 ms (one capture
   each).
 - Reference does not filter, so water finer than two pixels still aliases there.
   It now shows as irregular grain, which on the generated terrain stands out
