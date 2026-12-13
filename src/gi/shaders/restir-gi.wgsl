@@ -86,13 +86,17 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
           prevReservoirs[reservoirIndex(prevPixel)],
           TEMPORAL_M_CAP * historyConfidenceScale(),
         );
-        let jacobian = reconnectionJacobian(
-          prevPosition,
-          x,
-          prev.samplePos.xyz,
-          prev.sampleNormal.xyz,
-        );
-        if (giM(prev) > 0.0 && giTarget(prev) > 0.0 && jacobian > 0.0) {
+        var jacobian = 0.0;
+        if (giTarget(prev) > 0.0) {
+          jacobian = reconnectionJacobian(
+            prevPosition,
+            x,
+            prev.samplePos.xyz,
+            prev.sampleNormal.xyz,
+          );
+        }
+        // An empty history still counts towards M, as an empty neighbour does.
+        if (giM(prev) > 0.0 && (giTarget(prev) <= 0.0 || jacobian > 0.0)) {
           let targetPdf = giTargetPdf(x, n, albedo, prev);
           giReservoirUpdate(
             &reservoir,

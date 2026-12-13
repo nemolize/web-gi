@@ -87,23 +87,25 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     }
 
     let other = srcReservoirs[reservoirIndex(neighbor)];
-    if (giM(other) <= 0.0 || giTarget(other) <= 0.0) {
+    if (giM(other) <= 0.0) {
       continue;
     }
+    // A neighbour with nothing to offer here still counts towards M and Z:
+    // dropping it inflates the weight, and temporal reuse compounds that.
     let targetPdf = giTargetPdf(x, n, albedo, other);
-    if (targetPdf <= 0.0) {
-      continue;
-    }
-    let jacobian = reconnectionJacobian(
-      neighborPosition,
-      x,
-      other.samplePos.xyz,
-      other.sampleNormal.xyz,
-    );
-    // A rejected shift drops the neighbour outright: folding it in with a zero
-    // weight would still raise M and Z, darkening the pixel instead.
-    if (jacobian <= 0.0) {
-      continue;
+    var jacobian = 0.0;
+    if (targetPdf > 0.0) {
+      jacobian = reconnectionJacobian(
+        neighborPosition,
+        x,
+        other.samplePos.xyz,
+        other.sampleNormal.xyz,
+      );
+      // A rejected shift drops the neighbour outright: folding it in with a zero
+      // weight would still raise M and Z, darkening the pixel instead.
+      if (jacobian <= 0.0) {
+        continue;
+      }
     }
     giReservoirUpdate(
       &group,
