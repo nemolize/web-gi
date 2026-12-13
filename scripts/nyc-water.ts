@@ -58,9 +58,7 @@ export const partitionGround = (
   const water = polygonClipping.intersection(ground, localWaterways);
   const land = polygonClipping.difference(ground, water);
   if (water.length === 0 || land.length === 0) {
-    throw new Error(
-      "Expected both land and water inside the New York ground extent",
-    );
+    throw new Error("Expected both land and water inside the ground extent");
   }
   const toStatePlane = (polygons: MultiPolygon): Polygon[] =>
     polygons.map((polygon) =>
