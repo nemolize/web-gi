@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { vec3 } from "@/gi/math";
+import rendererSource from "@/gi/renderer.ts?raw";
 import { buildFurnaceMeshScene } from "@/gi/scene";
 import { FLAG_HAS_MESH, FLAG_HAS_WATER } from "@/gi/settings";
 import bdptCandidateWgsl from "@/gi/shaders/bdpt-candidate.wgsl?raw";
@@ -48,12 +49,19 @@ describe("visible water", () => {
   describe("ripple spectrum", () => {
     const ripples = [
       ...waterWgsl.matchAll(
-        /addRipple\(&ripples, vec2f\(([^)]*)\), vec2f\(([^)]*)\), phase \* (\d+)\.0 \+/g,
+        /addRipple\(&ripples, vec2f\(([^)]*)\), vec2f\(([^)]*)\), phase \* (\d+)\.0 \+ ([\d.]+)/g,
       ),
     ].map((match) => {
       const [kx = NaN, kz = NaN] = (match[1] ?? "").split(",").map(Number);
       const [sx = NaN, sz = NaN] = (match[2] ?? "").split(",").map(Number);
-      return { kx, kz, sx, sz };
+      return {
+        kx,
+        kz,
+        sx,
+        sz,
+        cycles: Number(match[3]),
+        offset: Number(match[4]),
+      };
     });
     const covariance = (waves: readonly { sx: number; sz: number }[]) =>
       [
@@ -72,6 +80,68 @@ describe("visible water", () => {
       covariance(ripples).forEach((value, i) => {
         expect(value).toBeCloseTo(replaced[i] ?? NaN, 6);
       });
+    });
+
+    it("matches the derivation in the ADR", () => {
+      const golden = (Math.sqrt(5) - 1) / 2;
+      const frac = (x: number) => x - Math.floor(x);
+      const [xx, xz, zz] = replaced;
+      const det = Math.sqrt(xx * zz - xz * xz);
+      const scale = Math.sqrt(xx + zz + 2 * det);
+      const root = [
+        (xx + det) / scale,
+        xz / scale,
+        (zz + det) / scale,
+      ] as const;
+      const k0 = Math.hypot(308, 445);
+      const k1 = Math.hypot(-592, 393);
+      const k2 = Math.hypot(961, -281);
+      const edges = [
+        k0 * Math.sqrt(k0 / k1),
+        Math.sqrt(k0 * k1),
+        Math.sqrt(k1 * k2),
+        k2 * Math.sqrt(k2 / k1),
+      ] as const;
+      const heading = Math.atan2(0.82, 0.57);
+      const bands = [
+        { n: 8, o: 0.5, slope: 0.036 * Math.hypot(0.57, 0.82) },
+        { n: 5, o: 0.25, slope: 0.024 * Math.hypot(-0.83, 0.55) },
+        { n: 3, o: 0.75, slope: 0.016 * Math.hypot(0.96, -0.28) },
+      ];
+      let index = 0;
+      bands.forEach(({ n, o, slope }, band) => {
+        const share = (slope * slope) / 2 / (xx + zz);
+        const order = Array.from({ length: n }, (_, j) => j).sort(
+          (a, b) => frac((a + 1) * golden) - frac((b + 1) * golden),
+        );
+        const low = edges[band] ?? NaN;
+        const high = edges[band + 1] ?? NaN;
+        for (let j = 0; j < n; j++, index++) {
+          const k = low * (high / low) ** ((order.indexOf(j) + 0.5) / n);
+          const angle = heading + Math.PI * ((j + o) / n - 0.5);
+          const gain = 2 * Math.sqrt(share / n);
+          const sx =
+            gain * (root[0] * Math.cos(angle) + root[1] * Math.sin(angle));
+          const sz =
+            gain * (root[1] * Math.cos(angle) + root[2] * Math.sin(angle));
+          const wave = ripples[index];
+          expect(wave?.sx).toBeCloseTo(sx, 5);
+          expect(wave?.sz).toBeCloseTo(sz, 5);
+          expect(wave?.kx).toBeCloseTo((k * sx) / Math.hypot(sx, sz), 1);
+          expect(wave?.kz).toBeCloseTo((k * sz) / Math.hypot(sx, sz), 1);
+          expect(wave?.cycles).toBe(Math.round(63 * Math.sqrt(k / k0)));
+          expect(wave?.offset).toBeCloseTo(
+            2 * Math.PI * frac((index + 1) * golden),
+            3,
+          );
+        }
+      });
+      expect(index).toBe(ripples.length);
+      // Waves sharing a frequency would leave a rough and calm pattern standing.
+      expect(new Set(ripples.map(({ cycles }) => cycles)).size).toBe(index);
+      // 63 cycles a loop at k0 is the speed of the old three in 16 s.
+      const loopMs = /WATER_CYCLE_MS = ([\d_]+);/.exec(rendererSource)?.[1];
+      expect(63 / Number(loopMs?.replaceAll("_", ""))).toBe(3 / 16_000);
     });
 
     it("leaves no wave strong enough to show as bands of its own", () => {

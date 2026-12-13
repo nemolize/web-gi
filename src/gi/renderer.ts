@@ -241,7 +241,7 @@ const PROBE_RING_SIZE = 12;
 const REFERENCE_COMPLETION_BATCH_SIZE = 4;
 const REFERENCE_CAPTURE_TIMEOUT_MS = 5 * 60_000;
 const COMPLETION_WINDOW_TIMEOUT_PADDING_MS = 30_000;
-const WATER_CYCLE_MS = 16_000;
+const WATER_CYCLE_MS = 336_000;
 
 type CompletionBatchOperations = {
   readonly getFrameCount: () => number;

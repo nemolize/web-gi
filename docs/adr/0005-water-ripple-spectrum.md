@@ -15,19 +15,33 @@ and added a fine grid in Reference mode.
 ## Decision
 
 Each of the three waves is split into a band of waves around its wavenumber, 16
-in all (8, 5 and 3). Within a band, wavenumbers are spaced geometrically and
-headings evenly over a half circle centred on the longest wave's old heading.
-Every wave keeps its band's cycles per loop and has its own starting phase.
+in all: 8, 5 and 3. A band keeps its share `w` of the total slope variance, and
+the slope covariance `C` over all 16 waves equals that of the three, so where
+every wave has faded the widened sun lobe of
+[ADR 0003](0003-water-ripple-prefiltering.md) is as wide as before. Where only
+some have, it can differ: the wavenumbers now run from 480 to 1123 radians per
+scene unit, against 541 to 1001. The spread approximates no measured sea
+spectrum.
 
-A band keeps its share of the total slope variance, and the slope covariance
-over all 16 waves equals that of the three, so the widened sun lobe of
-[ADR 0003](0003-water-ripple-prefiltering.md) is as wide as before. With `C` that
-covariance, `u` a band's unit headings, `n` its wave count and `w` its variance
-share, a wave's slope vector is `2 * sqrt(w / n) * sqrt(C) * u`, and its
-wavevector points along it.
+For wave `j` (from 0) of a band with `n` waves:
 
-The band edges, the split of 16 over the bands and the phase offsets were chosen
-empirically.
+- **Wavenumber.** The band edges are the geometric means of neighbouring old
+  wavenumbers, and each outer edge mirrors the inner one around its old
+  wavenumber. The band is cut into `n` equal steps in the logarithm, and the
+  waves take the step centres in the order of `frac((j + 1) / phi)`, `phi` being
+  the golden ratio.
+- **Slope vector.** `2 * sqrt(w / n) * sqrt(C) * u`, where the unit heading `u`
+  is at `h + pi * ((j + o) / n - 1/2)`. `h` is the longest wave's old heading and
+  `o` is 1/2, 1/4 and 3/4 for the three bands. The wavevector points along it.
+- **Cycles per loop.** `round(63 * sqrt(k / k0))`, `k0` being the longest old
+  wavenumber: deep-water dispersion, frequency proportional to `sqrt(k)`. 63 is
+  the smallest multiple of 3 that gives all 16 waves different counts; waves
+  sharing one leave their rough and calm patches standing still. The loop is
+  336 s, 21 times the old one, so the old longest wave keeps its speed.
+- **Phase.** `2 * pi * frac(i / phi)`, `i` counting all waves from 1.
+
+The split of 16 over the bands and the offsets `o` were chosen empirically, and
+so was 16 itself, by how the reflection looked.
 
 ## Rejected
 
