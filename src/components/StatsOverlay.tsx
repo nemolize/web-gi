@@ -14,12 +14,21 @@ export const StatsOverlay = ({ stats, compact = false }: StatsOverlayProps) => {
   return (
     <section
       aria-label="Stats"
-      className={`absolute top-3 z-20 rounded-lg bg-neutral-950/80 py-2 backdrop-blur ${
+      // On short screens 25.25rem is what PinTray takes from the right, plus gaps.
+      className={`absolute top-3 z-20 max-h-[calc(100%-11.25rem)] overflow-auto rounded-lg bg-neutral-950/80 py-2 backdrop-blur ${
         compact
-          ? "left-1 max-w-[max(8.25rem,calc(100%-19.5rem))] overflow-x-auto px-1.5 max-sm:[&_dl]:gap-x-1 max-sm:[&_dl]:text-[10px] max-sm:[&>details]:text-[10px]"
+          ? "left-1 max-w-[max(8.25rem,calc(100%-19.5rem))] px-1.5 max-sm:[&_dl]:gap-x-1 max-sm:[&_dl]:text-[10px] max-sm:[&>details]:text-[10px] [@media(max-height:32rem)]:max-w-[max(8.25rem,calc(100%-25.25rem))]"
           : "left-3 max-w-[calc(100vw-7rem)] px-3"
       }`}
     >
+      {stats.sceneLoadFailure !== null && (
+        <p
+          role="alert"
+          className="mb-1 max-w-xs text-xs wrap-anywhere text-red-300"
+        >
+          {stats.sceneLoadFailure.message} The previous scene is still shown.
+        </p>
+      )}
       <dl className="grid grid-cols-[auto_minmax(9ch,1fr)] gap-x-3 gap-y-0.5 font-mono text-xs whitespace-nowrap text-neutral-400">
         <dt>resolution</dt>
         <dd className="text-right text-neutral-200">
@@ -94,11 +103,6 @@ export const StatsOverlay = ({ stats, compact = false }: StatsOverlayProps) => {
             ))}
           </dl>
         </details>
-      )}
-      {stats.sceneLoadFailure !== null && (
-        <p role="alert" className="mt-1 max-w-xs text-xs text-red-300">
-          {stats.sceneLoadFailure.message} The previous scene is still shown.
-        </p>
       )}
       <span hidden data-testid="stat-accumulated">
         {stats.accumFrames}
