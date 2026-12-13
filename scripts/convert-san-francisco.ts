@@ -13,8 +13,10 @@ import {
   cityMaterial,
   survivesMeshStorage,
 } from "./plateau-mesh";
-import { fourSides, pyramidLayers, readBuildings } from "./sf-buildings";
-import { heightRangeUnder, readElevation, terrainLayers } from "./sf-terrain";
+import { readBuildings } from "./sf-buildings";
+import { readElevation } from "./sf-elevation-tiff";
+import { fourSides, pyramidLayers } from "./sf-pyramid";
+import { flattenSeaBed, heightRangeUnder, terrainLayers } from "./sf-terrain";
 
 const NAME = "San Francisco";
 const CENTRE_LON_LAT: [number, number] = [-122.4085, 37.7946];
@@ -64,14 +66,11 @@ export const main = async (args: readonly string[]): Promise<void> => {
     spacing: TERRAIN_SPACING,
     size: TERRAIN_SIZE,
   });
+  const extent = rectAround(x, y, CROP_HALF_WIDTH);
   // The margin reaches the bay, where 3DEP gives the sea bed.
-  const terrain = {
-    ...raster,
-    heights: raster.heights.map((height) => Math.max(height, 0)),
-  };
+  const terrain = flattenSeaBed(raster, extent);
 
   const footprints = readBuildings(source, toUtm);
-  const extent = rectAround(x, y, CROP_HALF_WIDTH);
   const buildings = footprints.filter(({ centre }) =>
     rectHas(extent, ...centre),
   );

@@ -41,6 +41,8 @@ writer, registration and publication.
   median height would make it a low box, with a four-sided pyramid 260 m tall
   on the sides of its footprint. See its
   [published height](https://www.skyscrapercenter.com/building/transamerica-pyramid/772).
+- Smooth the ground's normals across edges up to 30°; flat ones would show the
+  10 m grid on the hillsides.
 - Roofs are flat and there are no streets, trees or water; streets are the gaps
   between footprints.
 
