@@ -15,3 +15,10 @@ Building or converting a scene mesh → rounded surfaces (cylindrical towers, cu
 
 - `normalsByAngle` (`scripts/mesh-normals.ts`) w/ a crease angle. Precedents: `scripts/convert-london.ts` (trees), `wallSmoothing` in `scripts/convert-shinjuku.ts`.
 - Pick the crease angle per shape class (curves blend, true corners stay sharp); check the result in the renderer.
+
+## Verifying renders in the browser
+
+- Before/after comparison → `localStorage.clear()` then reload, every time: the app persists settings (sun time etc.) in `localStorage`, so skipped clears shift conditions silently (brightness measured 10× off).
+- Mesh scenes are not selectable via `?scene=` → pick from the scene dropdown.
+- Claiming something is _not_ drawn (double surface, leak) → also check camera positions inside/between surfaces (underwater, between water and riverbed), not only overhead views (#617 was missed from 3 top-down views).
+- Mesh hits flip the normal toward the ray (`scene-mesh.wgsl`), so a wrong winding shows only on emitters (back face emits nothing); water-flagged faces render as water from both sides.
