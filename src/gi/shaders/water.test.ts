@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { vec3 } from "@/gi/math";
+import { WATER_CYCLE_MS } from "@/gi/renderer";
 import { buildFurnaceMeshScene } from "@/gi/scene";
 import { FLAG_HAS_MESH, FLAG_HAS_WATER } from "@/gi/settings";
 import bdptCandidateWgsl from "@/gi/shaders/bdpt-candidate.wgsl?raw";
@@ -43,6 +44,103 @@ describe("visible water", () => {
     expect(waterWgsl).toMatch(
       /var footprint: mat2x2f;\s*if \(\(uni\.flags & FLAG_REFERENCE\) == 0u\) \{\s*footprint = waterPixelFootprint\(hit, incoming\);\s*\}/,
     );
+  });
+
+  describe("ripple spectrum", () => {
+    const ripples = [
+      ...waterWgsl.matchAll(
+        /addRipple\(&ripples, vec2f\(([^)]*)\), vec2f\(([^)]*)\), phase \* (\d+)\.0 \+ ([\d.]+)/g,
+      ),
+    ].map((match) => {
+      const [kx = NaN, kz = NaN] = (match[1] ?? "").split(",").map(Number);
+      const [sx = NaN, sz = NaN] = (match[2] ?? "").split(",").map(Number);
+      return {
+        kx,
+        kz,
+        sx,
+        sz,
+        cycles: Number(match[3]),
+        offset: Number(match[4]),
+      };
+    });
+    const covariance = (waves: readonly { sx: number; sz: number }[]) =>
+      [
+        waves.reduce((sum, { sx }) => sum + (sx * sx) / 2, 0),
+        waves.reduce((sum, { sx, sz }) => sum + (sx * sz) / 2, 0),
+        waves.reduce((sum, { sz }) => sum + (sz * sz) / 2, 0),
+      ] as const;
+    const replaced = covariance([
+      { sx: 0.036 * 0.57, sz: 0.036 * 0.82 },
+      { sx: 0.024 * -0.83, sz: 0.024 * 0.55 },
+      { sx: 0.016 * 0.96, sz: 0.016 * -0.28 },
+    ]);
+
+    it("keeps the slope covariance of the three waves it replaced", () => {
+      expect(ripples).toHaveLength(24);
+      covariance(ripples).forEach((value, i) => {
+        expect(value).toBeCloseTo(replaced[i] ?? NaN, 6);
+      });
+    });
+
+    it("matches the derivation in the ADR", () => {
+      const golden = (Math.sqrt(5) - 1) / 2;
+      const frac = (x: number) => x - Math.floor(x);
+      const [xx, xz, zz] = replaced;
+      const det = Math.sqrt(xx * zz - xz * xz);
+      const scale = Math.sqrt(xx + zz + 2 * det);
+      const root = [
+        (xx + det) / scale,
+        xz / scale,
+        (zz + det) / scale,
+      ] as const;
+      const longest = Math.hypot(308, 445);
+      const low = longest * Math.sqrt(longest / Math.hypot(-592, 393));
+      const heading = Math.atan2(0.82, 0.57);
+      const n = 24;
+      const order = Array.from({ length: n }, (_, j) => j).sort(
+        (a, b) => frac((a + 1) * golden) - frac((b + 1) * golden),
+      );
+      const loopSeconds = WATER_CYCLE_MS / 1000;
+      ripples.forEach((wave, j) => {
+        const k = low * 2 ** ((3 * (order.indexOf(j) + 0.5)) / n);
+        const angle = heading + Math.PI * ((j + 0.5) / n - 0.5);
+        const gain = 2 / Math.sqrt(n);
+        const sx =
+          gain * (root[0] * Math.cos(angle) + root[1] * Math.sin(angle));
+        const sz =
+          gain * (root[1] * Math.cos(angle) + root[2] * Math.sin(angle));
+        expect(wave.sx).toBeCloseTo(sx, 5);
+        expect(wave.sz).toBeCloseTo(sz, 5);
+        expect(wave.kx).toBeCloseTo((k * sx) / Math.hypot(sx, sz), 1);
+        expect(wave.kz).toBeCloseTo((k * sz) / Math.hypot(sx, sz), 1);
+        // Deep water, with a scene unit a kilometre.
+        const omega = Math.sqrt((9.81 * k) / 1000);
+        expect(wave.cycles).toBe(
+          Math.round((loopSeconds * omega) / (2 * Math.PI)),
+        );
+        expect(wave.offset).toBeCloseTo(
+          2 * Math.PI * frac((j + 1) * golden),
+          3,
+        );
+      });
+      // Waves sharing a frequency would leave a rough and calm pattern standing.
+      expect(new Set(ripples.map(({ cycles }) => cycles)).size).toBe(n);
+    });
+
+    it("leaves no wave strong enough to show as bands of its own", () => {
+      const total = replaced[0] + replaced[2];
+      for (const { sx, sz } of ripples) {
+        expect((sx * sx + sz * sz) / 2 / total).toBeLessThan(0.1);
+      }
+    });
+
+    it("slopes each wave along its wavevector, as a height field does", () => {
+      for (const { kx, kz, sx, sz } of ripples) {
+        const sine =
+          (kx * sz - kz * sx) / Math.hypot(kx, kz) / Math.hypot(sx, sz);
+        expect(Math.abs(sine)).toBeLessThan(0.002);
+      }
+    });
   });
 
   it("advertises water only when a mesh material declares it", () => {
