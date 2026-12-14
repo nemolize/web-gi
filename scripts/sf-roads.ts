@@ -5,6 +5,35 @@ import type { Layer } from "./plateau-mesh";
 import type { Height } from "./sf-solids";
 import { beam, quad } from "./sf-solids";
 
+const lengthsAlong = (path: readonly Point[]): number[] =>
+  path.slice(1).reduce(
+    (sums, [bx, by], i) => {
+      const [ax, ay] = path[i] ?? [bx, by];
+      return [...sums, (sums[i] ?? 0) + Math.hypot(bx - ax, by - ay)];
+    },
+    [0],
+  );
+
+export const pathLength = (path: readonly Point[]): number =>
+  lengthsAlong(path).at(-1) ?? 0;
+
+export const alongPath = (
+  path: readonly Point[],
+  metres: number,
+): { readonly at: Point; readonly heading: Point } => {
+  const lengths = lengthsAlong(path);
+  const found = lengths.findIndex((length) => length > metres);
+  const i = found < 0 ? path.length - 2 : Math.max(0, found - 1);
+  const [ax, ay] = path[i] ?? [0, 0];
+  const [bx, by] = path[i + 1] ?? [ax, ay];
+  const size = Math.hypot(bx - ax, by - ay);
+  const t = (metres - (lengths[i] ?? 0)) / size;
+  return {
+    at: [ax + (bx - ax) * t, ay + (by - ay) * t],
+    heading: [(bx - ax) / size, (by - ay) / size],
+  };
+};
+
 const steps = (path: readonly Point[], length: number): Point[] =>
   path.slice(1).flatMap((b, i) => {
     const a = path[i] ?? b;

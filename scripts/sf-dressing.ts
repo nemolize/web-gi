@@ -1,52 +1,34 @@
 import { vec3 } from "@/gi/math";
 
-import type { Point } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
 import { bridgeLayers } from "./sf-bridge";
 import { districtLayers } from "./sf-district";
 import {
+  alongStreet,
   BRIDGE_ENDS,
   BRIDGE_ROADS,
   city,
+  crossStreets,
   HILL_STREET,
+  isLand,
   QUAY,
   SHORE_METRES,
+  STREET_METRES,
 } from "./sf-geography";
-import type { Paint } from "./sf-landmarks";
+import { harbourLayers } from "./sf-harbour";
 import { ridge, trees } from "./sf-nature";
+import type { Materials } from "./sf-paint";
 import { cableCar, ribbon } from "./sf-roads";
+import { sightLayers } from "./sf-sights";
 import type { Height } from "./sf-solids";
 import { quad } from "./sf-solids";
 
-export type DressingMaterials = Paint &
-  Record<
-    | "water"
-    | "bridge"
-    | "road"
-    | "rail"
-    | "trim"
-    | "pink"
-    | "blue"
-    | "cream"
-    | "mint"
-    | "pine"
-    | "distant",
-    number
-  >;
+const CABLE_CARS = [0.2, 0.6];
 
-// Street segment and the fraction of it where each car stands.
-const CABLE_CARS = [
-  [1, 0.4],
-  [2, 0.7],
-] as const;
-
-const cars = (surface: Height, materials: DressingMaterials): Layer[] =>
-  CABLE_CARS.flatMap(([segment, t]) => {
-    const [ax, ay] = HILL_STREET[segment] ?? [0, 0];
-    const [bx, by] = HILL_STREET[segment + 1] ?? [ax, ay];
-    const length = Math.hypot(bx - ax, by - ay);
-    const at: Point = [ax + (bx - ax) * t, ay + (by - ay) * t];
-    return cableCar(at, [(bx - ax) / length, (by - ay) / length], surface, {
+const cars = (surface: Height, materials: Materials): Layer[] =>
+  CABLE_CARS.flatMap((share) => {
+    const { at, heading } = alongStreet(share * STREET_METRES);
+    return cableCar(at, heading, surface, {
       body: materials.red,
       trim: materials.trim,
     });
@@ -55,7 +37,7 @@ const cars = (surface: Height, materials: DressingMaterials): Layer[] =>
 /** Everything that comes from no dataset, around the scene centre. */
 export const dressingLayers = (
   surface: Height,
-  materials: DressingMaterials,
+  materials: Materials,
 ): Layer[] => {
   const woods = [materials.pine, materials.green];
   return [
@@ -82,11 +64,17 @@ export const dressingLayers = (
       ),
     ),
     ...cars(surface, materials),
-    ...districtLayers(surface, {
-      paint: materials,
-      houses: [materials.pink, materials.blue, materials.cream, materials.mint],
-      houseRoof: materials.white,
-    }),
+    ...crossStreets.flatMap((path) =>
+      ribbon(
+        path.filter(isLand),
+        surface,
+        { width: 30, lift: 2 },
+        materials.road,
+      ),
+    ),
+    ...districtLayers(surface, materials),
+    ...sightLayers(surface, materials),
+    ...harbourLayers(materials),
     ...trees([-480, 1700], 330, 190, surface, woods),
     ...trees([220, 1790], 270, 120, surface, woods),
     ...trees([-90, 1520], 130, 40, surface, woods),

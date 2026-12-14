@@ -43,12 +43,6 @@ export const ferryBuilding = (x: number, y: number, paint: Paint): Layer[] => [
   ),
 ];
 
-export const pier = (x: number, y: number, paint: Paint): Layer[] => [
-  ...box([x + 90, y, 0], [180, 36, 6], paint.rock),
-  ...box([x + 100, y, 6], [150, 24, 16], paint.white),
-  ...box([x + 100, y, 22], [150, 18, 5], paint.roof),
-];
-
 export const palm = (
   x: number,
   y: number,

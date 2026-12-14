@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { trees } from "./sf-nature";
-import { cableCar, ribbon } from "./sf-roads";
+import { alongPath, cableCar, pathLength, ribbon } from "./sf-roads";
 
 const slope = ([x]: readonly [number, number]) => x * 0.2;
 
@@ -60,5 +60,19 @@ describe("street furniture on a slope", () => {
   it("plants no tree in the water", () => {
     expect(trees([0, 0], 50, 20, () => 0, [0])).toEqual([]);
     expect(trees([0, 0], 50, 20, () => 30, [0])).not.toEqual([]);
+  });
+});
+
+describe("path measures", () => {
+  const bent: [number, number][] = [
+    [0, 0],
+    [30, 0],
+    [30, 40],
+  ];
+
+  it("walks a path by distance", () => {
+    expect(pathLength(bent)).toBe(70);
+    expect(alongPath(bent, 50)).toEqual({ at: [30, 20], heading: [0, 1] });
+    expect(alongPath(bent, 70).at).toEqual([30, 40]);
   });
 });

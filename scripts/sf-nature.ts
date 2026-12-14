@@ -2,7 +2,7 @@ import type { Point } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
 import { pyramidLayers } from "./sf-pyramid";
 import type { Height } from "./sf-solids";
-import { around } from "./sf-solids";
+import { around, rounded } from "./sf-solids";
 
 const scatter = (n: number): number => {
   const v = Math.sin(n * 12.9898) * 43758.5453;
@@ -26,11 +26,13 @@ export const trees = (
     const base = height(at) - 4;
     return base < 6
       ? []
-      : pyramidLayers(
-          around(at, 11 + 8 * scatter(i), 6, angle),
-          base,
-          base + 26 + 22 * scatter(i * 3),
-          materials[i % materials.length] ?? 0,
+      : rounded(
+          pyramidLayers(
+            around(at, 11 + 8 * scatter(i), 6, angle),
+            base,
+            base + 26 + 22 * scatter(i * 3),
+            materials[i % materials.length] ?? 0,
+          ),
         );
   });
 

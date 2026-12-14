@@ -1,4 +1,5 @@
 import type { Point } from "./nyc-geojson";
+import { alongPath, pathLength } from "./sf-roads";
 import type { Terrain } from "./sf-terrain";
 import { heightAt } from "./sf-terrain";
 
@@ -40,18 +41,11 @@ export const QUAY: {
   readonly coitTower: Point;
   readonly ferryBuilding: readonly [number, number];
   readonly alcatraz: readonly [number, number];
-  readonly piers: readonly Point[];
   readonly palms: readonly Point[];
 } = {
   coitTower: [80, 500],
   ferryBuilding: [800, 225],
   alcatraz: [470, 960],
-  piers: [
-    [770, -90],
-    [765, -240],
-    [720, -400],
-    [665, 370],
-  ],
   palms: [
     [705, 130],
     [715, 175],
@@ -64,18 +58,75 @@ export const QUAY: {
     [718, -170],
   ],
 };
+export const SIGHTS = {
+  lawn: [610, 25],
+  lombard: [250, -120],
+  palace: [-190, 415],
+} as const satisfies Record<string, Point>;
+type Sight = keyof typeof SIGHTS;
+const SIGHT_NAMES: readonly Sight[] = ["lawn", "lombard", "palace"];
+// Each sight's footprint as [west, south, east, north] from its position.
+const SIGHT_ZONES: Record<
+  Sight,
+  readonly (readonly [number, number, number, number])[]
+> = {
+  lawn: [[-32, -106, 90, 106]],
+  lombard: [[-126, -60, 131, 60]],
+  palace: [
+    [-100, -100, 100, 100],
+    [-132, 4, -44, 38],
+    [4, -132, 40, -44],
+  ],
+};
+export const inSightZone = ([x, y]: Point, sight: Sight): boolean => {
+  const [sx, sy] = SIGHTS[sight];
+  return SIGHT_ZONES[sight].some(
+    ([west, south, east, north]) =>
+      x - sx >= west && x - sx <= east && y - sy >= south && y - sy <= north,
+  );
+};
 export const BRIDGE_ENDS: [Point, Point] = [
   [-365, 500],
   [-85, 1430],
 ];
-export const HILL_STREET: Point[] = [
+const STREET_BENDS: Point[] = [
   [-520, -50],
-  [-300, -8],
-  [0, 52],
-  [300, 112],
-  [560, 190],
+  [-330, 25],
+  [-130, -5],
+  [60, 60],
+  [250, 170],
+  [480, 150],
+  [640, 170],
   [780, 250],
 ];
+export const HILL_STREET: Point[] = STREET_BENDS.slice(1).flatMap((c, i) => {
+  const b = STREET_BENDS[i] ?? c;
+  const a = STREET_BENDS[i - 1] ?? b;
+  const d = STREET_BENDS[i + 2] ?? c;
+  const spline = (t: number, k: 0 | 1): number =>
+    0.5 *
+    (2 * b[k] +
+      (c[k] - a[k]) * t +
+      (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t +
+      (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3);
+  const count = i === STREET_BENDS.length - 2 ? 7 : 6;
+  return Array.from({ length: count }, (_, n): Point => [
+    spline(n / 6, 0),
+    spline(n / 6, 1),
+  ]);
+});
+export const STREET_METRES = pathLength(HILL_STREET);
+export const alongStreet = (metres: number) => alongPath(HILL_STREET, metres);
+export const CROSS_STREET_SHARES = [0.36, 0.69];
+export const crossStreets: readonly Point[][] = CROSS_STREET_SHARES.map(
+  (share) => {
+    const { at, heading } = alongStreet(share * STREET_METRES);
+    return [-150, -50, 50, 150].map((reach): Point => [
+      at[0] - heading[1] * reach,
+      at[1] + heading[0] * reach,
+    ]);
+  },
+);
 export const BRIDGE_ROADS: Point[][] = [
   [BRIDGE_ENDS[0], [-395, 400], [-390, 300], [-300, 180], [-290, 20]],
   [BRIDGE_ENDS[1], [-55, 1530], [20, 1620], [160, 1680], [330, 1720]],
@@ -144,25 +195,52 @@ const bump = (
 const HILL_SCALE = 1.5;
 export const SHORE_METRES = 5;
 
-export const ground = (
+const TERRACE_METRES = { level: 145, blend: 45 };
+
+const hillHeights = (
   raw: Terrain,
   [originX, originY]: Point,
+  point: Point,
+  onCity: number,
+): { readonly height: number; readonly park: boolean } => {
+  const [x, y] = point;
+  const clamp = (v: number) => Math.max(-890, Math.min(890, v));
+  const real = heightAt(raw, originX + clamp(x), originY + clamp(y));
+  const summit = bump(point, [-330, -90], 320, 250);
+  const hills = (Math.max(0, real) * HILL_SCALE + summit) * ease(onCity / 200);
+  const parks =
+    bump(point, [-370, 500], 150, 68) + bump(point, QUAY.coitTower, 150, 95);
+  const green = parks * ease(onCity / 60);
+  return {
+    height: SHORE_METRES + Math.max(hills, green),
+    park: green > hills && green > 6,
+  };
+};
+
+export const ground = (
+  raw: Terrain,
+  origin: Point,
   point: Point,
 ): { readonly height: number; readonly park: boolean } => {
   const [x, y] = point;
   const onCity = inland(point, city);
   if (onCity > 0) {
-    const clamp = (v: number) => Math.max(-890, Math.min(890, v));
-    const real = heightAt(raw, originX + clamp(x), originY + clamp(y));
-    const summit = bump(point, [-330, -90], 320, 250);
-    const hills =
-      (Math.max(0, real) * HILL_SCALE + summit) * ease(onCity / 200);
-    const parks =
-      bump(point, [-370, 500], 150, 68) + bump(point, QUAY.coitTower, 150, 95);
-    const green = parks * ease(onCity / 60);
+    const natural = hillHeights(raw, origin, point, onCity);
+    const [px, py] = SIGHTS.palace;
+    const { level, blend } = TERRACE_METRES;
+    const terraced =
+      ease((level + blend - Math.hypot(x - px, y - py)) / blend) *
+      ease(onCity / 25);
+    if (terraced === 0) return natural;
+    const floor = hillHeights(
+      raw,
+      origin,
+      SIGHTS.palace,
+      inland(SIGHTS.palace, city),
+    ).height;
     return {
-      height: SHORE_METRES + Math.max(hills, green),
-      park: green > hills && green > 6,
+      height: natural.height + (floor - natural.height) * terraced,
+      park: natural.park,
     };
   }
   const onFar = inland(point, far);
@@ -176,13 +254,34 @@ export const ground = (
   return { height: -4, park: false };
 };
 
+export const shoreDistance = (point: Point): number => inland(point, city);
+
+export const isLand = (point: Point): boolean => shoreDistance(point) > 20;
+
+// How far the painted rows of sf-district reach from the hill street.
+const ROW_REACH_METRES = 68;
+
+const clearOfStreetsAndSights = (point: Point): boolean =>
+  distanceToPath(point, HILL_STREET) > ROW_REACH_METRES &&
+  BRIDGE_ROADS.every((road) => distanceToPath(point, road) > 20) &&
+  crossStreets.every((street) => distanceToPath(point, street) > 18) &&
+  !SIGHT_NAMES.some((sight) => inSightZone(point, sight));
+
+export const isClearOutline = (ring: readonly Point[]): boolean =>
+  ring.every(([ax, ay], i) => {
+    const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay];
+    const count = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 4));
+    return Array.from({ length: count }, (_, n): Point => [
+      ax + ((bx - ax) * n) / count,
+      ay + ((by - ay) * n) / count,
+    ]).every(clearOfStreetsAndSights);
+  });
+
 export const isBuildable = (point: Point): boolean =>
-  inland(point, city) > 22 &&
-  distanceToPath(point, HILL_STREET) > 40 &&
+  shoreDistance(point) > 22 &&
+  distanceToPath(point, HILL_STREET) > 72 &&
   BRIDGE_ROADS.every((road) => distanceToPath(point, road) > 30) &&
-  (point[0] < -360 ||
-    point[0] > 330 ||
-    distanceToPath(point, HILL_STREET) > 82) &&
+  clearOfStreetsAndSights(point) &&
   Math.hypot(
     point[0] - QUAY.ferryBuilding[0],
     point[1] - QUAY.ferryBuilding[1],

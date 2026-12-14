@@ -11,7 +11,9 @@ Drawn or modelled in code, and not real in place or size:
   exaggerated far above the real ground;
 - the bridge, its approach roads, and the hill street with its painted houses
   and cable cars;
-- Coit Tower, the Ferry Building, piers, palms, Alcatraz, boats and trees.
+- six matching houses on a lawn, the crooked street and a domed rotunda;
+- Coit Tower, the Ferry Building, Alcatraz, and a harbour with piers, a cargo
+  wharf, a marina, sea lions, boats, palms and trees.
 
 The buildings come from
 [DataSF Building Footprints (`ynuv-fyni`)](https://data.sf.gov/d/ynuv-fyni),
@@ -37,27 +39,29 @@ publication.
 - Read WGS84 GeoJSON in place of the PLATEAU OBJ tiles, projected to
   EPSG:26910 (NAD83 / UTM 10N) metres. Keep a footprint when its bounding-box
   midpoint is within 750 m of the centre on each axis, and it lies on the drawn
-  peninsula and clear of the hill street, roads and landmarks. The Transamerica
-  footprint is always kept. 2,319 of 6,024 downloaded footprints remain.
+  peninsula and clear of the hill street, roads and landmarks; its whole outline
+  must also miss the roads, the painted rows and the three sights. The Transamerica
+  footprint is always kept. 2,019 of 6,024 downloaded footprints remain.
 - Make the ground on a 10 m grid from the coastline in `scripts/sf-geography.ts`:
   inside it, 3DEP heights scaled up plus a summit around Nob Hill, falling to
-  the shore; outside it, sea.
+  the shore and levelled under the domed rotunda; outside it, sea.
 - Give each building its real height above the 3DEP ground, stretching those
   over 40 m, and stand it on the drawn ground
-  ([ADR 0005](adr/0005-buildings-on-sloped-ground.md)). 976 roofs are raised to
-  clear the slope behind them, by at most 68 m.
+  ([ADR 0005](adr/0005-buildings-on-sloped-ground.md)). 902 roofs are raised to
+  clear the slope behind them, by at most 78 m.
 - Replace the Transamerica Pyramid (`sf16_bldgid` 201006.0000687) with a
   four-sided pyramid 330 m tall on the sides of its footprint.
-- Add the bridge, roads, houses, landmarks and trees (`scripts/sf-*.ts`). They
+- Add the bridge, roads, houses, landmarks, harbour and trees (`scripts/sf-*.ts`). They
   come from no dataset.
-- Smooth the ground's normals; flat ones would show the 10 m grid on the hills.
+- Smooth the normals of the ground, the tree canopies and the dome; flat ones
+  would show the 10 m grid on the hills and the facets on rounded shapes.
 
 Selecting the scene sets the sun to a summer evening in San Francisco and fixes
 the exposure at 1.4, because automatic brightness washes the sunset sky out.
 The value suits that hour only. Leaving the scene gives back the brightness
 settings the viewer had before.
 
-The WGMB has 199,256 triangles and is 19,567,432 bytes (18.7 MiB), inside the
+The WGMB has 193,218 triangles and is 18,948,368 bytes (18.1 MiB), inside the
 350,000 triangle and 35 MiB limits.
 
 ## Rebuild

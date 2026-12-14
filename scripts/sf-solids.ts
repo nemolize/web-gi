@@ -7,6 +7,10 @@ import type { Layer } from "./plateau-mesh";
 
 export type Height = (point: Point) => number;
 
+/** Marks faces the converter shades smoothly. */
+export const rounded = (layers: readonly Layer[]): Layer[] =>
+  layers.map((layer) => ({ ...layer, rounded: true }));
+
 /** Corners of a regular polygon, counter-clockwise. */
 export const around = (
   [x, y]: Point,

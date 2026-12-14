@@ -1,145 +1,185 @@
-import { vec3 } from "@/gi/math";
-
 import type { Point } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
-import { HILL_STREET, QUAY } from "./sf-geography";
-import type { Paint } from "./sf-landmarks";
-import { alcatraz, coitTower, ferryBuilding, palm, pier } from "./sf-landmarks";
+import {
+  alongStreet,
+  CROSS_STREET_SHARES,
+  QUAY,
+  STREET_METRES,
+} from "./sf-geography";
+import { boatLayers } from "./sf-harbour";
+import type { HouseKind } from "./sf-houses";
+import { houseLayers, houseWidth } from "./sf-houses";
+import { alcatraz, coitTower, ferryBuilding, palm } from "./sf-landmarks";
+import type { Materials } from "./sf-paint";
 import { pyramidLayers } from "./sf-pyramid";
 import type { Height } from "./sf-solids";
-import { around, beam, box } from "./sf-solids";
+import { around, box, rounded } from "./sf-solids";
 
-const HOUSE_SPACING = 33;
-const HOUSE_SETBACK = 56;
+const SETBACK = 45;
 
-const house = (
-  [x, y]: Point,
-  [dx, dy]: Point,
+type Plot = HouseKind | "tree";
+type Row = readonly (readonly [Plot, keyof Materials] | "gap")[];
+
+// Read from the hilltop down.
+const LEFT: Row = [
+  ["gabled", "cream"],
+  ["tall", "pink"],
+  ["low", "coral"],
+  ["row", "white"],
+  ["tree", "green"],
+  "gap",
+  ["tall", "sage"],
+  ["gabled", "teal"],
+  ["low", "cream"],
+  ["turret", "coral"],
+  "gap",
+  ["gabled", "blue"],
+  ["gabled", "blue"],
+  ["gabled", "blue"],
+  ["tree", "pine"],
+  "gap",
+  ["row", "white"],
+  ["tall", "cream"],
+  ["gabled", "pink"],
+  ["low", "lavender"],
+  "gap",
+  ["turret", "lavender"],
+  ["tall", "white"],
+  ["row", "coral"],
+  ["gabled", "cream"],
+  ["tall", "blue"],
+];
+const RIGHT: Row = [
+  ["low", "cream"],
+  ["tall", "white"],
+  ["row", "lavender"],
+  "gap",
+  ["gabled", "cream"],
+  ["turret", "sage"],
+  ["low", "white"],
+  ["tree", "green"],
+  "gap",
+  ["row", "pink"],
+  ["tall", "teal"],
+  ["gabled", "white"],
+  ["low", "blue"],
+  "gap",
+  ["tree", "green"],
+  ["gabled", "coral"],
+  ["row", "cream"],
+  ["tall", "lavender"],
+  ["tree", "pine"],
+  "gap",
+  ["low", "pink"],
+  ["turret", "cream"],
+  ["gabled", "blue"],
+  ["row", "peach"],
+];
+
+const streetRow = (
+  row: Row,
+  side: 1 | -1,
   height: Height,
-  materials: { readonly wall: number; readonly roof: number },
-): Layer[] => {
-  const corner = (along: number, across: number): Point => [
-    x + dx * along - dy * across,
-    y + dy * along + dx * across,
-  ];
-  const under = [
-    corner(-14, -13),
-    corner(14, -13),
-    corner(14, 13),
-    corner(-14, 13),
-    corner(0, 0),
-  ].map(height);
-  const [low, high] = [Math.min(...under), Math.max(...under)];
-  const eaves = high + 34;
-  const middle = (low - 2 + eaves) / 2;
-  return [
-    ...beam(
-      vec3(...corner(-12, 0), middle),
-      vec3(...corner(12, 0), middle),
-      26,
-      eaves - low + 2,
-      materials.wall,
-    ),
-    ...pyramidLayers(
-      [corner(-14, -15), corner(14, -15), corner(14, 15), corner(-14, 15)],
-      eaves,
-      eaves + 20,
-      materials.roof,
-    ),
-  ];
-};
-
-const houses = (
-  height: Height,
-  walls: readonly number[],
-  roof: number,
+  materials: Materials,
 ): Layer[] => {
   const layers: Layer[] = [];
-  let count = 0;
-  for (let segment = 0; segment < 3; segment++) {
-    const [ax, ay] = HILL_STREET[segment] ?? [0, 0];
-    const [bx, by] = HILL_STREET[segment + 1] ?? [ax, ay];
-    const length = Math.hypot(bx - ax, by - ay);
-    const [dx, dy] = [(bx - ax) / length, (by - ay) / length];
-    for (let along = 16; along < length - 8; along += HOUSE_SPACING) {
-      for (const side of [-HOUSE_SETBACK, HOUSE_SETBACK]) {
-        const x = ax + dx * along - dy * side;
-        const y = ay + dy * along + dx * side;
-        const wall = walls[count++ % walls.length] ?? roof;
-        layers.push(...house([x, y], [dx, dy], height, { wall, roof }));
-      }
+  let along = side > 0 ? 40 : 22;
+  for (const [count, plot] of row.entries()) {
+    if (plot === "gap") {
+      along += 14;
+      continue;
     }
+    const [kind, colour] = plot;
+    const width = kind === "tree" ? 20 : houseWidth(kind);
+    const crossing = CROSS_STREET_SHARES.map(
+      (share) => share * STREET_METRES,
+    ).find((at) => Math.abs(along + width / 2 - at) < 26);
+    if (crossing !== undefined) along = crossing + 26;
+    if (along + width > STREET_METRES - 40) break;
+    const { at, heading } = alongStreet(along + width / 2);
+    const setback = SETBACK + ([0, 6, 2, 8, 1][count % 5] ?? 0);
+    const centre: Point = [
+      at[0] - heading[1] * side * setback,
+      at[1] + heading[0] * side * setback,
+    ];
+    if (kind === "tree") {
+      layers.push(...treeAt(centre, height, materials[colour]));
+    } else {
+      layers.push(
+        ...houseLayers(
+          kind,
+          centre,
+          [heading[1] * side, -heading[0] * side],
+          height,
+          {
+            wall: materials[colour],
+            roof:
+              [
+                materials.slate,
+                materials.roof,
+                materials.brown,
+                materials.cream,
+              ][(count * 3 + (side > 0 ? 1 : 0)) % 4] ?? materials.roof,
+            trim: materials.white,
+            window: materials.window,
+            door:
+              [materials.brown, materials.slate, materials.roof][count % 3] ??
+              materials.brown,
+            stone: materials.rock,
+          },
+        ),
+      );
+    }
+    along += width + ([3, 6, 4][count % 3] ?? 4);
   }
   return layers;
 };
 
-const sail = (
-  [x, y]: Point,
-  materials: { readonly white: number; readonly red: number },
-): Layer[] => [
-  ...beam(vec3(x - 22, y, 5), vec3(x + 22, y, 5), 14, 9, materials.white),
-  ...pyramidLayers(
-    [
-      [x - 16, y - 3],
-      [x + 14, y - 3],
-      [x + 14, y + 3],
-      [x - 16, y + 3],
-    ],
-    12,
-    92,
-    materials.white,
-  ),
-  ...pyramidLayers(
-    [
-      [x + 15, y - 2],
-      [x + 34, y - 2],
-      [x + 34, y + 2],
-      [x + 15, y + 2],
-    ],
-    12,
-    58,
-    materials.red,
-  ),
-];
-
-const boat = ([x, y]: Point, [dx, dy]: Point, paint: Paint): Layer[] => {
-  const at = (along: number, z: number) =>
-    vec3(x + dx * along, y + dy * along, z);
+const treeAt = (at: Point, height: Height, material: number): Layer[] => {
+  const base = height(at);
   return [
-    ...beam(at(-40, 6), at(40, 6), 24, 12, paint.white),
-    ...beam(at(-22, 17), at(18, 17), 18, 10, paint.white),
-    ...beam(at(-8, 27), at(0, 27), 9, 10, paint.red),
+    ...box([...at, base - 2], [4, 4, 16], material),
+    ...rounded(
+      pyramidLayers(around(at, 13, 7), base + 10, base + 46, material),
+    ),
   ];
 };
 
 export const districtLayers = (
   height: Height,
-  materials: {
-    readonly paint: Paint;
-    readonly houses: readonly number[];
-    readonly houseRoof: number;
-  },
+  materials: Materials,
 ): Layer[] => {
-  const { paint } = materials;
   const [coitX, coitY] = QUAY.coitTower;
   const footing = Math.min(
     ...around(QUAY.coitTower, 52, 8).map(height),
     height(QUAY.coitTower),
   );
   return [
-    ...houses(height, materials.houses, materials.houseRoof),
-    ...coitTower(coitX, coitY, footing, paint),
-    ...ferryBuilding(...QUAY.ferryBuilding, paint),
-    ...QUAY.piers.flatMap(([x, y]) => pier(x, y, paint)),
-    ...alcatraz(...QUAY.alcatraz, paint),
-    ...boat([1020, 560], [0.3, 0.95], paint),
-    ...boat([560, 800], [-0.9, 0.44], paint),
-    ...boat([200, 980], [1, 0.1], paint),
-    ...sail([330, 800], paint),
-    ...sail([420, 760], paint),
-    ...sail([1100, 120], paint),
-    ...sail([160, 1180], paint),
-    ...QUAY.palms.flatMap(([x, y]) => palm(x, y, height([x, y]), paint)),
-    ...box([coitX, coitY, footing], [74, 74, 14], paint.rock),
+    ...streetRow(LEFT, 1, height, materials),
+    ...streetRow(RIGHT, -1, height, materials),
+    ...coitTower(coitX, coitY, footing, materials),
+    ...ferryBuilding(...QUAY.ferryBuilding, materials),
+    ...alcatraz(...QUAY.alcatraz, materials),
+    ...boatLayers([330, 800], [1, 0.2], 46, {
+      hull: materials.white,
+      cabin: materials.white,
+      mast: materials.white,
+    }),
+    ...boatLayers([430, 750], [1, 0.3], 40, {
+      hull: materials.red,
+      cabin: materials.white,
+      mast: materials.white,
+    }),
+    ...boatLayers([1120, 150], [0.4, 1], 70, {
+      hull: materials.white,
+      cabin: materials.white,
+      mast: materials.red,
+    }),
+    ...boatLayers([200, 1180], [1, 0.1], 60, {
+      hull: materials.white,
+      cabin: materials.cream,
+    }),
+    ...QUAY.palms.flatMap(([x, y]) => palm(x, y, height([x, y]), materials)),
+    ...box([coitX, coitY, footing], [74, 74, 14], materials.rock),
   ];
 };
