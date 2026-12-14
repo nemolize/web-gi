@@ -1,0 +1,86 @@
+import { vec3 } from "@/gi/math";
+
+import type { Layer } from "./plateau-mesh";
+import { pyramidLayers } from "./sf-pyramid";
+import { around, beam, box, rounded } from "./sf-solids";
+
+export type Paint = Record<
+  "white" | "dark" | "roof" | "red" | "green" | "rock",
+  number
+>;
+
+const column = (
+  [x, y, z]: readonly [number, number, number],
+  radius: number,
+  high: number,
+  material: number,
+): Layer[] => {
+  const ring = around([x, y], radius, 12);
+  return ring.flatMap(([px, py]) =>
+    box([px, py, z], [radius * 0.3, radius * 0.3, high], material),
+  );
+};
+
+export const ferryBuilding = (x: number, y: number, paint: Paint): Layer[] => [
+  ...box([x, y, 0], [60, 290, 34], paint.white),
+  ...box([x, y, 34], [44, 280, 10], paint.roof),
+  ...box([x, y, 0], [38, 38, 130], paint.white),
+  ...[-1, 1].flatMap((side) => [
+    ...box([x + side * 19.5, y, 92], [2, 24, 24], paint.dark),
+    ...box([x, y + side * 19.5, 92], [24, 2, 24], paint.dark),
+  ]),
+  ...box([x, y, 130], [26, 26, 24], paint.white),
+  ...pyramidLayers(
+    [
+      [x - 13, y - 13],
+      [x + 13, y - 13],
+      [x + 13, y + 13],
+      [x - 13, y + 13],
+    ],
+    154,
+    190,
+    paint.green,
+  ),
+];
+
+export const palm = (
+  x: number,
+  y: number,
+  z: number,
+  paint: Paint,
+): Layer[] => [
+  ...box([x, y, z], [4, 4, 30], paint.rock),
+  ...[0, 1, 2, 3, 4, 5].flatMap((i) => {
+    const angle = (Math.PI * i) / 3;
+    return beam(
+      vec3(x, y, z + 32),
+      vec3(x + 15 * Math.cos(angle), y + 15 * Math.sin(angle), z + 25),
+      5,
+      2,
+      paint.green,
+    );
+  }),
+];
+
+export const coitTower = (
+  x: number,
+  y: number,
+  z: number,
+  paint: Paint,
+): Layer[] => [
+  ...column([x, y, z], 24, 135, paint.white),
+  ...box([x, y, z], [36, 36, 135], paint.white),
+  ...column([x, y, z + 135], 17, 30, paint.white),
+  ...box([x, y, z + 165], [38, 38, 7], paint.roof),
+];
+
+export const alcatraz = (x: number, y: number, paint: Paint): Layer[] => [
+  ...rounded(pyramidLayers(around([x, y], 125, 14), 0, 58, paint.rock)),
+  ...box([x, y, 0], [130, 74, 46], paint.rock),
+  ...box([x, y, 46], [110, 44, 26], paint.white),
+  ...box([x, y, 72], [114, 48, 6], paint.roof),
+  ...box([x - 82, y, 0], [12, 12, 112], paint.white),
+  ...box([x - 82, y, 112], [18, 18, 11], paint.dark),
+  ...box([x + 70, y + 22, 0], [12, 12, 84], paint.rock),
+  ...box([x + 70, y + 22, 84], [26, 26, 15], paint.roof),
+];

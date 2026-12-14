@@ -111,6 +111,7 @@ white furnace for checking energy conservation.
 | **London**                 | London Bridge, The Shard and the Thames from AccuCities ([source](docs/london.md))              |
 | **New York**               | Grand Central and the Midtown street grid ([source](docs/new-york.md))                          |
 | **Chicago**                | Downtown towers from lidar, with the river and lake from NHD ([source](docs/chicago.md))        |
+| **San Francisco**          | A sunset diorama: a hilly peninsula, a red bridge and a bay ([source](docs/san-francisco.md))   |
 
 To share a Generated terrain configuration, open a URL with
 `?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.25`.
@@ -244,9 +245,11 @@ PR; skipping keeps that signal honest.
   — which corrections turn the point cloud into buildings, and what remains.
 - [ADR 0005: water ripples are a spread of many waves](docs/adr/0005-water-ripple-spectrum.md)
   — why three waves drew stripes across the sun's reflection.
-- [ADR 0006: Chicago's lawns and park landmarks](docs/adr/0006-chicago-park-ground.md)
+- [ADR 0006: buildings on sloped ground](docs/adr/0006-buildings-on-sloped-ground.md)
+  — how San Francisco's footprints stand on hills steeper than the real ones.
+- [ADR 0007: Chicago's lawns and park landmarks](docs/adr/0007-chicago-park-ground.md)
   — where the lawns come from, and what was built by hand.
-- [ADR 0007: a failed triangulation is retried turned](docs/adr/0007-earcut-quarter-turns.md)
+- [ADR 0008: a failed triangulation is retried turned](docs/adr/0008-earcut-quarter-turns.md)
   — why mesh conversion tries a polygon at each quarter turn.
 
 ## Known limitations

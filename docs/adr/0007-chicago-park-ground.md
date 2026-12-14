@@ -1,4 +1,4 @@
-# ADR 0006 — Chicago's lawns come from imagery, its park landmarks from hand
+# ADR 0007 — Chicago's lawns come from imagery, its park landmarks from hand
 
 - Status: accepted
 - Date: 2026-12-14

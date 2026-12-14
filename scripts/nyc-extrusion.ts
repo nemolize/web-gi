@@ -15,7 +15,7 @@ const QUARTER_TURNS = [
 ];
 
 // Earcut can leave a valid polygon's hole filled; turning the polygon changes
-// the order it bridges holes in (docs/adr/0007).
+// the order it bridges holes in (docs/adr/0008).
 const coveringTriangles = (
   coordinates: readonly number[],
   holes: number[],
