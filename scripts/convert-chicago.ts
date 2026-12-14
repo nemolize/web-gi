@@ -6,12 +6,7 @@ import {
   STEEL_CREASE_DEGREES,
   TRACED_FRAME,
 } from "./chicago-landmarks";
-import {
-  IMAGERY_STATE,
-  IMAGERY_YEAR,
-  partitionLawn,
-  surveyLawns,
-} from "./chicago-lawn";
+import { partitionLawn, surveyLawns } from "./chicago-lawn";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
 import { canopyLayers, LEAF_CREASE_DEGREES } from "./crown-mesh";
@@ -19,6 +14,7 @@ import { readPoints } from "./ept";
 import {
   addPoint,
   cellBounds,
+  cellCentre,
   GROUND,
   groupBuildings,
   heightGrid,
@@ -106,7 +102,9 @@ const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.glass]: [0.45, 0.52, 0.55],
   [MATERIAL.granite]: [0.05, 0.05, 0.055],
 };
-// About 2.3 m a pixel over the grid; the service refuses much larger requests.
+const IMAGERY_YEAR = 2019;
+const IMAGERY_STATE = "IL";
+// The service refuses much larger requests.
 const ROOF_IMAGE_SIDE = 2000;
 
 const DARK_TOWERS = [
@@ -255,9 +253,9 @@ export const main = async (args: readonly string[]): Promise<void> => {
       !clipped && rectHas(extent, ...boundsCentre(bounds)),
   );
 
-  const extentMetres = rectAround(0, 0, GROUND_HALF_WIDTH);
-  const [west, south] = toMercator([extentMetres.minX, extentMetres.minY]);
-  const [east, north] = toMercator([extentMetres.maxX, extentMetres.maxY]);
+  const roofArea = rectAround(0, 0, GROUND_HALF_WIDTH);
+  const [west, south] = toMercator([roofArea.minX, roofArea.minY]);
+  const [east, north] = toMercator([roofArea.maxX, roofArea.maxY]);
   const roofImagery = await readImagery(
     cacheDir,
     { minX: west, minY: south, maxX: east, maxY: north },
@@ -266,11 +264,13 @@ export const main = async (args: readonly string[]): Promise<void> => {
     IMAGERY_YEAR,
     IMAGERY_STATE,
   );
-  const facades = cityFacades(
-    await readFacadeImages(),
-    Object.keys(ALBEDOS).length,
-  );
-  let { minX, minY, maxX, maxY } = extentMetres;
+  const baseMaterials = Object.values(ALBEDOS).map(cityMaterial);
+  baseMaterials[MATERIAL.water] = {
+    ...cityMaterial(ALBEDOS[MATERIAL.water]),
+    surface: "water",
+  };
+  const facades = cityFacades(await readFacadeImages(), baseMaterials);
+  let { minX, minY, maxX, maxY } = roofArea;
   const layers: Layer[] = [];
   let roundRoofs = 0;
   const curvedFound = new Set<number>();
@@ -284,7 +284,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
       Math.hypot(centre[0] - x, centre[1] - y) <= radius;
     const tower = towers.find(({ at, radius }) => near(at, radius));
     if (tower) tower.height = Math.max(tower.height, height);
-    const look = facades.look(
+    const paint = facades.paintOf(
       {
         seed: building.regions[0] ?? i,
         height: Math.max(
@@ -294,10 +294,8 @@ export const main = async (args: readonly string[]): Promise<void> => {
       },
       roofColour(
         roofImagery,
-        extentMetres,
-        (regions[i]?.cells ?? []).map((at) =>
-          toMetres([(at % grid.side) + 0.5, Math.floor(at / grid.side) + 0.5]),
-        ),
+        roofArea,
+        (regions[i]?.cells ?? []).map((at) => cellCentre(grid, at)),
       ),
     );
 
@@ -334,7 +332,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
         maxX = Math.max(maxX, x);
         maxY = Math.max(maxY, y);
       }
-      layers.push(...facades.extrude(polygon, height, look));
+      layers.push(...facades.extrude(polygon, height, paint));
     }
   }
   if (roundRoofs < ROUND_TOWERS.length) {
@@ -379,6 +377,8 @@ export const main = async (args: readonly string[]): Promise<void> => {
     grid,
     park,
     toMercator,
+    year: IMAGERY_YEAR,
+    state: IMAGERY_STATE,
     isOpenGround: (at) =>
       (labels[at] ?? -1) === -1 && grid.deck[at] === -Infinity,
   });
@@ -432,14 +432,6 @@ export const main = async (args: readonly string[]): Promise<void> => {
     }),
   );
   assertCityTriangleBudget(NAME, visibleLayers.length);
-  const materials = [
-    ...Object.values(ALBEDOS).map(cityMaterial),
-    ...facades.materials,
-  ];
-  materials[MATERIAL.water] = {
-    ...cityMaterial(ALBEDOS[MATERIAL.water]),
-    surface: "water",
-  };
   const smoothing = [
     {
       includes: ({ material }: Layer) => facades.isWall(material),
@@ -455,7 +447,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
     },
   ];
   const mesh = buildCitySceneMesh(
-    materials,
+    facades.materials,
     placement,
     visibleLayers,
     smoothing,

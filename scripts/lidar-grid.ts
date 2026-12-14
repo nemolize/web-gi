@@ -63,6 +63,26 @@ export const addPoint = (
   }
 };
 
+export const cellCentre = (
+  { side, cell, min }: Pick<HeightGrid, "side" | "cell" | "min">,
+  at: number,
+): [number, number] => [
+  min + ((at % side) + 0.5) * cell,
+  min + (Math.floor(at / side) + 0.5) * cell,
+];
+
+/** Empties `layers` of every cell whose centre `inside` accepts. */
+export const clearCells = (
+  grid: HeightGrid,
+  layers: readonly Float32Array[],
+  inside: (centre: [number, number]) => boolean,
+): void => {
+  for (let at = 0; at < grid.side * grid.side; at++) {
+    if (!inside(cellCentre(grid, at))) continue;
+    for (const layer of layers) layer[at] = -Infinity;
+  }
+};
+
 export const neighbours = (at: number, side: number): number[] => {
   const i = at % side;
   const result: number[] = [];

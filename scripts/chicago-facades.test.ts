@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
 
+import { vec3 } from "@/gi/math";
+import { srgbToLinear } from "@/gi/tone";
+
 import { cityFacades, readFacadeImages, roofColour } from "./chicago-facades";
 import type { Polygon } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
@@ -14,7 +17,11 @@ const SQUARE: Polygon = [
 ];
 const BUILDING = { seed: 1, height: 28, dark: true };
 
-const facades = async () => cityFacades(await readFacadeImages(), 10);
+const BASE = Array.from({ length: 10 }, () => ({
+  albedo: vec3(0, 0, 0),
+  emission: vec3(0, 0, 0),
+}));
+const facades = async () => cityFacades(await readFacadeImages(), BASE);
 
 const uvsOf = (
   layers: readonly Layer[],
@@ -29,24 +36,24 @@ const uvsOf = (
 
 it("runs a wall's texture along its edge and up its storeys", async () => {
   const city = await facades();
-  const look = city.look(BUILDING, [0.5, 0.5, 0.5]);
-  const layers = city.extrude(SQUARE, 30, look);
-  const walls = uvsOf(layers, city.texture(layers), look.wall);
+  const paint = city.paintOf(BUILDING, [0.5, 0.5, 0.5]);
+  const layers = city.extrude(SQUARE, 30, paint);
+  const walls = uvsOf(layers, city.texture(layers), paint.wall);
   const across = walls.flatMap((uv) => [uv[0], uv[2], uv[4]]);
   const up = walls.flatMap((uv) => [uv[1], uv[3], uv[5]]);
 
-  // Four 26 m edges of 12 m bronze tiles, and 30 m of 15 m storey tiles.
+  // 104 m round in 12 m bronze tiles closes on 9, and 30 m is two of 15 m.
   expect(Math.min(...across.map((u) => u ?? 0))).toBeCloseTo(0);
-  expect(Math.max(...across.map((u) => u ?? 0))).toBeCloseTo(104 / 12);
+  expect(Math.max(...across.map((u) => u ?? 0))).toBeCloseTo(9);
   expect(Math.max(...up.map((v) => v ?? 0))).toBeCloseTo(2);
-  expect(city.isWall(look.wall)).toBe(true);
-  expect(city.isWall(look.roof)).toBe(false);
+  expect(city.isWall(paint.wall)).toBe(true);
+  expect(city.isWall(paint.roof)).toBe(false);
 });
 
 it("gives a tile to its own materials only", async () => {
   const city = await facades();
-  const look = city.look(BUILDING, [0.5, 0.5, 0.5]);
-  const layers = city.extrude(SQUARE, 30, look);
+  const paint = city.paintOf(BUILDING, [0.5, 0.5, 0.5]);
+  const layers = city.extrude(SQUARE, 30, paint);
   const other: Layer = {
     material: 0,
     triangle: { up: 1, corners: [0, 0, 0, 1, 0, 0, 0, 1, 0] },
@@ -57,20 +64,19 @@ it("gives a tile to its own materials only", async () => {
   expect(texture.tiles.slice(0, 10).every((tile) => tile === undefined)).toBe(
     true,
   );
-  expect(texture.tiles[look.wall]).toBeDefined();
-  expect(texture.tiles[look.roof]).toBeDefined();
+  expect(texture.tiles[paint.wall]).toBeDefined();
+  expect(texture.tiles[paint.roof]).toBeDefined();
 });
 
 it("keeps one material per colour and style", async () => {
   const city = await facades();
-  const first = city.look(BUILDING, [0.5, 0.5, 0.5]);
+  const first = city.paintOf(BUILDING, [0.5, 0.5, 0.5]);
 
-  expect(city.look(BUILDING, [0.5, 0.5, 0.5])).toEqual(first);
-  expect(city.materials).toHaveLength(2);
+  expect(city.paintOf(BUILDING, [0.5, 0.5, 0.5])).toEqual(first);
+  expect(city.materials).toHaveLength(12);
 });
 
 it("takes a roof's colour from its lit samples, not its shadow", () => {
-  // Two pixels side by side: one in shadow, one lit.
   const imagery = {
     width: 2,
     height: 1,
@@ -85,10 +91,33 @@ it("takes a roof's colour from its lit samples, not its shadow", () => {
       [1.5, 0.5],
     ]),
   ).toEqual(
-    // Toward its own grey, from 180, 144 and 108.
     [180, 144, 108].map((value) => {
       const grey = (0.2126 * 180 + 0.7152 * 144 + 0.0722 * 108) / 255;
       return expect.closeTo(grey + (value / 255 - grey) * 0.4);
     }),
   );
+});
+
+it("never paints a texel that reflects more than it receives", async () => {
+  const city = await facades();
+  for (let seed = 0; seed < 200; seed++) {
+    const input = { seed, height: seed % 2 ? 100 : 20, dark: seed % 7 === 0 };
+    city.paintOf(input, [1, 1, 1]);
+  }
+  const { atlas, atlasSide, tiles } = city.texture([]);
+
+  city.materials.forEach(({ albedo }, id) => {
+    const tile = tiles[id];
+    if (!tile) return;
+    let brightest = 0;
+    for (let y = tile.y; y < tile.y + tile.height; y++) {
+      for (let x = tile.x; x < tile.x + tile.width; x++) {
+        for (const [c, channel] of [albedo.x, albedo.y, albedo.z].entries()) {
+          const byte = atlas[(y * atlasSide + x) * 4 + c] ?? 0;
+          brightest = Math.max(brightest, channel * srgbToLinear(byte / 255));
+        }
+      }
+    }
+    expect(brightest).toBeLessThanOrEqual(1);
+  });
 });

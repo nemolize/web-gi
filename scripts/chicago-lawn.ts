@@ -16,8 +16,6 @@ const MIN_PATCH_CELLS = 12;
 const MIN_HOLE_CELLS = 4;
 // Clipping leaves slivers without area, which cannot be triangulated.
 const MIN_SURFACE_AREA = 1e-4;
-export const IMAGERY_YEAR = 2019;
-export const IMAGERY_STATE = "IL";
 
 export type CellWindow = {
   readonly west: number;
@@ -67,6 +65,8 @@ export type LawnSurvey = {
   readonly park: Rect;
   readonly toMercator: (point: Point) => Point;
   readonly isOpenGround: (cell: number) => boolean;
+  readonly year: number;
+  readonly state: string;
 };
 
 export const surveyLawns = async ({
@@ -75,6 +75,8 @@ export const surveyLawns = async ({
   park,
   toMercator,
   isOpenGround,
+  year,
+  state,
 }: LawnSurvey): Promise<Point[][]> => {
   const { min, cell, side } = grid;
   const toCell = (metres: number) => Math.round((metres - min) / cell);
@@ -92,8 +94,8 @@ export const surveyLawns = async ({
     { minX, minY, maxX, maxY },
     window.east - window.west,
     window.north - window.south,
-    IMAGERY_YEAR,
-    IMAGERY_STATE,
+    year,
+    state,
   );
   const cells = lawnCells(grid, window, imagery, isOpenGround);
   console.info(`${String(cells.length)} lawn cells`);

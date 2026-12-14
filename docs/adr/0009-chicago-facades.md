@@ -23,7 +23,10 @@ one texture atlas with the nearest texel and no mipmaps.
    samples on it and drawn most of the way to grey, to leave shadow out.
 
 The styles, tints, shares, reflectances and saturations were chosen by eye and
-have no source.
+have no source. So were the knobs that place the uncalibrated imagery and the
+generated images on an albedo: a roof's gain of 1.1 and ceiling of 0.7, the
+99th percentile an image's highlights are held to, and the 0.9 that no texel's
+albedo passes.
 
 ## Rejected
 
@@ -33,6 +36,7 @@ have no source.
 ## Known limits
 
 - No wall looks like the real one.
+- A roof wholly in a tower's shadow keeps that shadow and is shaded again.
 - Nearest sampling without mipmaps can shimmer on distant walls while the camera
   moves; it was not measured.
 - Curved towers repeat the same flat window grid.

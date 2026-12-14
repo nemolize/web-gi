@@ -1,6 +1,7 @@
 // Millennium Park's landmarks, built by hand in metres east and north of
 // `TRACED_FRAME`. Plans are traced on the 2019 NAIP imagery and heights read off the lidar.
 import type { HeightGrid } from "./lidar-grid";
+import { clearCells } from "./lidar-grid";
 import { polygonHas } from "./lidar-outline";
 import { extrudeFootprint } from "./nyc-extrusion";
 import type { Point, Polygon } from "./nyc-geojson";
@@ -278,22 +279,11 @@ export const millenniumPark = ([east, north]: Point) => {
   return {
     pools: [POOL].map(place),
     bridgeFootprint: sweptFootprint(deckPath(), SKIRT_HALF_WIDTH).map(place),
-    discardReplacedReturns: ({
-      side,
-      cell,
-      min,
-      roof,
-      vegetation,
-      canopy,
-    }: HeightGrid): void => {
-      for (let at = 0; at < roof.length; at++) {
-        const centre: Point = [
-          min + ((at % side) + 0.5) * cell,
-          min + (Math.floor(at / side) + 0.5) * cell,
-        ];
-        if (!replaced.some((plan) => polygonHas(plan, centre))) continue;
-        for (const layer of [roof, vegetation, canopy]) layer[at] = -Infinity;
-      }
+    discardReplacedReturns: (grid: HeightGrid): void => {
+      const { roof, vegetation, canopy } = grid;
+      clearCells(grid, [roof, vegetation, canopy], (centre) =>
+        replaced.some((plan) => polygonHas(plan, centre)),
+      );
     },
     layers: (materials: LandmarkMaterials): Layer[] =>
       [

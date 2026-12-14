@@ -113,7 +113,7 @@ point cloud, so the buildings are derived from it:
 
 The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
 water and 3,957 small clusters are left out. It has 249,644 triangles,
-including 363 water triangles, and is 31,758,496 bytes (30.3 MiB), inside the
+including 363 water triangles, and is 31,758,160 bytes (30.3 MiB), inside the
 350,000 triangle and 35 MiB limits with no thinning.
 
 ## Rebuild
