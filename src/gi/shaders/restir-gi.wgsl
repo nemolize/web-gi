@@ -42,7 +42,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
   let dir = cosineSampleHemisphere(n, rand(), rand());
   let cosTheta = dot(n, dir);
-  let hit = traceScene(x + n * SURFACE_EPS, dir);
+  let hit = traceScene(firstBounceOrigin(x, dir), dir);
   if (hit.hit && hit.materialIndex == 0u && cosTheta > 0.0) {
     // Emissive hits contribute nothing: direct light is ReSTIR DI's job, so
     // counting it again here would double the first bounce.

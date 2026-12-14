@@ -309,6 +309,12 @@ fn traceOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
   return traceOccludedClusters(ro, rd, tMax, uni.occluderClusterCount);
 }
 
+// Offset along the ray, not the normal: seen from `x` the hit must keep the
+// cosine the source pdf has, or a grazing GI sample's weight diverges.
+fn firstBounceOrigin(x: vec3f, dir: vec3f) -> vec3f {
+  return x + dir * SURFACE_EPS;
+}
+
 // Environment shadow rays can cross a closed room's walls, so test every cluster.
 fn traceEnvironmentOccluded(ro: vec3f, rd: vec3f) -> bool {
   return traceOccludedClusters(ro, rd, T_FAR, uni.clusterCount);

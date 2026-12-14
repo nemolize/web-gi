@@ -14,8 +14,8 @@ export const giShader = (name, prelude = "") =>
   ].join("\n");
 
 /**
- * Runs one GI pass over an empty scene; `null` without a WebGPU adapter. Group 1 is `textures`,
- * then the input and output reservoirs. `floats` and `integers` are uniform `[word, values]`.
+ * Runs one GI pass over `scene`, empty when omitted; `null` without a WebGPU adapter. Group 1 is
+ * `textures`, then the reservoirs. `floats` and `integers` are uniform `[word, values]`.
  */
 export const runGiPass = (page, options) =>
   page.evaluate(
@@ -26,6 +26,7 @@ export const runGiPass = (page, options) =>
       reservoirs,
       floats = [],
       integers = [],
+      scene = {},
     }) => {
       const adapter = await navigator.gpu?.requestAdapter();
       if (!adapter) return null;
@@ -46,8 +47,13 @@ export const runGiPass = (page, options) =>
           device.queue.writeBuffer(resource, 0, data);
           return resource;
         };
-        const sceneBuffers = [64, 8, 16, 32].map((length) =>
-          sized(new Float32Array(length), GPUBufferUsage.STORAGE),
+        const sceneBuffers = [
+          scene.quads ?? 64,
+          8,
+          scene.clusters ?? 16,
+          32,
+        ].map((contents) =>
+          sized(new Float32Array(contents), GPUBufferUsage.STORAGE),
         );
         const views = textures.map((data) => {
           const resource = device.createTexture({
