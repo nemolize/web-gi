@@ -92,7 +92,7 @@ export const MESH_SCENE_CREDITS: Partial<
     },
   },
   berlin: {
-    text: "3D building models (LoD2) and water map, Geoportal Berlin. Cropped to 2 km from Museum Island to Alexanderplatz; flat colours, flat land and reflective water. The TV Tower and the dome of Berlin Cathedral are modelled by hand.",
+    text: "3D building models (LoD2) and water map, Geoportal Berlin. Cropped to 2 km from Museum Island to Alexanderplatz; flat colours, tiles drawn on pitched roofs, flat land and reflective water. The TV Tower and the dome of Berlin Cathedral are modelled by hand.",
     licence: {
       name: "dl-de/zero-2.0",
       url: "https://www.govdata.de/dl-de/zero-2-0",
@@ -189,10 +189,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "berlin",
     {
       name: "Berlin",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/berlin-49e05eb0.wgmb",
-      bytes: 25221608,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/berlin-d4945f43.wgmb",
+      bytes: 31613128,
       sha256:
-        "49e05eb01f287f616e28c08c4520f98e3f47e8ca0aea52954d520b460e2c61b4",
+        "d4945f4367beeb3997f8b357bfb8d854f079b5677870dee1911f5fb000450b23",
     },
   ],
   [

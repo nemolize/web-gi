@@ -43,10 +43,14 @@ CityGML:
   [Chicago](chicago.md).
 - The TV Tower and the cathedral's dome are modelled by hand
   ([ADR 0006](adr/0006-berlin-landmarks-by-hand.md)).
+- Roof faces pitched 10° to 78° carry a tile pattern drawn by
+  `scripts/roof-tiles.ts`, each tile 1.25 m across
+  ([ADR 0007](adr/0007-berlin-roof-tiles-oversized.md)). The sources have no
+  textures.
 - The scene is placed at one unit per kilometre.
 
 The model keeps 3,391 buildings. It has 255,382 triangles, including 1,516 water
-triangles, and is 25,221,608 bytes (24.1 MiB), inside the 350,000 triangle and
+triangles, and is 31,613,128 bytes (30.1 MiB), inside the 350,000 triangle and
 35 MiB limits with no thinning.
 
 ## Known limits

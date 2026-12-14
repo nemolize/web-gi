@@ -13,13 +13,15 @@ import { triangulateFacet } from "./facet";
 import type { Polygon, Projection } from "./nyc-geojson";
 import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
 import { rectAround, rectHas } from "./plateau-city";
-import type { Layer, Rgb } from "./plateau-mesh";
+import type { Rgb } from "./plateau-mesh";
 import {
   buildCitySceneMesh,
   cityMaterial,
   survivesMeshStorage,
 } from "./plateau-mesh";
 import { bufferSource, openZip, readEntry } from "./plateau-zip";
+import type { TiledLayer } from "./roof-tiles";
+import { roofTileTexture, tileRoofPolygon } from "./roof-tiles";
 
 const NAME = "Berlin";
 const TILES_URL = "https://gdi.berlin.de/data/a_lod2/atom";
@@ -39,6 +41,8 @@ const CREASE_DEGREES = 40;
 const TV_TOWER_ID = "DEBE01YYK0000B8a";
 const CATHEDRAL_ID = "DEBE01YYK000000D";
 
+const ROOF_ALBEDO: Rgb = [0.42, 0.27, 0.21];
+
 const MATERIAL = {
   ground: 0,
   wall: 1,
@@ -48,16 +52,18 @@ const MATERIAL = {
   towerSteel: 5,
   domeCopper: 6,
   gilt: 7,
+  tiledRoof: 8,
 } as const;
 const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.ground]: [0.25, 0.25, 0.24],
   [MATERIAL.wall]: [0.62, 0.57, 0.49],
-  [MATERIAL.roof]: [0.42, 0.27, 0.21],
+  [MATERIAL.roof]: ROOF_ALBEDO,
   [MATERIAL.water]: WATER_ALBEDO,
   [MATERIAL.towerConcrete]: [0.55, 0.54, 0.52],
   [MATERIAL.towerSteel]: [0.42, 0.45, 0.49],
   [MATERIAL.domeCopper]: [0.19, 0.33, 0.28],
   [MATERIAL.gilt]: [0.6, 0.45, 0.15],
+  [MATERIAL.tiledRoof]: ROOF_ALBEDO,
 };
 
 const SMOOTHED = new Set<number>([
@@ -127,17 +133,24 @@ const tileXml = async (zip: Buffer, name: string): Promise<string> => {
   return (await readEntry(source, entry)).toString("utf8");
 };
 
-export const groundedLayers = ({ polygons }: CityBuilding): Layer[] => {
+export const groundedLayers = (building: CityBuilding): TiledLayer[] => {
+  const { polygons } = building;
   const corners = polygons.flatMap(({ rings }) => rings.flat());
   const base = corners.reduce((low, [, , z]) => Math.min(low, z), Infinity);
-  return polygons.flatMap(({ surface, rings }) =>
-    triangulateFacet(
-      rings.map((ring) =>
-        ring.map(([x, y, z]) => [x - CENTRE.x, y - CENTRE.y, z - base]),
-      ),
-      surface === "roof" ? MATERIAL.roof : MATERIAL.wall,
-    ),
-  );
+  const [x0, y0] = footprintCentre(building);
+  const anchor = [x0 - CENTRE.x, y0 - CENTRE.y] as const;
+  return polygons.flatMap(({ surface, rings }) => {
+    const local = rings.map((ring) =>
+      ring.map(([x, y, z]) => [x - CENTRE.x, y - CENTRE.y, z - base] as const),
+    );
+    if (surface === "wall") return triangulateFacet(local, MATERIAL.wall);
+    return tileRoofPolygon(
+      triangulateFacet(local, MATERIAL.roof),
+      local[0] ?? [],
+      anchor,
+      MATERIAL.tiledRoof,
+    );
+  });
 };
 
 export const footprintCentre = ({
@@ -155,7 +168,7 @@ export const footprintCentre = ({
   return [(west + east) / 2, (south + north) / 2];
 };
 
-export const buildingLayers = (building: CityBuilding): Layer[] => {
+export const buildingLayers = (building: CityBuilding): TiledLayer[] => {
   const [x, y] = footprintCentre(building);
   const at = [x - CENTRE.x, y - CENTRE.y] as const;
   if (building.id === TV_TOWER_ID) {
@@ -208,7 +221,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
   const extent = rectAround(CENTRE.x, CENTRE.y, EXTENT_HALF_WIDTH);
   let { minX, minY, maxX, maxY } = rectAround(0, 0, GROUND_HALF_WIDTH);
   const ids = new Set<string>();
-  const layers: Layer[] = [];
+  const layers: TiledLayer[] = [];
   let kept = 0;
   const found = new Set<string>();
   const tiles = tileNames(CENTRE.x, CENTRE.y, GROUND_HALF_WIDTH);
@@ -253,7 +266,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
     groundY: 0.2,
     centreXZ: 0.5,
   };
-  const all = groundLayers.concat(layers);
+  const all: TiledLayer[] = [...groundLayers, ...layers];
   const visible = all.filter(({ triangle }) =>
     survivesMeshStorage(triangle, placement),
   );
@@ -269,13 +282,25 @@ export const main = async (args: readonly string[]): Promise<void> => {
     }),
   );
   assertCityTriangleBudget(NAME, visible.length);
-  const materials = Object.values(ALBEDOS).map(cityMaterial);
-  materials[MATERIAL.water] = waterMaterial();
-  const mesh = buildCitySceneMesh(materials, placement, visible, [
-    {
-      includes: ({ material }) => SMOOTHED.has(material),
-      angleDegrees: CREASE_DEGREES,
-    },
-  ]);
+  const plain = Object.values(ALBEDOS).map(cityMaterial);
+  plain[MATERIAL.water] = waterMaterial();
+  const { materials, texture } = roofTileTexture(
+    visible,
+    plain,
+    MATERIAL.tiledRoof,
+    ROOF_ALBEDO,
+  );
+  const mesh = buildCitySceneMesh(
+    materials,
+    placement,
+    visible,
+    [
+      {
+        includes: ({ material }) => SMOOTHED.has(material),
+        angleDegrees: CREASE_DEGREES,
+      },
+    ],
+    texture,
+  );
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
 };

@@ -4,7 +4,7 @@ import type { Vertex } from "./citygml";
 import { soupTriangle } from "./plateau-city";
 import type { Layer } from "./plateau-mesh";
 
-const newellAreaVector = (ring: readonly Vertex[]): Vertex => {
+export const newellAreaVector = (ring: readonly Vertex[]): Vertex => {
   const [ox, oy, oz] = ring[0] ?? [0, 0, 0];
   let x = 0;
   let y = 0;

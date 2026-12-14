@@ -246,6 +246,8 @@ PR; skipping keeps that signal honest.
 - [ADR 0006: Berlin's TV Tower and cathedral dome are modelled by hand](docs/adr/0006-berlin-landmarks-by-hand.md)
   — why the two landmarks replace or extend the source buildings, and what is
   still missing.
+- [ADR 0007: Berlin's roof tiles are drawn larger than life](docs/adr/0007-berlin-roof-tiles-oversized.md)
+  — why a tile is 1.25 m across.
 
 ## Known limitations
 
