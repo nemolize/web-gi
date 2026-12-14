@@ -64,7 +64,7 @@ export const bridgeLayers = (
     to: ReturnType<typeof vec3>,
     width: number,
     depth: number,
-  ) => beam(from, to, width, depth, material);
+  ) => beam(from, to, width, depth, material, vec3(ux, uy, 0));
   layers.push(
     ...bar(
       at(-END_X, 0, DECK_TOP - DECK_DEPTH / 2),

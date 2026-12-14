@@ -36,9 +36,11 @@ export const beam = (
   width: number,
   depth: number,
   material: number,
+  // The direction `depth` runs along when the bar stands upright.
+  facing: Vec3 = vec3(1, 0, 0),
 ): Layer[] => {
   const axis = normalize(sub(to, from));
-  const up = Math.abs(axis.z) > 0.99 ? vec3(1, 0, 0) : vec3(0, 0, 1);
+  const up = Math.abs(axis.z) > 0.99 ? facing : vec3(0, 0, 1);
   const side = normalize(cross(axis, up));
   const lift = cross(side, axis);
   const ring = (at: Vec3): [Vec3, Vec3, Vec3, Vec3] => {

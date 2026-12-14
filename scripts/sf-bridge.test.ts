@@ -33,12 +33,24 @@ describe("bridge", () => {
   });
 
   it("carries the cables over the tower tops", () => {
-    // The towers stand 265 of 500 units out from the middle of the span.
-    const tower = 500 + 265;
+    // The towers stand 265 of 500 units out from the middle of the span, and
+    // only a cable reaches above their crossbars.
     const atTower = points.filter(
-      ([x, y, z]) => Math.abs(x * 0.6 + y * 0.8 - tower) < 6 && z > 289,
+      ([x, y, z]) => Math.abs(x * 0.6 + y * 0.8 - 765) < 6 && z > 298,
     );
 
     expect(atTower.length).toBeGreaterThan(0);
+  });
+
+  it("turns its upright members with the bridge", () => {
+    const feet = points.filter(([, , z]) => z === 0);
+    const legs = feet.filter(
+      ([x, y]) => Math.abs(x * 0.6 + y * 0.8 - 765) < 20,
+    );
+
+    expect(legs.length).toBeGreaterThan(0);
+    for (const [x, y] of legs) {
+      expect(Math.abs(x * 0.6 + y * 0.8 - 765)).toBeCloseTo(13);
+    }
   });
 });
