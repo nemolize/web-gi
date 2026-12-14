@@ -84,6 +84,13 @@ export const MESH_SCENE_CREDITS: Partial<
       url: "https://data.cityofnewyork.us/d/5zhs-2jue",
     },
   },
+  sanFrancisco: {
+    text: "DataSF Building Footprints (City and County of San Francisco, PDDL, 2010 lidar) and USGS 3DEP elevation. Data available from U.S. Geological Survey, National Geospatial Program. A stylised diorama: the coast, hills, bridge, landmarks and trees are drawn or modelled, and places and sizes are not real",
+    source: {
+      name: "Building Footprints",
+      url: "https://data.sf.gov/d/ynuv-fyni",
+    },
+  },
   chicago: {
     text: "USGS 3D Elevation Program lidar (Cook County, 2017) and National Hydrography Dataset, U.S. Geological Survey. Cropped to 4.25 km of downtown Chicago; buildings extruded from the point cloud with flat colours, flat land, simple trees in the lakefront parks and reflective water",
     source: {
@@ -173,6 +180,16 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
       bytes: 21730336,
       sha256:
         "20f4e094505df5f4a8008b521a7f4076238fcc865ee605d985deae7623132463",
+    },
+  ],
+  [
+    "sanFrancisco",
+    {
+      name: "San Francisco",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/san-francisco-c5300c40.wgmb",
+      bytes: 18948368,
+      sha256:
+        "c5300c40ed27c104cff42b47b913e7b60446af1a332a12040912ee0c054669d6",
     },
   ],
   [

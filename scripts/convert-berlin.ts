@@ -40,7 +40,7 @@ const UNITS_PER_METRE = 0.001;
 const CREASE_DEGREES = 40;
 
 // LoD2 draws the TV Tower as a column as wide as its sphere, and the cathedral
-// as a block with a flat roof (ADR 0006).
+// as a block with a flat roof (ADR 0007).
 const TV_TOWER_ID = "DEBE01YYK0000B8a";
 const CATHEDRAL_ID = "DEBE01YYK000000D";
 

@@ -12,7 +12,7 @@ import {
   windowTiles,
 } from "./window-tiles";
 
-// The colours are invented; the sources have none (ADR 0008).
+// The colours are invented; the sources have none (ADR 0009).
 const WALLS: readonly Rgb[] = [
   [0.72, 0.6, 0.4],
   [0.66, 0.4, 0.16],

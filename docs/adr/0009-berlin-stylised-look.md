@@ -1,4 +1,4 @@
-# ADR 0008 — Berlin is drawn stylised over its real layout
+# ADR 0009 — Berlin is drawn stylised over its real layout
 
 - Status: accepted
 - Date: 2026-12-14

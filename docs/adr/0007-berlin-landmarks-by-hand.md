@@ -1,4 +1,4 @@
-# ADR 0006 — Berlin's TV Tower and cathedral dome are modelled by hand
+# ADR 0007 — Berlin's TV Tower and cathedral dome are modelled by hand
 
 - Status: accepted
 - Date: 2026-12-14

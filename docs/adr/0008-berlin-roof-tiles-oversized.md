@@ -1,4 +1,4 @@
-# ADR 0007 — Berlin's roof tiles are drawn larger than life
+# ADR 0008 — Berlin's roof tiles are drawn larger than life
 
 - Status: accepted
 - Date: 2026-12-14

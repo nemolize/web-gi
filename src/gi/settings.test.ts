@@ -674,9 +674,22 @@ describe("sunTimePatch", () => {
 });
 
 describe("sceneChangePatch", () => {
+  it("opens Berlin on its summer evening at its own exposure", () => {
+    expect(sceneChangePatch("berlin", DEFAULT_SETTINGS)).toMatchObject({
+      autoExposure: false,
+      exposure: 0.85,
+      sunHour: 18.3,
+      latitudeDeg: 52.5,
+    });
+  });
+
   it("gives back the viewer's own exposure after a sunset scene", () => {
-    const mine = { ...DEFAULT_SETTINGS, autoExposure: false, exposure: 0.8 };
-    const inside = { ...mine, ...sceneChangePatch("berlin", mine) };
+    const mine = {
+      ...DEFAULT_SETTINGS,
+      autoExposure: false,
+      exposure: 0.8,
+    };
+    const inside = { ...mine, ...sceneChangePatch("sanFrancisco", mine) };
 
     expect(sceneChangePatch("classic", inside)).toMatchObject({
       autoExposure: false,
@@ -685,8 +698,8 @@ describe("sceneChangePatch", () => {
   });
 
   it("fixes the exposure for a sunset scene and restores it on leaving", () => {
-    const entered = sceneChangePatch("berlin", DEFAULT_SETTINGS);
-    expect(entered).toMatchObject({ autoExposure: false, exposure: 0.85 });
+    const entered = sceneChangePatch("sanFrancisco", DEFAULT_SETTINGS);
+    expect(entered).toMatchObject({ autoExposure: false, exposure: 1.4 });
 
     expect(
       sceneChangePatch("classic", { ...DEFAULT_SETTINGS, ...entered }),

@@ -45,12 +45,12 @@ CityGML:
 - Walls meeting at 40° or less share smooth normals, as in
   [Chicago](chicago.md).
 - The TV Tower and the cathedral's dome are modelled by hand
-  ([ADR 0006](adr/0006-berlin-landmarks-by-hand.md)).
+  ([ADR 0007](adr/0007-berlin-landmarks-by-hand.md)).
 - Roof faces pitched 10° to 78° carry a tile pattern drawn by
   `scripts/roof-tiles.ts`, each tile 1.25 m across
-  ([ADR 0007](adr/0007-berlin-roof-tiles-oversized.md)). The sources have no
+  ([ADR 0008](adr/0008-berlin-roof-tiles-oversized.md)). The sources have no
   textures.
-- The look is stylised ([ADR 0008](adr/0008-berlin-stylised-look.md)): each
+- The look is stylised ([ADR 0009](adr/0009-berlin-stylised-look.md)): each
   building takes one of six wall colours, three window shapes and its roof
   colour, none of them real, and each recorded tree gets a crown. The scene
   opens on a summer evening with a fixed exposure; leaving it gives back the

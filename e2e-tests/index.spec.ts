@@ -338,7 +338,7 @@ test("offers every picker scene and switches between them", async ({
 
   const scene = page.locator("#render-controls").getByLabel("Scene");
   await expect(scene).toHaveValue("classic");
-  await expect(scene.locator("option")).toHaveCount(24);
+  await expect(scene.locator("option")).toHaveCount(25);
   await expect(scene.locator('option[value="sponza"]')).toHaveText("Sponza");
   await expect(scene.locator('option[value="whiteRoom"]')).toHaveText(
     "The White Room",
@@ -352,6 +352,9 @@ test("offers every picker scene and switches between them", async ({
   );
   await expect(scene.locator('option[value="london"]')).toHaveText("London");
   await expect(scene.locator('option[value="newYork"]')).toHaveText("New York");
+  await expect(scene.locator('option[value="sanFrancisco"]')).toHaveText(
+    "San Francisco",
+  );
   await expect(scene.locator('option[value="chicago"]')).toHaveText("Chicago");
   await expect(scene.locator('option[value="berlin"]')).toHaveText("Berlin");
 

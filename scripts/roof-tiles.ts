@@ -8,7 +8,7 @@ import type { Layer } from "./plateau-mesh";
 const ATLAS_SIDE = MESH_TILE_MAX;
 const ROOF_TILES_PER_SIDE = 8;
 const ROOF_TILE_TEXELS = ATLAS_SIDE / ROOF_TILES_PER_SIDE;
-// About four times a real tile (ADR 0007).
+// About four times a real tile (ADR 0008).
 export const ROOF_TILE_METRES = 1.25;
 // Steeper faces are gables and dormer sides.
 const TILED_PITCH_DEGREES = { min: 10, max: 78 };

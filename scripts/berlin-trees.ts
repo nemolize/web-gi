@@ -49,7 +49,7 @@ export const readTrees = (source: unknown): Tree[] => {
   });
 };
 
-// Crowns are drawn wider than recorded, for looks (ADR 0008).
+// Crowns are drawn wider than recorded, for looks (ADR 0009).
 const CROWN_SCALE = 1.3;
 
 /** An eight-triangle crown without a trunk, standing on ground at height 0. */

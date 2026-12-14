@@ -112,6 +112,7 @@ white furnace for checking energy conservation.
 | **New York**               | Grand Central and the Midtown street grid ([source](docs/new-york.md))                          |
 | **Chicago**                | Downtown towers from lidar, with the river and lake from NHD ([source](docs/chicago.md))        |
 | **Berlin**                 | Museum Island to Alexanderplatz from the city's LoD2 buildings ([source](docs/berlin.md))       |
+| **San Francisco**          | A sunset diorama: a hilly peninsula, a red bridge and a bay ([source](docs/san-francisco.md))   |
 
 To share a Generated terrain configuration, open a URL with
 `?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.25`.
@@ -245,12 +246,14 @@ PR; skipping keeps that signal honest.
   — which corrections turn the point cloud into buildings, and what remains.
 - [ADR 0005: water ripples are a spread of many waves](docs/adr/0005-water-ripple-spectrum.md)
   — why three waves drew stripes across the sun's reflection.
-- [ADR 0006: Berlin's TV Tower and cathedral dome are modelled by hand](docs/adr/0006-berlin-landmarks-by-hand.md)
+- [ADR 0006: buildings on sloped ground](docs/adr/0006-buildings-on-sloped-ground.md)
+  — how San Francisco's footprints stand on hills steeper than the real ones.
+- [ADR 0007: Berlin's TV Tower and cathedral dome are modelled by hand](docs/adr/0007-berlin-landmarks-by-hand.md)
   — why the two landmarks replace or extend the source buildings, and what is
   still missing.
-- [ADR 0007: Berlin's roof tiles are drawn larger than life](docs/adr/0007-berlin-roof-tiles-oversized.md)
+- [ADR 0008: Berlin's roof tiles are drawn larger than life](docs/adr/0008-berlin-roof-tiles-oversized.md)
   — why a tile is 1.25 m across.
-- [ADR 0008: Berlin is drawn stylised over its real layout](docs/adr/0008-berlin-stylised-look.md)
+- [ADR 0009: Berlin is drawn stylised over its real layout](docs/adr/0009-berlin-stylised-look.md)
   — which colours, windows and trees are invented, and what they cost.
 
 ## Known limitations

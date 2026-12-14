@@ -108,6 +108,13 @@ export const sunTimePatch = (
   };
 };
 
+const SAN_FRANCISCO_TIME = {
+  sunDayOfYear: 172,
+  sunHour: 17.75,
+  latitudeDeg: 37.8,
+  longitudeDeg: -122.4,
+};
+
 const BERLIN_TIME = {
   sunDayOfYear: 172,
   sunHour: 18.3,
@@ -119,11 +126,13 @@ const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
   sunsetDunes: SUNSET_DUNES_TIME,
   rooftopCity: ROOFTOP_CITY_TIME,
   generatedTerrain: GENERATED_TERRAIN_TIME,
+  sanFrancisco: SAN_FRANCISCO_TIME,
   berlin: BERLIN_TIME,
 };
 
 // Automatic brightness washes these scenes' sunset skies out to white.
 const SCENE_EXPOSURES: Partial<Record<SelectableScene, number>> = {
+  sanFrancisco: 1.4,
   berlin: 0.85,
 };
 
@@ -131,10 +140,11 @@ type Exposure = Pick<RenderSettings, "autoExposure" | "exposure">;
 
 // What the viewer had before a scene above replaced it.
 let viewerExposure: Exposure | undefined;
+let viewerSun: SunTime | undefined;
 
 const exposurePatch = (
   scene: SelectableScene,
-  current: Exposure & Pick<RenderSettings, "scene">,
+  current: SunTime & Exposure & Pick<RenderSettings, "scene">,
 ): Partial<RenderSettings> => {
   const fixed = SCENE_EXPOSURES[scene];
   const wasFixed = SCENE_EXPOSURES[current.scene] !== undefined;
@@ -142,6 +152,8 @@ const exposurePatch = (
     if (!wasFixed) {
       const { autoExposure, exposure } = current;
       viewerExposure = { autoExposure, exposure };
+      const { sunDayOfYear, sunHour, latitudeDeg, longitudeDeg } = current;
+      viewerSun = { sunDayOfYear, sunHour, latitudeDeg, longitudeDeg };
     }
     return { autoExposure: false, exposure: fixed };
   }
@@ -161,6 +173,16 @@ export const sceneChangePatch = (
   scene,
   ...exposurePatch(scene, current),
   ...sunTimePatch(current, SCENE_SUN_TIMES[scene] ?? {}),
+});
+
+export const sceneRevertPatch = (
+  shown: SelectableScene,
+  current: RenderSettings,
+): Partial<RenderSettings> => ({
+  ...sceneChangePatch(shown, current),
+  ...(SCENE_EXPOSURES[current.scene] === undefined || viewerSun === undefined
+    ? {}
+    : sunTimePatch(current, viewerSun)),
 });
 
 const DEFAULT_SUN = solarAngles(172, 15);
