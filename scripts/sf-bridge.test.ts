@@ -2,35 +2,33 @@ import { describe, expect, it } from "vitest";
 
 import { bridgeLayers } from "./sf-bridge";
 
-const extent = (values: readonly number[]): [number, number] => [
-  Math.min(...values),
-  Math.max(...values),
-];
+const points = bridgeLayers(
+  [
+    [0, 0],
+    [600, 800],
+  ],
+  1,
+).flatMap(({ triangle: { corners: k } }) =>
+  [0, 3, 6].map((i) => [k[i] ?? 0, k[i + 1] ?? 0, k[i + 2] ?? 0] as const),
+);
 
 describe("bridge", () => {
-  const corners = (size: number) =>
-    bridgeLayers(1000, 2000, 1, size).map(({ triangle }) => triangle.corners);
-  const heights = (size: number) =>
-    corners(size).flatMap((k) => [k[2], k[5], k[8]]);
-  const eastings = (size: number) =>
-    corners(size).flatMap((k) => [k[0], k[3], k[6]]);
+  it("spans from one end to the other", () => {
+    const along = points.map(([x, y]) => x * 0.6 + y * 0.8);
+    const across = points.map(([x, y]) => y * 0.6 - x * 0.8);
 
-  it("stands on the water, centred on the point given", () => {
-    const [low, high] = extent(heights(1));
-    const [west, east] = extent(eastings(1));
-
-    expect(low).toBe(0);
-    expect(high).toBeGreaterThanOrEqual(260);
-    expect((west + east) / 2).toBeCloseTo(1000);
+    expect(Math.min(...along)).toBeGreaterThan(-60);
+    expect(Math.max(...along)).toBeLessThan(1060);
+    expect(Math.max(...along) - Math.min(...along)).toBeGreaterThanOrEqual(
+      1000,
+    );
+    expect(Math.max(...across.map(Math.abs))).toBeLessThan(60);
   });
 
-  it("shrinks every dimension together", () => {
-    const [, high] = extent(heights(0.5));
-    const [west, east] = extent(eastings(0.5));
+  it("stands on the water with its towers above the deck", () => {
+    const heights = points.map(([, , z]) => z);
 
-    expect(high).toBeCloseTo(extent(heights(1))[1] / 2);
-    expect(east - west).toBeCloseTo(
-      (extent(eastings(1))[1] - extent(eastings(1))[0]) / 2,
-    );
+    expect(Math.min(...heights)).toBe(0);
+    expect(Math.max(...heights)).toBeGreaterThanOrEqual(295);
   });
 });

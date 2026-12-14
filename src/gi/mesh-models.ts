@@ -85,7 +85,7 @@ export const MESH_SCENE_CREDITS: Partial<
     },
   },
   sanFrancisco: {
-    text: "DataSF Building Footprints (City and County of San Francisco, PDDL, 2010 lidar) and USGS 3DEP elevation. Data available from U.S. Geological Survey, National Geospatial Program. Cropped to 1.5 km around Nob Hill, reprojected, and rendered with extruded footprints, flat colours, adjusted roof heights, and a modelled Transamerica Pyramid. The bridges, waterfront landmarks, island, tower and cable cars are stylised models; their places and sizes are not real",
+    text: "DataSF Building Footprints (City and County of San Francisco, PDDL, 2010 lidar) and USGS 3DEP elevation. Data available from U.S. Geological Survey, National Geospatial Program. A stylised diorama: the coast, hills, bridge, landmarks and trees are drawn or modelled, and places and sizes are not real",
     source: {
       name: "Building Footprints",
       url: "https://data.sf.gov/d/ynuv-fyni",
@@ -175,10 +175,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "sanFrancisco",
     {
       name: "San Francisco",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/san-francisco-fbe98293.wgmb",
-      bytes: 27513596,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/san-francisco-ef2d630d.wgmb",
+      bytes: 18611592,
       sha256:
-        "fbe982930797d577c2cdec95c0d23a217e8b21fa73f38e5b951b043fff5b6898",
+        "ef2d630df7cb3bf319bd604cf0d900999bc37346930c5482715496a36f73ecf0",
     },
   ],
   [

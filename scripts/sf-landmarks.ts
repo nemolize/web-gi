@@ -81,34 +81,19 @@ export const coitTower = (
   z: number,
   paint: Paint,
 ): Layer[] => [
-  ...column([x, y, z], 30, 190, paint.white),
-  ...box([x, y, z], [46, 46, 190], paint.white),
-  ...column([x, y, z + 190], 22, 45, paint.white),
-  ...box([x, y, z + 235], [48, 48, 10], paint.roof),
+  ...column([x, y, z], 24, 135, paint.white),
+  ...box([x, y, z], [36, 36, 135], paint.white),
+  ...column([x, y, z + 135], 17, 30, paint.white),
+  ...box([x, y, z + 165], [38, 38, 7], paint.roof),
 ];
 
 export const alcatraz = (x: number, y: number, paint: Paint): Layer[] => [
-  ...pyramidLayers(ringOf(x, y, 190, 9), 0, 60, paint.rock),
-  ...box([x, y, 0], [190, 110, 42], paint.rock),
-  ...box([x, y, 42], [160, 60, 30], paint.white),
-  ...box([x, y, 72], [164, 64, 6], paint.roof),
-  ...box([x - 115, y, 0], [14, 14, 110], paint.white),
-  ...box([x - 115, y, 110], [20, 20, 12], paint.dark),
-  ...box([x + 100, y + 30, 0], [16, 16, 90], paint.rock),
-  ...box([x + 100, y + 30, 90], [34, 34, 18], paint.roof),
+  ...pyramidLayers(ringOf(x, y, 125, 14), 0, 58, paint.rock),
+  ...box([x, y, 0], [130, 74, 46], paint.rock),
+  ...box([x, y, 46], [110, 44, 26], paint.white),
+  ...box([x, y, 72], [114, 48, 6], paint.roof),
+  ...box([x - 82, y, 0], [12, 12, 112], paint.white),
+  ...box([x - 82, y, 112], [18, 18, 11], paint.dark),
+  ...box([x + 70, y + 22, 0], [12, 12, 84], paint.rock),
+  ...box([x + 70, y + 22, 84], [26, 26, 15], paint.roof),
 ];
-
-export const cableCar = (
-  [x, y, z]: readonly [number, number, number],
-  [dx, dy]: Point,
-  paint: Paint,
-): Layer[] => {
-  const length = Math.hypot(dx, dy);
-  const at = (along: number, height: number) =>
-    vec3(x + (dx / length) * along, y + (dy / length) * along, z + height);
-  return [
-    ...beam(at(-40, 6), at(40, 6), 30, 22, paint.red),
-    ...beam(at(-30, 24), at(30, 24), 28, 16, paint.white),
-    ...beam(at(-42, 35), at(42, 35), 34, 7, paint.red),
-  ];
-};

@@ -1,20 +1,17 @@
 # San Francisco scene
 
-`San Francisco` covers a 1.5 km square around Nob Hill and Chinatown, centred
-at 37.7946 N, 122.4085 W, down to the Financial District with the Transamerica
-Pyramid. It is the city scene with hills: the terrain under the crop runs from
-about 2 m to 114 m above sea level.
+`San Francisco` is a stylised diorama built on open data, not a map. A
+peninsula of real building footprints around Nob Hill rises into one large
+hill, with the Transamerica Pyramid and a stretched downtown below it. A red
+suspension bridge joins it to a wooded headland across the strait.
 
-Around that city the scene is a stylised postcard, not a map. Water lies to the
-north and east, and the landmarks below are modelled in code, out of scale, and
-mostly moved next to the city:
+Drawn or modelled in code, and not real in place or size:
 
-- the Golden Gate Bridge, shortened, with thickened towers and cables, and a
-  smaller grey Bay Bridge;
-- the Ferry Building, piers and palm trees along the Embarcadero;
-- Alcatraz with its lighthouse;
-- Coit Tower on Telegraph Hill and four cable cars on California Street, near
-  their real places but enlarged.
+- the coastline, the headland, the distant ranges, and the hills, which are
+  exaggerated far above the real ground;
+- the bridge, its approach roads, and the hill street with its painted houses
+  and cable cars;
+- Coit Tower, the Ferry Building, piers, palms, Alcatraz, boats and trees.
 
 The buildings come from
 [DataSF Building Footprints (`ynuv-fyni`)](https://data.sf.gov/d/ynuv-fyni),
@@ -33,35 +30,33 @@ so later construction is missing. The build uses the dataset's `rowsUpdatedAt`
 
 ## Build differences
 
-This follows the [Shibuya city build steps](plateau-city-scenes.md) for the
-keep-by-footprint-centre rule, mesh placement, device and triangle checks, WGMB
-writer, registration and publication.
+This follows the [Shibuya city build steps](plateau-city-scenes.md) for mesh
+placement, device and triangle checks, WGMB writer, registration and
+publication.
 
 - Read WGS84 GeoJSON in place of the PLATEAU OBJ tiles, projected to
-  EPSG:26910 (NAD83 / UTM 10N) metres. Keep a footprint whole when its
-  bounding-box midpoint is within 750 m of the centre on each axis: 3,786 of
-  the 6,024 downloaded.
-- Build the ground from a 10 m grid of 3DEP heights reaching 900 m from the
-  centre on each axis. Heights below sea level are set to 0; they occur only in
-  the margin, where the service returns the floor of the bay.
-- Extrude each footprint from the lowest ground under it to `median_1st_m`, the
-  median lidar roof elevation. 56 roofs are raised to 2 m above the highest
-  ground under them, by at most 5.4 m
-  ([ADR 0005](adr/0005-buildings-on-sloped-ground.md)).
-- Replace the Transamerica Pyramid (`sf16_bldgid` 201006.0000687), whose single
-  median height would make it a low box, with a four-sided pyramid 260 m tall
-  on the sides of its footprint. See its
-  [published height](https://www.skyscrapercenter.com/building/transamerica-pyramid/772).
-- Smooth the ground's normals across edges up to 30°; flat ones would show the
-  10 m grid on the hillsides.
-- Roofs are flat and there are no streets or trees beyond the palms; streets are
-  the gaps between footprints.
-- Add the shores, water and landmarks (`scripts/sf-waterfront.ts`). They come
-  from no dataset.
+  EPSG:26910 (NAD83 / UTM 10N) metres. Keep a footprint when its bounding-box
+  midpoint is within 750 m of the centre on each axis, and it lies on the drawn
+  peninsula and clear of the hill street, roads and landmarks. The Transamerica
+  footprint is always kept. 2,319 of 6,024 downloaded footprints remain.
+- Make the ground on a 10 m grid from the coastline in `scripts/sf-geography.ts`:
+  inside it, 3DEP heights scaled up plus a summit around Nob Hill, falling to
+  the shore; outside it, sea.
+- Give each building its real height above the 3DEP ground, stretching those
+  over 40 m, and stand it on the drawn ground
+  ([ADR 0005](adr/0005-buildings-on-sloped-ground.md)). 976 roofs are raised to
+  clear the slope behind them, by at most 68 m.
+- Replace the Transamerica Pyramid (`sf16_bldgid` 201006.0000687) with a
+  four-sided pyramid 330 m tall on the sides of its footprint.
+- Add the bridge, roads, houses, landmarks and trees (`scripts/sf-*.ts`). They
+  come from no dataset.
+- Smooth the ground's normals; flat ones would show the 10 m grid on the hills.
 
-The WGMB has 279,945 triangles, including 64,800 for the ground grid, and is
-27,513,596 bytes (26.2 MiB), inside the 350,000 triangle and 35 MiB limits with
-no thinning.
+Selecting the scene sets the sun to a summer evening in San Francisco and fixes
+the exposure at 1.4, because automatic brightness washes the sunset sky out.
+
+The WGMB has 189,704 triangles and is 18,611,592 bytes (17.7 MiB), inside the
+350,000 triangle and 35 MiB limits.
 
 ## Rebuild
 

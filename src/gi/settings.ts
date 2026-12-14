@@ -108,17 +108,45 @@ export const sunTimePatch = (
   };
 };
 
+const SAN_FRANCISCO_TIME = {
+  sunDayOfYear: 172,
+  sunHour: 17.75,
+  latitudeDeg: 37.8,
+  longitudeDeg: -122.4,
+};
+
 const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
   sunsetDunes: SUNSET_DUNES_TIME,
   rooftopCity: ROOFTOP_CITY_TIME,
   generatedTerrain: GENERATED_TERRAIN_TIME,
+  sanFrancisco: SAN_FRANCISCO_TIME,
+};
+
+// Automatic brightness washes these scenes' sunset skies out to white.
+const SCENE_EXPOSURES: Partial<Record<SelectableScene, number>> = {
+  sanFrancisco: 1.4,
+};
+
+const exposurePatch = (
+  scene: SelectableScene,
+  previous: SelectableScene,
+): Partial<RenderSettings> => {
+  const exposure = SCENE_EXPOSURES[scene];
+  if (exposure !== undefined) return { autoExposure: false, exposure };
+  return SCENE_EXPOSURES[previous] === undefined
+    ? {}
+    : {
+        autoExposure: DEFAULT_SETTINGS.autoExposure,
+        exposure: DEFAULT_SETTINGS.exposure,
+      };
 };
 
 export const sceneChangePatch = (
   scene: SelectableScene,
-  current: SunTime,
+  current: SunTime & Pick<RenderSettings, "scene">,
 ): Partial<RenderSettings> => ({
   scene,
+  ...exposurePatch(scene, current.scene),
   ...sunTimePatch(current, SCENE_SUN_TIMES[scene] ?? {}),
 });
 

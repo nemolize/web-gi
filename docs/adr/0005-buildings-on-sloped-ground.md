@@ -5,34 +5,29 @@
 
 ## Context
 
-The San Francisco scene puts one flat-roofed prism per footprint on terrain that
-slopes. The footprint data gives each building lidar statistics, and the ground
-comes from a separate, coarser source (a 10 m grid), so the two do not agree
-exactly under a building. `hgt_median_m`, the median height above ground, is not
-a roof elevation: on a slope the ground it is measured from differs from point
-to point.
+The San Francisco scene puts one flat-roofed prism per footprint on drawn
+terrain whose hills are far steeper than the real ones. The lidar roof
+elevation belongs to the real ground, so it cannot be used on the drawn one.
 
 ## Decision
 
-- Walls start at the lowest terrain under the footprint.
-- The roof is at `median_1st_m`, the median first-return elevation.
-- Where the terrain under the footprint reaches that elevation or comes within
-  2 m of it, the roof is raised to 2 m above the highest terrain. The 2 m was
-  chosen empirically.
+- A building's height is `median_1st_m` less the lowest real (3DEP) ground under
+  it, at least 8 m; heights over 40 m are stretched by 1.45.
+- Walls start at the lowest drawn terrain under the footprint.
+- Where the drawn terrain under the footprint reaches the roof or comes within
+  2 m of it, the roof is raised to 2 m above the highest terrain.
 
-Both extremes are taken over the whole footprint on the emitted triangles, not
-at its corners.
+The 8 m, 40 m, 1.45 and 2 m were chosen empirically. Terrain extremes are taken
+over the whole footprint on the emitted triangles, not at its corners.
 
 ## Rejected
 
-- **Lowest ground plus `hgt_median_m`.** It buries the uphill side of a building
-  on a slope.
-- **Lowering the terrain under each building.** It changes the hills, which are
+- **The lidar roof elevation as it is.** It buries buildings wherever the drawn
+  hill is higher than the real one.
+- **Lowering the terrain under each building.** It flattens the hills, which are
   the point of the scene.
-- **A finer terrain grid.** A 5 m grid over the same square needs about four
-  times the ground triangles and would exceed the city-scene limit.
 
 ## Consequences
 
-56 of 3,786 roofs are higher than the data says, by at most 5.4 m. Walls on the
-uphill side are partly inside the ground.
+976 of 2,319 roofs are higher than their real height would give, by at most
+68 m. Walls on the uphill side are partly inside the ground.

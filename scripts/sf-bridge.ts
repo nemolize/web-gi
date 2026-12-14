@@ -1,20 +1,21 @@
 import { vec3 } from "@/gi/math";
 
+import type { Point } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
 import { beam } from "./sf-solids";
 
-const TOWER_X = 350;
-const END_X = 700;
-const TOWER_TOP = 260;
-const DECK_TOP = 75;
+const TOWER_X = 265;
+const END_X = 500;
+const TOWER_TOP = 295;
+const DECK_TOP = 72;
 const DECK_DEPTH = 16;
-const DECK_WIDTH = 70;
+const DECK_WIDTH = 55;
 const CABLE_Y = 30;
 const CABLE_WIDTH = 10;
 const HANGER_WIDTH = 5;
-const HANGER_SPACING = 50;
+const HANGER_SPACING = 53;
 const LEG_WIDTH = 26;
-const CROSSBARS = [135, 185, 228, 254];
+const CROSSBARS = [140, 205, 255, 289];
 const CABLE_LOW = DECK_TOP + 12;
 const SIDE_SPAN_SAG = 30;
 
@@ -32,20 +33,25 @@ const cableHeight = (along: number): number => {
 };
 
 export const bridgeLayers = (
-  x: number,
-  y: number,
+  [[ax, ay], [bx, by]]: readonly [Point, Point],
   material: number,
-  scale = 1,
 ): Layer[] => {
-  const at = (dx: number, dy: number, z: number) =>
-    vec3(x + dx * scale, y + dy * scale, z * scale);
+  const span = Math.hypot(bx - ax, by - ay);
+  const [ux, uy] = [(bx - ax) / span, (by - ay) / span];
+  const stretch = span / (2 * END_X);
+  const at = (along: number, across: number, z: number) =>
+    vec3(
+      (ax + bx) / 2 + ux * along * stretch - uy * across,
+      (ay + by) / 2 + uy * along * stretch + ux * across,
+      z,
+    );
   const layers: Layer[] = [];
   const bar = (
     from: ReturnType<typeof vec3>,
     to: ReturnType<typeof vec3>,
     width: number,
     depth: number,
-  ) => beam(from, to, width * scale, depth * scale, material);
+  ) => beam(from, to, width, depth, material);
   layers.push(
     ...bar(
       at(-END_X, 0, DECK_TOP - DECK_DEPTH / 2),
@@ -81,7 +87,7 @@ export const bridgeLayers = (
   }
   for (const line of [-CABLE_Y, CABLE_Y]) {
     for (let from = -END_X; from < END_X; from += HANGER_SPACING) {
-      const to = from + HANGER_SPACING;
+      const to = Math.min(END_X, from + HANGER_SPACING);
       layers.push(
         ...bar(
           at(from, line, cableHeight(from)),
