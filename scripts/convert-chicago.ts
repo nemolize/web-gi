@@ -1,5 +1,12 @@
 import { readFile } from "node:fs/promises";
 
+import {
+  bridgeFootprint,
+  discardReplacedReturns,
+  landmarkLayers,
+  pools,
+} from "./chicago-landmarks";
+import { partitionLawn, surveyLawns } from "./chicago-lawn";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
 import { canopyLayers, LEAF_CREASE_DEGREES } from "./crown-mesh";
@@ -73,6 +80,11 @@ const MATERIAL = {
   leaves: 5,
   darkLeaves: 6,
   lightLeaves: 7,
+  lawn: 8,
+  steel: 9,
+  walkway: 10,
+  glass: 11,
+  granite: 12,
 } as const;
 const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.ground]: [0.25, 0.25, 0.24],
@@ -83,6 +95,12 @@ const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.leaves]: [0.08, 0.12, 0.04],
   [MATERIAL.darkLeaves]: [0.055, 0.09, 0.035],
   [MATERIAL.lightLeaves]: [0.11, 0.15, 0.05],
+  [MATERIAL.lawn]: [0.09, 0.13, 0.045],
+  // A diffuse stand-in: the renderer has no metal.
+  [MATERIAL.steel]: [0.5, 0.5, 0.52],
+  [MATERIAL.walkway]: [0.3, 0.22, 0.15],
+  [MATERIAL.glass]: [0.45, 0.52, 0.55],
+  [MATERIAL.granite]: [0.05, 0.05, 0.055],
 };
 
 const DARK_TOWERS = [
@@ -112,6 +130,8 @@ const CURVED_MIN_HEIGHT = 40;
 
 const LEAVES = [MATERIAL.leaves, MATERIAL.darkLeaves, MATERIAL.lightLeaves];
 const isLeaf = (material: number) => LEAVES.some((leaf) => leaf === material);
+// The steel's sections turn by 60°.
+const STEEL_CREASE_DEGREES = 70;
 // Parks only: the whole crop's vegetation would not fit the triangle budget.
 const PARK = { west: -87.6242, east: -87.6135, south: 41.866, north: 41.8844 };
 // The steel trellis over the Pritzker Pavilion lawn is classed as vegetation.
@@ -193,6 +213,8 @@ export const main = async (args: readonly string[]): Promise<void> => {
   for (const layer of [grid.roof, grid.vegetation, grid.canopy, grid.deck]) {
     for (let i = 0; i < layer.length; i++) layer[i] = (layer[i] ?? 0) - ground;
   }
+
+  discardReplacedReturns(grid);
 
   const segmentation = segment(grid, SEGMENT);
   const { regions, labels, dropped } = segmentation;
@@ -300,10 +322,13 @@ export const main = async (args: readonly string[]): Promise<void> => {
 
   const park = boxed(PARK);
   const trellis = boxed(TRELLIS);
+  const underBridge = bridgeFootprint();
+  const built = [...underBridge, ...pools];
   const trees = findTrees(grid, TREES, (x, y, at) => {
     return (
       rectHas(park, x, y) &&
       !rectHas(trellis, x, y) &&
+      !built.some((plan) => polygonHas(plan, [x, y])) &&
       (labels[at] ?? -1) === -1 &&
       !waterways.some((water) => polygonHas(water, [x, y]))
     );
@@ -315,9 +340,23 @@ export const main = async (args: readonly string[]): Promise<void> => {
 
   const groundExtent = { minX, minY, maxX, maxY };
   const { land, water } = partitionGround(groundExtent, waterways);
+  const lawnOutlines = await surveyLawns({
+    cacheDir,
+    grid,
+    park,
+    toMercator: ([x, y]) => [centreX + x / SCALE, centreY + y / SCALE],
+    isOpenGround: (at) =>
+      (labels[at] ?? -1) === -1 && grid.deck[at] === -Infinity,
+  });
+  const { lawn, rest } = partitionLawn(land, lawnOutlines, underBridge, pools);
+  layers.push(...landmarkLayers(MATERIAL));
   layers.unshift(
-    ...land.flatMap((polygon) =>
+    ...rest.flatMap((polygon) =>
       triangulateSurface(polygon, 0, MATERIAL.ground),
+    ),
+    ...lawn.flatMap((polygon) => triangulateSurface(polygon, 0, MATERIAL.lawn)),
+    ...pools.flatMap((polygon) =>
+      triangulateSurface(polygon, 0, MATERIAL.granite),
     ),
     ...water.flatMap((polygon) =>
       triangulateSurface(polygon, 0, MATERIAL.water),
@@ -373,6 +412,10 @@ export const main = async (args: readonly string[]): Promise<void> => {
     {
       includes: ({ material }) => isLeaf(material),
       angleDegrees: LEAF_CREASE_DEGREES,
+    },
+    {
+      includes: ({ material }) => material === MATERIAL.steel,
+      angleDegrees: STEEL_CREASE_DEGREES,
     },
   ]);
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);

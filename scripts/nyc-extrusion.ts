@@ -7,6 +7,30 @@ import type { Layer } from "./plateau-mesh";
 const heightPoints = (points: readonly Point[], height: number): number[] =>
   points.flatMap(([x, y]) => [x, y, height]);
 
+const QUARTER_TURNS = [
+  (x: number, y: number) => [x, y],
+  (x: number, y: number) => [-y, x],
+  (x: number, y: number) => [-x, -y],
+  (x: number, y: number) => [y, -x],
+];
+
+// Earcut can leave a valid polygon's hole filled; turning the polygon changes
+// the order it bridges holes in.
+const coveringTriangles = (
+  coordinates: readonly number[],
+  holes: number[],
+): number[] => {
+  for (const turn of QUARTER_TURNS) {
+    const turned = coordinates.flatMap((x, i) =>
+      i % 2 === 0 ? turn(x, coordinates[i + 1] ?? 0) : [],
+    );
+    const indices = earcut(turned, holes, 2);
+    const areaError = deviation(turned, holes, 2, indices);
+    if (indices.length > 0 && areaError <= 1e-8) return indices;
+  }
+  throw new Error("Triangulation does not cover the polygon");
+};
+
 export const triangulateSurface = (
   polygon: Polygon,
   elevation: number,
@@ -21,12 +45,7 @@ export const triangulateSurface = (
     if (pointCount > 0) holes.push(pointCount);
     pointCount += ring.length;
   }
-  const indices = earcut(coordinates, holes, 2);
-  const areaError = deviation(coordinates, holes, 2, indices);
-  if (indices.length === 0 || !Number.isFinite(areaError) || areaError > 1e-8) {
-    throw new Error("Triangulation does not cover the polygon");
-  }
-
+  const indices = coveringTriangles(coordinates, holes);
   const surfacePoints = heightPoints(points, elevation);
   const layers: Layer[] = [];
   for (let i = 0; i < indices.length; i += 3) {

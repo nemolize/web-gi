@@ -17,7 +17,7 @@ export type Bounds = {
 
 const ATTEMPTS = 5;
 
-const download = async (url: string): Promise<Uint8Array> => {
+export const download = async (url: string): Promise<Uint8Array> => {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch(url);

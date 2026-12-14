@@ -244,6 +244,8 @@ PR; skipping keeps that signal honest.
   — which corrections turn the point cloud into buildings, and what remains.
 - [ADR 0005: water ripples are a spread of many waves](docs/adr/0005-water-ripple-spectrum.md)
   — why three waves drew stripes across the sun's reflection.
+- [ADR 0006: Chicago's lawns and park landmarks](docs/adr/0006-chicago-park-ground.md)
+  — where the lawns come from, and what was built by hand.
 
 ## Known limitations
 
