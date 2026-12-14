@@ -47,13 +47,14 @@ publication.
   the shore and levelled under the domed rotunda; outside it, sea.
 - Give each building its real height above the 3DEP ground, stretching those
   over 40 m, and stand it on the drawn ground
-  ([ADR 0005](adr/0005-buildings-on-sloped-ground.md)). 902 roofs are raised to
+  ([ADR 0006](adr/0006-buildings-on-sloped-ground.md)). 902 roofs are raised to
   clear the slope behind them, by at most 78 m.
 - Replace the Transamerica Pyramid (`sf16_bldgid` 201006.0000687) with a
   four-sided pyramid 330 m tall on the sides of its footprint.
 - Add the bridge, roads, houses, landmarks, harbour and trees (`scripts/sf-*.ts`). They
   come from no dataset.
-- Smooth the normals of the ground, the tree canopies and the dome; flat ones
+- Smooth the normals of the ground, the tree canopies, the dome, the distant
+  ranges and Alcatraz's rock; flat ones
   would show the 10 m grid on the hills and the facets on rounded shapes.
 
 Selecting the scene sets the sun to a summer evening in San Francisco and fixes

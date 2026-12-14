@@ -44,10 +44,12 @@ export const ridge = (
 ): Layer[] =>
   Array.from({ length: 13 }, (_, i) => i).flatMap((i) => {
     const t = i / 12;
-    return pyramidLayers(
-      around([ax + (bx - ax) * t, ay + (by - ay) * t], 620, 14, i),
-      0,
-      tall * (0.55 + 0.45 * scatter(i + ax)),
-      material,
+    return rounded(
+      pyramidLayers(
+        around([ax + (bx - ax) * t, ay + (by - ay) * t], 620, 14, i),
+        0,
+        tall * (0.55 + 0.45 * scatter(i + ax)),
+        material,
+      ),
     );
   });

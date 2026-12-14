@@ -131,10 +131,11 @@ type Exposure = Pick<RenderSettings, "autoExposure" | "exposure">;
 
 // What the viewer had before a scene above replaced it.
 let viewerExposure: Exposure | undefined;
+let viewerSun: SunTime | undefined;
 
 const exposurePatch = (
   scene: SelectableScene,
-  current: Exposure & Pick<RenderSettings, "scene">,
+  current: SunTime & Exposure & Pick<RenderSettings, "scene">,
 ): Partial<RenderSettings> => {
   const fixed = SCENE_EXPOSURES[scene];
   const wasFixed = SCENE_EXPOSURES[current.scene] !== undefined;
@@ -142,6 +143,8 @@ const exposurePatch = (
     if (!wasFixed) {
       const { autoExposure, exposure } = current;
       viewerExposure = { autoExposure, exposure };
+      const { sunDayOfYear, sunHour, latitudeDeg, longitudeDeg } = current;
+      viewerSun = { sunDayOfYear, sunHour, latitudeDeg, longitudeDeg };
     }
     return { autoExposure: false, exposure: fixed };
   }
@@ -161,6 +164,16 @@ export const sceneChangePatch = (
   scene,
   ...exposurePatch(scene, current),
   ...sunTimePatch(current, SCENE_SUN_TIMES[scene] ?? {}),
+});
+
+export const sceneRevertPatch = (
+  shown: SelectableScene,
+  current: RenderSettings,
+): Partial<RenderSettings> => ({
+  ...sceneChangePatch(shown, current),
+  ...(SCENE_EXPOSURES[current.scene] === undefined || viewerSun === undefined
+    ? {}
+    : sunTimePatch(current, viewerSun)),
 });
 
 const DEFAULT_SUN = solarAngles(172, 15);

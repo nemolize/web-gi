@@ -44,7 +44,7 @@ export const readBuildings = (
   });
 };
 
-// Chosen empirically; see ADR 0005.
+// Chosen empirically; see ADR 0006.
 const LEAST_METRES = 8;
 const STRETCH_OVER_METRES = 40;
 const TALL_STRETCH = 1.45;

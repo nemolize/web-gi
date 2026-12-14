@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Point } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
 import { districtLayers } from "./sf-district";
+import { dressingLayers } from "./sf-dressing";
 import {
   crossStreets,
   distanceToPath,
@@ -162,6 +163,16 @@ describe("dressing", () => {
     const used = new Set(smooth.map(({ material }) => material));
     expect(used).toContain(MATERIALS.green);
     expect(used).toContain(MATERIALS.coral);
+  });
+
+  it("marks the distant ranges and the island rock for smooth shading", () => {
+    const used = new Set(
+      dressingLayers(height, MATERIALS)
+        .filter((layer) => "rounded" in layer)
+        .map(({ material }) => material),
+    );
+    expect(used).toContain(MATERIALS.distant);
+    expect(used).toContain(MATERIALS.rock);
   });
 
   it("gives every palette name the index of its own colour", () => {

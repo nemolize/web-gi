@@ -1,4 +1,4 @@
-# ADR 0005 — Buildings on sloped ground stand from the lowest point and clear the highest
+# ADR 0006 — Buildings on sloped ground stand from the lowest point and clear the highest
 
 - Status: accepted
 - Date: 2026-12-14
@@ -29,5 +29,7 @@ over the whole footprint on the emitted triangles, not at its corners.
 
 ## Consequences
 
-976 of 2,319 roofs are higher than their real height would give, by at most
-68 m. Walls on the uphill side are partly inside the ground.
+Many roofs are higher than their real height would give. The current build's
+count and largest raise are in the
+[scene page](../san-francisco.md#build-differences). Walls on the uphill side
+are partly inside the ground.

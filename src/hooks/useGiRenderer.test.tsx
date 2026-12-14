@@ -16,6 +16,7 @@ import {
 } from "@/gi/comparison-matrix";
 import type { LinearComparisonReport } from "@/gi/comparison-session";
 import type { DeviceLossInfo, RendererStats } from "@/gi/renderer";
+import { sceneChangePatch } from "@/gi/settings";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 import type { WakeLockRequester } from "@/gi/wake-lock";
 import type { RendererFactory, RendererHandle } from "@/hooks/useGiRenderer";
@@ -273,6 +274,22 @@ describe("useGiRenderer", () => {
             <canvas ref={canvasRef} />
             <output aria-label="Renderer status">{status}</output>
             <output aria-label="Selected scene">{settings.scene}</output>
+            <output aria-label="Light">
+              {[
+                settings.autoExposure,
+                settings.exposure,
+                settings.sunHour,
+                settings.latitudeDeg,
+              ].join()}
+            </output>
+            <button
+              type="button"
+              onClick={() =>
+                updateSettings(sceneChangePatch("sanFrancisco", settings))
+              }
+            >
+              San Francisco
+            </button>
             <button
               type="button"
               onClick={() => updateSettings({ scene: "bistro" })}
@@ -313,6 +330,20 @@ describe("useGiRenderer", () => {
       pickBistro();
       advance(1000);
       expect(selection).toHaveTextContent("bistro");
+
+      const light = screen.getByLabelText("Light");
+      const before = light.textContent;
+      fireEvent.click(screen.getByRole("button", { name: "San Francisco" }));
+      expect(light.textContent).not.toBe(before);
+      fake.setStats({
+        shownScene: "outdoor",
+        sceneLoadFailure: {
+          scene: "sanFrancisco",
+          message: "Model load failed",
+        },
+      });
+      advance(1500);
+      expect(light.textContent).toBe(before);
     },
   );
 

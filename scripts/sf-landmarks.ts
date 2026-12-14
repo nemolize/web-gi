@@ -2,7 +2,7 @@ import { vec3 } from "@/gi/math";
 
 import type { Layer } from "./plateau-mesh";
 import { pyramidLayers } from "./sf-pyramid";
-import { around, beam, box } from "./sf-solids";
+import { around, beam, box, rounded } from "./sf-solids";
 
 export type Paint = Record<
   "white" | "dark" | "roof" | "red" | "green" | "rock",
@@ -75,7 +75,7 @@ export const coitTower = (
 ];
 
 export const alcatraz = (x: number, y: number, paint: Paint): Layer[] => [
-  ...pyramidLayers(around([x, y], 125, 14), 0, 58, paint.rock),
+  ...rounded(pyramidLayers(around([x, y], 125, 14), 0, 58, paint.rock)),
   ...box([x, y, 0], [130, 74, 46], paint.rock),
   ...box([x, y, 46], [110, 44, 26], paint.white),
   ...box([x, y, 72], [114, 48, 6], paint.roof),

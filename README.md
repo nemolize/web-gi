@@ -245,6 +245,8 @@ PR; skipping keeps that signal honest.
   — which corrections turn the point cloud into buildings, and what remains.
 - [ADR 0005: water ripples are a spread of many waves](docs/adr/0005-water-ripple-spectrum.md)
   — why three waves drew stripes across the sun's reflection.
+- [ADR 0006: buildings on sloped ground](docs/adr/0006-buildings-on-sloped-ground.md)
+  — how San Francisco's footprints stand on hills steeper than the real ones.
 
 ## Known limitations
 

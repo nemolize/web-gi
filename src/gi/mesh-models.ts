@@ -175,10 +175,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "sanFrancisco",
     {
       name: "San Francisco",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/san-francisco-0f250fa2.wgmb",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/san-francisco-c5300c40.wgmb",
       bytes: 18948368,
       sha256:
-        "0f250fa28b881aa872c85bea03a666296f1a595a1df9f31e264c4934aed2273d",
+        "c5300c40ed27c104cff42b47b913e7b60446af1a332a12040912ee0c054669d6",
     },
   ],
   [
