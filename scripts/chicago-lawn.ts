@@ -16,8 +16,8 @@ const MIN_PATCH_CELLS = 12;
 const MIN_HOLE_CELLS = 4;
 // Clipping leaves slivers without area, which cannot be triangulated.
 const MIN_SURFACE_AREA = 1e-4;
-const IMAGERY_YEAR = 2019;
-const IMAGERY_STATE = "IL";
+export const IMAGERY_YEAR = 2019;
+export const IMAGERY_STATE = "IL";
 
 export type CellWindow = {
   readonly west: number;

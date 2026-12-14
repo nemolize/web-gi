@@ -105,18 +105,21 @@ point cloud, so the buildings are derived from it:
 - Each lower roof runs 3 m under the taller tier beside it, so their separately
   simplified outlines leave no slit.
 - Land and water are triangulated separately at ground height. Of the bridge decks, only the BP Pedestrian Bridge is modelled, by hand.
-- Willis Tower and 875 North Michigan Avenue get a dark wall colour. Their
+- Walls and roofs carry
+  [invented textures](adr/0009-chicago-facades.md), made with image generation;
+  each roof's colour is taken from the imagery.
+- Willis Tower and 875 North Michigan Avenue get the dark bronze wall. Their
   heights come out as 445 m and 338 m.
 
 The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
 water and 3,957 small clusters are left out. It has 249,644 triangles,
-including 363 water triangles, and is 24,716,092 bytes (23.6 MiB), inside the
+including 363 water triangles, and is 31,758,496 bytes (30.3 MiB), inside the
 350,000 triangle and 35 MiB limits with no thinning.
 
 ## Rebuild
 
 Fetch the water polygons, then convert, all under the ignored `models/`
-directory. The converter downloads about 260 MiB of survey tiles and 3 MiB of
+directory. The converter downloads about 260 MiB of survey tiles and 19 MiB of
 imagery into the cache directory and reuses them on the next run.
 
 ```sh
@@ -147,7 +150,10 @@ The recorded build used water downloads with SHA-256
 (rivers) and
 `fb2547fdcaf6a84ed48b2097e9ae561a09bdddf0653e83d8c6681619adbc5754`
 (lake), and imagery with SHA-256
-`3b54e0d194cf1816d3bedfb6ebbc9542cb8432b074559e59a1ed5f2e139df155`. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` for the converter.
+`3b54e0d194cf1816d3bedfb6ebbc9542cb8432b074559e59a1ed5f2e139df155`
+for the lawns and
+`eb39acc6936d1720c72569d2e5e7584d6a17318beec380610633dcc136a16698` for the
+roof colours. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` for the converter.
 
 ## Publish
 

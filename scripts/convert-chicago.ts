@@ -1,11 +1,17 @@
 import { readFile } from "node:fs/promises";
 
+import { cityFacades, readFacadeImages, roofColour } from "./chicago-facades";
 import {
   millenniumPark,
   STEEL_CREASE_DEGREES,
   TRACED_FRAME,
 } from "./chicago-landmarks";
-import { partitionLawn, surveyLawns } from "./chicago-lawn";
+import {
+  IMAGERY_STATE,
+  IMAGERY_YEAR,
+  partitionLawn,
+  surveyLawns,
+} from "./chicago-lawn";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
 import { canopyLayers, LEAF_CREASE_DEGREES } from "./crown-mesh";
@@ -22,7 +28,8 @@ import {
 } from "./lidar-grid";
 import { polygonHas, regionPolygons } from "./lidar-outline";
 import { findTrees } from "./lidar-trees";
-import { extrudeFootprint, triangulateSurface } from "./nyc-extrusion";
+import { readImagery } from "./naip-imagery";
+import { triangulateSurface } from "./nyc-extrusion";
 import type { Point, Polygon, Projection } from "./nyc-geojson";
 import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
 import { partitionGround } from "./nyc-water";
@@ -76,24 +83,18 @@ const project: Projection = (lon, lat) => toLocal(...mercator(lon, lat));
 
 const MATERIAL = {
   ground: 0,
-  wall: 1,
-  roof: 2,
-  darkWall: 3,
-  water: 4,
-  leaves: 5,
-  darkLeaves: 6,
-  lightLeaves: 7,
-  lawn: 8,
-  steel: 9,
-  walkway: 10,
-  glass: 11,
-  granite: 12,
+  water: 1,
+  leaves: 2,
+  darkLeaves: 3,
+  lightLeaves: 4,
+  lawn: 5,
+  steel: 6,
+  walkway: 7,
+  glass: 8,
+  granite: 9,
 } as const;
 const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.ground]: [0.25, 0.25, 0.24],
-  [MATERIAL.wall]: [0.6, 0.57, 0.52],
-  [MATERIAL.roof]: [0.47, 0.46, 0.44],
-  [MATERIAL.darkWall]: [0.12, 0.13, 0.15],
   [MATERIAL.water]: [0.0336, 0.0462, 0.0399],
   [MATERIAL.leaves]: [0.08, 0.12, 0.04],
   [MATERIAL.darkLeaves]: [0.055, 0.09, 0.035],
@@ -105,6 +106,8 @@ const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.glass]: [0.45, 0.52, 0.55],
   [MATERIAL.granite]: [0.05, 0.05, 0.055],
 };
+// About 2.3 m a pixel over the grid; the service refuses much larger requests.
+const ROOF_IMAGE_SIDE = 2000;
 
 const DARK_TOWERS = [
   { name: "Willis Tower", lon: -87.63591, lat: 41.87886, radius: 50 },
@@ -252,7 +255,22 @@ export const main = async (args: readonly string[]): Promise<void> => {
       !clipped && rectHas(extent, ...boundsCentre(bounds)),
   );
 
-  let { minX, minY, maxX, maxY } = rectAround(0, 0, GROUND_HALF_WIDTH);
+  const extentMetres = rectAround(0, 0, GROUND_HALF_WIDTH);
+  const [west, south] = toMercator([extentMetres.minX, extentMetres.minY]);
+  const [east, north] = toMercator([extentMetres.maxX, extentMetres.maxY]);
+  const roofImagery = await readImagery(
+    cacheDir,
+    { minX: west, minY: south, maxX: east, maxY: north },
+    ROOF_IMAGE_SIDE,
+    ROOF_IMAGE_SIDE,
+    IMAGERY_YEAR,
+    IMAGERY_STATE,
+  );
+  const facades = cityFacades(
+    await readFacadeImages(),
+    Object.keys(ALBEDOS).length,
+  );
+  let { minX, minY, maxX, maxY } = extentMetres;
   const layers: Layer[] = [];
   let roundRoofs = 0;
   const curvedFound = new Set<number>();
@@ -266,8 +284,22 @@ export const main = async (args: readonly string[]): Promise<void> => {
       Math.hypot(centre[0] - x, centre[1] - y) <= radius;
     const tower = towers.find(({ at, radius }) => near(at, radius));
     if (tower) tower.height = Math.max(tower.height, height);
-    const wall =
-      tower && height >= DARK_MIN_HEIGHT ? MATERIAL.darkWall : MATERIAL.wall;
+    const look = facades.look(
+      {
+        seed: building.regions[0] ?? i,
+        height: Math.max(
+          ...building.regions.map((r) => regions[r]?.height ?? 0),
+        ),
+        dark: tower !== undefined && height >= DARK_MIN_HEIGHT,
+      },
+      roofColour(
+        roofImagery,
+        extentMetres,
+        (regions[i]?.cells ?? []).map((at) =>
+          toMetres([(at % grid.side) + 0.5, Math.floor(at / grid.side) + 0.5]),
+        ),
+      ),
+    );
 
     const members = new Set(building.regions);
     const occupied = (at: number) => {
@@ -302,7 +334,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
         maxX = Math.max(maxX, x);
         maxY = Math.max(maxY, y);
       }
-      layers.push(...extrudeFootprint(polygon, 0, height, wall, MATERIAL.roof));
+      layers.push(...facades.extrude(polygon, height, look));
     }
   }
   if (roundRoofs < ROUND_TOWERS.length) {
@@ -400,25 +432,34 @@ export const main = async (args: readonly string[]): Promise<void> => {
     }),
   );
   assertCityTriangleBudget(NAME, visibleLayers.length);
-  const materials = Object.values(ALBEDOS).map(cityMaterial);
+  const materials = [
+    ...Object.values(ALBEDOS).map(cityMaterial),
+    ...facades.materials,
+  ];
   materials[MATERIAL.water] = {
     ...cityMaterial(ALBEDOS[MATERIAL.water]),
     surface: "water",
   };
-  const mesh = buildCitySceneMesh(materials, placement, visibleLayers, [
+  const smoothing = [
     {
-      includes: ({ material }) =>
-        material === MATERIAL.wall || material === MATERIAL.darkWall,
+      includes: ({ material }: Layer) => facades.isWall(material),
       angleDegrees: WALL_CREASE_DEGREES,
     },
     {
-      includes: ({ material }) => isLeaf(material),
+      includes: ({ material }: Layer) => isLeaf(material),
       angleDegrees: LEAF_CREASE_DEGREES,
     },
     {
-      includes: ({ material }) => material === MATERIAL.steel,
+      includes: ({ material }: Layer) => material === MATERIAL.steel,
       angleDegrees: STEEL_CREASE_DEGREES,
     },
-  ]);
+  ];
+  const mesh = buildCitySceneMesh(
+    materials,
+    placement,
+    visibleLayers,
+    smoothing,
+    facades.texture(visibleLayers),
+  );
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
 };

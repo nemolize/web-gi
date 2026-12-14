@@ -251,6 +251,8 @@ PR; skipping keeps that signal honest.
   — where the lawns come from, and what was built by hand.
 - [ADR 0008: a failed triangulation is retried turned](docs/adr/0008-earcut-quarter-turns.md)
   — why mesh conversion tries a polygon at each quarter turn.
+- [ADR 0009: Chicago's facades are invented](docs/adr/0009-chicago-facades.md)
+  — what textures the walls and roofs, and what is made up.
 
 ## Known limitations
 
