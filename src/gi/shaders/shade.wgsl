@@ -9,7 +9,7 @@ fn unreusedGlassIllumination(x: vec3f, n: vec3f) -> vec3f {
     return vec3f(0.0);
   }
   let dir = cosineSampleHemisphere(n, rand(), rand());
-  let hit = traceScene(x + n * SURFACE_EPS, dir);
+  let hit = traceScene(firstBounceOrigin(x, dir), dir);
   if (!hit.hit || hit.materialIndex == 0u) {
     return vec3f(0.0);
   }
@@ -32,7 +32,7 @@ fn sampledAtmosphereIllumination(x: vec3f, n: vec3f) -> vec3f {
   let u = rand2();
   let dir = cosineSampleHemisphere(proposalNormal, u.x, u.y);
   let cosine = dot(normal, dir);
-  if (cosine <= 0.0 || traceEnvironmentOccluded(x + n * SURFACE_EPS, dir)) {
+  if (cosine <= 0.0 || traceEnvironmentOccluded(firstBounceOrigin(x, dir), dir)) {
     return vec3f(0.0);
   }
   // The Lambertian 1/pi cancels with the mixture PDF's 1/pi.
@@ -48,7 +48,7 @@ fn unreusedSkyIllumination(x: vec3f, n: vec3f) -> vec3f {
     return sampledAtmosphereIllumination(x, n);
   }
   let dir = cosineSampleHemisphere(n, rand(), rand());
-  let hit = traceScene(x + n * SURFACE_EPS, dir);
+  let hit = traceScene(firstBounceOrigin(x, dir), dir);
   return select(skyRadiance(dir), vec3f(0.0), hit.hit);
 }
 
