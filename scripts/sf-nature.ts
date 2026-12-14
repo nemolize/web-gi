@@ -1,17 +1,8 @@
 import type { Point } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
 import { pyramidLayers } from "./sf-pyramid";
-
-const around = (
-  [x, y]: Point,
-  radius: number,
-  sides: number,
-  turn = 0,
-): Point[] =>
-  Array.from({ length: sides }, (_, i) => {
-    const angle = turn + (2 * Math.PI * i) / sides;
-    return [x + radius * Math.cos(angle), y + radius * Math.sin(angle)];
-  });
+import type { Height } from "./sf-solids";
+import { around } from "./sf-solids";
 
 const scatter = (n: number): number => {
   const v = Math.sin(n * 12.9898) * 43758.5453;
@@ -22,7 +13,7 @@ export const trees = (
   centre: Point,
   spread: number,
   count: number,
-  height: (point: Point) => number,
+  height: Height,
   materials: readonly number[],
 ): Layer[] =>
   Array.from({ length: count }, (_, i) => i).flatMap((i) => {

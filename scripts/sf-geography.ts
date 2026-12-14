@@ -36,6 +36,34 @@ const FAR_COAST: Point[] = [
   [-720, 1900],
   [-800, 1620],
 ];
+export const QUAY: {
+  readonly coitTower: Point;
+  readonly ferryBuilding: readonly [number, number];
+  readonly alcatraz: readonly [number, number];
+  readonly piers: readonly Point[];
+  readonly palms: readonly Point[];
+} = {
+  coitTower: [80, 500],
+  ferryBuilding: [800, 225],
+  alcatraz: [470, 960],
+  piers: [
+    [770, -90],
+    [765, -240],
+    [720, -400],
+    [665, 370],
+  ],
+  palms: [
+    [705, 130],
+    [715, 175],
+    [710, 290],
+    [690, 330],
+    [690, 80],
+    [720, 20],
+    [725, -40],
+    [722, -100],
+    [718, -170],
+  ],
+};
 export const BRIDGE_ENDS: [Point, Point] = [
   [-365, 500],
   [-85, 1430],
@@ -114,34 +142,6 @@ const bump = (
 ): number => height * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / radius ** 2);
 
 const HILL_SCALE = 1.5;
-export const QUAY: {
-  readonly coitTower: Point;
-  readonly ferryBuilding: readonly [number, number];
-  readonly alcatraz: readonly [number, number];
-  readonly piers: readonly Point[];
-  readonly palms: readonly Point[];
-} = {
-  coitTower: [80, 500],
-  ferryBuilding: [800, 225],
-  alcatraz: [470, 960],
-  piers: [
-    [770, -90],
-    [765, -240],
-    [720, -400],
-    [665, 370],
-  ],
-  palms: [
-    [705, 130],
-    [715, 175],
-    [710, 290],
-    [690, 330],
-    [690, 80],
-    [720, 20],
-    [725, -40],
-    [722, -100],
-    [718, -170],
-  ],
-};
 export const SHORE_METRES = 5;
 
 export const ground = (
@@ -158,7 +158,7 @@ export const ground = (
     const hills =
       (Math.max(0, real) * HILL_SCALE + summit) * ease(onCity / 200);
     const parks =
-      bump(point, [-370, 500], 150, 68) + bump(point, [80, 500], 150, 95);
+      bump(point, [-370, 500], 150, 68) + bump(point, QUAY.coitTower, 150, 95);
     const green = parks * ease(onCity / 60);
     return {
       height: SHORE_METRES + Math.max(hills, green),
@@ -183,5 +183,8 @@ export const isBuildable = (point: Point): boolean =>
   (point[0] < -360 ||
     point[0] > 330 ||
     distanceToPath(point, HILL_STREET) > 82) &&
-  Math.hypot(point[0] - QUAY.ferryBuilding[0], point[1] - 225) > 170 &&
-  Math.hypot(point[0] - 80, point[1] - 500) > 110;
+  Math.hypot(
+    point[0] - QUAY.ferryBuilding[0],
+    point[1] - QUAY.ferryBuilding[1],
+  ) > 170 &&
+  Math.hypot(point[0] - QUAY.coitTower[0], point[1] - QUAY.coitTower[1]) > 110;

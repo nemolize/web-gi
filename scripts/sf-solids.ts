@@ -1,8 +1,23 @@
 import type { Vec3 } from "@/gi/math";
 import { add, cross, dot, normalize, scale, sub, vec3 } from "@/gi/math";
 
+import type { Point } from "./nyc-geojson";
 import { soupTriangle } from "./plateau-city";
 import type { Layer } from "./plateau-mesh";
+
+export type Height = (point: Point) => number;
+
+/** Corners of a regular polygon, counter-clockwise. */
+export const around = (
+  [x, y]: Point,
+  radius: number,
+  sides: number,
+  turn = 0,
+): Point[] =>
+  Array.from({ length: sides }, (_, i) => {
+    const angle = turn + (2 * Math.PI * i) / sides;
+    return [x + radius * Math.cos(angle), y + radius * Math.sin(angle)];
+  });
 
 export const quad = (
   [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3],
@@ -57,9 +72,9 @@ export const beam = (
   });
 };
 
-/** `wide` runs east to west and `long` north to south. */
 export const box = (
   [x, y, z]: readonly [number, number, number],
-  [wide, long, high]: readonly [number, number, number],
+  [eastWest, northSouth, high]: readonly [number, number, number],
   material: number,
-): Layer[] => beam(vec3(x, y, z), vec3(x, y, z + high), long, wide, material);
+): Layer[] =>
+  beam(vec3(x, y, z), vec3(x, y, z + high), northSouth, eastWest, material);

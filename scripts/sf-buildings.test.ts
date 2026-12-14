@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Projection } from "./nyc-geojson";
-import { readBuildings } from "./sf-buildings";
+import { readBuildings, roofElevation } from "./sf-buildings";
 
 const metres: Projection = (lon, lat) => [lon * 1000, lat * 1000];
 
@@ -53,5 +53,24 @@ describe("DataSF footprint input", () => {
     const one = { sf16_bldgid: "a", median_1st_m: "1" };
 
     expect(() => read(one, one)).toThrow("Duplicate");
+  });
+});
+
+describe("roof on drawn ground", () => {
+  const ground = { surveyedLow: 10, low: 100, high: 104 };
+
+  it("keeps the height above ground, stretching tall blocks", () => {
+    expect(roofElevation({ ...ground, lidarRoof: 30 })).toEqual({
+      roof: 120,
+      raised: 0,
+    });
+    expect(roofElevation({ ...ground, lidarRoof: 110 }).roof).toBeCloseTo(245);
+  });
+
+  it("clears the slope behind a low block", () => {
+    expect(roofElevation({ ...ground, lidarRoof: 10, high: 120 })).toEqual({
+      roof: 122,
+      raised: 14,
+    });
   });
 });

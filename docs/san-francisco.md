@@ -54,8 +54,10 @@ publication.
 
 Selecting the scene sets the sun to a summer evening in San Francisco and fixes
 the exposure at 1.4, because automatic brightness washes the sunset sky out.
+The value suits that hour only. Leaving the scene gives back the brightness
+settings the viewer had before.
 
-The WGMB has 189,704 triangles and is 18,611,592 bytes (17.7 MiB), inside the
+The WGMB has 199,256 triangles and is 19,565,896 bytes (18.7 MiB), inside the
 350,000 triangle and 35 MiB limits.
 
 ## Rebuild

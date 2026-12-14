@@ -19,6 +19,19 @@ const CROSSBARS = [140, 205, 255, 289];
 const CABLE_LOW = DECK_TOP + 12;
 const SIDE_SPAN_SAG = 30;
 
+// The towers are stations too, so the cable meets their tops.
+const CABLE_STATIONS = [
+  ...new Set([
+    ...Array.from(
+      { length: Math.ceil((2 * END_X) / HANGER_SPACING) },
+      (_, i) => -END_X + i * HANGER_SPACING,
+    ),
+    -TOWER_X,
+    TOWER_X,
+    END_X,
+  ]),
+].sort((a, b) => a - b);
+
 const cableHeight = (along: number): number => {
   const distance = Math.abs(along);
   if (distance <= TOWER_X) {
@@ -86,8 +99,8 @@ export const bridgeLayers = (
     layers.push(...bar(at(end, 0, 0), at(end, 0, DECK_TOP), DECK_WIDTH, 50));
   }
   for (const line of [-CABLE_Y, CABLE_Y]) {
-    for (let from = -END_X; from < END_X; from += HANGER_SPACING) {
-      const to = Math.min(END_X, from + HANGER_SPACING);
+    for (const [i, from] of CABLE_STATIONS.slice(0, -1).entries()) {
+      const to = CABLE_STATIONS[i + 1] ?? END_X;
       layers.push(
         ...bar(
           at(from, line, cableHeight(from)),

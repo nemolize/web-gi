@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Polygon } from "./nyc-geojson";
 import type { Terrain } from "./sf-terrain";
-import {
-  flattenSeaBed,
-  heightAt,
-  heightRangeUnder,
-  terrainLayers,
-} from "./sf-terrain";
+import { heightAt, heightRangeUnder, terrainLayers } from "./sf-terrain";
 
 const ridge: Terrain = {
   west: 0,
@@ -97,26 +92,5 @@ describe("terrain surface", () => {
     expect(() =>
       heightRangeUnder(ridge, [[rectangle(15, 15, 25, 18)]]),
     ).toThrow("Outside the terrain");
-  });
-});
-
-describe("sea bed", () => {
-  const coast: Terrain = {
-    ...ridge,
-    heights: Float32Array.of(1, 1, -3, 1, 1, 1, 1, 1, 1),
-  };
-
-  it("is raised to sea level outside the dry area", () => {
-    const dry = { minX: 0, minY: 0, maxX: 10, maxY: 10 };
-
-    expect([...flattenSeaBed(coast, dry).heights]).toEqual([
-      1, 1, 0, 1, 1, 1, 1, 1, 1,
-    ]);
-  });
-
-  it("stops the build inside the dry area", () => {
-    const dry = { minX: 0, minY: 0, maxX: 20, maxY: 20 };
-
-    expect(() => flattenSeaBed(coast, dry)).toThrow("below sea level");
   });
 });

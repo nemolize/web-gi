@@ -31,4 +31,14 @@ describe("bridge", () => {
     expect(Math.min(...heights)).toBe(0);
     expect(Math.max(...heights)).toBeGreaterThanOrEqual(295);
   });
+
+  it("carries the cables over the tower tops", () => {
+    // The towers stand 265 of 500 units out from the middle of the span.
+    const tower = 500 + 265;
+    const atTower = points.filter(
+      ([x, y, z]) => Math.abs(x * 0.6 + y * 0.8 - tower) < 6 && z > 289,
+    );
+
+    expect(atTower.length).toBeGreaterThan(0);
+  });
 });

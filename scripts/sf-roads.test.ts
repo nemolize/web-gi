@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { trees } from "./sf-nature";
 import { cableCar, ribbon } from "./sf-roads";
 
-const slope = (x: number) => x * 0.2;
+const slope = ([x]: readonly [number, number]) => x * 0.2;
 
 describe("street furniture on a slope", () => {
   it("drapes a road over the ground, facing up", () => {
@@ -22,9 +22,25 @@ describe("street furniture on a slope", () => {
       const k = triangle.corners;
       expect(triangle.up).toBeGreaterThan(0);
       for (const i of [0, 3, 6]) {
-        expect(k[i + 2]).toBeCloseTo(slope(k[i] ?? 0) + 2);
+        expect(k[i + 2]).toBeCloseTo(slope([k[i] ?? 0, 0]) + 2);
       }
     }
+  });
+
+  it("follows ground that bends across the road", () => {
+    const crest = ([, y]: readonly [number, number]) => -Math.abs(y);
+    const layers = ribbon(
+      [
+        [0, 0],
+        [30, 0],
+      ],
+      crest,
+      { width: 32, lift: 2 },
+      0,
+    );
+    const ys = layers.flatMap(({ triangle: { corners: k } }) => [k[1], k[4]]);
+
+    expect(ys).toContain(0);
   });
 
   it("tilts a cable car with the slope", () => {
@@ -38,7 +54,7 @@ describe("street furniture on a slope", () => {
         ),
       );
 
-    expect(lowest(130) - lowest(70)).toBeCloseTo(slope(60), 0);
+    expect(lowest(130) - lowest(70)).toBeCloseTo(slope([60, 0]), 0);
   });
 
   it("plants no tree in the water", () => {

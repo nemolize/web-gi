@@ -1,6 +1,5 @@
 import type { Point, Polygon } from "./nyc-geojson";
-import type { Rect } from "./plateau-city";
-import { rectHas, soupTriangle } from "./plateau-city";
+import { soupTriangle } from "./plateau-city";
 import type { Layer } from "./plateau-mesh";
 
 export type Terrain = {
@@ -9,18 +8,6 @@ export type Terrain = {
   readonly spacing: number;
   readonly size: number;
   readonly heights: Float32Array;
-};
-
-export const flattenSeaBed = (terrain: Terrain, dry: Rect): Terrain => {
-  const { west, south, spacing, size } = terrain;
-  const heights = terrain.heights.map((height, index) => {
-    if (height >= 0) return height;
-    const x = west + (index % size) * spacing;
-    const y = south + Math.floor(index / size) * spacing;
-    if (rectHas(dry, x, y)) throw new Error("Terrain below sea level in crop");
-    return 0;
-  });
-  return { ...terrain, heights };
 };
 
 const vertexHeight = (terrain: Terrain, i: number, j: number): number => {

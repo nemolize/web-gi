@@ -1,20 +1,13 @@
 import { vec3 } from "@/gi/math";
 
-import type { Point } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
 import { pyramidLayers } from "./sf-pyramid";
-import { beam, box } from "./sf-solids";
+import { around, beam, box } from "./sf-solids";
 
 export type Paint = Record<
   "white" | "dark" | "roof" | "red" | "green" | "rock",
   number
 >;
-
-const ringOf = (x: number, y: number, radius: number, sides: number) =>
-  Array.from({ length: sides }, (_, i): Point => {
-    const angle = (2 * Math.PI * i) / sides;
-    return [x + radius * Math.cos(angle), y + radius * Math.sin(angle)];
-  });
 
 const column = (
   [x, y, z]: readonly [number, number, number],
@@ -22,7 +15,7 @@ const column = (
   high: number,
   material: number,
 ): Layer[] => {
-  const ring = ringOf(x, y, radius, 12);
+  const ring = around([x, y], radius, 12);
   return ring.flatMap(([px, py]) =>
     box([px, py, z], [radius * 0.3, radius * 0.3, high], material),
   );
@@ -88,7 +81,7 @@ export const coitTower = (
 ];
 
 export const alcatraz = (x: number, y: number, paint: Paint): Layer[] => [
-  ...pyramidLayers(ringOf(x, y, 125, 14), 0, 58, paint.rock),
+  ...pyramidLayers(around([x, y], 125, 14), 0, 58, paint.rock),
   ...box([x, y, 0], [130, 74, 46], paint.rock),
   ...box([x, y, 46], [110, 44, 26], paint.white),
   ...box([x, y, 72], [114, 48, 6], paint.roof),

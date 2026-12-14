@@ -2,9 +2,8 @@ import { vec3 } from "@/gi/math";
 
 import type { Point } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
+import type { Height } from "./sf-solids";
 import { beam, quad } from "./sf-solids";
-
-type Height = (x: number, y: number) => number;
 
 const steps = (path: readonly Point[], length: number): Point[] =>
   path.slice(1).flatMap((b, i) => {
@@ -25,21 +24,28 @@ export const ribbon = (
   { width, lift, offset = 0 }: { width: number; lift: number; offset?: number },
   material: number,
 ): Layer[] => {
-  const points = steps(path, 12);
-  const sides = points.map(([x, y], i) => {
+  const points = steps(path, 6);
+  const lanes = Math.ceil(width / 8);
+  const sections = points.map(([x, y], i) => {
     const [ax, ay] = points[i - 1] ?? [x, y];
     const [bx, by] = points[i + 1] ?? [x, y];
     const length = Math.hypot(bx - ax, by - ay);
     const [nx, ny] = [-(by - ay) / length, (bx - ax) / length];
-    const at = (side: number) => {
+    return Array.from({ length: lanes + 1 }, (_, lane) => {
+      const side = offset - width / 2 + (width * lane) / lanes;
       const [px, py] = [x + nx * side, y + ny * side];
-      return vec3(px, py, height(px, py) + lift);
-    };
-    return [at(offset - width / 2), at(offset + width / 2)] as const;
+      return vec3(px, py, height([px, py]) + lift);
+    });
   });
-  return sides.slice(1).flatMap(([right, left], i) => {
-    const [lastRight, lastLeft] = sides[i] ?? [right, left];
-    return quad([lastRight, right, left, lastLeft], material);
+  return sections.slice(1).flatMap((section, i) => {
+    const last = sections[i] ?? section;
+    return section.slice(1).flatMap((left, lane) => {
+      const right = section[lane] ?? left;
+      return quad(
+        [last[lane] ?? right, right, left, last[lane + 1] ?? left],
+        material,
+      );
+    });
   });
 };
 
@@ -51,7 +57,7 @@ export const cableCar = (
 ): Layer[] => {
   const at = (along: number, up: number) => {
     const [px, py] = [x + dx * along, y + dy * along];
-    return vec3(px, py, height(px, py) + up);
+    return vec3(px, py, height([px, py]) + up);
   };
   return [
     ...beam(at(-30, 12), at(30, 12), 24, 16, material.body),

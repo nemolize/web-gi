@@ -2,8 +2,6 @@ import { readFile } from "node:fs/promises";
 
 import proj4 from "proj4";
 
-import { vec3 } from "@/gi/math";
-
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
 import { extrudeFootprint } from "./nyc-extrusion";
@@ -16,23 +14,11 @@ import {
   cityMaterial,
   survivesMeshStorage,
 } from "./plateau-mesh";
-import { bridgeLayers } from "./sf-bridge";
-import { readBuildings } from "./sf-buildings";
-import { districtLayers } from "./sf-district";
+import { readBuildings, roofElevation } from "./sf-buildings";
+import { dressingLayers } from "./sf-dressing";
 import { readElevation } from "./sf-elevation-tiff";
-import {
-  BRIDGE_ENDS,
-  BRIDGE_ROADS,
-  city,
-  ground,
-  HILL_STREET,
-  isBuildable,
-  SHORE_METRES,
-} from "./sf-geography";
-import { ridge, trees } from "./sf-nature";
+import { ground, isBuildable, SHORE_METRES } from "./sf-geography";
 import { fourSides, pyramidLayers } from "./sf-pyramid";
-import { cableCar, ribbon } from "./sf-roads";
-import { quad } from "./sf-solids";
 import { heightAt, heightRangeUnder, terrainLayers } from "./sf-terrain";
 
 const NAME = "San Francisco";
@@ -41,8 +27,6 @@ const CROP_HALF_WIDTH = 750;
 const TERRAIN_SPACING = 10;
 const TERRAIN_SIZE = 181;
 const UNITS_PER_METRE = 0.001;
-// Chosen empirically.
-const ROOF_CLEARANCE_METRES = 2;
 const TRANSAMERICA = "201006.0000687";
 const TRANSAMERICA_METRES = 330;
 const MATERIAL = {
@@ -119,8 +103,9 @@ const moved = (
 
 const wallOf = (id: string, height: number): number => {
   if (height > 75) return MATERIAL.glass;
-  const tones = [MATERIAL.wall, MATERIAL.white, MATERIAL.wall, MATERIAL.cream];
-  return tones[Number(id.slice(-4)) % 8] ?? MATERIAL.wall;
+  const { wall, white, cream } = MATERIAL;
+  const tones = [wall, white, wall, cream, wall, wall, wall, wall];
+  return tones[Number(id.slice(-4)) % tones.length] ?? wall;
 };
 
 export const main = async (args: readonly string[]): Promise<void> => {
@@ -193,10 +178,6 @@ export const main = async (args: readonly string[]): Promise<void> => {
   for (const { id, polygons, roofElevationMetres } of buildings) {
     try {
       const { low, high } = heightRangeUnder(terrain, polygons);
-      // Above-ground height comes from the real ground, not the raised hills.
-      const real = heightRangeUnder(raster, polygons).low;
-      const above = Math.max(8, roofElevationMetres - real);
-      const wanted = low + (above > 40 ? above * 1.45 : above);
       lowest = Math.min(lowest, low);
       highest = Math.max(highest, high);
       if (id === TRANSAMERICA) {
@@ -211,10 +192,15 @@ export const main = async (args: readonly string[]): Promise<void> => {
         );
         continue;
       }
-      const roof = Math.max(wanted, high + ROOF_CLEARANCE_METRES);
-      if (roof > wanted) {
+      const { roof, raised } = roofElevation({
+        lidarRoof: roofElevationMetres,
+        surveyedLow: heightRangeUnder(raster, polygons).low,
+        low,
+        high,
+      });
+      if (raised > 0) {
         raisedRoofs++;
-        largestRaise = Math.max(largestRaise, roof - wanted);
+        largestRaise = Math.max(largestRaise, raised);
       }
       for (const polygon of polygons) {
         layers.push(
@@ -232,81 +218,20 @@ export const main = async (args: readonly string[]): Promise<void> => {
     }
   }
 
-  const onGround = (px: number, py: number) =>
-    Math.max(SHORE_METRES, heightAt(terrain, px, py));
-  const surface = ([px, py]: Point) => onGround(x + px, y + py);
-  const shift = (path: readonly Point[]) =>
-    path.map(([px, py]): Point => [x + px, y + py]);
-  const [from, to] = shift(BRIDGE_ENDS);
-  const street = shift(HILL_STREET);
+  const surface = ([px, py]: Point) =>
+    Math.max(SHORE_METRES, heightAt(terrain, x + px, y + py));
   layers.push(
-    ...quad(
-      [
-        vec3(x - 3000, y - 2500, 0),
-        vec3(x + 3200, y - 2500, 0),
-        vec3(x + 3200, y + 3600, 0),
-        vec3(x - 3000, y + 3600, 0),
-      ],
-      MATERIAL.water,
-    ),
-    ...bridgeLayers([from ?? origin, to ?? origin], MATERIAL.bridge),
-    ...BRIDGE_ROADS.flatMap((road) =>
-      ribbon(shift(road), onGround, { width: 36, lift: 2 }, MATERIAL.road),
-    ),
-    ...ribbon(street, onGround, { width: 56, lift: 2 }, MATERIAL.road),
-    ...[-7, 7].flatMap((offset) =>
-      ribbon(street, onGround, { width: 4, lift: 3, offset }, MATERIAL.rail),
-    ),
-  );
-  for (const [segment, t] of [
-    [1, 0.4],
-    [2, 0.7],
-  ] as const) {
-    const [ax, ay] = street[segment] ?? origin;
-    const [bx, by] = street[segment + 1] ?? origin;
-    const length = Math.hypot(bx - ax, by - ay);
-    layers.push(
-      ...cableCar(
-        [ax + (bx - ax) * t, ay + (by - ay) * t],
-        [(bx - ax) / length, (by - ay) / length],
-        onGround,
-        { body: MATERIAL.red, trim: MATERIAL.trim },
-      ),
-    );
-  }
-
-  layers.push(
-    ...districtLayers(surface, {
-      paint: MATERIAL,
-      houses: [MATERIAL.pink, MATERIAL.blue, MATERIAL.cream, MATERIAL.mint],
-      houseRoof: MATERIAL.white,
-    }).map((layer) => ({ ...layer, triangle: moved(layer.triangle, x, y) })),
-    ...[
-      ...trees([-480, 1700], 330, 190, surface, [
-        MATERIAL.pine,
-        MATERIAL.green,
-      ]),
-      ...trees([220, 1790], 270, 120, surface, [MATERIAL.pine, MATERIAL.green]),
-      ...trees([-90, 1520], 130, 40, surface, [MATERIAL.pine, MATERIAL.green]),
-      ...trees([80, 500], 105, 46, surface, [MATERIAL.pine, MATERIAL.green]),
-      ...trees([-370, 520], 80, 24, surface, [MATERIAL.pine, MATERIAL.green]),
-      ...ridge([-2900, 900], [-900, -2300], 210, MATERIAL.distant),
-      ...ridge([-1200, -2300], [1900, -2300], 170, MATERIAL.distant),
-    ].map((layer) => ({ ...layer, triangle: moved(layer.triangle, x, y) })),
-    ...ribbon(
-      shift([...city, city[0] ?? [0, 0]]),
-      () => SHORE_METRES,
-      { width: 22, lift: 1 },
-      MATERIAL.rail,
-    ),
+    ...dressingLayers(surface, MATERIAL).map((layer) => ({
+      ...layer,
+      triangle: moved(layer.triangle, x, y),
+    })),
   );
 
-  const floor = 0;
   const placement = {
     originX: x,
     originY: y,
     unitsPerMetre: UNITS_PER_METRE,
-    groundY: 0.2 - floor * UNITS_PER_METRE,
+    groundY: 0.2,
     centreXZ: 0.5,
   };
   const visibleLayers = layers.filter(({ triangle }) =>
@@ -318,7 +243,10 @@ export const main = async (args: readonly string[]): Promise<void> => {
       centreMetres: [x, y],
       sourceFootprints: footprints.length,
       buildings: buildings.length,
-      terrainMetres: [floor, terrain.heights.reduce((a, b) => Math.max(a, b))],
+      terrainMetres: [
+        terrain.heights.reduce((a, b) => Math.min(a, b)),
+        terrain.heights.reduce((a, b) => Math.max(a, b)),
+      ],
       groundUnderBuildingsMetres: [lowest, highest],
       raisedRoofs,
       largestRaiseMetres: largestRaise,

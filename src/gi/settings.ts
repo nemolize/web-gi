@@ -127,26 +127,39 @@ const SCENE_EXPOSURES: Partial<Record<SelectableScene, number>> = {
   sanFrancisco: 1.4,
 };
 
+type Exposure = Pick<RenderSettings, "autoExposure" | "exposure">;
+
+// What the viewer had before a scene above replaced it.
+let viewerExposure: Exposure | undefined;
+
 const exposurePatch = (
   scene: SelectableScene,
-  previous: SelectableScene,
+  current: Exposure & Pick<RenderSettings, "scene">,
 ): Partial<RenderSettings> => {
-  const exposure = SCENE_EXPOSURES[scene];
-  if (exposure !== undefined) return { autoExposure: false, exposure };
-  return SCENE_EXPOSURES[previous] === undefined
-    ? {}
-    : {
-        autoExposure: DEFAULT_SETTINGS.autoExposure,
-        exposure: DEFAULT_SETTINGS.exposure,
-      };
+  const fixed = SCENE_EXPOSURES[scene];
+  const wasFixed = SCENE_EXPOSURES[current.scene] !== undefined;
+  if (fixed !== undefined) {
+    if (!wasFixed) {
+      const { autoExposure, exposure } = current;
+      viewerExposure = { autoExposure, exposure };
+    }
+    return { autoExposure: false, exposure: fixed };
+  }
+  if (!wasFixed) return {};
+  return (
+    viewerExposure ?? {
+      autoExposure: DEFAULT_SETTINGS.autoExposure,
+      exposure: DEFAULT_SETTINGS.exposure,
+    }
+  );
 };
 
 export const sceneChangePatch = (
   scene: SelectableScene,
-  current: SunTime & Pick<RenderSettings, "scene">,
+  current: SunTime & Exposure & Pick<RenderSettings, "scene">,
 ): Partial<RenderSettings> => ({
   scene,
-  ...exposurePatch(scene, current.scene),
+  ...exposurePatch(scene, current),
   ...sunTimePatch(current, SCENE_SUN_TIMES[scene] ?? {}),
 });
 

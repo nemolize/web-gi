@@ -43,3 +43,28 @@ export const readBuildings = (
     }
   });
 };
+
+// Chosen empirically; see ADR 0005.
+const LEAST_METRES = 8;
+const STRETCH_OVER_METRES = 40;
+const TALL_STRETCH = 1.45;
+const CLEARANCE_METRES = 2;
+
+/** Where a flat roof goes on drawn ground that differs from the surveyed one. */
+export const roofElevation = ({
+  lidarRoof,
+  surveyedLow,
+  low,
+  high,
+}: {
+  readonly lidarRoof: number;
+  readonly surveyedLow: number;
+  readonly low: number;
+  readonly high: number;
+}): { readonly roof: number; readonly raised: number } => {
+  const above = Math.max(LEAST_METRES, lidarRoof - surveyedLow);
+  const wanted =
+    low + (above > STRETCH_OVER_METRES ? above * TALL_STRETCH : above);
+  const roof = Math.max(wanted, high + CLEARANCE_METRES);
+  return { roof, raised: roof - wanted };
+};
