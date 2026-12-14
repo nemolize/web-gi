@@ -195,7 +195,14 @@ export const cityFacades = (
   const surfaces = new Map<number, Surface>();
   const ids = new Map<string, number>();
   const uvs = new Map<Layer, Uv>();
+  // Read off every texel, so once an image and not once a roof.
   const roofTone = tone(images.roof);
+  const wallTones: Record<Wall, ReturnType<typeof tone>> = {
+    glass: tone(images.glass),
+    bronze: tone(images.bronze),
+    limestone: tone(images.limestone),
+    brick: tone(images.brick),
+  };
 
   const material = (surface: Surface, [r, g, b]: Rgb): number => {
     const id = `${surface}:${r.toFixed(3)},${g.toFixed(3)},${b.toFixed(3)}`;
@@ -229,7 +236,7 @@ export const cityFacades = (
         ? "bronze"
         : (choices[hash % choices.length] ?? "glass");
       const tint = TINTS[(hash >>> 8) % TINTS.length] ?? [1, 1, 1];
-      const { mean, ceiling } = tone(images[wall]);
+      const { mean, ceiling } = wallTones[wall];
       const level = Math.min(
         WALLS[wall].reflectance / mean,
         ceiling / BRIGHTEST_TINT,
