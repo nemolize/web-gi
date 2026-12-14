@@ -16,7 +16,7 @@ import {
 } from "@/gi/comparison-matrix";
 import type { LinearComparisonReport } from "@/gi/comparison-session";
 import type { DeviceLossInfo, RendererStats } from "@/gi/renderer";
-import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { DEFAULT_SETTINGS, sceneChangePatch } from "@/gi/settings";
 import type { WakeLockRequester } from "@/gi/wake-lock";
 import type { RendererFactory, RendererHandle } from "@/hooks/useGiRenderer";
 import {
@@ -315,6 +315,53 @@ describe("useGiRenderer", () => {
       expect(selection).toHaveTextContent("bistro");
     },
   );
+
+  it("gives the viewer's exposure back when a fixed-exposure scene fails to load", async () => {
+    const fake = createFakeRenderer();
+    const create = vi.fn<RendererFactory>().mockResolvedValue(fake.renderer);
+    let nextFrame: FrameRequestCallback | null = null;
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn((callback: FrameRequestCallback) => {
+        nextFrame = callback;
+        return 1;
+      }),
+    );
+    const Harness = () => {
+      const { canvasRef, settings, status, updateSettings } =
+        useGiRenderer(create);
+      return (
+        <>
+          <canvas ref={canvasRef} />
+          <output aria-label="Renderer status">{status}</output>
+          <output aria-label="Exposure">
+            {`${String(settings.autoExposure)} ${String(settings.exposure)}`}
+          </output>
+          <button
+            type="button"
+            onClick={() => updateSettings(sceneChangePatch("berlin", settings))}
+          >
+            Berlin
+          </button>
+        </>
+      );
+    };
+    render(<Harness />);
+    await waitFor(() =>
+      expect(screen.getByLabelText("Renderer status")).toHaveTextContent(
+        "running",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Berlin" }));
+    expect(screen.getByLabelText("Exposure")).toHaveTextContent("false 0.85");
+    fake.setStats({
+      shownScene: "outdoor",
+      sceneLoadFailure: { scene: "berlin", message: "Model load failed" },
+    });
+    act(() => nextFrame?.(500));
+
+    expect(screen.getByLabelText("Exposure")).toHaveTextContent("true 1");
+  });
 
   it("creates the renderer with settings from the benchmark preset", async () => {
     window.history.replaceState(

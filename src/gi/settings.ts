@@ -108,17 +108,58 @@ export const sunTimePatch = (
   };
 };
 
+const BERLIN_TIME = {
+  sunDayOfYear: 172,
+  sunHour: 18.3,
+  latitudeDeg: 52.5,
+  longitudeDeg: 13.4,
+};
+
 const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
   sunsetDunes: SUNSET_DUNES_TIME,
   rooftopCity: ROOFTOP_CITY_TIME,
   generatedTerrain: GENERATED_TERRAIN_TIME,
+  berlin: BERLIN_TIME,
+};
+
+// Automatic brightness washes these scenes' sunset skies out to white.
+const SCENE_EXPOSURES: Partial<Record<SelectableScene, number>> = {
+  berlin: 0.85,
+};
+
+type Exposure = Pick<RenderSettings, "autoExposure" | "exposure">;
+
+// What the viewer had before a scene above replaced it.
+let viewerExposure: Exposure | undefined;
+
+const exposurePatch = (
+  scene: SelectableScene,
+  current: Exposure & Pick<RenderSettings, "scene">,
+): Partial<RenderSettings> => {
+  const fixed = SCENE_EXPOSURES[scene];
+  const wasFixed = SCENE_EXPOSURES[current.scene] !== undefined;
+  if (fixed !== undefined) {
+    if (!wasFixed) {
+      const { autoExposure, exposure } = current;
+      viewerExposure = { autoExposure, exposure };
+    }
+    return { autoExposure: false, exposure: fixed };
+  }
+  if (!wasFixed) return {};
+  return (
+    viewerExposure ?? {
+      autoExposure: DEFAULT_SETTINGS.autoExposure,
+      exposure: DEFAULT_SETTINGS.exposure,
+    }
+  );
 };
 
 export const sceneChangePatch = (
   scene: SelectableScene,
-  current: SunTime,
+  current: SunTime & Exposure & Pick<RenderSettings, "scene">,
 ): Partial<RenderSettings> => ({
   scene,
+  ...exposurePatch(scene, current),
   ...sunTimePatch(current, SCENE_SUN_TIMES[scene] ?? {}),
 });
 

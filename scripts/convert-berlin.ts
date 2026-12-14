@@ -4,11 +4,14 @@ import { join } from "node:path";
 import proj4 from "proj4";
 
 import { cathedralDomeLayers, tvTowerLayers } from "./berlin-landmarks";
+import { berlinStyle } from "./berlin-style";
+import { readTrees, treeLayers } from "./berlin-trees";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { groundAndWater, WATER_ALBEDO, waterMaterial } from "./city-water";
 import type { CityBuilding } from "./citygml";
 import { readCityGml } from "./citygml";
 import { writeMeshFile } from "./convert-obj";
+import { LEAF_CREASE_DEGREES } from "./crown-mesh";
 import { triangulateFacet } from "./facet";
 import type { Polygon, Projection } from "./nyc-geojson";
 import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
@@ -21,7 +24,7 @@ import {
 } from "./plateau-mesh";
 import { bufferSource, openZip, readEntry } from "./plateau-zip";
 import type { TiledLayer } from "./roof-tiles";
-import { roofTileTexture, tileRoofPolygon } from "./roof-tiles";
+import { tileRoofPolygon } from "./roof-tiles";
 
 const NAME = "Berlin";
 const TILES_URL = "https://gdi.berlin.de/data/a_lod2/atom";
@@ -209,14 +212,20 @@ export const readWater = (source: unknown): Polygon[] => {
 };
 
 export const main = async (args: readonly string[]): Promise<void> => {
-  const [cacheDir, waterPath, outputPath] = args;
-  if (!cacheDir || !waterPath || !outputPath) {
+  const [cacheDir, waterPath, outputPath, ...treePaths] = args;
+  if (!cacheDir || !waterPath || !outputPath || treePaths.length === 0) {
     throw new Error(
-      "Expected a download cache directory, the water GeoJSON path and a WGMB output path",
+      "Expected a download cache directory, the water GeoJSON path, a WGMB output path and the tree GeoJSON paths",
     );
   }
   const water: unknown = JSON.parse(await readFile(waterPath, "utf8"));
   const waterways = readWater(water);
+  const trees = [];
+  for (const path of treePaths) {
+    const source: unknown = JSON.parse(await readFile(path, "utf8"));
+    trees.push(...readTrees(source));
+  }
+  const style = berlinStyle(Object.keys(MATERIAL).length);
 
   const extent = rectAround(CENTRE.x, CENTRE.y, EXTENT_HALF_WIDTH);
   let { minX, minY, maxX, maxY } = rectAround(0, 0, GROUND_HALF_WIDTH);
@@ -234,7 +243,13 @@ export const main = async (args: readonly string[]): Promise<void> => {
       ids.add(building.id);
       if (!rectHas(extent, ...footprintCentre(building))) continue;
       kept++;
-      const built = buildingLayers(building);
+      const [fx, fy] = footprintCentre(building);
+      const built = style.building(
+        buildingLayers(building),
+        building.id,
+        [fx - CENTRE.x, fy - CENTRE.y],
+        { wall: MATERIAL.wall, roof: MATERIAL.roof, tiled: MATERIAL.tiledRoof },
+      );
       found.add(building.id);
       for (const layer of built) {
         const { corners } = layer.triangle;
@@ -253,6 +268,11 @@ export const main = async (args: readonly string[]): Promise<void> => {
     if (!found.has(id)) throw new Error(`No building ${id} in the crop`);
   }
 
+  const planted = trees.filter(({ x, y }) => rectHas(extent, x, y));
+  planted.forEach((tree, i) => {
+    const local = { ...tree, x: tree.x - CENTRE.x, y: tree.y - CENTRE.y };
+    layers.push(...treeLayers(local, style.leaf(i)));
+  });
   const groundLayers = groundAndWater(
     { minX, minY, maxX, maxY },
     waterways,
@@ -274,6 +294,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
     JSON.stringify({
       tiles: tiles.length,
       buildings: kept,
+      trees: planted.length,
       collapsedTriangles: all.length - visible.length,
       waterTriangles: visible.filter(
         ({ material }) => material === MATERIAL.water,
@@ -284,20 +305,20 @@ export const main = async (args: readonly string[]): Promise<void> => {
   assertCityTriangleBudget(NAME, visible.length);
   const plain = Object.values(ALBEDOS).map(cityMaterial);
   plain[MATERIAL.water] = waterMaterial();
-  const { materials, texture } = roofTileTexture(
-    visible,
-    plain,
-    MATERIAL.tiledRoof,
-    ROOF_ALBEDO,
-  );
+  const { materials, texture } = style.paint(plain, visible);
   const mesh = buildCitySceneMesh(
     materials,
     placement,
     visible,
     [
       {
-        includes: ({ material }) => SMOOTHED.has(material),
+        includes: ({ material }) =>
+          SMOOTHED.has(material) || style.isWall(material),
         angleDegrees: CREASE_DEGREES,
+      },
+      {
+        includes: ({ material }) => style.isLeaf(material),
+        angleDegrees: LEAF_CREASE_DEGREES,
       },
     ],
     texture,

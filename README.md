@@ -250,6 +250,8 @@ PR; skipping keeps that signal honest.
   still missing.
 - [ADR 0007: Berlin's roof tiles are drawn larger than life](docs/adr/0007-berlin-roof-tiles-oversized.md)
   — why a tile is 1.25 m across.
+- [ADR 0008: Berlin is drawn stylised over its real layout](docs/adr/0008-berlin-stylised-look.md)
+  — which colours, windows and trees are invented, and what they cost.
 
 ## Known limitations
 

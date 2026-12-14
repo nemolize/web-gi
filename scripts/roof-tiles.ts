@@ -1,12 +1,9 @@
-import type { MeshMaterial } from "@/gi/mesh";
-import type { MeshTexture } from "@/gi/mesh-texture";
 import { MESH_TILE_MAX } from "@/gi/mesh-texture";
 import { srgbToLinear } from "@/gi/tone";
 
 import type { Vertex } from "./citygml";
 import { newellAreaVector } from "./facet";
-import type { Layer, Rgb } from "./plateau-mesh";
-import { cityMaterial } from "./plateau-mesh";
+import type { Layer } from "./plateau-mesh";
 
 const ATLAS_SIDE = MESH_TILE_MAX;
 const ROOF_TILES_PER_SIDE = 8;
@@ -89,41 +86,4 @@ export const tileRoofPolygon = (
       ];
     }),
   }));
-};
-
-/**
- * The materials and texture that draw the tiles: `tiled` averages to `albedo`
- * once the pattern has darkened it.
- */
-export const roofTileTexture = (
-  layers: readonly TiledLayer[],
-  materials: readonly MeshMaterial[],
-  tiled: number,
-  [r, g, b]: Rgb,
-): { materials: MeshMaterial[]; texture: MeshTexture } => {
-  const uvs = new Float32Array(layers.length * 6);
-  layers.forEach(({ uv }, t) => {
-    if (uv !== undefined) uvs.set(uv, t * 6);
-  });
-  const { atlas, meanLinear } = roofTileAtlas();
-  const tile = {
-    x: 0,
-    y: 0,
-    width: ATLAS_SIDE,
-    height: ATLAS_SIDE,
-    masked: false,
-  };
-  return {
-    materials: materials.map((material, i) =>
-      i === tiled
-        ? cityMaterial([r / meanLinear, g / meanLinear, b / meanLinear])
-        : material,
-    ),
-    texture: {
-      uvs,
-      atlasSide: ATLAS_SIDE,
-      atlas,
-      tiles: materials.map((_, i) => (i === tiled ? tile : undefined)),
-    },
-  };
 };

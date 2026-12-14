@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { srgbToLinear } from "@/gi/tone";
-
 import type { Vertex } from "./citygml";
 import { triangulateFacet } from "./facet";
-import { cityMaterial } from "./plateau-mesh";
-import {
-  ROOF_TILE_METRES,
-  roofTileAtlas,
-  roofTileTexture,
-  tileRoofPolygon,
-} from "./roof-tiles";
+import { ROOF_TILE_METRES, tileRoofPolygon } from "./roof-tiles";
 
 const ROOF = 1;
 const TILED = 2;
@@ -89,28 +81,5 @@ describe("tileRoofPolygon", () => {
       [0, 10, rise],
     ];
     expect(tile(ring)).toEqual(triangulateFacet([ring], ROOF));
-  });
-});
-
-describe("roofTileTexture", () => {
-  it("keeps the roof's mean colour once the pattern has darkened it", () => {
-    const plain = [0, 1, 2].map(() => cityMaterial([0.42, 0.27, 0.21]));
-    const { materials, texture } = roofTileTexture(
-      tile(eave),
-      plain,
-      TILED,
-      [0.42, 0.27, 0.21],
-    );
-    const { atlas } = roofTileAtlas();
-    let sum = 0;
-    for (let i = 0; i < atlas.length; i += 4) {
-      sum += srgbToLinear((atlas[i] ?? 0) / 255);
-    }
-    const red = materials[TILED]?.albedo.x ?? 0;
-    expect((red * sum) / (atlas.length / 4)).toBeCloseTo(0.42);
-    expect(red).toBeLessThanOrEqual(1);
-    expect(materials.slice(0, TILED)).toEqual(plain.slice(0, TILED));
-    expect(texture.tiles.map(Boolean)).toEqual([false, false, true]);
-    expect(texture.uvs.some((v) => v !== 0)).toBe(true);
   });
 });

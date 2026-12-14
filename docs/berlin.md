@@ -12,9 +12,12 @@ The sources are published by Geoportal Berlin:
   (CityGML, 1 km tiles, feed dated 2026-03-26);
 - the water areas of the
   [Gewässerkarte](https://gdi.berlin.de/services/wfs/gewaesserkarte?service=WFS&request=GetCapabilities)
-  (`gewaesserkarte:e_gew_gewaesser_fl`).
+  (`gewaesserkarte:e_gew_gewaesser_fl`);
+- the street and park trees of the
+  [Baumbestand](https://gdi.berlin.de/services/wfs/baumbestand?service=WFS&request=GetCapabilities)
+  (`baumbestand:strassenbaeume`, `baumbestand:anlagenbaeume`).
 
-Both are under
+All are under
 [Data licence Germany – Zero 2.0](https://www.govdata.de/dl-de/zero-2-0), which
 allows any use, derived models included, and asks for no credit. The app names
 the source and the changes anyway. The licence of each was read from its
@@ -47,11 +50,16 @@ CityGML:
   `scripts/roof-tiles.ts`, each tile 1.25 m across
   ([ADR 0007](adr/0007-berlin-roof-tiles-oversized.md)). The sources have no
   textures.
+- The look is stylised ([ADR 0008](adr/0008-berlin-stylised-look.md)): each
+  building takes one of six wall colours, three window shapes and its roof
+  colour, none of them real, and each recorded tree gets a crown. The scene
+  opens on a summer evening with a fixed exposure; leaving it gives back the
+  viewer's brightness settings.
 - The scene is placed at one unit per kilometre.
 
-The model keeps 3,391 buildings. It has 255,382 triangles, including 1,516 water
-triangles, and is 31,613,128 bytes (30.1 MiB), inside the 350,000 triangle and
-35 MiB limits with no thinning.
+The model keeps 3,391 buildings and 4,075 trees. It has 287,982 triangles,
+including 1,516 water triangles, and is 36,248,968 bytes (34.6 MiB), inside the
+350,000 triangle and 35 MiB limits with no thinning.
 
 ## Known limits
 
@@ -60,7 +68,8 @@ triangles, and is 31,613,128 bytes (30.1 MiB), inside the 350,000 triangle and
 - Level of detail 2 gives standard roof shapes. Towers, domes and spires other
   than the two above are missing or blunt, the cathedral's corner towers among
   them.
-- There are no street trees.
+- A tree recorded without a height or a crown width is left out, as are all
+  trees the register does not hold.
 
 ## Rebuild
 
@@ -81,8 +90,20 @@ curl --fail --silent --show-error --get \
   --data-urlencode 'srsName=EPSG:4326' \
   --data-urlencode 'bbox=390600,5819000,392800,5821200,urn:ogc:def:crs:EPSG::25833' \
   --output models/berlin/water.geojson
+for trees in strassenbaeume anlagenbaeume; do
+  curl --fail --silent --show-error --get \
+    https://gdi.berlin.de/services/wfs/baumbestand \
+    --data-urlencode 'service=WFS' --data-urlencode 'version=2.0.0' \
+    --data-urlencode 'request=GetFeature' \
+    --data-urlencode "typeNames=baumbestand:$trees" \
+    --data-urlencode 'outputFormat=application/json' \
+    --data-urlencode 'srsName=EPSG:25833' \
+    --data-urlencode 'bbox=390700,5819100,392700,5821100,urn:ogc:def:crs:EPSG::25833' \
+    --output "models/berlin/$trees.json"
+done
 node scripts/run-ts.mjs scripts/convert-berlin.ts \
-  models/berlin/cache models/berlin/water.geojson models/berlin/berlin.wgmb
+  models/berlin/cache models/berlin/water.geojson models/berlin/berlin.wgmb \
+  models/berlin/strassenbaeume.json models/berlin/anlagenbaeume.json
 ```
 
 The sources are updated in place, so a later build can differ from the published

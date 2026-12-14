@@ -24,7 +24,7 @@ import {
 import type { RendererActivity, RendererStats } from "@/gi/renderer";
 import { GiRenderer, WebGpuUnsupportedError } from "@/gi/renderer";
 import type { ComparisonMode, RenderSettings } from "@/gi/settings";
-import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { DEFAULT_SETTINGS, sceneChangePatch } from "@/gi/settings";
 import type { WakeLockSession } from "@/gi/wake-lock";
 import { createWakeLockSession } from "@/gi/wake-lock";
 import { useCameraNavigation } from "@/hooks/useCameraNavigation";
@@ -423,7 +423,7 @@ export const useGiRenderer = (
               handledSceneLoadFailure = sceneLoadFailure;
               setSettings((current) =>
                 current.scene === sceneLoadFailure.scene
-                  ? { ...current, scene: shownScene }
+                  ? { ...current, ...sceneChangePatch(shownScene, current) }
                   : current,
               );
             }

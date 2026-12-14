@@ -674,6 +674,28 @@ describe("sunTimePatch", () => {
 });
 
 describe("sceneChangePatch", () => {
+  it("gives back the viewer's own exposure after a sunset scene", () => {
+    const mine = { ...DEFAULT_SETTINGS, autoExposure: false, exposure: 0.8 };
+    const inside = { ...mine, ...sceneChangePatch("berlin", mine) };
+
+    expect(sceneChangePatch("classic", inside)).toMatchObject({
+      autoExposure: false,
+      exposure: 0.8,
+    });
+  });
+
+  it("fixes the exposure for a sunset scene and restores it on leaving", () => {
+    const entered = sceneChangePatch("berlin", DEFAULT_SETTINGS);
+    expect(entered).toMatchObject({ autoExposure: false, exposure: 0.85 });
+
+    expect(
+      sceneChangePatch("classic", { ...DEFAULT_SETTINGS, ...entered }),
+    ).toMatchObject({ autoExposure: true, exposure: 1 });
+    expect(sceneChangePatch("outdoor", DEFAULT_SETTINGS)).not.toHaveProperty(
+      "autoExposure",
+    );
+  });
+
   it("keeps the sun the place, date and time show", () => {
     const patch = sceneChangePatch("windowRoom", {
       ...DEFAULT_SETTINGS,
