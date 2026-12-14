@@ -15,9 +15,6 @@ top of the park landmarks ([Chicago scene](../chicago.md)).
 2. **Landmarks are written as code**, traced on the same imagery with heights
    from the lidar, and the lidar returns they replace are discarded.
 3. **Steel is diffuse grey**, standing in for metal the renderer cannot shade.
-4. **A failed triangulation is retried with the polygon turned.** `earcut`
-   leaves a hole filled in some valid polygons; a quarter turn changes the order
-   it bridges holes in. Without it the park's paving does not convert.
 
 ## Measured
 
@@ -36,8 +33,6 @@ their shadows.
 - **A threshold of 0.05.** It loses more of the lawn and gains nothing on
   paving.
 - **A 3 × 3 median of the index.** It raised the trellis lawn only to 83%.
-- **Relaxing the triangulation's area check.** The missed hole would be paved
-  over.
 
 ## Known limits
 

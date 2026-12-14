@@ -1,12 +1,25 @@
-// Millennium Park's landmarks, built by hand in the converter's local metres.
-// Plans are traced on the 2019 NAIP imagery and heights read off the lidar.
+// Millennium Park's landmarks, built by hand in metres east and north of
+// `TRACED_FRAME`. Plans are traced on the 2019 NAIP imagery and heights read off the lidar.
 import type { HeightGrid } from "./lidar-grid";
 import { polygonHas } from "./lidar-outline";
 import { extrudeFootprint } from "./nyc-extrusion";
 import type { Point, Polygon } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
 import type { Position, Profile } from "./swept-mesh";
-import { loft, post, roundProfile, sweep } from "./swept-mesh";
+import {
+  catmullRom,
+  loft,
+  post,
+  quadratic,
+  roundProfile,
+  sweep,
+  sweptFootprint,
+} from "./swept-mesh";
+
+export const TRACED_FRAME = { lon: -87.62048, lat: 41.885 };
+// Above the pipes' 60° turns. The bridge's underside, which stands in for a
+// curved hull, smooths with them.
+export const STEEL_CREASE_DEGREES = 70;
 
 export type LandmarkMaterials = {
   readonly steel: number;
@@ -20,6 +33,31 @@ const traced =
     west + x * metresPerPixel,
     north - y * metresPerPixel,
   ];
+
+const moved = (
+  { material, triangle: { corners, up } }: Layer,
+  east: number,
+  north: number,
+): Layer => {
+  const [ax, ay, az, bx, by, bz, cx, cy, cz] = corners;
+  return {
+    material,
+    triangle: {
+      up,
+      corners: [
+        ax + east,
+        ay + north,
+        az,
+        bx + east,
+        by + north,
+        bz,
+        cx + east,
+        cy + north,
+        cz,
+      ],
+    },
+  };
+};
 
 const rectangle = ([x, y]: Point, width: number, depth: number): Polygon => [
   [
@@ -61,8 +99,8 @@ const EAST_ENDS: readonly Point[] = [
   [790, 1920],
 ];
 const PIPE_PLACES_NORTHWARD = 3;
-const PIPE_MIDDLE = 565;
-const PIPE_SAG = 50;
+const PIPE_MIDDLE_PX = 565;
+const PIPE_SAG_PX = 50;
 const PIPE = { radius: 0.25, sides: 6, segments: 24 };
 const POST_RADIUS = 0.4;
 const FRAME_HEIGHT = 8;
@@ -91,11 +129,6 @@ export const trellisHeight = (x: number, y: number): number => {
   return FRAME_HEIGHT + (ridgeHeight(y) - FRAME_HEIGHT) * (1 - across ** 2);
 };
 
-const quadratic = (a: Point, b: Point, c: Point, t: number): Point => [
-  (1 - t) ** 2 * a[0] + 2 * t * (1 - t) * b[0] + t ** 2 * c[0],
-  (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * b[1] + t ** 2 * c[1],
-];
-
 const trellisPipes = (): [Point, Point, Point][] =>
   (
     [
@@ -107,7 +140,7 @@ const trellisPipes = (): [Point, Point, Point][] =>
       .slice(PIPE_PLACES_NORTHWARD)
       .map((start, i): [Point, Point, Point] => [
         start,
-        [PIPE_MIDDLE, start[1] + PIPE_SAG],
+        [PIPE_MIDDLE_PX, start[1] + PIPE_SAG_PX],
         to[i] ?? start,
       ]),
   );
@@ -195,7 +228,7 @@ const DECK: readonly (readonly [number, number, number])[] = [
 const DECK_STEPS = 3;
 const DECK_HALF_WIDTH = 3;
 const SKIRT_HALF_WIDTH = 5;
-const BRIDGE_BY_NORTHING_SECTION: Profile = [
+const BRIDGE_PROFILE: Profile = [
   [-SKIRT_HALF_WIDTH, -0.2],
   [-2, -1.4],
   [2, -1.4],
@@ -203,59 +236,20 @@ const BRIDGE_BY_NORTHING_SECTION: Profile = [
   [DECK_HALF_WIDTH, 0],
   [-DECK_HALF_WIDTH, 0],
 ];
-const WALKWAY_EDGE = 4;
+const WALKWAY_EDGE = BRIDGE_PROFILE.findIndex(
+  ([right, up]) => right === DECK_HALF_WIDTH && up === 0,
+);
 
-export const deckPath = (): Position[] => {
-  const knots = DECK.map(([px, py, z]): Position => {
-    const [x, y] = onBridge([px, py]);
-    return [x, y, z];
-  });
-  const knot = (i: number) =>
-    knots[Math.max(0, Math.min(knots.length - 1, i))] ?? [0, 0, 0];
-  const between = (i: number, t: number): Position => {
-    const [a, b, c, d] = [knot(i - 1), knot(i), knot(i + 1), knot(i + 2)];
-    const at = (axis: 0 | 1 | 2) =>
-      0.5 *
-      (2 * b[axis] +
-        (c[axis] - a[axis]) * t +
-        (2 * a[axis] - 5 * b[axis] + 4 * c[axis] - d[axis]) * t ** 2 +
-        (3 * (b[axis] - c[axis]) + d[axis] - a[axis]) * t ** 3);
-    return [at(0), at(1), at(2)];
-  };
-  return [
-    ...knots
-      .slice(1)
-      .flatMap((_, i) =>
-        Array.from({ length: DECK_STEPS }, (_, k) =>
-          between(i, k / DECK_STEPS),
-        ),
-      ),
-    knot(knots.length - 1),
-  ];
-};
-
-const bridge = ({ steel, walkway }: LandmarkMaterials): Layer[] =>
-  sweep(deckPath(), BRIDGE_BY_NORTHING_SECTION, (edge) =>
-    edge === WALKWAY_EDGE ? walkway : steel,
+export const deckPath = (): Position[] =>
+  catmullRom(
+    DECK.map(([px, py, height]): Position => [...onBridge([px, py]), height]),
+    DECK_STEPS,
   );
 
-export const bridgeFootprint = (): Polygon[] => {
-  const path = deckPath();
-  return path.slice(1).map(([bx, by], i): Polygon => {
-    const [ax, ay] = path[i] ?? [bx, by];
-    const span = Math.hypot(bx - ax, by - ay);
-    const rx = ((by - ay) / span) * SKIRT_HALF_WIDTH;
-    const ry = (-(bx - ax) / span) * SKIRT_HALF_WIDTH;
-    return [
-      [
-        [ax + rx, ay + ry],
-        [bx + rx, by + ry],
-        [bx - rx, by - ry],
-        [ax - rx, ay - ry],
-      ],
-    ];
-  });
-};
+const bridge = ({ steel, walkway }: LandmarkMaterials): Layer[] =>
+  sweep(deckPath(), BRIDGE_PROFILE, (edge) =>
+    edge === WALKWAY_EDGE ? walkway : steel,
+  );
 
 const fountain = ({ glass }: LandmarkMaterials): Layer[] =>
   TOWERS.flatMap((at) =>
@@ -268,34 +262,45 @@ const fountain = ({ glass }: LandmarkMaterials): Layer[] =>
     ),
   );
 
+const TOWER_SPILL = 2.5;
 const REPLACED_PLANS: readonly Polygon[] = [
-  ...TOWERS.map((at) => rectangle(at, TOWER.width + 5, TOWER.depth + 5)),
+  ...TOWERS.map((at) =>
+    rectangle(at, TOWER.width + 2 * TOWER_SPILL, TOWER.depth + 2 * TOWER_SPILL),
+  ),
   PLATE_GROUND,
 ];
 
-export const discardReplacedReturns = ({
-  side,
-  cell,
-  min,
-  roof,
-  vegetation,
-  canopy,
-}: HeightGrid): void => {
-  for (let at = 0; at < roof.length; at++) {
-    const centre: Point = [
-      min + ((at % side) + 0.5) * cell,
-      min + (Math.floor(at / side) + 0.5) * cell,
-    ];
-    if (!REPLACED_PLANS.some((plan) => polygonHas(plan, centre))) continue;
-    for (const layer of [roof, vegetation, canopy]) layer[at] = -Infinity;
-  }
+/** The landmarks placed where `TRACED_FRAME` falls in the converter's metres. */
+export const millenniumPark = ([east, north]: Point) => {
+  const place = (polygon: Polygon): Polygon =>
+    polygon.map((ring) => ring.map(([x, y]): Point => [x + east, y + north]));
+  const replaced = REPLACED_PLANS.map(place);
+  return {
+    pools: [POOL].map(place),
+    bridgeFootprint: sweptFootprint(deckPath(), SKIRT_HALF_WIDTH).map(place),
+    discardReplacedReturns: ({
+      side,
+      cell,
+      min,
+      roof,
+      vegetation,
+      canopy,
+    }: HeightGrid): void => {
+      for (let at = 0; at < roof.length; at++) {
+        const centre: Point = [
+          min + ((at % side) + 0.5) * cell,
+          min + (Math.floor(at / side) + 0.5) * cell,
+        ];
+        if (!replaced.some((plan) => polygonHas(plan, centre))) continue;
+        for (const layer of [roof, vegetation, canopy]) layer[at] = -Infinity;
+      }
+    },
+    layers: (materials: LandmarkMaterials): Layer[] =>
+      [
+        ...fountain(materials),
+        ...bandshell(materials),
+        ...trellis(materials),
+        ...bridge(materials),
+      ].map((layer) => moved(layer, east, north)),
+  };
 };
-
-export const pools: readonly Polygon[] = [POOL];
-
-export const landmarkLayers = (materials: LandmarkMaterials): Layer[] => [
-  ...fountain(materials),
-  ...bandshell(materials),
-  ...trellis(materials),
-  ...bridge(materials),
-];

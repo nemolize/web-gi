@@ -14,7 +14,8 @@ const LAWN_NDVI = 0;
 const OUTLINE_TOLERANCE_CELLS = 1;
 const MIN_PATCH_CELLS = 12;
 const MIN_HOLE_CELLS = 4;
-const MIN_SURFACE_AREA = 0.5;
+// Clipping leaves slivers without area, which cannot be triangulated.
+const MIN_SURFACE_AREA = 1e-4;
 const IMAGERY_YEAR = 2019;
 const IMAGERY_STATE = "IL";
 
@@ -105,7 +106,6 @@ const toClipping = (polygon: Polygon): Pair[][] =>
 const fromClipping = (polygons: MultiPolygon): Polygon[] =>
   polygons
     .map((polygon) => polygon.map((ring) => ring.slice(0, -1)))
-    // A sliver left by clipping cannot be triangulated.
     .filter(([shell]) => Math.abs(signedArea(shell ?? [])) >= MIN_SURFACE_AREA);
 
 // `outlines` fill even-odd. `cutOuts` are never lawn; `removed` are neither surface.
@@ -122,12 +122,17 @@ export const partitionLawn = (
     land.map(toClipping),
     ...removed.map(toClipping),
   );
-  const lawn = polygonClipping.difference(
-    polygonClipping.intersection(ground, filled),
-    ...cutOuts.map(toClipping),
+  const lawn = fromClipping(
+    polygonClipping.difference(
+      polygonClipping.intersection(ground, filled),
+      ...cutOuts.map(toClipping),
+    ),
   );
+  // Taken from the lawn that is kept, so that a dropped sliver stays paved.
   return {
-    lawn: fromClipping(lawn),
-    rest: fromClipping(polygonClipping.difference(ground, lawn)),
+    lawn,
+    rest: fromClipping(
+      polygonClipping.difference(ground, ...lawn.map(toClipping)),
+    ),
   };
 };

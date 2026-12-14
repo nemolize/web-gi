@@ -1,3 +1,4 @@
+import type { Point, Polygon } from "./nyc-geojson";
 import { soupTriangle } from "./plateau-city";
 import type { Layer } from "./plateau-mesh";
 
@@ -95,5 +96,55 @@ export const loft = (
     const c = upper[i + 1] ?? b;
     const d = upper[i] ?? b;
     return [triangle(a, b, c, material), triangle(a, c, d, material)];
+  });
+};
+
+export const quadratic = (a: Point, b: Point, c: Point, t: number): Point => [
+  (1 - t) ** 2 * a[0] + 2 * t * (1 - t) * b[0] + t ** 2 * c[0],
+  (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * b[1] + t ** 2 * c[1],
+];
+
+/** A spline through `knots`, with `steps` segments between each pair. */
+export const catmullRom = (
+  knots: readonly Position[],
+  steps: number,
+): Position[] => {
+  const knot = (i: number) =>
+    knots[Math.max(0, Math.min(knots.length - 1, i))] ?? [0, 0, 0];
+  const between = (i: number, t: number): Position => {
+    const [a, b, c, d] = [knot(i - 1), knot(i), knot(i + 1), knot(i + 2)];
+    const at = (axis: 0 | 1 | 2) =>
+      0.5 *
+      (2 * b[axis] +
+        (c[axis] - a[axis]) * t +
+        (2 * a[axis] - 5 * b[axis] + 4 * c[axis] - d[axis]) * t ** 2 +
+        (3 * (b[axis] - c[axis]) + d[axis] - a[axis]) * t ** 3);
+    return [at(0), at(1), at(2)];
+  };
+  return [
+    ...knots
+      .slice(1)
+      .flatMap((_, i) =>
+        Array.from({ length: steps }, (_, k) => between(i, k / steps)),
+      ),
+    knot(knots.length - 1),
+  ];
+};
+
+/** The ground under a sweep reaching `halfWidth` to either side of `path`. */
+export const sweptFootprint = (
+  path: readonly Position[],
+  halfWidth: number,
+): Polygon[] => {
+  const sides = path.map(([x, y], i): [Point, Point] => {
+    const [rx, ry] = rightOf(path, i);
+    return [
+      [x + rx * halfWidth, y + ry * halfWidth],
+      [x - rx * halfWidth, y - ry * halfWidth],
+    ];
+  });
+  return sides.slice(1).map(([farRight, farLeft], i): Polygon => {
+    const [right, left] = sides[i] ?? [farRight, farLeft];
+    return [[right, farRight, farLeft, left]];
   });
 };

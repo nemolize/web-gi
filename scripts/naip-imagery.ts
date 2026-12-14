@@ -1,9 +1,9 @@
 // Reads red and near infrared from the USGS NAIP Plus image service.
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { download } from "./ept";
+import { cachedDownload } from "./download";
 import type { Rect } from "./plateau-city";
 
 const SERVICE =
@@ -81,17 +81,10 @@ export const readImagery = async (
     cacheDir,
     `naip_${createHash("sha256").update(url).digest("hex").slice(0, 16)}.bip`,
   );
-  try {
-    return decodeImagery(await readFile(local), width, height);
-  } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
-      throw error;
-  }
-  const data = await download(url);
-  // The service reports errors with status 200, so check before caching.
-  const imagery = decodeImagery(data, width, height);
   await mkdir(cacheDir, { recursive: true });
-  await writeFile(`${local}.part`, data);
-  await rename(`${local}.part`, local);
-  return imagery;
+  // The service reports errors with status 200, so check before caching.
+  const data = await cachedDownload(url, local, (response) =>
+    decodeImagery(response, width, height),
+  );
+  return decodeImagery(data, width, height);
 };

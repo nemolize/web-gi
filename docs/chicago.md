@@ -104,14 +104,13 @@ point cloud, so the buildings are derived from it:
   bounding-box centre is on the water (boats, breakwaters).
 - Each lower roof runs 3 m under the taller tier beside it, so their separately
   simplified outlines leave no slit.
-- Land and water are triangulated separately at ground height. Bridge decks
-  are not modelled.
+- Land and water are triangulated separately at ground height. Of the bridge decks, only the BP Pedestrian Bridge is modelled, by hand.
 - Willis Tower and 875 North Michigan Avenue get a dark wall colour. Their
   heights come out as 445 m and 338 m.
 
 The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
-water and 3,957 small clusters are left out. It has 249,700 triangles,
-including 363 water triangles, and is 24,722,204 bytes (23.6 MiB), inside the
+water and 3,957 small clusters are left out. It has 249,644 triangles,
+including 363 water triangles, and is 24,716,092 bytes (23.6 MiB), inside the
 350,000 triangle and 35 MiB limits with no thinning.
 
 ## Rebuild

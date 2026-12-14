@@ -1,10 +1,9 @@
 import { readFile } from "node:fs/promises";
 
 import {
-  bridgeFootprint,
-  discardReplacedReturns,
-  landmarkLayers,
-  pools,
+  millenniumPark,
+  STEEL_CREASE_DEGREES,
+  TRACED_FRAME,
 } from "./chicago-landmarks";
 import { partitionLawn, surveyLawns } from "./chicago-lawn";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
@@ -69,6 +68,10 @@ const toLocal = (x: number, y: number): Point => [
   (x - centreX) * SCALE,
   (y - centreY) * SCALE,
 ];
+const toMercator = ([x, y]: Point): Point => [
+  centreX + x / SCALE,
+  centreY + y / SCALE,
+];
 const project: Projection = (lon, lat) => toLocal(...mercator(lon, lat));
 
 const MATERIAL = {
@@ -130,8 +133,6 @@ const CURVED_MIN_HEIGHT = 40;
 
 const LEAVES = [MATERIAL.leaves, MATERIAL.darkLeaves, MATERIAL.lightLeaves];
 const isLeaf = (material: number) => LEAVES.some((leaf) => leaf === material);
-// The steel's sections turn by 60°.
-const STEEL_CREASE_DEGREES = 70;
 // Parks only: the whole crop's vegetation would not fit the triangle budget.
 const PARK = { west: -87.6242, east: -87.6135, south: 41.866, north: 41.8844 };
 // The steel trellis over the Pritzker Pavilion lawn is classed as vegetation.
@@ -214,7 +215,8 @@ export const main = async (args: readonly string[]): Promise<void> => {
     for (let i = 0; i < layer.length; i++) layer[i] = (layer[i] ?? 0) - ground;
   }
 
-  discardReplacedReturns(grid);
+  const landmarks = millenniumPark(project(TRACED_FRAME.lon, TRACED_FRAME.lat));
+  landmarks.discardReplacedReturns(grid);
 
   const segmentation = segment(grid, SEGMENT);
   const { regions, labels, dropped } = segmentation;
@@ -322,7 +324,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
 
   const park = boxed(PARK);
   const trellis = boxed(TRELLIS);
-  const underBridge = bridgeFootprint();
+  const { bridgeFootprint: underBridge, pools } = landmarks;
   const built = [...underBridge, ...pools];
   const trees = findTrees(grid, TREES, (x, y, at) => {
     return (
@@ -344,12 +346,12 @@ export const main = async (args: readonly string[]): Promise<void> => {
     cacheDir,
     grid,
     park,
-    toMercator: ([x, y]) => [centreX + x / SCALE, centreY + y / SCALE],
+    toMercator,
     isOpenGround: (at) =>
       (labels[at] ?? -1) === -1 && grid.deck[at] === -Infinity,
   });
   const { lawn, rest } = partitionLawn(land, lawnOutlines, underBridge, pools);
-  layers.push(...landmarkLayers(MATERIAL));
+  layers.push(...landmarks.layers(MATERIAL));
   layers.unshift(
     ...rest.flatMap((polygon) =>
       triangulateSurface(polygon, 0, MATERIAL.ground),

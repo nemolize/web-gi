@@ -80,3 +80,21 @@ it("splits land into lawn and the rest without overlap", () => {
   expect(has(rest, [85, 85])).toBe(false);
   expect(has(rest, [25, 25])).toBe(false);
 });
+
+it("leaves no gap where a piece of lawn is very small", () => {
+  const land = [[square(0, 0, 10)]];
+
+  const { lawn, rest } = partitionLawn(
+    land,
+    [square(9.99, 0, 2)],
+    [],
+    [[square(0, 8, 2)]],
+  );
+  const covered = [...lawn, ...rest].reduce(
+    (total, polygon) =>
+      total + polygon.reduce((sum, ring) => sum + signedArea(ring), 0),
+    0,
+  );
+
+  expect(Math.abs(covered)).toBeCloseTo(96, 6);
+});

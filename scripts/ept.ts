@@ -1,10 +1,10 @@
 // Reads an Entwine Point Tile survey: https://entwine.io/entwine-point-tile.html
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { setTimeout } from "node:timers/promises";
 
 import { createLazPerf } from "laz-perf";
 
+import { cachedDownload } from "./download";
 import type { PointVisitor } from "./las";
 import { readLas } from "./las";
 
@@ -15,41 +15,12 @@ export type Bounds = {
   readonly maxY: number;
 };
 
-const ATTEMPTS = 5;
-
-export const download = async (url: string): Promise<Uint8Array> => {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`HTTP ${String(response.status)}`);
-      }
-      return new Uint8Array(await response.arrayBuffer());
-    } catch (cause) {
-      if (attempt === ATTEMPTS) {
-        throw new Error(`Failed to download ${url}`, { cause });
-      }
-      await setTimeout(attempt * 1000);
-    }
-  }
-};
-
-const cached = async (
+const cached = (
   base: string,
   cacheDir: string,
   path: string,
-): Promise<Uint8Array> => {
-  const local = join(cacheDir, path.replaceAll("/", "_"));
-  try {
-    return await readFile(local);
-  } catch (error) {
-    if (!isRecord(error) || error["code"] !== "ENOENT") throw error;
-  }
-  const data = await download(`${base}/${path}`);
-  await writeFile(`${local}.part`, data);
-  await rename(`${local}.part`, local);
-  return data;
-};
+): Promise<Uint8Array> =>
+  cachedDownload(`${base}/${path}`, join(cacheDir, path.replaceAll("/", "_")));
 
 const json = (data: Uint8Array): Record<string, unknown> => {
   const value: unknown = JSON.parse(new TextDecoder().decode(data));

@@ -246,6 +246,8 @@ PR; skipping keeps that signal honest.
   — why three waves drew stripes across the sun's reflection.
 - [ADR 0006: Chicago's lawns and park landmarks](docs/adr/0006-chicago-park-ground.md)
   — where the lawns come from, and what was built by hand.
+- [ADR 0007: a failed triangulation is retried turned](docs/adr/0007-earcut-quarter-turns.md)
+  — why mesh conversion tries a polygon at each quarter turn.
 
 ## Known limitations
 
