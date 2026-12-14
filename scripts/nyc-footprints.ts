@@ -21,7 +21,7 @@ const feet = (value: unknown): number | null => {
   return number;
 };
 
-const boundsCentre = (polygons: readonly Polygon[]): Point => {
+export const boundsCentre = (polygons: readonly Polygon[]): Point => {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;

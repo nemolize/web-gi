@@ -37,6 +37,12 @@ describe.each([
     credit: "NYC Open Data Building Footprints",
   },
   {
+    variant: "sanFrancisco",
+    name: "San Francisco",
+    file: "san-francisco",
+    credit: "DataSF Building Footprints",
+  },
+  {
     variant: "chicago",
     name: "Chicago",
     file: "chicago",
