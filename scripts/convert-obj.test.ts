@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -119,15 +119,5 @@ describe("writing a mesh file", () => {
       sha256: createHash("sha256").update(bytes).digest("hex"),
       triangles: 1,
     });
-  });
-
-  it("refuses a file over the budget and writes nothing", async () => {
-    const out = join(await mkdtemp(join(tmpdir(), "write-mesh-")), "b.wgmb");
-    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    await expect(writeMeshFile(oneTriangle(), out, 10)).rejects.toThrow(
-      /over the 10 budget/,
-    );
-    info.mockRestore();
-    await expect(stat(out)).rejects.toThrow(/ENOENT/);
   });
 });

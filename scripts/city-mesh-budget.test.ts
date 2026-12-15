@@ -5,7 +5,7 @@ import { makeSceneMesh } from "@/gi/mesh";
 
 import {
   assertCityMeshFitsDevice,
-  CITY_DEVICE_LIMITS,
+  WEBGPU_DEFAULT_BUFFER_LIMITS,
 } from "./city-mesh-budget";
 
 const MiB = 1024 * 1024;
@@ -19,7 +19,9 @@ const oneTriangle = () =>
 
 describe("the city scene device check", () => {
   it("holds a model to the 128 MiB binding the renderer gets by default", () => {
-    expect(CITY_DEVICE_LIMITS.maxStorageBufferBindingSize).toBe(128 * MiB);
+    expect(WEBGPU_DEFAULT_BUFFER_LIMITS.maxStorageBufferBindingSize).toBe(
+      128 * MiB,
+    );
   });
 
   it("accepts a model that fits the default limits", () => {

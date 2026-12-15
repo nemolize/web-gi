@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
+import * as budget from "./city-mesh-budget";
 import { canopyLayers } from "./crown-mesh";
 import { normalsByAngle } from "./mesh-normals";
 import { buildCitySceneMesh, cityMaterial } from "./plateau-mesh";
@@ -42,4 +43,13 @@ it("refuses a smoothing group that matches no face", () => {
   expect(() =>
     buildCitySceneMesh(MATERIALS, PLACEMENT, layers, [of(0), of(2)]),
   ).toThrow("No faces match");
+});
+
+it("checks the finished mesh against the device buffer", () => {
+  const check = vi
+    .spyOn(budget, "assertCityMeshFitsDevice")
+    .mockImplementation(() => undefined);
+  const mesh = buildCitySceneMesh(MATERIALS, PLACEMENT, layers);
+  expect(check).toHaveBeenCalledWith(mesh);
+  check.mockRestore();
 });
