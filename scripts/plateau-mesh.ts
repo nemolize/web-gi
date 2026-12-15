@@ -1,6 +1,7 @@
 import { cross, length, sub, vec3 } from "@/gi/math";
 import type { MeshMaterial, SceneMesh } from "@/gi/mesh";
 import { makeSceneMesh } from "@/gi/mesh";
+import type { MeshTexture } from "@/gi/mesh-texture";
 
 import { assertCityMeshFitsDevice } from "./city-mesh-budget";
 import { normalsByAngle } from "./mesh-normals";
@@ -66,6 +67,7 @@ export const buildCitySceneMesh = (
   layers: readonly Layer[],
   // Each entry has its own crease angle; no face may match two.
   smoothing: readonly FaceSmoothing[] = [],
+  texture?: MeshTexture,
 ): SceneMesh => {
   const positions = new Float32Array(layers.length * 9);
   const materialIds = new Uint32Array(layers.length);
@@ -105,6 +107,7 @@ export const buildCitySceneMesh = (
     materialIds,
     ...(normals === undefined ? {} : { normals }),
     materials,
+    ...(texture === undefined ? {} : { texture }),
   });
   assertCityMeshFitsDevice(sceneMesh);
   return sceneMesh;

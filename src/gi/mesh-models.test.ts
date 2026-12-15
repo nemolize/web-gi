@@ -48,6 +48,12 @@ describe.each([
     file: "chicago",
     credit: "USGS 3D Elevation Program lidar",
   },
+  {
+    variant: "berlin",
+    name: "Berlin",
+    file: "berlin",
+    credit: "Geoportal Berlin",
+  },
 ] as const)("$name scene source", ({ variant, name, file, credit }) => {
   const source = meshSceneSource(variant);
 

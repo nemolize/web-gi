@@ -98,6 +98,17 @@ export const MESH_SCENE_CREDITS: Partial<
       url: "https://www.fisheries.noaa.gov/inport/item/59012",
     },
   },
+  berlin: {
+    text: "3D building models (LoD2), water map and tree register, Geoportal Berlin. Cropped to 2 km from Museum Island to Alexanderplatz, with flat land and reflective water. A stylised view: colours, windows and roof tiles are invented. The TV Tower and the dome of Berlin Cathedral are modelled by hand.",
+    licence: {
+      name: "dl-de/zero-2.0",
+      url: "https://www.govdata.de/dl-de/zero-2-0",
+    },
+    source: {
+      name: "Source data",
+      url: "https://gdi.berlin.de/data/a_lod2/atom/",
+    },
+  },
 };
 
 const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
@@ -189,6 +200,16 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
       bytes: 21600552,
       sha256:
         "adb93374c921c6dc08cf7ab2ed80db0b281d480eb8f7faf59726937ec0876b6c",
+    },
+  ],
+  [
+    "berlin",
+    {
+      name: "Berlin",
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/berlin-c70adf64.wgmb",
+      bytes: 36248968,
+      sha256:
+        "c70adf649d5fbd09e4beb0b55c15ddf009e93f0eb5608403e949e92ddce08ff9",
     },
   ],
   [
