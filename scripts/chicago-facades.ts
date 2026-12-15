@@ -4,11 +4,9 @@ import { fileURLToPath } from "node:url";
 import { vec3 } from "@/gi/math";
 import type { MeshMaterial } from "@/gi/mesh";
 import type { SourceImage } from "@/gi/mesh-atlas";
-import { buildAtlas } from "@/gi/mesh-atlas";
-import type { MeshTexture } from "@/gi/mesh-texture";
 import { linearToSrgb, luminanceOf, srgbToLinear } from "@/gi/tone";
 
-import type { Uv } from "./chicago-facade-uvs";
+import type { TextureSource, Uv } from "./chicago-atlas";
 import { roofUv, wallUvs } from "./chicago-facade-uvs";
 import type { Imagery } from "./naip-imagery";
 import { pixelAt } from "./naip-imagery";
@@ -84,7 +82,6 @@ const ROOF_ALBEDO_CEILING = 0.7;
 // A few texels far above the rest would hold the whole surface dark.
 const HIGHLIGHT_PERCENTILE = 0.99;
 const BRIGHTEST_ALBEDO = 0.9;
-const NO_UV: Uv = [0, 0, 0, 0, 0, 0];
 
 const saturated = ([r, g, b]: Rgb, amount: number): Rgb => {
   const grey = luminanceOf(r, g, b);
@@ -186,7 +183,7 @@ export type FacadeInput = {
   readonly dark: boolean;
 };
 
-/** `materials` starts as `base`, and grows by one per new colour painted. */
+/** `materials` starts as `base`, and `paintOf` adds one per new colour. */
 export const cityFacades = (
   images: FacadeImages,
   base: readonly MeshMaterial[],
@@ -275,29 +272,11 @@ export const cityFacades = (
       }
       return layers;
     },
-    /** For `layers` in mesh order. */
-    texture: (layers: readonly Layer[]): MeshTexture => {
-      const names = Object.keys(images);
-      const atlas = buildAtlas(
-        Object.values(images).map((colour: SourceImage) => ({ colour })),
-      );
-      return {
-        atlasSide: atlas.atlasSide,
-        atlas: atlas.atlas,
-        tiles: materials.map((_, id) => {
-          const surface = surfaces.get(id);
-          return surface && atlas.tiles[names.indexOf(surface)];
-        }),
-        uvs: Float32Array.from(
-          layers.flatMap((layer) => {
-            const uv = uvs.get(layer);
-            if (!uv && surfaces.has(layer.material)) {
-              throw new Error("A painted triangle lost its coordinates");
-            }
-            return uv ?? NO_UV;
-          }),
-        ),
-      };
-    },
+    textureSource: (): TextureSource => ({
+      images: new Map(
+        [...surfaces].map(([id, surface]) => [id, images[surface]]),
+      ),
+      uvs,
+    }),
   };
 };

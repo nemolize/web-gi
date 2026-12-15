@@ -244,3 +244,13 @@ export const withoutCoincidentTriangles = (
   const taken = new Set(kept.map(triangleKey));
   return candidates.filter((triangle) => !taken.has(triangleKey(triangle)));
 };
+
+/** `rect` carried into another projection that keeps east and north. */
+export const mapRect = (
+  { minX, minY, maxX, maxY }: Rect,
+  to: (point: readonly [number, number]) => readonly [number, number],
+): Rect => {
+  const [west, south] = to([minX, minY]);
+  const [east, north] = to([maxX, maxY]);
+  return { minX: west, minY: south, maxX: east, maxY: north };
+};

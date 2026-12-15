@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { vec3 } from "@/gi/math";
 import { srgbToLinear } from "@/gi/tone";
 
+import { sceneTexture } from "./chicago-atlas";
 import { cityFacades, readFacadeImages, roofColour } from "./chicago-facades";
 import type { Polygon } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
@@ -23,6 +24,11 @@ const BASE = Array.from({ length: 10 }, () => ({
 }));
 const facades = async () => cityFacades(await readFacadeImages(), BASE);
 
+const textured = (
+  city: Awaited<ReturnType<typeof facades>>,
+  layers: readonly Layer[],
+) => sceneTexture(city.materials.length, layers, [city.textureSource()]);
+
 const uvsOf = (
   layers: readonly Layer[],
   texture: { readonly uvs: Float32Array },
@@ -38,7 +44,7 @@ it("runs a wall's texture along its edge and up its storeys", async () => {
   const city = await facades();
   const paint = city.paintOf(BUILDING, [0.5, 0.5, 0.5]);
   const layers = city.extrude(SQUARE, 30, paint);
-  const walls = uvsOf(layers, city.texture(layers), paint.wall);
+  const walls = uvsOf(layers, textured(city, layers), paint.wall);
   const across = walls.flatMap((uv) => [uv[0], uv[2], uv[4]]);
   const up = walls.flatMap((uv) => [uv[1], uv[3], uv[5]]);
 
@@ -58,7 +64,7 @@ it("gives a tile to its own materials only", async () => {
     material: 0,
     triangle: { up: 1, corners: [0, 0, 0, 1, 0, 0, 0, 1, 0] },
   };
-  const texture = city.texture([other, ...layers]);
+  const texture = textured(city, [other, ...layers]);
 
   expect(Array.from(texture.uvs.subarray(0, 6))).toEqual([0, 0, 0, 0, 0, 0]);
   expect(texture.tiles.slice(0, 10).every((tile) => tile === undefined)).toBe(
@@ -104,7 +110,7 @@ it("never paints a texel that reflects more than it receives", async () => {
     const input = { seed, height: seed % 2 ? 100 : 20, dark: seed % 7 === 0 };
     city.paintOf(input, [1, 1, 1]);
   }
-  const { atlas, atlasSide, tiles } = city.texture([]);
+  const { atlas, atlasSide, tiles } = textured(city, []);
 
   city.materials.forEach(({ albedo }, id) => {
     const tile = tiles[id];

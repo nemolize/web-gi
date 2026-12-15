@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import { sceneTexture } from "./chicago-atlas";
 import { cityFacades, readFacadeImages, roofColour } from "./chicago-facades";
 import {
   millenniumPark,
@@ -7,6 +8,8 @@ import {
   TRACED_FRAME,
 } from "./chicago-landmarks";
 import { partitionLawn, surveyLawns } from "./chicago-lawn";
+import { readRoads } from "./chicago-road-network";
+import { paveRoads, roadSurfaces } from "./chicago-roads";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
 import { canopyLayers, LEAF_CREASE_DEGREES } from "./crown-mesh";
@@ -29,7 +32,7 @@ import { triangulateSurface } from "./nyc-extrusion";
 import type { Point, Polygon, Projection } from "./nyc-geojson";
 import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
 import { partitionGround } from "./nyc-water";
-import { rectAround, rectHas } from "./plateau-city";
+import { mapRect, rectAround, rectHas } from "./plateau-city";
 import type { Layer, Rgb } from "./plateau-mesh";
 import {
   buildCitySceneMesh,
@@ -254,11 +257,9 @@ export const main = async (args: readonly string[]): Promise<void> => {
   );
 
   const roofArea = rectAround(0, 0, GROUND_HALF_WIDTH);
-  const [west, south] = toMercator([roofArea.minX, roofArea.minY]);
-  const [east, north] = toMercator([roofArea.maxX, roofArea.maxY]);
   const roofImagery = await readImagery(
     cacheDir,
-    { minX: west, minY: south, maxX: east, maxY: north },
+    mapRect(roofArea, toMercator),
     ROOF_IMAGE_SIDE,
     ROOF_IMAGE_SIDE,
     IMAGERY_YEAR,
@@ -384,10 +385,18 @@ export const main = async (args: readonly string[]): Promise<void> => {
   });
   const { lawn, rest } = partitionLawn(land, lawnOutlines, underBridge, pools);
   layers.push(...landmarks.layers(MATERIAL));
+  const roads = await readRoads(
+    cacheDir,
+    mapRect(groundExtent, toMercator),
+    project,
+  );
+  const streets = roadSurfaces(
+    paveRoads(rest, roads, groundExtent),
+    facades.materials,
+    MATERIAL.ground,
+  );
   layers.unshift(
-    ...rest.flatMap((polygon) =>
-      triangulateSurface(polygon, 0, MATERIAL.ground),
-    ),
+    ...streets.layers,
     ...lawn.flatMap((polygon) => triangulateSurface(polygon, 0, MATERIAL.lawn)),
     ...pools.flatMap((polygon) =>
       triangulateSurface(polygon, 0, MATERIAL.granite),
@@ -451,7 +460,10 @@ export const main = async (args: readonly string[]): Promise<void> => {
     placement,
     visibleLayers,
     smoothing,
-    facades.texture(visibleLayers),
+    sceneTexture(facades.materials.length, visibleLayers, [
+      facades.textureSource(),
+      streets,
+    ]),
   );
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
 };

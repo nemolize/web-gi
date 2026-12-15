@@ -72,7 +72,10 @@ const distanceToChord = ([x, y]: Point, a: Point, b: Point): number => {
   return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
 };
 
-const simplifyPath = (points: readonly Point[], tolerance: number): Point[] => {
+export const simplifyPath = (
+  points: readonly Point[],
+  tolerance: number,
+): Point[] => {
   const keep = new Array<boolean>(points.length).fill(false);
   keep[0] = keep[points.length - 1] = true;
   const spans: [number, number][] = [[0, points.length - 1]];

@@ -3,7 +3,8 @@
 `Chicago` covers a 4.25 km square of downtown Chicago, centred near
 41.885° N, 87.620° W: the Loop and Near North Side, with Willis Tower,
 875 North Michigan Avenue, Marina City, Lake Point Tower, the Chicago River,
-the Lake Michigan shore and the whole of Navy Pier. Streets are the gaps between buildings. Millennium and Grant
+the Lake Michigan shore and the whole of Navy Pier. Streets have asphalt, lane
+lines and crosswalks. Millennium and Grant
 Park have lawns, trees, the Crown Fountain, the Pritzker Pavilion with its
 trellis and the BP Pedestrian Bridge. Cloud Gate is left out: it needs a mirror
 material, which the renderer does not have
@@ -21,6 +22,10 @@ The sources are U.S. Geological Survey data, which is in the
   `USGS_LPC_IL_4County_Cook_2017_LAS_2019`;
 - the [National Hydrography Dataset](https://www.usgs.gov/national-hydrography/national-hydrography-dataset)
   river, canal and Lake Michigan polygons;
+- road centrelines from the
+  [transportation service](https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer)
+  of The National Map, which takes them from the U.S. Census Bureau's TIGER
+  files;
 - [National Agriculture Imagery Program](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer)
   aerial imagery of 2019, from the NAIP Plus service of The National Map, for
   the lawns and to trace the park landmarks on. Data from The National Map is in
@@ -104,6 +109,12 @@ point cloud, so the buildings are derived from it:
   bounding-box centre is on the water (boats, breakwaters).
 - Each lower roof runs 3 m under the taller tier beside it, so their separately
   simplified outlines leave no slit.
+- Roads are the centrelines given a width by class, or by name for a few wide
+  park drives, on the ground that is not lawn, water or pool; the rest of the
+  paving reads as sidewalk. Lane lines and crosswalks are
+  [placed by rule](adr/0010-chicago-roads.md). The lower decks of Wacker Drive
+  and other streets are left out, and roads stop at the river, whose bridges are
+  not modelled.
 - Land and water are triangulated separately at ground height. Of the bridge decks, only the BP Pedestrian Bridge is modelled, by hand.
 - Walls and roofs carry
   [invented textures](adr/0009-chicago-facades.md), made with image generation;
@@ -112,8 +123,8 @@ point cloud, so the buildings are derived from it:
   heights come out as 445 m and 338 m.
 
 The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
-water and 3,957 small clusters are left out. It has 249,644 triangles,
-including 363 water triangles, and is 31,758,160 bytes (30.3 MiB), inside the
+water and 3,957 small clusters are left out. It has 288,497 triangles,
+including 363 water triangles, and is 36,592,980 bytes (34.9 MiB), inside the
 350,000 triangle and 35 MiB limits with no thinning.
 
 ## Rebuild

@@ -14,6 +14,8 @@ const QUARTER_TURNS = [
   (x: number, y: number) => [y, -x],
 ];
 
+export const UNCOVERED = "Triangulation does not cover the polygon";
+
 // Earcut can leave a valid polygon's hole filled; turning the polygon changes
 // the order it bridges holes in (docs/adr/0008).
 const coveringTriangles = (
@@ -28,7 +30,7 @@ const coveringTriangles = (
     const areaError = deviation(turned, holes, 2, indices);
     if (indices.length > 0 && areaError <= 1e-8) return indices;
   }
-  throw new Error("Triangulation does not cover the polygon");
+  throw new Error(UNCOVERED);
 };
 
 export const triangulateSurface = (

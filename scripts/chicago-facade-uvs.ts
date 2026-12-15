@@ -1,7 +1,7 @@
+import type { Uv } from "./chicago-atlas";
 import type { Point, Polygon } from "./nyc-geojson";
 import type { Layer } from "./plateau-mesh";
 
-export type Uv = readonly [number, number, number, number, number, number];
 /** The metres one texture image covers. */
 export type Span = {
   readonly widthMetres: number;

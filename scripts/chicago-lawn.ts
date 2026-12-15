@@ -8,6 +8,7 @@ import { readImagery, vegetationIndex } from "./naip-imagery";
 import type { Point, Polygon } from "./nyc-geojson";
 import { signedArea } from "./nyc-geojson";
 import type { Rect } from "./plateau-city";
+import { mapRect } from "./plateau-city";
 
 // Chosen empirically on the 2019 imagery, no fixed source.
 const LAWN_NDVI = 0;
@@ -87,11 +88,11 @@ export const surveyLawns = async ({
     north: toCell(park.maxY),
   };
   const toMetres = ([i, j]: Point): Point => [min + i * cell, min + j * cell];
-  const [minX, minY] = toMercator(toMetres([window.west, window.south]));
-  const [maxX, maxY] = toMercator(toMetres([window.east, window.north]));
+  const [minX, minY] = toMetres([window.west, window.south]);
+  const [maxX, maxY] = toMetres([window.east, window.north]);
   const imagery = await readImagery(
     cacheDir,
-    { minX, minY, maxX, maxY },
+    mapRect({ minX, minY, maxX, maxY }, toMercator),
     window.east - window.west,
     window.north - window.south,
     year,
