@@ -111,7 +111,9 @@ point cloud, so the buildings are derived from it:
   simplified outlines leave no slit.
 - Roads are the centrelines given a width by class, or by name for a few wide
   park drives, on the ground that is not lawn, water or pool; the rest of the
-  paving reads as sidewalk. Lane lines and crosswalks are
+  paving reads as sidewalk. A road over ground that the shoreline data calls
+  water, such as Navy Pier's, is drawn 0.1 m above the water where the survey
+  has ground returns. Lane lines and crosswalks are
   [placed by rule](adr/0013-chicago-roads.md). The lower decks of Wacker Drive
   and other streets are left out, and roads stop at the river, whose bridges are
   not modelled.
@@ -123,8 +125,8 @@ point cloud, so the buildings are derived from it:
   heights come out as 445 m and 338 m.
 
 The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
-water and 3,957 small clusters are left out. It has 288,497 triangles,
-including 363 water triangles, and is 36,592,980 bytes (34.9 MiB), inside the
+water and 3,957 small clusters are left out. It has 288,735 triangles,
+including 363 water triangles, and is 36,621,004 bytes (34.9 MiB), inside the
 350,000 triangle and 35 MiB limits with no thinning.
 
 ## Rebuild

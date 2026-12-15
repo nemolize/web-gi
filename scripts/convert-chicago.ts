@@ -8,6 +8,7 @@ import {
   TRACED_FRAME,
 } from "./chicago-landmarks";
 import { partitionLawn, surveyLawns } from "./chicago-lawn";
+import { groundReturns } from "./chicago-quays";
 import { readRoads } from "./chicago-road-network";
 import { paveRoads, roadSurfaces } from "./chicago-roads";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
@@ -23,6 +24,7 @@ import {
   groupBuildings,
   heightGrid,
   mostlyOnWater,
+  nearDeck,
   segment,
   underlapped,
 } from "./lidar-grid";
@@ -193,6 +195,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
 
   const grid = heightGrid(GROUND_HALF_WIDTH, CELL);
   const groundCounts = new Map<number, number>();
+  const groundSeen = groundReturns(GROUND_HALF_WIDTH);
   const reach = GROUND_HALF_WIDTH / SCALE;
   const survey = await readPoints(
     SURVEY,
@@ -204,6 +207,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
       if (classification === GROUND) {
         const key = Math.round(z * 10);
         groundCounts.set(key, (groundCounts.get(key) ?? 0) + 1);
+        groundSeen.add(east, north);
         return;
       }
       addPoint(grid, east, north, z, classification);
@@ -389,7 +393,10 @@ export const main = async (args: readonly string[]): Promise<void> => {
     project,
   );
   const streets = roadSurfaces(
-    paveRoads(rest, roads, groundExtent),
+    paveRoads(rest, roads, groundExtent, {
+      cells: groundSeen.besideRoads(roads, (x, y) => nearDeck(grid, x, y)),
+      water,
+    }),
     facades.materials,
     MATERIAL.ground,
   );

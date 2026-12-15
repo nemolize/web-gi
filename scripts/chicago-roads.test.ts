@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 
 import { vec3 } from "@/gi/math";
 
+import { groundReturns } from "./chicago-quays";
 import { chainRoads } from "./chicago-road-chains";
 import { roadMarkings } from "./chicago-road-markings";
 import type { Road } from "./chicago-road-network";
@@ -321,10 +322,113 @@ it("covers a surface that snapping folded back on itself", () => {
   ];
 
   const { layers } = roadSurfaces(
-    { sidewalk: [folded], asphalt: [], markings: [] },
+    {
+      sidewalk: [folded],
+      asphalt: [],
+      markings: [],
+      quayAsphalt: [],
+      quayMarkings: [],
+    },
     [],
     0,
   );
 
   expect(layers.length).toBeGreaterThan(0);
+});
+
+const lake: Polygon[] = [
+  [
+    [
+      [-100, -100],
+      [100, -100],
+      [100, 100],
+      [-100, 100],
+    ],
+  ],
+];
+const groundAlong = (below: (x: number) => boolean = () => false) => {
+  const returns = groundReturns(100);
+  for (let x = -90; x < 90; x += 1) {
+    for (const y of [-2, 0, 2]) returns.add(x, y);
+  }
+  return returns.besideRoads([east], (x) => below(x));
+};
+const lifted = (cells: Polygon[], water: Polygon[], paved: Polygon[] = []) => {
+  const { quayAsphalt, quayMarkings } = paveRoads(paved, [east], extent, {
+    cells,
+    water,
+  });
+  return area(quayAsphalt) + area(quayMarkings.map((m) => m.polygon));
+};
+
+it("draws a road over water only where the survey found ground", () => {
+  expect(lifted(groundAlong(), lake)).toBeGreaterThan(500);
+  expect(
+    lifted(
+      groundReturns(100).besideRoads([east], () => false),
+      lake,
+    ),
+  ).toBe(0);
+});
+
+it("leaves a road on dry ground that is not paving to the ground", () => {
+  const lawnOnly: Polygon[] = [];
+
+  expect(lifted(groundAlong(), lawnOnly)).toBe(0);
+});
+
+it("lifts a road only over the water, not the dry ground beside it", () => {
+  const east100: Polygon[] = [
+    [
+      [
+        [0, -100],
+        [100, -100],
+        [100, 100],
+        [0, 100],
+      ],
+    ],
+  ];
+  const whole = lifted(groundAlong(), lake);
+
+  const half = lifted(groundAlong(), east100);
+
+  expect(half).toBeGreaterThan(whole * 0.45);
+  expect(half).toBeLessThan(whole * 0.55);
+});
+
+it("draws no road on the water below a bridge", () => {
+  expect(
+    lifted(
+      groundAlong((x) => x > 0),
+      lake,
+    ),
+  ).toBeLessThan(lifted(groundAlong(), lake) / 2 + 1);
+});
+
+it("lifts the road on a quay above the water", () => {
+  const { layers } = roadSurfaces(
+    {
+      sidewalk: [],
+      asphalt: [],
+      markings: [],
+      quayAsphalt: [
+        [
+          [
+            [0, 0],
+            [10, 0],
+            [10, 10],
+            [0, 10],
+          ],
+        ],
+      ],
+      quayMarkings: [],
+    },
+    [],
+    0,
+  );
+
+  expect(layers.length).toBeGreaterThan(0);
+  expect(layers.every(({ triangle }) => triangle.corners[2] === 0.1)).toBe(
+    true,
+  );
 });

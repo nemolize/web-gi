@@ -142,6 +142,23 @@ const buildingHeights = (
   return heights;
 };
 
+export const nearDeck = (
+  { side, cell, min, deck }: HeightGrid,
+  x: number,
+  y: number,
+): boolean => {
+  const i = Math.round((x - min) / cell);
+  const j = Math.round((y - min) / cell);
+  for (let b = j - DECK_REACH_CELLS; b <= j + DECK_REACH_CELLS; b++) {
+    for (let a = i - DECK_REACH_CELLS; a <= i + DECK_REACH_CELLS; a++) {
+      if (a >= 0 && b >= 0 && a < side && b < side) {
+        if ((deck[b * side + a] ?? -Infinity) !== -Infinity) return true;
+      }
+    }
+  }
+  return false;
+};
+
 const removeElevated = (
   heights: Float32Array,
   { side, deck }: HeightGrid,
