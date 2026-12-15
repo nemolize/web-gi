@@ -8,6 +8,7 @@ import {
   buildingLayers,
   footprintCentre,
   groundedLayers,
+  MATERIAL,
   readTile,
   readWater,
   tileNames,
@@ -52,7 +53,9 @@ it("stops on a tile the server does not have", async () => {
     Promise.resolve(new Response(null, { status: 404 })),
   );
   const cache = await mkdtemp(join(tmpdir(), "berlin-"));
-  await expect(readTile(cache, "LoD2_1_2")).rejects.toThrow(/answered 404/);
+  await expect(readTile(cache, "LoD2_1_2")).rejects.toThrow(
+    /Failed to download/,
+  );
   await rm(cache, { recursive: true });
 });
 
@@ -87,7 +90,7 @@ it("reads the water polygons in metres from the scene centre", () => {
 });
 
 it.each([
-  ["a truncated query result", water(2), /returned 1 of 2 features/],
+  ["a truncated query result", water(2), /1 of 2 features/],
   [
     "another geometry",
     water(1, "LineString"),
@@ -124,8 +127,14 @@ const heightsOf = (layers: ReturnType<typeof buildingLayers>, id: number) =>
       corners[8],
     ]);
 
-// Material ids, as the converter writes them into the file.
-const [WALL, ROOF, CONCRETE, STEEL, COPPER, GILT] = [1, 2, 4, 5, 6, 7];
+const {
+  wall: WALL,
+  roof: ROOF,
+  towerConcrete: CONCRETE,
+  towerSteel: STEEL,
+  domeCopper: COPPER,
+  gilt: GILT,
+} = MATERIAL;
 
 it("replaces the TV Tower's building with the hand-made tower", () => {
   const layers = buildingLayers(block("DEBE01YYK0000B8a"));

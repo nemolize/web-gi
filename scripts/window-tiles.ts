@@ -32,7 +32,7 @@ const inside = (
 /** One grey RGBA tile per window style, with its mean linear brightness. */
 export const windowTiles = () =>
   SHAPES.map((shape) => {
-    const atlas = new Uint8Array(TILE_SIDE * TILE_SIDE * 4);
+    const pixels = new Uint8Array(TILE_SIDE * TILE_SIDE * 4);
     let sum = 0;
     for (let y = 0; y < TILE_SIDE; y++) {
       for (let x = 0; x < TILE_SIDE; x++) {
@@ -44,8 +44,8 @@ export const windowTiles = () =>
         }
         const byte = Math.round(grey * 255);
         sum += srgbToLinear(byte / 255);
-        atlas.set([byte, byte, byte, 255], (y * TILE_SIDE + x) * 4);
+        pixels.set([byte, byte, byte, 255], (y * TILE_SIDE + x) * 4);
       }
     }
-    return { atlas, meanLinear: sum / (TILE_SIDE * TILE_SIDE) };
+    return { pixels, meanLinear: sum / (TILE_SIDE * TILE_SIDE) };
   });

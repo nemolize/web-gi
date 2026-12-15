@@ -17,7 +17,7 @@ screenshots and chose a stylised look that keeps the real layout.
   12.8 m, whatever the building's real storeys are.
 - Each tree of the city's register gets an eight-triangle crown without a trunk,
   drawn 1.3 times as wide as recorded.
-- The scene opens at 18:18 on a June evening with the exposure fixed at 0.85,
+- The scene opens at 18:15 on a June evening with the exposure fixed at 0.85,
   as automatic exposure washes its sky out.
 
 The model grows from 255,382 triangles and 31,613,128 bytes to 287,982 and

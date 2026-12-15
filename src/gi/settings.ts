@@ -117,7 +117,7 @@ const SAN_FRANCISCO_TIME = {
 
 const BERLIN_TIME = {
   sunDayOfYear: 172,
-  sunHour: 18.3,
+  sunHour: 18.25,
   latitudeDeg: 52.5,
   longitudeDeg: 13.4,
 };
@@ -130,7 +130,7 @@ const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
   berlin: BERLIN_TIME,
 };
 
-// Automatic brightness washes these scenes' sunset skies out to white.
+// Automatic brightness washes these scenes' skies out to white.
 const SCENE_EXPOSURES: Partial<Record<SelectableScene, number>> = {
   sanFrancisco: 1.4,
   berlin: 0.85,
@@ -180,7 +180,10 @@ export const sceneRevertPatch = (
   current: RenderSettings,
 ): Partial<RenderSettings> => ({
   ...sceneChangePatch(shown, current),
-  ...(SCENE_EXPOSURES[current.scene] === undefined || viewerSun === undefined
+  // A scene with its own exposure also has its own sun, which stays.
+  ...(SCENE_EXPOSURES[current.scene] === undefined ||
+  SCENE_EXPOSURES[shown] !== undefined ||
+  viewerSun === undefined
     ? {}
     : sunTimePatch(current, viewerSun)),
 });

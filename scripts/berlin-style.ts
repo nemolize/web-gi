@@ -4,7 +4,7 @@ import type { MeshTexture, MeshTile } from "@/gi/mesh-texture";
 import type { Rgb } from "./plateau-mesh";
 import { cityMaterial } from "./plateau-mesh";
 import type { TiledLayer } from "./roof-tiles";
-import { roofTileAtlas } from "./roof-tiles";
+import { roofTile } from "./roof-tiles";
 import {
   FACADE_METRES,
   TILE_SIDE,
@@ -100,10 +100,14 @@ export const berlinStyle = (first: number) => {
   };
 
   const paint = (base: readonly MeshMaterial[], layers: TiledLayer[]) => {
-    const roofTiles = roofTileAtlas();
+    if (base.length !== first) {
+      throw new Error("The styled materials do not follow the base ones");
+    }
+    const roofTiles = roofTile();
     const windows = windowTiles();
     // Four tiles fill the atlas: the roof's, then one per window style.
     const pictures = [roofTiles, ...windows];
+    if (pictures.length > 4) throw new Error("The atlas holds four tiles");
     const corner = (i: number) => ({
       x: (i % 2) * TILE_SIDE,
       y: Math.floor(i / 2) * TILE_SIDE,
@@ -114,7 +118,7 @@ export const berlinStyle = (first: number) => {
       const { x, y } = corner(i);
       for (let row = 0; row < TILE_SIDE; row++) {
         atlas.set(
-          picture.atlas.subarray(
+          picture.pixels.subarray(
             row * TILE_SIDE * 4,
             (row + 1) * TILE_SIDE * 4,
           ),

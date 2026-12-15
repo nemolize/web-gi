@@ -1,5 +1,6 @@
 import { soupTriangle } from "./plateau-city";
 import type { Layer } from "./plateau-mesh";
+import { assertWholeAnswer } from "./wfs";
 
 /** A tree of the city's register, in the coordinates of the query. */
 export type Tree = {
@@ -21,12 +22,9 @@ const record = (value: unknown): Record<string, unknown> => {
  * width is left out rather than given one.
  */
 export const readTrees = (source: unknown): Tree[] => {
-  const { features, numberMatched } = record(source);
-  if (!Array.isArray(features) || numberMatched !== features.length) {
-    throw new Error(
-      `The tree query was truncated: ${String(numberMatched)} trees matched`,
-    );
-  }
+  const { features } = record(source);
+  if (!Array.isArray(features)) throw new Error("Expected tree features");
+  assertWholeAnswer(source, features.length, "tree");
   return features.flatMap((feature: unknown) => {
     const { geometry, properties } = record(feature);
     const { type, coordinates } = record(geometry);

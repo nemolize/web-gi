@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import proj4 from "proj4";
@@ -12,6 +12,7 @@ import type { CityBuilding } from "./citygml";
 import { readCityGml } from "./citygml";
 import { writeMeshFile } from "./convert-obj";
 import { LEAF_CREASE_DEGREES } from "./crown-mesh";
+import { cachedDownload } from "./download-cache";
 import { triangulateFacet } from "./facet";
 import type { Polygon, Projection } from "./nyc-geojson";
 import { geoJsonFeatures, projectedPolygons } from "./nyc-geojson";
@@ -25,6 +26,7 @@ import {
 import { bufferSource, openZip, readEntry } from "./plateau-zip";
 import type { TiledLayer } from "./roof-tiles";
 import { tileRoofPolygon } from "./roof-tiles";
+import { assertWholeAnswer } from "./wfs";
 
 const NAME = "Berlin";
 const TILES_URL = "https://gdi.berlin.de/data/a_lod2/atom";
@@ -46,7 +48,8 @@ const CATHEDRAL_ID = "DEBE01YYK000000D";
 
 const ROOF_ALBEDO: Rgb = [0.42, 0.27, 0.21];
 
-const MATERIAL = {
+// `wall`, `roof` and `tiledRoof` mark faces that the style then repaints.
+export const MATERIAL = {
   ground: 0,
   wall: 1,
   roof: 2,
@@ -70,7 +73,6 @@ const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
 };
 
 const SMOOTHED = new Set<number>([
-  MATERIAL.wall,
   MATERIAL.towerConcrete,
   MATERIAL.towerSteel,
   MATERIAL.domeCopper,
@@ -105,26 +107,13 @@ export const tileNames = (
 export const readTile = async (
   cacheDir: string,
   name: string,
-): Promise<Buffer> => {
-  const path = join(cacheDir, `${name}.zip`);
-  try {
-    return await readFile(path);
-  } catch (error) {
-    const absent =
-      error instanceof Error && "code" in error && error.code === "ENOENT";
-    if (!absent) throw error;
-  }
-  const url = `${TILES_URL}/${name}.zip`;
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`${url} answered ${String(response.status)}`);
-  }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  await mkdir(cacheDir, { recursive: true });
-  await writeFile(`${path}.part`, bytes);
-  await rename(`${path}.part`, path);
-  return bytes;
-};
+): Promise<Buffer> =>
+  Buffer.from(
+    await cachedDownload(
+      `${TILES_URL}/${name}.zip`,
+      join(cacheDir, `${name}.zip`),
+    ),
+  );
 
 const tileXml = async (zip: Buffer, name: string): Promise<string> => {
   const source = bufferSource(zip);
@@ -197,15 +186,7 @@ export const buildingLayers = (building: CityBuilding): TiledLayer[] => {
 
 export const readWater = (source: unknown): Polygon[] => {
   const features = geoJsonFeatures(source);
-  const matched =
-    typeof source === "object" && source !== null && "numberMatched" in source
-      ? source.numberMatched
-      : undefined;
-  if (matched !== features.length) {
-    throw new Error(
-      `The water query returned ${String(features.length)} of ${String(matched)} features`,
-    );
-  }
+  assertWholeAnswer(source, features.length, "water");
   return features.flatMap(({ geometry }) =>
     projectedPolygons(geometry, project),
   );

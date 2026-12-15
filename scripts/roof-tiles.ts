@@ -5,9 +5,9 @@ import type { Vertex } from "./citygml";
 import { newellAreaVector } from "./facet";
 import type { Layer } from "./plateau-mesh";
 
-const ATLAS_SIDE = MESH_TILE_MAX;
+const TILE_SIDE = MESH_TILE_MAX;
 const ROOF_TILES_PER_SIDE = 8;
-const ROOF_TILE_TEXELS = ATLAS_SIDE / ROOF_TILES_PER_SIDE;
+const ROOF_TILE_TEXELS = TILE_SIDE / ROOF_TILES_PER_SIDE;
 // About four times a real tile (ADR 0008).
 export const ROOF_TILE_METRES = 1.25;
 // Steeper faces are gables and dormer sides.
@@ -20,7 +20,7 @@ export type TiledLayer = Layer & { readonly uv?: readonly number[] };
 
 const texelBrightness = (x: number, y: number): number => {
   const row = Math.floor(y / ROOF_TILE_TEXELS);
-  const shifted = (x + (row % 2) * (ROOF_TILE_TEXELS / 2)) % ATLAS_SIDE;
+  const shifted = (x + (row % 2) * (ROOF_TILE_TEXELS / 2)) % TILE_SIDE;
   const column = Math.floor(shifted / ROOF_TILE_TEXELS);
   const shade = ((row * 37 + column * 61) % 97) / 97;
   const across = ((shifted % ROOF_TILE_TEXELS) + 0.5) / ROOF_TILE_TEXELS;
@@ -34,17 +34,17 @@ const texelBrightness = (x: number, y: number): number => {
   return Math.min(1, value + 0.08);
 };
 
-export const roofTileAtlas = () => {
-  const atlas = new Uint8Array(ATLAS_SIDE * ATLAS_SIDE * 4);
+export const roofTile = () => {
+  const pixels = new Uint8Array(TILE_SIDE * TILE_SIDE * 4);
   let sum = 0;
-  for (let y = 0; y < ATLAS_SIDE; y++) {
-    for (let x = 0; x < ATLAS_SIDE; x++) {
+  for (let y = 0; y < TILE_SIDE; y++) {
+    for (let x = 0; x < TILE_SIDE; x++) {
       const byte = Math.round(texelBrightness(x, y) * 255);
       sum += srgbToLinear(byte / 255);
-      atlas.set([byte, byte, byte, 255], (y * ATLAS_SIDE + x) * 4);
+      pixels.set([byte, byte, byte, 255], (y * TILE_SIDE + x) * 4);
     }
   }
-  return { atlas, meanLinear: sum / (ATLAS_SIDE * ATLAS_SIDE) };
+  return { pixels, meanLinear: sum / (TILE_SIDE * TILE_SIDE) };
 };
 
 // One frame per polygon leaves no seam in it; measuring from a nearby `anchor`
