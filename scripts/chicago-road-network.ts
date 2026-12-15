@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { cachedDownload } from "./download";
+import { cachedDownload } from "./download-cache";
 import type { Point, Projection } from "./nyc-geojson";
 import { geoJsonFeatures } from "./nyc-geojson";
 import type { Rect } from "./plateau-city";
@@ -29,7 +29,7 @@ export type Road = {
   readonly divided?: boolean;
 };
 
-// Curb to curb, in metres (docs/adr/0010).
+// Curb to curb, in metres (docs/adr/0013).
 const CLASS_WIDTHS = {
   [ROAD_CLASS.controlledAccess]: 16,
   [ROAD_CLASS.secondaryHighway]: 16,

@@ -1,4 +1,4 @@
-# ADR 0010 — Chicago's roads are centrelines given a width, marked by rule
+# ADR 0013 — Chicago's roads are centrelines given a width, marked by rule
 
 - Status: accepted
 - Date: 2026-12-15
@@ -40,7 +40,7 @@ A quarter-metre snap moved paving up to 0.18 m over the water and lawn beside it
 ## Rejected
 
 - **Draping the aerial imagery over the ground**, for the reason of
-  [ADR 0009](0009-chicago-facades.md).
+  [ADR 0012](0012-chicago-facades.md).
 - **Road width from the gap between buildings.** The gap holds sidewalks and
   setbacks, and beside a park there is no second wall.
 - **A second clipping library** built on integer coordinates. Not tried.

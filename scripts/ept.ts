@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { createLazPerf } from "laz-perf";
 
-import { cachedDownload } from "./download";
+import { cachedDownload } from "./download-cache";
 import type { PointVisitor } from "./las";
 import { readLas } from "./las";
 
@@ -15,11 +15,7 @@ export type Bounds = {
   readonly maxY: number;
 };
 
-const cached = (
-  base: string,
-  cacheDir: string,
-  path: string,
-): Promise<Uint8Array> =>
+const cached = (base: string, cacheDir: string, path: string) =>
   cachedDownload(`${base}/${path}`, join(cacheDir, path.replaceAll("/", "_")));
 
 const json = (data: Uint8Array): Record<string, unknown> => {

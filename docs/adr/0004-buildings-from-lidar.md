@@ -46,6 +46,6 @@ is built from the public-domain USGS point cloud. The survey's classes and a
 - A building far below a neighbouring deck loses the cells beside it.
 - A curved building that is not named shades as facets.
 - Trees outside the parks, trunks and Cloud Gate are not modelled. Lawns and
-  the other park landmarks are covered by [ADR 0007](0007-chicago-park-ground.md).
+  the other park landmarks are covered by [ADR 0010](0010-chicago-park-ground.md).
 
 The thresholds were chosen empirically on this survey.

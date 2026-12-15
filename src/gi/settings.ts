@@ -115,16 +115,25 @@ const SAN_FRANCISCO_TIME = {
   longitudeDeg: -122.4,
 };
 
+const BERLIN_TIME = {
+  sunDayOfYear: 172,
+  sunHour: 18.25,
+  latitudeDeg: 52.5,
+  longitudeDeg: 13.4,
+};
+
 const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
   sunsetDunes: SUNSET_DUNES_TIME,
   rooftopCity: ROOFTOP_CITY_TIME,
   generatedTerrain: GENERATED_TERRAIN_TIME,
   sanFrancisco: SAN_FRANCISCO_TIME,
+  berlin: BERLIN_TIME,
 };
 
-// Automatic brightness washes these scenes' sunset skies out to white.
+// Automatic brightness washes these scenes' skies out to white.
 const SCENE_EXPOSURES: Partial<Record<SelectableScene, number>> = {
   sanFrancisco: 1.4,
+  berlin: 0.85,
 };
 
 type Exposure = Pick<RenderSettings, "autoExposure" | "exposure">;
@@ -171,7 +180,10 @@ export const sceneRevertPatch = (
   current: RenderSettings,
 ): Partial<RenderSettings> => ({
   ...sceneChangePatch(shown, current),
-  ...(SCENE_EXPOSURES[current.scene] === undefined || viewerSun === undefined
+  // A scene with its own exposure also has its own sun, which stays.
+  ...(SCENE_EXPOSURES[current.scene] === undefined ||
+  SCENE_EXPOSURES[shown] !== undefined ||
+  viewerSun === undefined
     ? {}
     : sunTimePatch(current, viewerSun)),
 });

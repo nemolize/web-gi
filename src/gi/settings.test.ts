@@ -36,6 +36,7 @@ import {
   requiresAccumulationReset,
   sanitizedRenderQueryParams,
   sceneChangePatch,
+  sceneRevertPatch,
   settingsFromSearch,
   shouldAutoMeasure,
   SUN_AZIMUTH_RANGE,
@@ -674,6 +675,35 @@ describe("sunTimePatch", () => {
 });
 
 describe("sceneChangePatch", () => {
+  it.each([
+    ["sanFrancisco", "berlin"],
+    ["berlin", "sanFrancisco"],
+  ] as const)(
+    "keeps %s's own sun when %s fails to load over it",
+    (shown, failed) => {
+      const inShown = {
+        ...DEFAULT_SETTINGS,
+        ...sceneChangePatch(shown, DEFAULT_SETTINGS),
+      };
+      const picked = { ...inShown, ...sceneChangePatch(failed, inShown) };
+
+      expect(sceneRevertPatch(shown, picked)).toMatchObject({
+        exposure: inShown.exposure,
+        sunHour: inShown.sunHour,
+        latitudeDeg: inShown.latitudeDeg,
+      });
+    },
+  );
+
+  it("opens Berlin on its summer evening at its own exposure", () => {
+    expect(sceneChangePatch("berlin", DEFAULT_SETTINGS)).toMatchObject({
+      autoExposure: false,
+      exposure: 0.85,
+      sunHour: 18.25,
+      latitudeDeg: 52.5,
+    });
+  });
+
   it("gives back the viewer's own exposure after a sunset scene", () => {
     const mine = {
       ...DEFAULT_SETTINGS,

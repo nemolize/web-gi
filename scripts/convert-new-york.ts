@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises";
 
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
+import { groundAndWater, WATER_ALBEDO, waterMaterial } from "./city-water";
 import { writeMeshFile } from "./convert-obj";
-import { extrudeFootprint, triangulateSurface } from "./nyc-extrusion";
+import { extrudeFootprint } from "./nyc-extrusion";
 import { METRES_PER_FOOT, readFootprints } from "./nyc-footprints";
-import { partitionGround, readWaterways } from "./nyc-water";
+import { readWaterways } from "./nyc-water";
 import { rectAround, rectHas } from "./plateau-city";
 import type { Layer, Rgb } from "./plateau-mesh";
 import {
@@ -57,7 +58,7 @@ const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.terminalRoof]: [0.54, 0.45, 0.32],
   [MATERIAL.oneVanderbiltWall]: [0.45, 0.53, 0.57],
   [MATERIAL.parkAvenueWall]: [0.45, 0.34, 0.26],
-  [MATERIAL.water]: [0.0336, 0.0462, 0.0399],
+  [MATERIAL.water]: WATER_ALBEDO,
 };
 
 export const main = async (args: readonly string[]): Promise<void> => {
@@ -145,15 +146,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
   }
 
   const groundExtent = { minX, minY, maxX, maxY };
-  const { land, water } = partitionGround(groundExtent, waterways);
-  layers.unshift(
-    ...land.flatMap((polygon) =>
-      triangulateSurface(polygon, ground, MATERIAL.ground),
-    ),
-    ...water.flatMap((polygon) =>
-      triangulateSurface(polygon, ground, MATERIAL.water),
-    ),
-  );
+  layers.unshift(...groundAndWater(groundExtent, waterways, ground, MATERIAL));
   const placement = {
     originX: x,
     originY: y,
@@ -183,10 +176,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
     }),
   );
   const materials = Object.values(ALBEDOS).map(cityMaterial);
-  materials[MATERIAL.water] = {
-    ...cityMaterial(ALBEDOS[MATERIAL.water]),
-    surface: "water",
-  };
+  materials[MATERIAL.water] = waterMaterial();
   const mesh = buildCitySceneMesh(materials, placement, visibleLayers);
   await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
 };

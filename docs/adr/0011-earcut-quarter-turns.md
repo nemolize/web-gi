@@ -1,4 +1,4 @@
-# ADR 0008 — A failed triangulation is retried with the polygon turned
+# ADR 0011 — A failed triangulation is retried with the polygon turned
 
 - Status: accepted
 - Date: 2026-12-14

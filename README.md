@@ -111,6 +111,7 @@ white furnace for checking energy conservation.
 | **London**                 | London Bridge, The Shard and the Thames from AccuCities ([source](docs/london.md))              |
 | **New York**               | Grand Central and the Midtown street grid ([source](docs/new-york.md))                          |
 | **Chicago**                | Downtown towers from lidar, with the river and lake from NHD ([source](docs/chicago.md))        |
+| **Berlin**                 | Museum Island to Alexanderplatz from the city's LoD2 buildings ([source](docs/berlin.md))       |
 | **San Francisco**          | A sunset diorama: a hilly peninsula, a red bridge and a bay ([source](docs/san-francisco.md))   |
 
 To share a Generated terrain configuration, open a URL with
@@ -247,12 +248,21 @@ PR; skipping keeps that signal honest.
   — why three waves drew stripes across the sun's reflection.
 - [ADR 0006: buildings on sloped ground](docs/adr/0006-buildings-on-sloped-ground.md)
   — how San Francisco's footprints stand on hills steeper than the real ones.
-- [ADR 0007: Chicago's lawns and park landmarks](docs/adr/0007-chicago-park-ground.md)
+- [ADR 0007: Berlin's TV Tower and cathedral dome are modelled by hand](docs/adr/0007-berlin-landmarks-by-hand.md)
+  — why the two landmarks replace or extend the source buildings, and what is
+  still missing.
+- [ADR 0008: Berlin's roof tiles are drawn larger than life](docs/adr/0008-berlin-roof-tiles-oversized.md)
+  — why a tile is 1.25 m across.
+- [ADR 0009: Berlin is drawn stylised over its real layout](docs/adr/0009-berlin-stylised-look.md)
+  — which colours, windows and trees are invented, and what they cost.
+- [ADR 0010: Chicago's lawns and park landmarks](docs/adr/0010-chicago-park-ground.md)
   — where the lawns come from, and what was built by hand.
-- [ADR 0008: a failed triangulation is retried turned](docs/adr/0008-earcut-quarter-turns.md)
+- [ADR 0011: a failed triangulation is retried turned](docs/adr/0011-earcut-quarter-turns.md)
   — why mesh conversion tries a polygon at each quarter turn.
-- [ADR 0009: Chicago's facades are invented](docs/adr/0009-chicago-facades.md)
+- [ADR 0012: Chicago's facades are invented](docs/adr/0012-chicago-facades.md)
   — what textures the walls and roofs, and what is made up.
+- [ADR 0013: Chicago's roads](docs/adr/0013-chicago-roads.md)
+  — how centrelines get a width and markings, and what is approximate.
 
 ## Known limitations
 

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { cachedDownload } from "./download";
+import { cachedDownload } from "./download-cache";
 import type { Rect } from "./plateau-city";
 
 const SERVICE =

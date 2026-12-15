@@ -11,6 +11,7 @@ import { partitionLawn, surveyLawns } from "./chicago-lawn";
 import { readRoads } from "./chicago-road-network";
 import { paveRoads, roadSurfaces } from "./chicago-roads";
 import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
+import { WATER_ALBEDO, waterMaterial } from "./city-water";
 import { writeMeshFile } from "./convert-obj";
 import { canopyLayers, LEAF_CREASE_DEGREES } from "./crown-mesh";
 import { readPoints } from "./ept";
@@ -94,7 +95,7 @@ const MATERIAL = {
 } as const;
 const ALBEDOS: Record<(typeof MATERIAL)[keyof typeof MATERIAL], Rgb> = {
   [MATERIAL.ground]: [0.25, 0.25, 0.24],
-  [MATERIAL.water]: [0.0336, 0.0462, 0.0399],
+  [MATERIAL.water]: WATER_ALBEDO,
   [MATERIAL.leaves]: [0.08, 0.12, 0.04],
   [MATERIAL.darkLeaves]: [0.055, 0.09, 0.035],
   [MATERIAL.lightLeaves]: [0.11, 0.15, 0.05],
@@ -266,10 +267,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
     IMAGERY_STATE,
   );
   const baseMaterials = Object.values(ALBEDOS).map(cityMaterial);
-  baseMaterials[MATERIAL.water] = {
-    ...cityMaterial(ALBEDOS[MATERIAL.water]),
-    surface: "water",
-  };
+  baseMaterials[MATERIAL.water] = waterMaterial();
   const facades = cityFacades(await readFacadeImages(), baseMaterials);
   let { minX, minY, maxX, maxY } = roofArea;
   const layers: Layer[] = [];

@@ -112,12 +112,12 @@ point cloud, so the buildings are derived from it:
 - Roads are the centrelines given a width by class, or by name for a few wide
   park drives, on the ground that is not lawn, water or pool; the rest of the
   paving reads as sidewalk. Lane lines and crosswalks are
-  [placed by rule](adr/0010-chicago-roads.md). The lower decks of Wacker Drive
+  [placed by rule](adr/0013-chicago-roads.md). The lower decks of Wacker Drive
   and other streets are left out, and roads stop at the river, whose bridges are
   not modelled.
 - Land and water are triangulated separately at ground height. Of the bridge decks, only the BP Pedestrian Bridge is modelled, by hand.
 - Walls and roofs carry
-  [invented textures](adr/0009-chicago-facades.md), made with image generation;
+  [invented textures](adr/0012-chicago-facades.md), made with image generation;
   each roof's colour is taken from the imagery.
 - Willis Tower and 875 North Michigan Avenue get the dark bronze wall. Their
   heights come out as 445 m and 338 m.
