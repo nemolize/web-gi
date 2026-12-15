@@ -1,11 +1,7 @@
 import { vec3 } from "@/gi/math";
 import { makeSceneMesh } from "@/gi/mesh";
 
-import {
-  assertCityMeshFitsDevice,
-  assertCityTriangleBudget,
-  MAX_CITY_BYTES,
-} from "./city-mesh-budget";
+import { assertCityMeshFitsDevice } from "./city-mesh-budget";
 import { readMaterials, readObj, writeMeshFile } from "./convert-obj";
 import { normalsByAngle } from "./mesh-normals";
 import type { Group } from "./obj-simplify";
@@ -83,7 +79,6 @@ export const main = async (args: readonly string[]): Promise<void> => {
     (n, { indices }) => n + indices.length / 3,
     0,
   );
-  assertCityTriangleBudget("London", triangles);
 
   const positions = new Float32Array(triangles * 9);
   const materialIds = new Uint32Array(triangles);
@@ -123,5 +118,5 @@ export const main = async (args: readonly string[]): Promise<void> => {
     })),
   });
   assertCityMeshFitsDevice(mesh);
-  await writeMeshFile(mesh, outPath, MAX_CITY_BYTES);
+  await writeMeshFile(mesh, outPath);
 };

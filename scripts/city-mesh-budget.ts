@@ -2,24 +2,18 @@ import type { SceneMesh } from "@/gi/mesh";
 import { buildMeshScene, meshSceneFitsDevice } from "@/gi/scene";
 
 const MiB = 1024 * 1024;
-const MAX_CITY_TRIANGLES = 350_000;
-export const MAX_CITY_BYTES = 35 * MiB;
 
-export const assertCityTriangleBudget = (
-  name: string,
-  triangles: number,
-): void => {
-  if (triangles > MAX_CITY_TRIANGLES) {
-    throw new Error(
-      `${name} has ${String(triangles)} triangles, over the ${String(MAX_CITY_TRIANGLES)} budget`,
-    );
-  }
+// The renderer requests no WebGPU limit above the 128 MiB default, so every
+// device is held to it (docs/adr/0010-city-scene-size-limits.md).
+export const CITY_DEVICE_LIMITS = {
+  maxStorageBufferBindingSize: 128 * MiB,
+  maxBufferSize: 256 * MiB,
 };
 
-export const assertCityMeshFitsDevice = (sceneMesh: SceneMesh): void => {
-  const limitError = meshSceneFitsDevice(buildMeshScene(sceneMesh), {
-    maxStorageBufferBindingSize: 128 * MiB,
-    maxBufferSize: 256 * MiB,
-  });
+export const assertCityMeshFitsDevice = (
+  sceneMesh: SceneMesh,
+  limits = CITY_DEVICE_LIMITS,
+): void => {
+  const limitError = meshSceneFitsDevice(buildMeshScene(sceneMesh), limits);
   if (limitError !== null) throw new Error(limitError);
 };

@@ -42,9 +42,9 @@ here) match what the converter reads.
    the buildings in it their own colours. Tokyo Station uses one for the
    red-brick station.
 4. **Convert.** Run the command in the city's docs page. The converter prints
-   the triangle count and the file's `bytes` and `sha256`, and stops above
-   350,000 triangles or 35 MiB.
-5. **Stay inside the limits.** Over a limit, set `detailHalfWidth` (metres) in
+   the triangle count and the file's `bytes` and `sha256`, and stops when the
+   model needs more GPU buffer than the default 128 MiB (ADR 0010).
+5. **Stay inside the limit.** Over the buffer limit, set `detailHalfWidth` (metres) in
    the config to keep LOD2 roof shapes only near the centre and LOD1 boxes
    beyond; state the half width and the counts before and after in the city's
    docs page. Shibuya does this.

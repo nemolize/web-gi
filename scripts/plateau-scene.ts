@@ -1,4 +1,3 @@
-import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
 import type {
   ChosenBuilding,
@@ -292,10 +291,8 @@ export const convertPlateauCity = async (
   );
 
   const layers = [...ground, ...roads, ...buildings, ...bridges];
-  assertCityTriangleBudget(city.name, layers.length);
   await writeMeshFile(
     buildPlateauSceneMesh(slots, placement, layers, city.wallSmoothing),
     outPath,
-    MAX_CITY_BYTES,
   );
 };

@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 
-import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { groundAndWater, WATER_ALBEDO, waterMaterial } from "./city-water";
 import { writeMeshFile } from "./convert-obj";
 import { canopyLayers, LEAF_CREASE_DEGREES } from "./crown-mesh";
@@ -28,7 +27,6 @@ import {
   survivesMeshStorage,
 } from "./plateau-mesh";
 
-const NAME = "Chicago";
 const SURVEY =
   "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_IL_4County_Cook_2017_LAS_2019";
 const CENTRE = { lon: -87.62048, lat: 41.885 };
@@ -112,7 +110,6 @@ const CURVED_MIN_HEIGHT = 40;
 
 const LEAVES = [MATERIAL.leaves, MATERIAL.darkLeaves, MATERIAL.lightLeaves];
 const isLeaf = (material: number) => LEAVES.some((leaf) => leaf === material);
-// Parks only: the whole crop's vegetation would not fit the triangle budget.
 const PARK = { west: -87.6242, east: -87.6135, south: 41.866, north: 41.8844 };
 // The steel trellis over the Pritzker Pavilion lawn is classed as vegetation.
 const TRELLIS = {
@@ -350,7 +347,6 @@ export const main = async (args: readonly string[]): Promise<void> => {
       triangles: visibleLayers.length,
     }),
   );
-  assertCityTriangleBudget(NAME, visibleLayers.length);
   const materials = Object.values(ALBEDOS).map(cityMaterial);
   materials[MATERIAL.water] = waterMaterial();
   const mesh = buildCitySceneMesh(materials, placement, visibleLayers, [
@@ -364,5 +360,5 @@ export const main = async (args: readonly string[]): Promise<void> => {
       angleDegrees: LEAF_CREASE_DEGREES,
     },
   ]);
-  await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
+  await writeMeshFile(mesh, outputPath);
 };

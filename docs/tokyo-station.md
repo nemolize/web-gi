@@ -19,8 +19,7 @@ largest platform-side structures are brick red; other buildings near it are not)
 The model is not in this repository. The renderer fetches one file, checks its
 size and SHA-256 against the manifest in `src/gi/mesh-models.ts`, and keeps the
 previous scene if anything fails. The file is about 9.0 MiB and about 149,000
-triangles, far under the limits the converter enforces (350,000 triangles,
-35 MiB, and the default WebGPU buffer limits).
+triangles, far under the default WebGPU buffer limits the converter checks.
 
 ## Rebuild the file
 

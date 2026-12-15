@@ -54,8 +54,8 @@ point cloud, so the buildings are derived from it:
   leaves most towers unclassified, so class 6 alone has no high-rises.
   Vegetation (class 5) also completes a roof edge at a similar height.
 - Trees are drawn only in the parks east of Michigan Avenue (Millennium and
-  Grant Park); those of the whole crop would not fit the triangle budget. On the
-  same grid, a high point of medium or high vegetation (classes 4 and 5) 3 to
+  Grant Park); those of the whole crop did not fit the 350,000-triangle limit
+  the scene was built under. On the same grid, a high point of medium or high vegetation (classes 4 and 5) 3 to
   25 m up becomes a tree if 60% of the surrounding 5 × 5 cells are vegetation
   too and no taller tree stands within 8 m. Each is a smooth-shaded 20-triangle
   crown without a trunk, as tall as that point, in one of three greens. The
@@ -90,8 +90,7 @@ point cloud, so the buildings are derived from it:
 
 The model keeps 1,143 buildings made of 3,422 roof regions and 4,702 trees. 10 buildings on the
 water and 3,963 small clusters are left out. It has 218,422 triangles,
-including 363 water triangles, and is 21,600,552 bytes (20.6 MiB), inside the
-350,000 triangle and 35 MiB limits with no thinning.
+including 363 water triangles, and is 21,600,552 bytes (20.6 MiB), with no thinning.
 
 ## Rebuild
 
