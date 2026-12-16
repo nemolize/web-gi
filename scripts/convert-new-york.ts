@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 
-import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { groundAndWater, WATER_ALBEDO, waterMaterial } from "./city-water";
 import { writeMeshFile } from "./convert-obj";
 import { extrudeFootprint } from "./nyc-extrusion";
@@ -14,7 +13,6 @@ import {
   survivesMeshStorage,
 } from "./plateau-mesh";
 
-const NAME = "New York";
 const TERMINAL = "49507";
 const EXTENT_HALF_WIDTH = 1925;
 const GROUND_HALF_WIDTH = EXTENT_HALF_WIDTH + 100;
@@ -157,7 +155,6 @@ export const main = async (args: readonly string[]): Promise<void> => {
   const visibleLayers = layers.filter(({ triangle }) =>
     survivesMeshStorage(triangle, placement),
   );
-  assertCityTriangleBudget(NAME, visibleLayers.length);
   console.log(
     JSON.stringify({
       centreMetres: [x, y],
@@ -178,5 +175,5 @@ export const main = async (args: readonly string[]): Promise<void> => {
   const materials = Object.values(ALBEDOS).map(cityMaterial);
   materials[MATERIAL.water] = waterMaterial();
   const mesh = buildCitySceneMesh(materials, placement, visibleLayers);
-  await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
+  await writeMeshFile(mesh, outputPath);
 };

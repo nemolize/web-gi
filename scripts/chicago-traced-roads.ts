@@ -1,5 +1,5 @@
 // Stretches of road that the National Map centrelines stop short of, traced
-// on the 2019 NAIP imagery (docs/adr/0013-chicago-roads.md).
+// on the 2019 NAIP imagery (docs/adr/0014-chicago-roads.md).
 import type { Road } from "./chicago-road-network";
 import type { Projection } from "./nyc-geojson";
 

@@ -47,26 +47,16 @@ export const lawnCells = (
   return cells;
 };
 
-export type LawnDetail = {
-  readonly toleranceCells: number;
-  readonly minPatchCells: number;
-};
-const FINE_DETAIL: LawnDetail = {
-  toleranceCells: OUTLINE_TOLERANCE_CELLS,
-  minPatchCells: MIN_PATCH_CELLS,
-};
-
 export const lawnOutlines = (
   cells: readonly number[],
   side: number,
-  { toleranceCells, minPatchCells }: LawnDetail = FINE_DETAIL,
 ): Point[][] =>
   traceRings(cells, side).flatMap((ring) => {
     const area = signedArea(ring);
-    if (Math.abs(area) < (area > 0 ? minPatchCells : MIN_HOLE_CELLS)) {
+    if (Math.abs(area) < (area > 0 ? MIN_PATCH_CELLS : MIN_HOLE_CELLS)) {
       return [];
     }
-    const simple = simplifyRing(ring, toleranceCells);
+    const simple = simplifyRing(ring, OUTLINE_TOLERANCE_CELLS);
     return simple.length < 3 ? [] : [simple];
   });
 
@@ -78,7 +68,6 @@ export type LawnSurvey = {
   readonly isOpenGround: (cell: number) => boolean;
   readonly year: number;
   readonly state: string;
-  readonly detail?: LawnDetail;
 };
 
 export const surveyLawns = async ({
@@ -89,7 +78,6 @@ export const surveyLawns = async ({
   isOpenGround,
   year,
   state,
-  detail,
 }: LawnSurvey): Promise<Point[][]> => {
   const { min, cell, side } = grid;
   const toCell = (metres: number) => Math.round((metres - min) / cell);
@@ -112,7 +100,7 @@ export const surveyLawns = async ({
   );
   const cells = lawnCells(grid, window, imagery, isOpenGround);
   console.info(`${String(cells.length)} lawn cells`);
-  return lawnOutlines(cells, side, detail).map((ring) => ring.map(toMetres));
+  return lawnOutlines(cells, side).map((ring) => ring.map(toMetres));
 };
 
 const toClipping = (polygon: Polygon): Pair[][] =>

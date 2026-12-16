@@ -1,4 +1,4 @@
-# ADR 0013 — Chicago's roads are centrelines given a width, marked by rule
+# ADR 0014 — Chicago's roads are centrelines given a width, marked by rule
 
 - Status: accepted
 - Date: 2026-12-15
@@ -32,32 +32,27 @@ class but no width, lane count or marking.
 
 ## Measured
 
-| Choice                             | Effect                                   |
-| ---------------------------------- | ---------------------------------------- |
-| Unjoined pieces                    | about 73,000 road triangles, over 35 MiB |
-| Straightened to 1 m, quarter metre | 36,761,300 bytes, 61 KB over the budget  |
-| Straightened to 2 m, quarter metre | 36,236,712 bytes, paving over its edges  |
-| Straightened to 2 m, the choice    | 36,621,004 bytes, 288,735 triangles      |
-| Lakeshore lawns, 1 cell, 12 cells  | 37,217,356 bytes, 596 KB over the budget |
-| Lakeshore lawns, 3 cells, 80       | 36,785,180 bytes, 85 KB over the budget  |
-| Lakeshore lawns, 6 cells, 200      | 36,695,144 bytes, 289,342 triangles      |
-| All cuts in one clipping call      | `polygon-clipping` 0.15.7 throws         |
-| Unjoined pieces, centimetre snap   | `polygon-clipping` 0.15.7 throws         |
+| Choice                             | Effect                                                 |
+| ---------------------------------- | ------------------------------------------------------ |
+| Unjoined pieces                    | about 73,000 road triangles, over the old 35 MiB limit |
+| Straightened to 1 m, quarter metre | 36,761,300 bytes, 61 KB over the old limit             |
+| Straightened to 2 m, quarter metre | 36,236,712 bytes, paving over its edges                |
+| Straightened to 2 m, the choice    | 36,621,004 bytes, 288,735 triangles                    |
+| All cuts in one clipping call      | `polygon-clipping` 0.15.7 throws                       |
+| Unjoined pieces, centimetre snap   | `polygon-clipping` 0.15.7 throws                       |
 
 A quarter-metre snap moved paving up to 0.18 m over the water and lawn beside it.
 
 ## Rejected
 
 - **Draping the aerial imagery over the ground**, for the reason of
-  [ADR 0012](0012-chicago-facades.md).
+  [ADR 0013](0013-chicago-facades.md).
 - **Road width from the gap between buildings.** The gap holds sidewalks and
   setbacks, and beside a park there is no second wall.
 - **A second clipping library** built on integer coordinates. Not tried.
 
 ## Known limits
 
-- The model is within 5 KB of the 35 MiB budget, so the next addition to the
-  scene has to free space first.
 - Widths are good to a few metres, and lane counts are guesses from them.
 - No centre line: which streets are two-way is not in the data.
 - Roads stop at the river. The source's own roads also end early: the one on

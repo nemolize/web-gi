@@ -1,4 +1,4 @@
-# ADR 0012 — Chicago's walls and roofs are textured with invented facades
+# ADR 0013 — Chicago's walls and roofs are textured with invented facades
 
 - Status: accepted
 - Date: 2026-12-15

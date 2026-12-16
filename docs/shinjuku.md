@@ -17,8 +17,7 @@ roads and terrain at building footings, opens the West Exit rotary, and
 replaces textures with flat colours.
 
 The model has 229,743 triangles and is 22,751,084 bytes (21.7 MiB). It passes
-the converter's limits of 350,000 triangles, 35 MiB, and the default WebGPU
-buffer sizes. The converter uses LOD2 wherever the source provides it and LOD1
+the converter's check of the default WebGPU buffer sizes. The converter uses LOD2 wherever the source provides it and LOD1
 elsewhere, without shrinking the LOD2 area. The triangle counts are 148,313
 for buildings, 22,232 for terrain, 48,947 for roads, and 10,251 for bridges.
 

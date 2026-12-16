@@ -16,7 +16,7 @@ import { readPng } from "./obj-textures";
 import type { Rect } from "./plateau-city";
 import type { Layer, Rgb } from "./plateau-mesh";
 
-// Chosen by eye, as are the other figures here (docs/adr/0012).
+// Chosen by eye, as are the other figures here (docs/adr/0013).
 const WALLS = {
   glass: {
     widthMetres: 12,

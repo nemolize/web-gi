@@ -30,7 +30,7 @@ export type Road = {
   readonly divided?: boolean;
 };
 
-// Curb to curb, in metres (docs/adr/0013).
+// Curb to curb, in metres (docs/adr/0014).
 const CLASS_WIDTHS = {
   [ROAD_CLASS.controlledAccess]: 16,
   [ROAD_CLASS.secondaryHighway]: 16,

@@ -58,8 +58,7 @@ CityGML:
 - The scene is placed at one unit per kilometre.
 
 The model keeps 3,391 buildings and 4,075 trees. It has 287,982 triangles,
-including 1,516 water triangles, and is 36,248,968 bytes (34.6 MiB), inside the
-350,000 triangle and 35 MiB limits with no thinning.
+including 1,516 water triangles, and is 36,248,968 bytes (34.6 MiB), with no thinning.
 
 ## Known limits
 

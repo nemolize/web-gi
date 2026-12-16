@@ -70,8 +70,8 @@ point cloud, so the buildings are derived from it:
   leaves most towers unclassified, so class 6 alone has no high-rises.
   Vegetation (class 5) also completes a roof edge at a similar height.
 - Trees are drawn only in the parks east of Michigan Avenue (Millennium and
-  Grant Park); those of the whole crop would not fit the triangle budget. On the
-  same grid, a high point of medium or high vegetation (classes 4 and 5) 3 to
+  Grant Park); those of the whole crop did not fit the 350,000-triangle limit
+  the scene was built under. On the same grid, a high point of medium or high vegetation (classes 4 and 5) 3 to
   25 m up becomes a tree if 60% of the surrounding 5 × 5 cells are vegetation
   too and no taller tree stands within 8 m. Each is a smooth-shaded 20-triangle
   crown without a trunk, as tall as that point, in one of three greens. The
@@ -83,8 +83,7 @@ point cloud, so the buildings are derived from it:
   crown looks like from above. Outlines are simplified with a one-cell
   tolerance; patches under 12 cells and holes under 4 are dropped.
 - Lawns also cover the lakeshore east of the river's mouth up to Navy Pier,
-  without trees. Their outlines use a six-cell tolerance and drop patches under
-  200 cells, chosen empirically to fit the size budget, so they are angular.
+  outlined the same way, without trees.
 - The landmarks are built by hand in `scripts/chicago-landmarks.ts`: plans
   traced on the imagery, heights read off the lidar. The bandshell's steel
   plates, the fountain's two glass towers and reflecting pool, the trellis and
@@ -118,20 +117,19 @@ point cloud, so the buildings are derived from it:
   paving reads as sidewalk. A road over ground that the shoreline data calls
   water, such as Navy Pier's, is drawn 0.1 m above the water where the survey
   has ground returns. Lane lines and crosswalks are
-  [placed by rule](adr/0013-chicago-roads.md). The lower decks of Wacker Drive
+  [placed by rule](adr/0014-chicago-roads.md). The lower decks of Wacker Drive
   and other streets are left out, and roads stop at the river, whose bridges are
   not modelled.
 - Land and water are triangulated separately at ground height. Of the bridge decks, only the BP Pedestrian Bridge is modelled, by hand.
 - Walls and roofs carry
-  [invented textures](adr/0012-chicago-facades.md), made with image generation;
+  [invented textures](adr/0013-chicago-facades.md), made with image generation;
   each roof's colour is taken from the imagery.
 - Willis Tower and 875 North Michigan Avenue get the dark bronze wall. Their
   heights come out as 445 m and 338 m.
 
 The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
-water and 3,957 small clusters are left out. It has 289,342 triangles,
-including 363 water triangles, and is 36,695,144 bytes (34.99 MiB), inside the
-350,000 triangle and 35 MiB limits with no thinning.
+water and 3,957 small clusters are left out. It has 293,599 triangles,
+including 363 water triangles, and is 37,217,356 bytes (35.5 MiB), with no thinning.
 
 ## Rebuild
 

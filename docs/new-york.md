@@ -65,9 +65,8 @@ agree with their published heights of 1,550 ft and 1,428 ft.
 All 10,592 footprints in the crop are retained. Two roof triangles and twelve
 land or water triangles collapse to zero area when stored as Float32 and are
 omitted. The WGMB has 347,544 triangles, including 2,105 water triangles,
-and is 21,730,336 bytes (20.72 MiB). The converter checks the
-350,000 triangle and 35 MiB limits and calls `meshSceneFitsDevice` with the
-default WebGPU buffer limits.
+and is 21,730,336 bytes (20.72 MiB). The converter calls
+`meshSceneFitsDevice` with the default WebGPU buffer limits.
 
 ## Rebuild
 
