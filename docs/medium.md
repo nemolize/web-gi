@@ -10,7 +10,7 @@
 
 Each density is `exp(-h / H)` for the height `h` above the scene's reference height, and stays at its reference value below it. The bound keeps a valley, a basement or the sea from growing the density exponentially; it is a deliberate bias, not a model of air below sea level. `transmittance` integrates the profile exactly along a ray; its tests compare it with a numerical integral.
 
-Nothing renders from this model yet: the sky, haze and fog that use it follow in #622 to #625 (parent #618).
+The geometry is a flat layer: height is the scene `y`, with no planet radius, so a path is meant to be scene-sized; `transmittance` needs a finite length. Ozone, whose tent-shaped density shapes twilight colour, is not modelled. Nothing renders from this model yet: the sky, haze and fog that use it follow in #622 to #625 (parent #618).
 
 ## Scene scale
 

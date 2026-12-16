@@ -94,6 +94,24 @@ describe("transmittance", () => {
       length: 12,
     },
     {
+      name: "a hair above horizontal (cos of a right angle)",
+      start: vec3(0.3, 0.25, 0.4),
+      direction: vec3(1, 6.123e-17, 0),
+      length: 12,
+    },
+    {
+      name: "a hair below horizontal",
+      start: vec3(0.3, 0.25, 0.4),
+      direction: vec3(1, -1e-15, 0),
+      length: 60,
+    },
+    {
+      name: "oblique, entirely below the reference height",
+      start: vec3(0.3, 0.1, 0.4),
+      direction: along(1, -0.1, 0),
+      length: 10,
+    },
+    {
       name: "oblique, climbing",
       start: vec3(0.3, 0.2, 0.4),
       direction: along(1, 0.06, 0.4),
@@ -155,6 +173,38 @@ describe("transmittance", () => {
     expect(atGround.x).toBeCloseTo(0.02, 3);
   });
 
+  it("takes a direction of any length", () => {
+    const unit = transmittance(
+      FOGGY,
+      SCALE,
+      vec3(0, 0.3, 0),
+      along(1, 0.3, 0),
+      5,
+    );
+    const long = transmittance(
+      FOGGY,
+      SCALE,
+      vec3(0, 0.3, 0),
+      vec3(10, 3, 0),
+      5,
+    );
+    expect(long.x).toBeCloseTo(unit.x, 12);
+    expect(long.z).toBeCloseTo(unit.z, 12);
+  });
+
+  it("rejects a ray with no finite length or no direction", () => {
+    const from = vec3(0, 0.3, 0);
+    expect(() =>
+      transmittance(FOGGY, SCALE, from, vec3(0, 1, 0), Infinity),
+    ).toThrow(RangeError);
+    expect(() => transmittance(FOGGY, SCALE, from, vec3(0, 0, 0), 1)).toThrow(
+      RangeError,
+    );
+    expect(() => transmittance(FOGGY, SCALE, from, vec3(1, 0, 0), -5)).toThrow(
+      RangeError,
+    );
+  });
+
   it("leaves a ray of no length untouched", () => {
     const result = transmittance(
       FOGGY,
@@ -187,6 +237,7 @@ describe("density profile", () => {
   it("rejects a fog layer that has no visibility or height", () => {
     expect(() => fogLayer(0, 100)).toThrow();
     expect(() => fogLayer(100, -1)).toThrow();
+    expect(() => fogLayer(100, Infinity)).toThrow();
   });
 });
 

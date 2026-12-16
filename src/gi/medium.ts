@@ -1,5 +1,5 @@
 import type { Vec3 } from "@/gi/math";
-import { vec3 } from "@/gi/math";
+import { add, scale as scaleVec, vec3 } from "@/gi/math";
 
 export type SceneScale = {
   readonly metresPerUnit: number;
@@ -43,7 +43,11 @@ export const fogLayer = (
   visibilityMetres: number,
   scaleHeightMetres: number,
 ): MediumComponent => {
-  if (!(visibilityMetres > 0) || !(scaleHeightMetres > 0)) {
+  if (
+    !(visibilityMetres > 0) ||
+    !(scaleHeightMetres > 0) ||
+    !Number.isFinite(scaleHeightMetres)
+  ) {
     throw new Error("A fog layer needs a positive visibility and height");
   }
   const extinction = 3.912 / visibilityMetres;
@@ -59,11 +63,7 @@ export const fogLayer = (
 export const CLEAR_MEDIUM: Medium = [AIR, AEROSOL];
 
 export const extinction = (component: MediumComponent): Vec3 =>
-  vec3(
-    component.scattering.x + component.absorption.x,
-    component.scattering.y + component.absorption.y,
-    component.scattering.z + component.absorption.z,
-  );
+  add(component.scattering, component.absorption);
 
 export const densityAt = (
   component: MediumComponent,
@@ -76,26 +76,23 @@ export const densityIntegral = (
   riseMetres: number,
   lengthMetres: number,
 ): number => {
-  const H = component.scaleHeightMetres;
-  const endHeightMetres = startHeightMetres + riseMetres;
   if (riseMetres === 0) {
     return lengthMetres * densityAt(component, startHeightMetres);
   }
+  const H = component.scaleHeightMetres;
+  const climb = Math.abs(riseMetres);
+  const endHeightMetres = startHeightMetres + riseMetres;
   const lowest = Math.min(startHeightMetres, endHeightMetres);
   const highest = Math.max(startHeightMetres, endHeightMetres);
-  const pathPerMetreOfHeight = lengthMetres / Math.abs(riseMetres);
-  const below =
-    lowest < 0 ? (Math.min(highest, 0) - lowest) * pathPerMetreOfHeight : 0;
+  const belowSpan = highest <= 0 ? climb : lowest < 0 ? -lowest : 0;
   const aboveFrom = Math.max(lowest, 0);
-  const above =
-    highest > 0
-      ? H *
-        (Math.exp(-aboveFrom / H) - Math.exp(-highest / H)) *
-        pathPerMetreOfHeight
-      : 0;
-  return below + above;
+  const aboveSpan = highest <= 0 ? 0 : lowest >= 0 ? climb : highest;
+  // expm1 keeps the span-over-scale-height ratio exact for a near-horizontal ray.
+  const above = H * Math.exp(-aboveFrom / H) * -Math.expm1(-aboveSpan / H);
+  return ((belowSpan + above) * lengthMetres) / climb;
 };
 
+/** `direction` need not be unit length; `length` is in scene units and must be finite and not negative. */
 export const transmittance = (
   medium: Medium,
   scale: SceneScale,
@@ -103,13 +100,17 @@ export const transmittance = (
   direction: Vec3,
   length: number,
 ): Vec3 => {
+  const norm = Math.hypot(direction.x, direction.y, direction.z);
+  if (!Number.isFinite(length) || length < 0 || !(norm > 0)) {
+    throw new RangeError(
+      "A ray needs a finite, non-negative length and a direction",
+    );
+  }
   const startHeightMetres =
     (from.y - scale.referenceHeight) * scale.metresPerUnit;
   const lengthMetres = length * scale.metresPerUnit;
-  const riseMetres = direction.y * lengthMetres;
-  let depthX = 0;
-  let depthY = 0;
-  let depthZ = 0;
+  const riseMetres = (direction.y / norm) * lengthMetres;
+  let depth = vec3(0, 0, 0);
   for (const component of medium) {
     const integral = densityIntegral(
       component,
@@ -117,12 +118,9 @@ export const transmittance = (
       riseMetres,
       lengthMetres,
     );
-    const sigma = extinction(component);
-    depthX += sigma.x * integral;
-    depthY += sigma.y * integral;
-    depthZ += sigma.z * integral;
+    depth = add(depth, scaleVec(extinction(component), integral));
   }
-  return vec3(Math.exp(-depthX), Math.exp(-depthY), Math.exp(-depthZ));
+  return vec3(Math.exp(-depth.x), Math.exp(-depth.y), Math.exp(-depth.z));
 };
 
 export const phaseValue = (phase: PhaseFunction, cosTheta: number): number => {
