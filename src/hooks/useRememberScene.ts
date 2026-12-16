@@ -11,8 +11,8 @@ export const useRememberScene = (
   loadFailed: boolean,
 ): void => {
   useEffect(() => {
-    // A mesh scene still loading presents a backdrop, and a failed one falls
-    // back to it, so neither is what the user last looked at.
+    // A mesh scene still loading presents nothing, and a failed one falls
+    // back to the backdrop, so neither is what the user last looked at.
     if (loadFailed || presented !== selected) return;
     // A benchmark's scene must not become the user's.
     const params = sanitizedRenderQueryParams(window.location.search);
