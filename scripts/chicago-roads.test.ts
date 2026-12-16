@@ -377,15 +377,20 @@ it("also lifts the ground the survey found beside the lanes", () => {
   for (let x = -90; x < 90; x += 1) {
     for (const y of [-2, 0, 2, 8]) returns.add(x, y);
   }
-  const { quayAsphalt, quaySidewalk } = paveRoads([], [east], extent, {
-    cells: returns.besideRoads([east], () => false),
-    water: lake,
-  });
+  const cells = returns.besideRoads([east], () => false);
+  const { quayAsphalt, quayMarkings, quaySidewalk } = paveRoads(
+    [],
+    [east],
+    extent,
+    { cells, water: lake },
+  );
+  const drawn =
+    area(quaySidewalk) +
+    area(quayAsphalt) +
+    area(quayMarkings.map((m) => m.polygon));
 
   expect(area(quaySidewalk)).toBeGreaterThan(0);
-  expect(area(quaySidewalk) + area(quayAsphalt)).toBeGreaterThan(
-    area(quayAsphalt),
-  );
+  expect(Math.abs(drawn - area(cells))).toBeLessThan(1);
   expect(
     area(
       paveRoads([], [east], extent, { cells: [], water: lake }).quaySidewalk,
@@ -425,6 +430,35 @@ it("draws no road on the water below a bridge", () => {
       lake,
     ),
   ).toBeLessThan(lifted(groundAlong(), lake) / 2 + 1);
+});
+
+it("lifts the ground beside a quay road above the water, in the sidewalk material", () => {
+  const square: Polygon = [
+    [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+    ],
+  ];
+  const { layers } = roadSurfaces(
+    {
+      sidewalk: [],
+      asphalt: [],
+      markings: [],
+      quayAsphalt: [],
+      quayMarkings: [],
+      quaySidewalk: [square],
+    },
+    [],
+    7,
+  );
+
+  expect(layers.length).toBeGreaterThan(0);
+  expect(layers.every(({ triangle }) => triangle.corners[2] === 0.1)).toBe(
+    true,
+  );
+  expect(layers.every(({ material }) => material === 7)).toBe(true);
 });
 
 it("lifts the road on a quay above the water", () => {
