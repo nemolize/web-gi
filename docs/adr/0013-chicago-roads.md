@@ -38,6 +38,9 @@ class but no width, lane count or marking.
 | Straightened to 1 m, quarter metre | 36,761,300 bytes, 61 KB over the budget  |
 | Straightened to 2 m, quarter metre | 36,236,712 bytes, paving over its edges  |
 | Straightened to 2 m, the choice    | 36,621,004 bytes, 288,735 triangles      |
+| Lakeshore lawns, 1 cell, 12 cells  | 37,217,356 bytes, 596 KB over the budget |
+| Lakeshore lawns, 3 cells, 80       | 36,785,180 bytes, 85 KB over the budget  |
+| Lakeshore lawns, 6 cells, 200      | 36,695,144 bytes, 289,342 triangles      |
 | All cuts in one clipping call      | `polygon-clipping` 0.15.7 throws         |
 | Unjoined pieces, centimetre snap   | `polygon-clipping` 0.15.7 throws         |
 
@@ -53,12 +56,13 @@ A quarter-metre snap moved paving up to 0.18 m over the water and lawn beside it
 
 ## Known limits
 
-- The model is within 79 KB of the 35 MiB budget, so the next addition to the
+- The model is within 5 KB of the 35 MiB budget, so the next addition to the
   scene has to free space first.
 - Widths are good to a few metres, and lane counts are guesses from them.
 - No centre line: which streets are two-way is not in the data.
 - Roads stop at the river. The source's own roads also end early: the one on
-  Navy Pier stops before the pier's tip.
+  Navy Pier and East Ohio Street each stop short, so their last stretches are
+  traced on the imagery (`scripts/chicago-traced-roads.ts`).
 - The asphalt's 0.1 and the paint's 0.5 albedo have no source.
 - Nearest sampling without mipmaps can shimmer on distant lines while the camera
   moves; it was not measured.

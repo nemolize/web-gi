@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
+import { tracedRoads } from "./chicago-traced-roads";
 import { cachedDownload } from "./download-cache";
 import type { Point, Projection } from "./nyc-geojson";
 import { geoJsonFeatures } from "./nyc-geojson";
@@ -165,5 +166,5 @@ export const readRoads = async (
     roads.push(...parse(await cachedDownload(url, local, parse)));
   }
   if (roads.length === 0) throw new Error("No roads found in the crop");
-  return markDivided(roads);
+  return markDivided([...roads, ...tracedRoads(roads, project)]);
 };

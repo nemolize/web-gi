@@ -4,7 +4,8 @@
 41.885° N, 87.620° W: the Loop and Near North Side, with Willis Tower,
 875 North Michigan Avenue, Marina City, Lake Point Tower, the Chicago River,
 the Lake Michigan shore and the whole of Navy Pier. Streets have asphalt, lane
-lines and crosswalks. Millennium and Grant
+lines and crosswalks. The lakeshore from Navy Pier's Gateway Park to Olive Park and DuSable
+Park has lawns. Millennium and Grant
 Park have lawns, trees, the Crown Fountain, the Pritzker Pavilion with its
 trellis and the BP Pedestrian Bridge. Cloud Gate is left out: it needs a mirror
 material, which the renderer does not have
@@ -81,6 +82,9 @@ point cloud, so the buildings are derived from it:
   bridge decks, the BP bridge included. Lawn under a tree crown is what the
   crown looks like from above. Outlines are simplified with a one-cell
   tolerance; patches under 12 cells and holes under 4 are dropped.
+- Lawns also cover the lakeshore east of the river's mouth up to Navy Pier,
+  without trees. Their outlines use a six-cell tolerance and drop patches under
+  200 cells, chosen empirically to fit the size budget, so they are angular.
 - The landmarks are built by hand in `scripts/chicago-landmarks.ts`: plans
   traced on the imagery, heights read off the lidar. The bandshell's steel
   plates, the fountain's two glass towers and reflecting pool, the trellis and
@@ -125,8 +129,8 @@ point cloud, so the buildings are derived from it:
   heights come out as 445 m and 338 m.
 
 The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
-water and 3,957 small clusters are left out. It has 288,735 triangles,
-including 363 water triangles, and is 36,621,004 bytes (34.9 MiB), inside the
+water and 3,957 small clusters are left out. It has 289,342 triangles,
+including 363 water triangles, and is 36,695,144 bytes (34.99 MiB), inside the
 350,000 triangle and 35 MiB limits with no thinning.
 
 ## Rebuild

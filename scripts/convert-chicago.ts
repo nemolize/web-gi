@@ -142,6 +142,16 @@ const LEAVES = [MATERIAL.leaves, MATERIAL.darkLeaves, MATERIAL.lightLeaves];
 const isLeaf = (material: number) => LEAVES.some((leaf) => leaf === material);
 // Parks only: the whole crop's vegetation would not fit the triangle budget.
 const PARK = { west: -87.6242, east: -87.6135, south: 41.866, north: 41.8844 };
+// Lawns only: trees there would not fit the size budget. Its lawns must not
+// overlap PARK's, which would cancel out.
+const LAKESHORE = {
+  west: PARK.east,
+  east: -87.5975,
+  south: PARK.north,
+  north: 41.896,
+};
+// Chosen empirically to fit the size budget, no fixed source.
+const LAKESHORE_DETAIL = { toleranceCells: 6, minPatchCells: 200 };
 // The steel trellis over the Pritzker Pavilion lawn is classed as vegetation.
 const TRELLIS = {
   west: -87.6225,
@@ -375,16 +385,26 @@ export const main = async (args: readonly string[]): Promise<void> => {
 
   const groundExtent = { minX, minY, maxX, maxY };
   const { land, water } = partitionGround(groundExtent, waterways);
-  const lawnOutlines = await surveyLawns({
-    cacheDir,
-    grid,
-    park,
-    toMercator,
-    year: IMAGERY_YEAR,
-    state: IMAGERY_STATE,
-    isOpenGround: (at) =>
-      (labels[at] ?? -1) === -1 && grid.deck[at] === -Infinity,
-  });
+  const lawnOutlines = (
+    await Promise.all(
+      [
+        { window: park, detail: undefined },
+        { window: boxed(LAKESHORE), detail: LAKESHORE_DETAIL },
+      ].map(({ window, detail }) =>
+        surveyLawns({
+          cacheDir,
+          grid,
+          park: window,
+          detail,
+          toMercator,
+          year: IMAGERY_YEAR,
+          state: IMAGERY_STATE,
+          isOpenGround: (at) =>
+            (labels[at] ?? -1) === -1 && grid.deck[at] === -Infinity,
+        }),
+      ),
+    )
+  ).flat();
   const { lawn, rest } = partitionLawn(land, lawnOutlines, underBridge, pools);
   layers.push(...landmarks.layers(MATERIAL));
   const roads = await readRoads(
