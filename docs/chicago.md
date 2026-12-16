@@ -82,8 +82,9 @@ point cloud, so the buildings are derived from it:
   bridge decks, the BP bridge included. Lawn under a tree crown is what the
   crown looks like from above. Outlines are simplified with a one-cell
   tolerance; patches under 12 cells and holes under 4 are dropped.
-- Lawns also cover the lakeshore east of the river's mouth up to Navy Pier,
-  outlined the same way, without trees.
+- Lawns also cover the lakeshore from the river's mouth north to 41.896° N,
+  Navy Pier's Gateway Park and Olive Park included, outlined the same way,
+  without trees.
 - The landmarks are built by hand in `scripts/chicago-landmarks.ts`: plans
   traced on the imagery, heights read off the lidar. The bandshell's steel
   plates, the fountain's two glass towers and reflecting pool, the trellis and
@@ -134,7 +135,7 @@ including 363 water triangles, and is 37,217,356 bytes (35.5 MiB), with no thinn
 ## Rebuild
 
 Fetch the water polygons, then convert, all under the ignored `models/`
-directory. The converter downloads about 260 MiB of survey tiles and 19 MiB of
+directory. The converter downloads about 260 MiB of survey tiles and 22 MiB of
 imagery into the cache directory and reuses them on the next run.
 
 ```sh
@@ -166,7 +167,9 @@ The recorded build used water downloads with SHA-256
 `fb2547fdcaf6a84ed48b2097e9ae561a09bdddf0653e83d8c6681619adbc5754`
 (lake), and imagery with SHA-256
 `3b54e0d194cf1816d3bedfb6ebbc9542cb8432b074559e59a1ed5f2e139df155`
-for the lawns and
+for the lawns of the two parks and
+`61cc27c2345f026a0af7b61ae89bcbd71296cf05156e13e129b93ee57377a759`
+for those of the lakeshore, and
 `eb39acc6936d1720c72569d2e5e7584d6a17318beec380610633dcc136a16698` for the
 roof colours. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` for the converter.
 

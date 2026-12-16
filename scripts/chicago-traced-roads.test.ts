@@ -50,3 +50,20 @@ it("fails when the data no longer ends where the tracing starts", () => {
     /No end of "E Ohio St"/,
   );
 });
+
+it("fails when the data gains a road along the traced stretch", () => {
+  const roads = EXTENSIONS.map((_, i) => endingAt(i));
+  const first = EXTENSIONS[0];
+  const [lon, lat] = first?.continuesThrough[1] ?? [0, 0];
+  const [x, y] = project(lon, lat);
+  const continuation: Road = {
+    ...endingAt(0),
+    line: [
+      [x - 20, y],
+      [x + 20, y],
+    ],
+  };
+  expect(() => tracedRoads([...roads, continuation], project)).toThrow(
+    /The data now has/,
+  );
+});
