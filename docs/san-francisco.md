@@ -62,8 +62,7 @@ the exposure at 1.4, because automatic brightness washes the sunset sky out.
 The value suits that hour only. Leaving the scene gives back the brightness
 settings the viewer had before.
 
-The WGMB has 193,218 triangles and is 18,948,368 bytes (18.1 MiB), inside the
-350,000 triangle and 35 MiB limits.
+The WGMB has 193,218 triangles and is 18,948,368 bytes (18.1 MiB).
 
 ## Rebuild
 

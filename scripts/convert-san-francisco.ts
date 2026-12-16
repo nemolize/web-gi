@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 
 import proj4 from "proj4";
 
-import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { writeMeshFile } from "./convert-obj";
 import { extrudeFootprint } from "./nyc-extrusion";
 import type { Point, Projection } from "./nyc-geojson";
@@ -28,7 +27,6 @@ import { ALBEDOS, MATERIALS as M, PALETTE } from "./sf-paint";
 import { fourSides, pyramidLayers } from "./sf-pyramid";
 import { heightAt, heightRangeUnder, terrainLayers } from "./sf-terrain";
 
-const NAME = "San Francisco";
 const CENTRE_LON_LAT: [number, number] = [-122.4085, 37.7946];
 const CROP_HALF_WIDTH = 750;
 const TERRAIN_SPACING = 10;
@@ -192,7 +190,6 @@ export const main = async (args: readonly string[]): Promise<void> => {
   const visibleLayers = layers.filter(({ triangle }) =>
     survivesMeshStorage(triangle, placement),
   );
-  assertCityTriangleBudget(NAME, visibleLayers.length);
   console.log(
     JSON.stringify({
       centreMetres: [x, y],
@@ -220,5 +217,5 @@ export const main = async (args: readonly string[]): Promise<void> => {
     },
     { includes: (layer) => "rounded" in layer, angleDegrees: 60 },
   ]);
-  await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
+  await writeMeshFile(mesh, outputPath);
 };

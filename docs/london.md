@@ -57,8 +57,8 @@ materials, so it needs no crop, terrain assembly, or material classification.
    for trees. It smooths normals across shared edges up to 90° on tree bark
    and foliage, including right-angle joints in the simplified trunks. The
    result goes from 833,364 to 335,629 triangles, with 33,065,880 bytes
-   (31.5 MiB). The converter enforces the same 350,000
-   triangle and 35 MiB limits and default WebGPU buffer checks as Shibuya.
+   (31.5 MiB). The converter checks the default WebGPU
+   buffer limits as for Shibuya.
 
    ```sh
    model=OBJ/Level_3/No_Logo/TQ3280_HD_SAMPLE_ZERO

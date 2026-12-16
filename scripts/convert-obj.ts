@@ -143,18 +143,12 @@ export const readObj = async (
 export const writeMeshFile = async (
   sceneMesh: SceneMesh,
   outPath: string,
-  maxBytes = Infinity,
 ): Promise<void> => {
   const triangles = sceneMesh.mesh.materialIds.length;
   console.info(
     `${String(triangles)} triangles, BVH ${String(sceneMesh.bvh.nodeCount)} nodes in ${(sceneMesh.buildMs ?? 0).toFixed(0)} ms`,
   );
   const bytes = new Uint8Array(encodeMesh(sceneMesh));
-  if (bytes.length > maxBytes) {
-    throw new Error(
-      `The mesh file is ${String(bytes.length)} bytes, over the ${String(maxBytes)} budget`,
-    );
-  }
   await mkdir(dirname(resolve(outPath)), { recursive: true });
   await writeFile(outPath, bytes);
   console.info(

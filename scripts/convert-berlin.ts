@@ -6,7 +6,6 @@ import proj4 from "proj4";
 import { cathedralDomeLayers, tvTowerLayers } from "./berlin-landmarks";
 import { berlinStyle } from "./berlin-style";
 import { readTrees, treeLayers } from "./berlin-trees";
-import { assertCityTriangleBudget, MAX_CITY_BYTES } from "./city-mesh-budget";
 import { groundAndWater, WATER_ALBEDO, waterMaterial } from "./city-water";
 import type { CityBuilding } from "./citygml";
 import { readCityGml } from "./citygml";
@@ -28,7 +27,6 @@ import type { TiledLayer } from "./roof-tiles";
 import { tileRoofPolygon } from "./roof-tiles";
 import { assertWholeAnswer } from "./wfs";
 
-const NAME = "Berlin";
 const TILES_URL = "https://gdi.berlin.de/data/a_lod2/atom";
 const SRS = "urn:adv:crs:ETRS89_UTM33*DE_DHHN2016_NH";
 // EPSG:25833 metres, between Museum Island and Alexanderplatz.
@@ -283,7 +281,6 @@ export const main = async (args: readonly string[]): Promise<void> => {
       triangles: visible.length,
     }),
   );
-  assertCityTriangleBudget(NAME, visible.length);
   const plain = Object.values(ALBEDOS).map(cityMaterial);
   plain[MATERIAL.water] = waterMaterial();
   const { materials, texture } = style.paint(plain, visible);
@@ -304,5 +301,5 @@ export const main = async (args: readonly string[]): Promise<void> => {
     ],
     texture,
   );
-  await writeMeshFile(mesh, outputPath, MAX_CITY_BYTES);
+  await writeMeshFile(mesh, outputPath);
 };

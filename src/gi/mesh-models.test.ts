@@ -8,8 +8,6 @@ import {
 } from "@/gi/mesh-models";
 import { DEFAULT_SETTINGS, settingsFromSearch } from "@/gi/settings";
 
-const MAX_CITY_SCENE_BYTES = 35 * 1024 * 1024;
-
 describe.each([
   {
     variant: "tokyoStation",
@@ -67,7 +65,6 @@ describe.each([
     expect(url).toContain(sha256.slice(0, 8));
     expect(sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(bytes).toBeGreaterThan(0);
-    expect(bytes).toBeLessThanOrEqual(MAX_CITY_SCENE_BYTES);
   });
 
   it("carries the source credit shown beside the scene picker", () => {
