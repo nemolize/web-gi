@@ -328,6 +328,7 @@ it("covers a surface that snapping folded back on itself", () => {
       markings: [],
       quayAsphalt: [],
       quayMarkings: [],
+      quaySidewalk: [],
     },
     [],
     0,
@@ -367,6 +368,27 @@ it("draws a road over water only where the survey found ground", () => {
     lifted(
       groundReturns(100).besideRoads([east], () => false),
       lake,
+    ),
+  ).toBe(0);
+});
+
+it("also lifts the ground the survey found beside the lanes", () => {
+  const returns = groundReturns(100);
+  for (let x = -90; x < 90; x += 1) {
+    for (const y of [-2, 0, 2, 8]) returns.add(x, y);
+  }
+  const { quayAsphalt, quaySidewalk } = paveRoads([], [east], extent, {
+    cells: returns.besideRoads([east], () => false),
+    water: lake,
+  });
+
+  expect(area(quaySidewalk)).toBeGreaterThan(0);
+  expect(area(quaySidewalk) + area(quayAsphalt)).toBeGreaterThan(
+    area(quayAsphalt),
+  );
+  expect(
+    area(
+      paveRoads([], [east], extent, { cells: [], water: lake }).quaySidewalk,
     ),
   ).toBe(0);
 });
@@ -422,6 +444,7 @@ it("lifts the road on a quay above the water", () => {
         ],
       ],
       quayMarkings: [],
+      quaySidewalk: [],
     },
     [],
     0,

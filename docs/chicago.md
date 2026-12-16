@@ -117,7 +117,8 @@ point cloud, so the buildings are derived from it:
   park drives, on the ground that is not lawn, water or pool; the rest of the
   paving reads as sidewalk. A road over ground that the shoreline data calls
   water, such as Navy Pier's, is drawn 0.1 m above the water where the survey
-  has ground returns. Lane lines and crosswalks are
+  has ground returns, with the ground between and beside its lanes drawn as
+  sidewalk (Lake Shore Drive's bend west of DuSable Harbor). Lane lines and crosswalks are
   [placed by rule](adr/0014-chicago-roads.md). The lower decks of Wacker Drive
   and other streets are left out, and roads stop at the river, whose bridges are
   not modelled.
@@ -129,8 +130,8 @@ point cloud, so the buildings are derived from it:
   heights come out as 445 m and 338 m.
 
 The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
-water and 3,957 small clusters are left out. It has 293,599 triangles,
-including 363 water triangles, and is 37,217,356 bytes (35.5 MiB), with no thinning.
+water and 3,957 small clusters are left out. It has 294,082 triangles,
+including 363 water triangles, and is 37,276,408 bytes (35.5 MiB), with no thinning.
 
 ## Rebuild
 

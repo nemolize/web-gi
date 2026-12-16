@@ -28,7 +28,9 @@ class but no width, lane count or marking.
    road), the point lies in the water outline, and no bridge deck is within 6 m;
    under a bridge the bank's returns sit at the water's level. Navy Pier's
    road lay 8 to 10 m inside the lake outline, with 2,888 ground returns on it
-   and none on the slip beside it.
+   and none on the slip beside it. The ground the survey found between and
+   beside the lanes is lifted the same way and drawn as sidewalk, so a wide
+   carriageway over the outline no longer shows water between its lanes.
 
 ## Measured
 

@@ -59,6 +59,7 @@ export type PavedRoads = {
   /** Road on a quay the shoreline data calls water; drawn above the water. */
   readonly quayAsphalt: Polygon[];
   readonly quayMarkings: Marking[];
+  readonly quaySidewalk: Polygon[];
 };
 
 type Paint = { readonly asphalt: Polygon[]; readonly markings: Marking[] };
@@ -120,6 +121,7 @@ export const paveRoads = (
     markings: [],
     quayAsphalt: [],
     quayMarkings: [],
+    quaySidewalk: [],
   };
   for (let minY = extent.minY; minY < extent.maxY; minY += TILE_METRES) {
     for (let minX = extent.minX; minX < extent.maxX; minX += TILE_METRES) {
@@ -158,6 +160,7 @@ export const paveRoads = (
         const painted = paintOver(onQuay, marked);
         found.quayAsphalt.push(...painted.asphalt);
         found.quayMarkings.push(...painted.markings);
+        found.quaySidewalk.push(...openRings(difference(onWater, [onQuay])));
       }
       if (ground.length === 0) continue;
       const sidewalk = difference(ground, roadsHere);
@@ -181,7 +184,14 @@ const grey = (albedo: number): MeshMaterial => ({
  * Appends the road materials to `materials`.
  */
 export const roadSurfaces = (
-  { sidewalk, asphalt, markings, quayAsphalt, quayMarkings }: PavedRoads,
+  {
+    sidewalk,
+    asphalt,
+    markings,
+    quayAsphalt,
+    quayMarkings,
+    quaySidewalk,
+  }: PavedRoads,
   materials: MeshMaterial[],
   sidewalkMaterial: number,
 ): TextureSource & { readonly layers: Layer[] } => {
@@ -216,6 +226,7 @@ export const roadSurfaces = (
   const layers = [
     ...flat(sidewalk, sidewalkMaterial),
     ...flat(asphalt, asphaltMaterial),
+    ...flat(quaySidewalk, sidewalkMaterial, QUAY_HEIGHT_METRES),
     ...flat(quayAsphalt, asphaltMaterial, QUAY_HEIGHT_METRES),
   ];
   const marks = [
