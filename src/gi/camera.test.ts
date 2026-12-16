@@ -8,8 +8,6 @@ import {
   liftCamera,
   lookAroundCamera,
   MAX_PITCH,
-  MAX_RADIUS,
-  MIN_RADIUS,
   moveCamera,
   orbitCamera,
   panCamera,
@@ -153,9 +151,20 @@ describe("camera controls", () => {
     expect(orbitCamera(DEFAULT_CAMERA, 0, -10).pitch).toBeCloseTo(-MAX_PITCH);
   });
 
-  it("clamps the dolly radius to the room interior", () => {
-    expect(dollyCamera(DEFAULT_CAMERA, 100).radius).toBeCloseTo(MAX_RADIUS);
-    expect(dollyCamera(DEFAULT_CAMERA, 0.001).radius).toBeCloseTo(MIN_RADIUS);
+  it("dollies without a range limit", () => {
+    expect(dollyCamera(DEFAULT_CAMERA, 100).radius).toBeCloseTo(
+      DEFAULT_CAMERA.radius * 100,
+    );
+    expect(dollyCamera(DEFAULT_CAMERA, 0.001).radius).toBeCloseTo(
+      DEFAULT_CAMERA.radius * 0.001,
+    );
+  });
+
+  it("keeps the dolly radius finite and positive", () => {
+    const radius = (factor: number) =>
+      dollyCamera(DEFAULT_CAMERA, factor).radius;
+    expect(radius(Infinity)).toBe(Number.MAX_VALUE);
+    expect(radius(0)).toBe(Number.MIN_VALUE);
   });
 
   it("leaves yaw unwrapped so orbiting is continuous", () => {
