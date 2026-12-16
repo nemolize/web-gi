@@ -1,0 +1,85 @@
+import { generateCity } from "@web-gi/city-gen";
+import { describe, expect, it } from "vitest";
+
+import {
+  cityMeshToTriangleMesh,
+  GENERATED_TERRAIN_SEED,
+} from "@/gi/generated-terrain";
+import type { SceneScale } from "@/gi/medium";
+import { makeSceneMesh } from "@/gi/mesh";
+import { meshSceneSource } from "@/gi/mesh-models";
+import { makeRooftopCityMesh } from "@/gi/rooftop-city";
+import type { Scene } from "@/gi/scene";
+import {
+  buildGeneratedTerrainScene,
+  buildMengerSpongeScene,
+  buildRooftopCityScene,
+  buildScene,
+  buildSunsetDunesScene,
+  makeMengerSpongeMesh,
+  MESH_SCENE_VARIANTS,
+  SCENE_VARIANTS,
+} from "@/gi/scene";
+import { makeSunsetDunesMesh } from "@/gi/sunset-dunes";
+
+const expectScale = (scale: SceneScale | undefined): void => {
+  expect(scale?.metresPerUnit).toBeGreaterThan(0);
+  expect(Number.isFinite(scale?.metresPerUnit)).toBe(true);
+  expect(Number.isFinite(scale?.referenceHeight)).toBe(true);
+};
+
+describe("daylight scenes state their scale", () => {
+  it.each(SCENE_VARIANTS)("built scene %s", (variant) => {
+    const { atmosphere } = buildScene(variant).sky;
+    if (atmosphere !== undefined) expectScale(atmosphere);
+  });
+
+  it("covers the daylight built scenes", () => {
+    const daylight = SCENE_VARIANTS.filter(
+      (variant) => buildScene(variant).sky.atmosphere !== undefined,
+    );
+    expect(daylight).toEqual(["windowRoom", "outdoor", "sphereField"]);
+  });
+
+  it.each(
+    MESH_SCENE_VARIANTS.filter((variant) => {
+      const source = meshSceneSource(variant);
+      return source !== undefined && "manifest" in source;
+    }),
+  )("downloaded mesh %s", (variant) => {
+    const source = meshSceneSource(variant);
+    expectScale(
+      source !== undefined && "scale" in source ? source.scale : undefined,
+    );
+  });
+
+  const built: readonly (readonly [string, () => Scene])[] = [
+    [
+      "mengerSponge",
+      () => buildMengerSpongeScene(makeSceneMesh(makeMengerSpongeMesh())),
+    ],
+    [
+      "sunsetDunes",
+      () => buildSunsetDunesScene(makeSceneMesh(makeSunsetDunesMesh())),
+    ],
+    [
+      "rooftopCity",
+      () => buildRooftopCityScene(makeSceneMesh(makeRooftopCityMesh())),
+    ],
+    [
+      "generatedTerrain",
+      () =>
+        buildGeneratedTerrainScene(
+          makeSceneMesh(
+            cityMeshToTriangleMesh(
+              generateCity({ seed: GENERATED_TERRAIN_SEED }),
+            ),
+          ),
+        ),
+    ],
+  ];
+
+  it.each(built)("built mesh scene %s", (_name, build) => {
+    expectScale(build().sky.atmosphere);
+  });
+});
