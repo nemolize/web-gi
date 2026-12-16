@@ -1,4 +1,7 @@
-import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
+import {
+  GENERATED_TERRAIN_SCALE,
+  GENERATED_TERRAIN_TIME,
+} from "@/gi/generated-terrain";
 import type { Vec3 } from "@/gi/math";
 import {
   add,
@@ -12,6 +15,7 @@ import {
   sub,
   vec3,
 } from "@/gi/math";
+import type { SceneScale } from "@/gi/medium";
 import { mengerSponge } from "@/gi/menger-sponge";
 import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh, MESH_RECORD_LIMIT } from "@/gi/mesh";
@@ -19,7 +23,7 @@ import type { MeshEmitter } from "@/gi/mesh-lights";
 import { collectMeshEmitters, emittedPower } from "@/gi/mesh-lights";
 import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
-import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
+import { ROOFTOP_CITY_SCALE, ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { Location } from "@/gi/sky-model";
 import { DEFAULT_TURBIDITY, solarAngles } from "@/gi/sky-model";
 import { buildSphereBvh } from "@/gi/sphere-bvh";
@@ -29,7 +33,7 @@ import {
   sphereFieldGroundY,
   sphereFieldLandmarks,
 } from "@/gi/sphere-field";
-import { SUNSET_DUNES_TIME } from "@/gi/sunset-dunes";
+import { SUNSET_DUNES_SCALE, SUNSET_DUNES_TIME } from "@/gi/sunset-dunes";
 
 export type Material = {
   readonly albedo: Vec3;
@@ -68,7 +72,7 @@ export type Sky = {
    * Present: the daylight model (`sky-model.ts`) replaces the gradient, which
    * stays only as the fallback colours. The sun's elevation shapes the sky.
    */
-  readonly atmosphere?: { readonly turbidity: number };
+  readonly atmosphere?: { readonly turbidity: number } & SceneScale;
 };
 
 /**
@@ -579,11 +583,13 @@ const windowShell = (): Quad[] => {
   ];
 };
 
+const WINDOW_ROOM_SCALE: SceneScale = { metresPerUnit: 5, referenceHeight: 0 };
+
 const windowRoom = (): SceneDefinition => ({
   sky: {
     horizon: vec3(1.1, 1.15, 1.2),
     zenith: vec3(0.35, 0.6, 1.2),
-    atmosphere: { turbidity: DEFAULT_TURBIDITY },
+    atmosphere: { turbidity: DEFAULT_TURBIDITY, ...WINDOW_ROOM_SCALE },
   },
   sun: {
     irradiance: vec3(14, 12.5, 10),
@@ -601,18 +607,22 @@ const GRASS = diffuse(vec3(0.22, 0.38, 0.14));
 const STONE = diffuse(vec3(0.55, 0.53, 0.5));
 const CLAY = diffuse(vec3(0.62, 0.3, 0.2));
 
-const outdoorDaylight = {
+const outdoorDaylight = (
+  scale: SceneScale,
+): { readonly sky: Sky; readonly sun: Sun } => ({
   sky: {
     horizon: vec3(1.0, 1.1, 1.25),
     zenith: vec3(0.28, 0.5, 1.1),
-    atmosphere: { turbidity: DEFAULT_TURBIDITY },
+    atmosphere: { turbidity: DEFAULT_TURBIDITY, ...scale },
   },
   sun: {
     irradiance: vec3(7, 6.3, 5),
     azimuthDeg: -86,
     elevationDeg: 49,
   },
-};
+});
+
+const OUTDOOR_SCALE: SceneScale = { metresPerUnit: 10, referenceHeight: 0 };
 
 const outdoor = (): SceneDefinition => ({
   occluderGroups: [
@@ -635,8 +645,13 @@ const outdoor = (): SceneDefinition => ({
       albedo: vec3(0.7, 0.25, 0.2),
     },
   ],
-  ...outdoorDaylight,
+  ...outdoorDaylight(OUTDOOR_SCALE),
 });
+
+const SPHERE_FIELD_SCALE: SceneScale = {
+  metresPerUnit: 10,
+  referenceHeight: sphereFieldGroundY(0),
+};
 
 const sphereField = (): SceneDefinition => ({
   occluderGroups: [
@@ -651,7 +666,7 @@ const sphereField = (): SceneDefinition => ({
   ],
   diffuseSpheres: [...sphereFieldLandmarks, ...makeSphereField().slice(0, 208)],
   glassShapes: sphereFieldGlass,
-  ...outdoorDaylight,
+  ...outdoorDaylight(SPHERE_FIELD_SCALE),
 });
 
 const collectLights = (
@@ -800,14 +815,20 @@ export const buildFurnaceMeshScene = (albedo: Vec3, skyColor: Vec3): Scene =>
     ),
   });
 
+export const STAND_IN_SCALE: SceneScale = {
+  metresPerUnit: 10,
+  referenceHeight: 0,
+};
+
 export const buildMeshScene = (
   mesh: SceneMesh,
   occluderGroups: SceneDefinition["occluderGroups"] = [],
   closedWalls?: SceneDefinition["closedWalls"],
+  scale: SceneScale = STAND_IN_SCALE,
 ): Scene =>
   assembleScene(
     closedWalls === undefined
-      ? { occluderGroups, ...outdoorDaylight, mesh }
+      ? { occluderGroups, ...outdoorDaylight(scale), mesh }
       : { occluderGroups, closedWalls, mesh },
   );
 
@@ -829,6 +850,11 @@ export const buildCornellKnotScene = (mesh: SceneMesh): Scene =>
 
 const MENGER_GROUND_Y = 0.22;
 
+const MENGER_SCALE: SceneScale = {
+  metresPerUnit: 10,
+  referenceHeight: MENGER_GROUND_Y,
+};
+
 export const makeMengerSpongeMesh = (): TriangleMesh => {
   const size = 0.44;
   return mengerSponge(
@@ -841,22 +867,28 @@ export const makeMengerSpongeMesh = (): TriangleMesh => {
 };
 
 export const buildMengerSpongeScene = (mesh: SceneMesh): Scene =>
-  buildMeshScene(mesh, [
+  buildMeshScene(
+    mesh,
     [
-      makeQuad(
-        vec3(-4, MENGER_GROUND_Y, -4),
-        vec3(0, 0, 9),
-        vec3(9, 0, 0),
-        STONE,
-      ),
+      [
+        makeQuad(
+          vec3(-4, MENGER_GROUND_Y, -4),
+          vec3(0, 0, 9),
+          vec3(9, 0, 0),
+          STONE,
+        ),
+      ],
     ],
-  ]);
+    undefined,
+    MENGER_SCALE,
+  );
 
 const buildTimedDaylightScene = (
   mesh: SceneMesh,
   time: { sunDayOfYear: number; sunHour: number } & Location,
+  scale: SceneScale,
 ): Scene => {
-  const { sky, sun } = outdoorDaylight;
+  const { sky, sun } = outdoorDaylight(scale);
   return assembleScene({
     occluderGroups: [],
     sky,
@@ -869,13 +901,17 @@ const buildTimedDaylightScene = (
 };
 
 export const buildSunsetDunesScene = (mesh: SceneMesh): Scene =>
-  buildTimedDaylightScene(mesh, SUNSET_DUNES_TIME);
+  buildTimedDaylightScene(mesh, SUNSET_DUNES_TIME, SUNSET_DUNES_SCALE);
 
 export const buildRooftopCityScene = (mesh: SceneMesh): Scene =>
-  buildTimedDaylightScene(mesh, ROOFTOP_CITY_TIME);
+  buildTimedDaylightScene(mesh, ROOFTOP_CITY_TIME, ROOFTOP_CITY_SCALE);
 
 export const buildGeneratedTerrainScene = (mesh: SceneMesh): Scene =>
-  buildTimedDaylightScene(mesh, GENERATED_TERRAIN_TIME);
+  buildTimedDaylightScene(
+    mesh,
+    GENERATED_TERRAIN_TIME,
+    GENERATED_TERRAIN_SCALE,
+  );
 
 const packedQuadCount = (scene: Scene): number =>
   scene.quads.length + scene.lights.filter((light) => light.meshEmitter).length;

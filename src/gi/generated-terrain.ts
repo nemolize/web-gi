@@ -7,6 +7,7 @@ import {
 } from "@web-gi/city-gen";
 
 import { DEFAULT_CAMERA } from "@/gi/camera";
+import type { SceneScale } from "@/gi/medium";
 import type { TriangleMesh } from "@/gi/mesh";
 import { TOKYO } from "@/gi/sky-model";
 
@@ -15,6 +16,11 @@ export const GENERATED_TERRAIN_TIME = {
   sunDayOfYear: 172,
   sunHour: 16.5,
 } as const;
+
+export const GENERATED_TERRAIN_SCALE: SceneScale = {
+  metresPerUnit: 50,
+  referenceHeight: 0,
+};
 
 export const GENERATED_TERRAIN_SEED = 541;
 

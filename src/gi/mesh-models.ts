@@ -1,4 +1,5 @@
 import { terrainParamsOf } from "@/gi/generated-terrain";
+import type { SceneScale } from "@/gi/medium";
 import {
   buildGeneratedTerrainInWorker,
   buildSceneMeshInWorker,
@@ -36,7 +37,7 @@ type MeshSceneSource =
       /** Equal keys mean the same built scene; a scene whose build reads settings supplies one. */
       readonly buildKey?: (settings: RenderSettings) => string;
     }
-  | { readonly manifest: MeshModelManifest };
+  | { readonly manifest: MeshModelManifest; readonly scale: SceneScale };
 
 export const MESH_SCENE_CREDITS: Partial<
   Record<
@@ -109,6 +110,27 @@ export const MESH_SCENE_CREDITS: Partial<
       url: "https://gdi.berlin.de/data/a_lod2/atom/",
     },
   },
+};
+
+const CITY_FLAT_GROUND = 0.2;
+
+const kilometreCity = (metresPerUnit: number): SceneScale => ({
+  metresPerUnit,
+  referenceHeight: CITY_FLAT_GROUND,
+});
+
+const downloadedScales: Record<DownloadableMeshScene, SceneScale> = {
+  bistro: { metresPerUnit: 50, referenceHeight: 0 },
+  sponza: { metresPerUnit: 11, referenceHeight: 0.5 - 180 / 1100 },
+  whiteRoom: { metresPerUnit: 3.4, referenceHeight: 0.18 },
+  tokyoStation: kilometreCity(500),
+  shibuya: kilometreCity(500),
+  shinjuku: kilometreCity(500),
+  london: kilometreCity(500),
+  newYork: kilometreCity(1000),
+  sanFrancisco: kilometreCity(1000),
+  chicago: kilometreCity(1000),
+  berlin: kilometreCity(1000),
 };
 
 const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
@@ -272,7 +294,9 @@ export const meshSceneSource = (
   if (variant === "rooftopCity") return rooftopCitySource;
   if (variant === "generatedTerrain") return generatedTerrainSource;
   const manifest = manifests.get(variant);
-  return manifest === undefined ? undefined : { manifest };
+  return manifest === undefined
+    ? undefined
+    : { manifest, scale: downloadedScales[variant] };
 };
 
 export const sceneBuildKey = (

@@ -1509,7 +1509,7 @@ export class GiRenderer {
             );
           },
         });
-        scene = buildMeshScene(mesh);
+        scene = buildMeshScene(mesh, [], undefined, source.scale);
       }
       if (this.sceneLoad !== load || this.destroyed) return;
       const tooBig = meshSceneFitsDevice(scene, this.device.limits);

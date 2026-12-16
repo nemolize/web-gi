@@ -1,4 +1,5 @@
 import { vec3 } from "@/gi/math";
+import type { SceneScale } from "@/gi/medium";
 import type { TriangleMesh } from "@/gi/mesh";
 import { TOKYO } from "@/gi/sky-model";
 
@@ -7,6 +8,11 @@ export const SUNSET_DUNES_TIME = {
   sunDayOfYear: 172,
   sunHour: 18.25,
 } as const;
+
+export const SUNSET_DUNES_SCALE: SceneScale = {
+  metresPerUnit: 50,
+  referenceHeight: -0.19,
+};
 
 const CELLS = 256;
 const SIDE = CELLS + 1;

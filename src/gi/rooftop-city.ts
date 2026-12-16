@@ -1,4 +1,5 @@
 import { vec3 } from "@/gi/math";
+import type { SceneScale } from "@/gi/medium";
 import type { TriangleMesh } from "@/gi/mesh";
 import type { TriangleSink, Vertex } from "@/gi/mesh-shapes";
 import { appendQuad, appendStandingBox } from "@/gi/mesh-shapes";
@@ -18,6 +19,11 @@ export const ROOFTOP_CITY_TIME = {
   sunDayOfYear: 172,
   sunHour: 14.5,
 } as const;
+
+export const ROOFTOP_CITY_SCALE: SceneScale = {
+  metresPerUnit: 50,
+  referenceHeight: 0,
+};
 
 const material = (r: number, g: number, b: number): Material => ({
   albedo: vec3(r, g, b),
