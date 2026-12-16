@@ -881,6 +881,8 @@ export class GiRenderer {
   } | null = null;
   private sceneLoadFailure: RendererStats["sceneLoadFailure"] = null;
   private shownScene: SelectableScene = "classic";
+  /** The backdrop stands in for a startup mesh scene: drawn only if that load fails. */
+  private backdropOnly = false;
   private lastPresentedScene: SelectableScene | null = null;
   private shownBuildKey: string | undefined;
 
@@ -1006,9 +1008,9 @@ export class GiRenderer {
         this.testCamera = camera;
       },
     });
-    this.shownScene = isMeshScene(settings.scene)
-      ? MESH_SCENE_BACKDROP
-      : settings.scene;
+    const startsOnMeshScene = isMeshScene(settings.scene);
+    this.backdropOnly = startsOnMeshScene;
+    this.shownScene = startsOnMeshScene ? MESH_SCENE_BACKDROP : settings.scene;
     this.scene = buildScene(this.shownScene);
     this.sceneFeatureFlags = sceneFlags(this.scene);
     const uploaded = this.uploadScene(this.scene);
@@ -1017,7 +1019,7 @@ export class GiRenderer {
     this.clusterBuffer = uploaded.clusterBuffer;
     this.glassShapeBuffer = uploaded.glassShapeBuffer;
     this.sceneBindGroup = uploaded.bindGroup;
-    if (isMeshScene(settings.scene)) void this.loadMeshScene(settings.scene);
+    if (startsOnMeshScene) void this.loadMeshScene(settings.scene);
   }
 
   static async create(
@@ -1443,7 +1445,10 @@ export class GiRenderer {
 
   private selectScene(variant: SelectableScene): void {
     this.supersedeSceneLoad(variant);
-    if (variant === this.shownScene) return;
+    if (variant === this.shownScene) {
+      this.backdropOnly = false;
+      return;
+    }
     if (isMeshScene(variant)) {
       void this.loadMeshScene(variant);
       return;
@@ -1460,6 +1465,7 @@ export class GiRenderer {
         scene: variant,
         message: `${SCENE_LABELS[variant]} is not published yet, so it cannot be loaded.`,
       };
+      this.backdropOnly = false;
       return;
     }
     const controller = new AbortController();
@@ -1518,11 +1524,13 @@ export class GiRenderer {
       this.sceneLoad = null;
       const message = error instanceof Error ? error.message : String(error);
       this.sceneLoadFailure = { scene: variant, message };
+      this.backdropOnly = false;
       this.report?.(`SCENE LOAD FAILED: ${message}`);
     }
   }
 
   private replaceScene(scene: Scene): void {
+    this.backdropOnly = false;
     const retired = [
       this.quadBuffer,
       this.lightBuffer,
@@ -2422,6 +2430,7 @@ export class GiRenderer {
     }
     if (this.comparisonInProgress || this.bdptPresentation !== null)
       return completed;
+    if (this.backdropOnly) return completed;
     const previousFrame = this.frame;
     this.renderFrameNow(camera);
     return completed || this.frame !== previousFrame;
