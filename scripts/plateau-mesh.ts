@@ -67,6 +67,7 @@ export const buildCitySceneMesh = (
   layers: readonly Layer[],
   // Each entry has its own crease angle; no face may match two.
   smoothing: readonly FaceSmoothing[] = [],
+  // Its coordinates follow the order of `layers`.
   texture?: MeshTexture,
 ): SceneMesh => {
   const positions = new Float32Array(layers.length * 9);

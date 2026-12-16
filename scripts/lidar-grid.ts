@@ -63,6 +63,26 @@ export const addPoint = (
   }
 };
 
+export const cellCentre = (
+  { side, cell, min }: Pick<HeightGrid, "side" | "cell" | "min">,
+  at: number,
+): [number, number] => [
+  min + ((at % side) + 0.5) * cell,
+  min + (Math.floor(at / side) + 0.5) * cell,
+];
+
+/** Empties `layers` of every cell whose centre `inside` accepts. */
+export const clearCells = (
+  grid: HeightGrid,
+  layers: readonly Float32Array[],
+  inside: (centre: [number, number]) => boolean,
+): void => {
+  for (let at = 0; at < grid.side * grid.side; at++) {
+    if (!inside(cellCentre(grid, at))) continue;
+    for (const layer of layers) layer[at] = -Infinity;
+  }
+};
+
 export const neighbours = (at: number, side: number): number[] => {
   const i = at % side;
   const result: number[] = [];
@@ -120,6 +140,23 @@ const buildingHeights = (
     heights = next;
   }
   return heights;
+};
+
+export const nearDeck = (
+  { side, cell, min, deck }: HeightGrid,
+  x: number,
+  y: number,
+): boolean => {
+  const i = Math.round((x - min) / cell);
+  const j = Math.round((y - min) / cell);
+  for (let b = j - DECK_REACH_CELLS; b <= j + DECK_REACH_CELLS; b++) {
+    for (let a = i - DECK_REACH_CELLS; a <= i + DECK_REACH_CELLS; a++) {
+      if (a >= 0 && b >= 0 && a < side && b < side) {
+        if ((deck[b * side + a] ?? -Infinity) !== -Infinity) return true;
+      }
+    }
+  }
+  return false;
 };
 
 const removeElevated = (

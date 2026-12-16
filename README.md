@@ -255,6 +255,14 @@ PR; skipping keeps that signal honest.
   — why a tile is 1.25 m across.
 - [ADR 0009: Berlin is drawn stylised over its real layout](docs/adr/0009-berlin-stylised-look.md)
   — which colours, windows and trees are invented, and what they cost.
+- [ADR 0011: Chicago's lawns and park landmarks](docs/adr/0011-chicago-park-ground.md)
+  — where the lawns come from, and what was built by hand.
+- [ADR 0012: a failed triangulation is retried turned](docs/adr/0012-earcut-quarter-turns.md)
+  — why mesh conversion tries a polygon at each quarter turn.
+- [ADR 0013: Chicago's facades are invented](docs/adr/0013-chicago-facades.md)
+  — what textures the walls and roofs, and what is made up.
+- [ADR 0014: Chicago's roads](docs/adr/0014-chicago-roads.md)
+  — how centrelines get a width and markings, and what is approximate.
 
 ## Known limitations
 

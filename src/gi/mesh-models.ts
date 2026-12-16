@@ -92,7 +92,7 @@ export const MESH_SCENE_CREDITS: Partial<
     },
   },
   chicago: {
-    text: "USGS 3D Elevation Program lidar (Cook County, 2017) and National Hydrography Dataset, U.S. Geological Survey. Cropped to 4.25 km of downtown Chicago; buildings extruded from the point cloud with flat colours, flat land, simple trees in the lakefront parks and reflective water",
+    text: "USGS 3D Elevation Program lidar (Cook County, 2017) and National Hydrography Dataset, U.S. Geological Survey. Cropped to 4.25 km of downtown Chicago; buildings extruded from the point cloud with invented window textures and roof colours from aerial imagery, flat land, simple trees in the lakefront parks and reflective water. Roads drawn from U.S. Census Bureau road centrelines from The National Map, with widths, lane lines and crosswalks that are approximate. Lawns from, and park landmarks traced on, USDA National Agriculture Imagery Program imagery from The National Map (U.S. Geological Survey, National Geospatial Program)",
     source: {
       name: "Lidar survey",
       url: "https://www.fisheries.noaa.gov/inport/item/59012",
@@ -196,10 +196,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "chicago",
     {
       name: "Chicago",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/chicago-adb93374.wgmb",
-      bytes: 21600552,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/chicago-ae9db984.wgmb",
+      bytes: 37276408,
       sha256:
-        "adb93374c921c6dc08cf7ab2ed80db0b281d480eb8f7faf59726937ec0876b6c",
+        "ae9db98487685fc8545f4acbd15d3cad8452aa86f5d5de2188ed8c195b4f7f49",
     },
   ],
   [

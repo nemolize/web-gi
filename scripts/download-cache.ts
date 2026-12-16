@@ -25,10 +25,11 @@ const download = async (url: string): Promise<Uint8Array> => {
   }
 };
 
-/** The bytes of `url`, kept at `local` for the next run. */
+/** The bytes of `url`, kept at `local` for the next run; `check` may reject them. */
 export const cachedDownload = async (
   url: string,
   local: string,
+  check: (data: Uint8Array) => void = () => undefined,
 ): Promise<Uint8Array> => {
   try {
     return await readFile(local);
@@ -38,6 +39,7 @@ export const cachedDownload = async (
     if (!absent) throw error;
   }
   const data = await download(url);
+  check(data);
   await mkdir(dirname(local), { recursive: true });
   await writeFile(`${local}.part`, data);
   await rename(`${local}.part`, local);

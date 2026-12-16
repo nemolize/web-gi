@@ -3,7 +3,13 @@
 `Chicago` covers a 4.25 km square of downtown Chicago, centred near
 41.885° N, 87.620° W: the Loop and Near North Side, with Willis Tower,
 875 North Michigan Avenue, Marina City, Lake Point Tower, the Chicago River,
-the Lake Michigan shore and the whole of Navy Pier. Streets are the gaps between buildings. The river and lake
+the Lake Michigan shore and the whole of Navy Pier. Streets have asphalt, lane
+lines and crosswalks. The lakeshore from Navy Pier's Gateway Park to Olive Park and DuSable
+Park has lawns. Millennium and Grant
+Park have lawns, trees, the Crown Fountain, the Pritzker Pavilion with its
+trellis and the BP Pedestrian Bridge. Cloud Gate is left out: it needs a mirror
+material, which the renderer does not have
+([#616](https://github.com/nemolize/web-gi/issues/616)). The river and lake
 use the same reflective water material and ripples as the
 [London scene](london.md).
 
@@ -16,7 +22,17 @@ The sources are U.S. Geological Survey data, which is in the
   [Entwine Point Tile copy](https://registry.opendata.aws/usgs-lidar/)
   `USGS_LPC_IL_4County_Cook_2017_LAS_2019`;
 - the [National Hydrography Dataset](https://www.usgs.gov/national-hydrography/national-hydrography-dataset)
-  river, canal and Lake Michigan polygons.
+  river, canal and Lake Michigan polygons;
+- road centrelines from the
+  [transportation service](https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer)
+  of The National Map, which takes them from the U.S. Census Bureau's TIGER
+  files;
+- [National Agriculture Imagery Program](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer)
+  aerial imagery of 2019, from the NAIP Plus service of The National Map, for
+  the lawns and to trace the park landmarks on. Data from The National Map is in
+  the public domain with no restrictions on use (read on 2026-12-14); USGS asks
+  for the credit "Map services and data available from U.S. Geological Survey,
+  National Geospatial Program."
 
 No credit is required; the app names the sources and the changes. Buildings
 finished after spring 2017 are not in the model.
@@ -59,8 +75,22 @@ point cloud, so the buildings are derived from it:
   25 m up becomes a tree if 60% of the surrounding 5 × 5 cells are vegetation
   too and no taller tree stands within 8 m. Each is a smooth-shaded 20-triangle
   crown without a trunk, as tall as that point, in one of three greens. The
-  steel trellis over the Pritzker Pavilion lawn is classed as vegetation and is
-  left out by a rectangle around it.
+  steel trellis over the Pritzker Pavilion lawn is classed as vegetation, so no
+  trees are taken from a rectangle around it, nor on the bridge or the pool.
+- Ground inside the same park rectangle is lawn where the imagery reflects at
+  least as much near infrared as red (NDVI of 0 or more), outside buildings and
+  bridge decks, the BP bridge included. Lawn under a tree crown is what the
+  crown looks like from above. Outlines are simplified with a one-cell
+  tolerance; patches under 12 cells and holes under 4 are dropped.
+- Lawns also cover the lakeshore from the river's mouth north to 41.896° N,
+  Navy Pier's Gateway Park and Olive Park included, outlined the same way,
+  without trees.
+- The landmarks are built by hand in `scripts/chicago-landmarks.ts`: plans
+  traced on the imagery, heights read off the lidar. The bandshell's steel
+  plates, the fountain's two glass towers and reflecting pool, the trellis and
+  the bridge are simplified, and their steel is a diffuse grey. The survey's
+  returns where the towers and plates stand are discarded, so that they do not
+  also become blocks. The fountain's face videos are not reproduced.
 - Neighbouring cells within 4 m of height form one roof region, extruded to
   its median height; a tower with setbacks becomes several regions. A region
   under 40 cells joins the neighbour it touches most, or is dropped.
@@ -83,20 +113,31 @@ point cloud, so the buildings are derived from it:
   bounding-box centre is on the water (boats, breakwaters).
 - Each lower roof runs 3 m under the taller tier beside it, so their separately
   simplified outlines leave no slit.
-- Land and water are triangulated separately at ground height. Bridge decks
-  are not modelled.
-- Willis Tower and 875 North Michigan Avenue get a dark wall colour. Their
+- Roads are the centrelines given a width by class, or by name for a few wide
+  park drives, on the ground that is not lawn, water or pool; the rest of the
+  paving reads as sidewalk. A road over ground that the shoreline data calls
+  water, such as Navy Pier's, is drawn 0.1 m above the water where the survey
+  has ground returns, with the ground between and beside its lanes drawn as
+  sidewalk (Lake Shore Drive's bend west of DuSable Harbor). Lane lines and crosswalks are
+  [placed by rule](adr/0014-chicago-roads.md). The lower decks of Wacker Drive
+  and other streets are left out, and roads stop at the river, whose bridges are
+  not modelled.
+- Land and water are triangulated separately at ground height. Of the bridge decks, only the BP Pedestrian Bridge is modelled, by hand.
+- Walls and roofs carry
+  [invented textures](adr/0013-chicago-facades.md), made with image generation;
+  each roof's colour is taken from the imagery.
+- Willis Tower and 875 North Michigan Avenue get the dark bronze wall. Their
   heights come out as 445 m and 338 m.
 
-The model keeps 1,143 buildings made of 3,422 roof regions and 4,702 trees. 10 buildings on the
-water and 3,963 small clusters are left out. It has 218,422 triangles,
-including 363 water triangles, and is 21,600,552 bytes (20.6 MiB), with no thinning.
+The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
+water and 3,957 small clusters are left out. It has 294,082 triangles,
+including 363 water triangles, and is 37,276,408 bytes (35.5 MiB), with no thinning.
 
 ## Rebuild
 
 Fetch the water polygons, then convert, all under the ignored `models/`
-directory. The converter downloads about 260 MiB of survey tiles into the
-cache directory and reuses them on the next run.
+directory. The converter downloads about 260 MiB of survey tiles and 22 MiB of
+imagery into the cache directory and reuses them on the next run.
 
 ```sh
 set -e
@@ -125,7 +166,13 @@ The recorded build used water downloads with SHA-256
 `2c9b196dfc487cfddbbd6de271db44e93ff21441be432d3b7faa739135bb9d82`
 (rivers) and
 `fb2547fdcaf6a84ed48b2097e9ae561a09bdddf0653e83d8c6681619adbc5754`
-(lake). Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` for the converter.
+(lake), and imagery with SHA-256
+`3b54e0d194cf1816d3bedfb6ebbc9542cb8432b074559e59a1ed5f2e139df155`
+for the lawns of the two parks and
+`61cc27c2345f026a0af7b61ae89bcbd71296cf05156e13e129b93ee57377a759`
+for those of the lakeshore, and
+`eb39acc6936d1720c72569d2e5e7584d6a17318beec380610633dcc136a16698` for the
+roof colours. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` for the converter.
 
 ## Publish
 
