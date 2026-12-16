@@ -161,12 +161,14 @@ packing offsets that have to agree with the WGSL layout by hand.
 
 ## Sky and sun
 
-An escaped ray returns the sky. Daylight scenes use the Preetham sky model
-(`atmosphereRadiance` in `scene.wgsl`, mirrored in `sky-model.ts`), shaped by
-the sun's elevation. Other scenes use a horizon-to-zenith gradient
-(`skyRadiance`, mirrored in `scene.ts`). The sun's position comes from latitude,
-longitude, date and clock time (`solarAngles`); its colour and strength from
-the atmosphere's transmittance. The camera also sees the sun as a disc at its true
+An escaped ray returns the sky. Daylight scenes use the physical atmosphere
+(`docs/atmosphere.md`): the CPU tabulates the sky for the sun's elevation
+(`skyTable` in `atmosphere.ts`) and `atmosphereRadiance` in `scene.wgsl` reads
+the table, mirrored by `skyRadianceFromTable`. Other scenes use a
+horizon-to-zenith gradient (`skyRadiance`, mirrored in `scene.ts`). The sun's
+position comes from latitude, longitude, date and clock time (`solarAngles`);
+its strength and colour from the incident irradiance attenuated once by the
+atmosphere (`sunIrradianceAtGround`). The camera also sees the sun as a disc at its true
 size (0.53 degrees across) and only for camera rays; the glare makes it easy to find. The sun is a delta
 directional light, not an entry in the light list: one deterministic shadow ray
 per diffuse vertex through every cluster (a shadow ray to infinity is not
@@ -183,7 +185,7 @@ integrand divided by the mixture PDF. The GI reservoir gives escaped
 first-bounce rays zero weight, so this term accounts for that light once.
 Gradient skies and the other sky paths still use escaped BSDF samples.
 The sky and sun lanes in `Uniforms` start at `SKY_LANES_OFFSET` from
-`uniforms.ts`.
+`uniforms.ts`, and the sky table at `SKY_LUT_OFFSET`.
 
 ## Known bias
 

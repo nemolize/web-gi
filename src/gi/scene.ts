@@ -1,3 +1,4 @@
+import { SOLAR_IRRADIANCE } from "@/gi/atmosphere";
 import {
   GENERATED_TERRAIN_SCALE,
   GENERATED_TERRAIN_TIME,
@@ -25,7 +26,7 @@ import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
 import { ROOFTOP_CITY_SCALE, ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { Location } from "@/gi/sky-model";
-import { DEFAULT_TURBIDITY, solarAngles } from "@/gi/sky-model";
+import { solarAngles } from "@/gi/sky-model";
 import { buildSphereBvh } from "@/gi/sphere-bvh";
 import {
   makeSphereField,
@@ -69,18 +70,13 @@ export type Sky = {
   readonly horizon: Vec3;
   readonly zenith: Vec3;
   /**
-   * Present: the daylight model (`sky-model.ts`) replaces the gradient, which
-   * stays only as the fallback colours. The sun's elevation shapes the sky.
+   * Present: the physical atmosphere (`atmosphere.ts`) replaces the gradient,
+   * which stays only as the fallback colours. The sun's elevation shapes the sky.
    */
-  readonly atmosphere?: { readonly turbidity: number } & SceneScale;
+  readonly atmosphere?: SceneScale;
 };
 
-/**
- * Delta directional light. `irradiance` is measured on a surface facing it,
- * or, with an atmosphere sky, with the sun overhead: the render scales it by
- * the sun's transmittance. The angles are the scene's design default; the
- * settings' angles are what renders.
- */
+/** Delta directional light; with an atmosphere sky `irradiance` is incident, attenuated once by the render. */
 export type Sun = {
   readonly irradiance: Vec3;
   readonly azimuthDeg: number;
@@ -589,10 +585,10 @@ const windowRoom = (): SceneDefinition => ({
   sky: {
     horizon: vec3(1.1, 1.15, 1.2),
     zenith: vec3(0.35, 0.6, 1.2),
-    atmosphere: { turbidity: DEFAULT_TURBIDITY, ...WINDOW_ROOM_SCALE },
+    atmosphere: WINDOW_ROOM_SCALE,
   },
   sun: {
-    irradiance: vec3(14, 12.5, 10),
+    irradiance: SOLAR_IRRADIANCE,
     azimuthDeg: -100,
     elevationDeg: 42,
   },
@@ -613,10 +609,10 @@ const outdoorDaylight = (
   sky: {
     horizon: vec3(1.0, 1.1, 1.25),
     zenith: vec3(0.28, 0.5, 1.1),
-    atmosphere: { turbidity: DEFAULT_TURBIDITY, ...scale },
+    atmosphere: scale,
   },
   sun: {
-    irradiance: vec3(7, 6.3, 5),
+    irradiance: SOLAR_IRRADIANCE,
     azimuthDeg: -86,
     elevationDeg: 49,
   },

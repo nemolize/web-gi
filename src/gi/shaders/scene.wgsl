@@ -335,8 +335,8 @@ fn mutuallyVisible(origin: vec3f, originNormal: vec3f, destination: vec3f) -> bo
 
 /**
  * Radiance of an escaped ray. `skyHorizon.w` selects the model: 0 blends the
- * horizon colour to the zenith colour; 1 is the Preetham daylight model.
- * Mirrored by `skyRadiance` / `atmosphereRadiance` in `scene.ts` / `sky-model.ts`.
+ * horizon colour to the zenith colour; 1 reads the physical atmosphere's table.
+ * Mirrored by `skyRadiance` / `skyRadianceFromTable` in `scene.ts` / `atmosphere.ts`.
  */
 fn skyRadiance(dir: vec3f) -> vec3f {
   if (uni.skyHorizon.w < 0.5) {
@@ -345,24 +345,27 @@ fn skyRadiance(dir: vec3f) -> vec3f {
   return atmosphereRadiance(dir);
 }
 
-fn perez(coefficients: vec4f, e: f32, cosTheta: f32, gamma: f32) -> f32 {
-  return (1.0 + coefficients.x * exp(coefficients.y / cosTheta))
-    * (1.0 + coefficients.z * exp(coefficients.w * gamma) + e * cos(gamma) * cos(gamma));
+fn skyTexel(row: u32, column: u32) -> vec3f {
+  return uni.skyTable[row * SKY_LUT_AZIMUTH + column].xyz;
 }
 
 fn atmosphereRadiance(dir: vec3f) -> vec3f {
-  let cosTheta = max(dir.y, 0.01);
-  let gamma = acos(clamp(dot(dir, uni.sunDirection.xyz), -1.0, 1.0));
-  let luminance = uni.zenithXyY.z * perez(uni.perezLuminance, uni.perezE.x, cosTheta, gamma) / uni.zenithNorms.x;
-  let x = uni.zenithXyY.x * perez(uni.perezX, uni.perezE.y, cosTheta, gamma) / uni.zenithNorms.y;
-  let y = max(uni.zenithXyY.y * perez(uni.perezY, uni.perezE.z, cosTheta, gamma) / uni.zenithNorms.z, 1e-4);
-  let bigX = x / y * luminance;
-  let bigZ = (1.0 - x - y) / y * luminance;
-  return max(vec3f(
-    3.2406 * bigX - 1.5372 * luminance - 0.4986 * bigZ,
-    -0.9689 * bigX + 1.8758 * luminance + 0.0415 * bigZ,
-    0.0557 * bigX - 0.2040 * luminance + 1.0570 * bigZ,
-  ), vec3f(0.0));
+  let elevation = asin(clamp(dir.y, 0.0, 1.0));
+  let rowCoordinate = sqrt(elevation / HALF_PI) * f32(SKY_LUT_ELEVATION - 1u);
+  let horizontal = length(dir.xz);
+  let sunHorizontal = length(uni.sunDirection.xz);
+  var cosine = 1.0;
+  if (horizontal > 1e-6 && sunHorizontal > 1e-6) {
+    cosine = clamp(dot(dir.xz, uni.sunDirection.xz) / (horizontal * sunHorizontal), -1.0, 1.0);
+  }
+  let columnCoordinate = sqrt(acos(cosine) / PI) * f32(SKY_LUT_AZIMUTH - 1u);
+  let row = min(u32(rowCoordinate), SKY_LUT_ELEVATION - 2u);
+  let column = min(u32(columnCoordinate), SKY_LUT_AZIMUTH - 2u);
+  let fr = rowCoordinate - f32(row);
+  let fc = columnCoordinate - f32(column);
+  let near = mix(skyTexel(row, column), skyTexel(row, column + 1u), fc);
+  let far = mix(skyTexel(row + 1u, column), skyTexel(row + 1u, column + 1u), fc);
+  return mix(near, far, fr);
 }
 
 /** The sun as a camera sees it, at its true 0.53 degrees across. Never added to a scattered ray: `sunDiffuse` lights the scene. */
@@ -385,7 +388,7 @@ fn primarySkyRadiance(dir: vec3f) -> vec3f {
 
 fn skyIsLit() -> bool {
   if (uni.skyHorizon.w > 0.5) {
-    return uni.zenithXyY.z > 0.0;
+    return uni.skyZenith.w > 0.5;
   }
   return maxComponent(uni.skyHorizon.xyz) > 0.0 || maxComponent(uni.skyZenith.xyz) > 0.0;
 }
