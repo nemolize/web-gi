@@ -15,8 +15,7 @@ const TREE_MATERIALS = new Set(["M_TreeBark", "M_TreeLeaves"]);
 // The simplified trees have coarse canopy facets and right-angle trunk sides.
 const TREE_SMOOTHING_DEGREES = 90;
 const WATER_MATERIAL = "M_Water";
-const BED_MATERIAL = "M_Terrain";
-const WALL_MATERIAL = "M_Bridges";
+const CHANNEL_SOURCE_MATERIALS = { bed: "M_Terrain", wall: "M_Bridges" };
 const SIMPLIFICATION_CM = new Map([
   ["M_Buildings", 75],
   ["M_TreeBark", 50],
@@ -75,6 +74,21 @@ export const main = async (args: readonly string[]): Promise<void> => {
     if (found === undefined) throw new Error(`Missing source material ${name}`);
     return found;
   };
+  const channelFaces = ["bed", "wall"] as const;
+  const channelMaterials = channelFaces.map((face) => ({
+    albedo: vec3(
+      ...materialAlbedo(
+        sourceMaterial(CHANNEL_SOURCE_MATERIALS[face]),
+        false,
+        undefined,
+      ),
+    ),
+    emission: vec3(0, 0, 0),
+  }));
+  const channelMaterialIds = {
+    bed: materials.length + channelFaces.indexOf("bed"),
+    wall: materials.length + channelFaces.indexOf("wall"),
+  };
   const groups = await readObj(
     objPath,
     materials.map(({ name }) => name),
@@ -107,9 +121,8 @@ export const main = async (args: readonly string[]): Promise<void> => {
     const endTriangle = corner / 3;
     if (materials[material]?.name === WATER_MATERIAL) {
       shapeChannel(positions, materialIds, [firstTriangle, endTriangle], {
-        surface: material,
-        bed: materials.length,
-        wall: materials.length + 1,
+        water: material,
+        ...channelMaterialIds,
       });
     } else {
       materialIds.fill(material, firstTriangle, endTriangle);
@@ -136,10 +149,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
             : vec3(...materialAlbedo(material, false, undefined)),
         emission: vec3(0, 0, 0),
       })),
-      ...[BED_MATERIAL, WALL_MATERIAL].map((name) => ({
-        albedo: vec3(...materialAlbedo(sourceMaterial(name), false, undefined)),
-        emission: vec3(0, 0, 0),
-      })),
+      ...channelMaterials,
     ],
   });
   assertCityMeshFitsDevice(mesh);

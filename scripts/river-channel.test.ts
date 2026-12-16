@@ -12,7 +12,7 @@ const channel = (...faces: number[][]) => {
   const positions = Float32Array.from(faces.flat());
   const ids = new Uint32Array(faces.length);
   shapeChannel(positions, ids, [0, faces.length], {
-    surface: 4,
+    water: 4,
     bed: 8,
     wall: 9,
   });
@@ -36,7 +36,7 @@ describe("classifyChannelFace", () => {
     const faces = [UP, DOWN, SIDE, STEEP, ZERO_AREA].map((face) =>
       classifyChannelFace(Float32Array.from(face), 0),
     );
-    expect(faces).toEqual(["surface", "bed", "wall", "wall", "wall"]);
+    expect(faces).toEqual(["water", "bed", "wall", "wall", "wall"]);
   });
 });
 
@@ -60,7 +60,7 @@ describe("shapeChannel", () => {
   it("leaves triangles outside the range alone", () => {
     const positions = Float32Array.from([...DOWN, ...DOWN]);
     const ids = new Uint32Array(2);
-    shapeChannel(positions, ids, [1, 2], { surface: 4, bed: 8, wall: 9 });
+    shapeChannel(positions, ids, [1, 2], { water: 4, bed: 8, wall: 9 });
     expect(Array.from(positions.slice(0, 9))).toEqual(DOWN);
     expect(ids).toEqual(Uint32Array.of(0, 8));
   });

@@ -1,50 +1,41 @@
-import { cross, length, sub, vec3 } from "@/gi/math";
+import { cross, length, sub } from "@/gi/math";
 
-export type ChannelFace = "surface" | "bed" | "wall";
+import { cornersOf } from "./mesh-normals";
 
-const VERTICAL_COSINE = 0.5;
+export type ChannelFace = "water" | "bed" | "wall";
 
-const pointAt = (positions: Float32Array, corner: number) =>
-  vec3(
-    positions[corner * 3] ?? 0,
-    positions[corner * 3 + 1] ?? 0,
-    positions[corner * 3 + 2] ?? 0,
-  );
+/** Faces whose normal is within 60 degrees of straight up or down count as up or down. */
+const MIN_COSINE_WITH_VERTICAL = 0.5;
 
 export const classifyChannelFace = (
   positions: Float32Array,
   triangle: number,
 ): ChannelFace => {
-  const [a, b, c] = [0, 1, 2].map((i) => pointAt(positions, triangle * 3 + i));
-  if (a === undefined || b === undefined || c === undefined) return "wall";
+  const [a, b, c] = cornersOf(positions, triangle);
   const normal = cross(sub(b, a), sub(c, a));
-  const reach = VERTICAL_COSINE * length(normal);
-  if (normal.y > reach) return "surface";
-  if (normal.y < -reach) return "bed";
+  const threshold = MIN_COSINE_WITH_VERTICAL * length(normal);
+  if (normal.y > threshold) return "water";
+  if (normal.y < -threshold) return "bed";
   return "wall";
 };
 
-/**
- * Turns the closed water volume in `[first, end)` into a channel: up faces stay
- * water, down faces become the bed, side faces the walls, both reversed inward.
- */
+const reverseWinding = (positions: Float32Array, triangle: number): void => {
+  const at = triangle * 9;
+  const second = positions.slice(at + 3, at + 6);
+  positions.copyWithin(at + 3, at + 6, at + 9);
+  positions.set(second, at + 6);
+};
+
+/** `[first, end)` must be an outward-wound closed volume, so reversing a face turns it inward. */
 export const shapeChannel = (
   positions: Float32Array,
   materialIds: Uint32Array,
   [first, end]: readonly [number, number],
-  materials: {
-    readonly surface: number;
-    readonly bed: number;
-    readonly wall: number;
-  },
+  materials: Readonly<Record<ChannelFace, number>>,
 ): void => {
   for (let triangle = first; triangle < end; triangle++) {
     const face = classifyChannelFace(positions, triangle);
     materialIds[triangle] = materials[face];
-    if (face === "surface") continue;
-    const at = triangle * 9;
-    const second = positions.slice(at + 3, at + 6);
-    positions.copyWithin(at + 3, at + 6, at + 9);
-    positions.set(second, at + 6);
+    if (face !== "water") reverseWinding(positions, triangle);
   }
 };
