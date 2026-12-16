@@ -153,9 +153,29 @@ describe("camera controls", () => {
     expect(orbitCamera(DEFAULT_CAMERA, 0, -10).pitch).toBeCloseTo(-MAX_PITCH);
   });
 
-  it("clamps the dolly radius to the room interior", () => {
-    expect(dollyCamera(DEFAULT_CAMERA, 100).radius).toBeCloseTo(MAX_RADIUS);
-    expect(dollyCamera(DEFAULT_CAMERA, 0.001).radius).toBeCloseTo(MIN_RADIUS);
+  it("dollies without a range limit", () => {
+    expect(dollyCamera(DEFAULT_CAMERA, 100).radius).toBeCloseTo(
+      DEFAULT_CAMERA.radius * 100,
+      10,
+    );
+    expect(dollyCamera(DEFAULT_CAMERA, 0.001).radius).toBeCloseTo(
+      DEFAULT_CAMERA.radius * 0.001,
+      10,
+    );
+  });
+
+  it("keeps the camera usable at both ends of the dolly range", () => {
+    for (const factor of [0, Infinity]) {
+      const camera = dollyCamera(DEFAULT_CAMERA, factor);
+      expect(camera.radius).toBe(factor === 0 ? MIN_RADIUS : MAX_RADIUS);
+      const { forward } = cameraBasis(camera, ASPECT);
+      expect(length(forward)).toBeCloseTo(1);
+    }
+  });
+
+  it("dollies out of the nearest end by a wheel step", () => {
+    const nearest = dollyCamera(DEFAULT_CAMERA, 0);
+    expect(dollyCamera(nearest, 1.16).radius).toBeGreaterThan(MIN_RADIUS);
   });
 
   it("leaves yaw unwrapped so orbiting is continuous", () => {

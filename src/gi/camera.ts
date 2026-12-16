@@ -3,8 +3,7 @@ import { add, clamp, cross, dot, normalize, scale, sub, vec3 } from "@/gi/math";
 import type { SelectableScene } from "@/gi/scene";
 
 /**
- * Orbit camera with a pannable target and a dolly range clamped to
- * `[MIN_RADIUS, MAX_RADIUS]`.
+ * Orbit camera with a pannable target.
  */
 export type OrbitCamera = {
   readonly target: Vec3;
@@ -24,8 +23,10 @@ export type CameraBasis = {
   readonly aspect: number;
 };
 
-export const MIN_RADIUS = 0.15;
-export const MAX_RADIUS = 3.5;
+/** Keeps the eye from rounding onto the target, which would zero the view basis. */
+export const MIN_RADIUS = 1e-5;
+/** Chosen empirically, no fixed source: far beyond any scene (about 2 units wide), still exact in f32. */
+export const MAX_RADIUS = 1e6;
 export const MAX_PITCH = (75 * Math.PI) / 180;
 
 const WORLD_UP: Vec3 = vec3(0, 1, 0);
