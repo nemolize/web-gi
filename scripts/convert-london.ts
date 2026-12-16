@@ -7,12 +7,16 @@ import { normalsByAngle } from "./mesh-normals";
 import type { Group } from "./obj-simplify";
 import { MeshoptSimplifier } from "./obj-simplify";
 import { materialAlbedo } from "./obj-textures";
+import { shapeChannel } from "./river-channel";
 
 const TILE_CENTRE_CM = 50_000;
 const UNITS_PER_CM = 2 / 100_000;
 const TREE_MATERIALS = new Set(["M_TreeBark", "M_TreeLeaves"]);
 // The simplified trees have coarse canopy facets and right-angle trunk sides.
 const TREE_SMOOTHING_DEGREES = 90;
+const WATER_MATERIAL = "M_Water";
+const BED_MATERIAL = "M_Terrain";
+const WALL_MATERIAL = "M_Bridges";
 const SIMPLIFICATION_CM = new Map([
   ["M_Buildings", 75],
   ["M_TreeBark", 50],
@@ -66,6 +70,11 @@ export const main = async (args: readonly string[]): Promise<void> => {
   }
 
   const materials = await readMaterials(mtlPath, false);
+  const sourceMaterial = (name: string) => {
+    const found = materials.find((material) => material.name === name);
+    if (found === undefined) throw new Error(`Missing source material ${name}`);
+    return found;
+  };
   const groups = await readObj(
     objPath,
     materials.map(({ name }) => name),
@@ -96,7 +105,15 @@ export const main = async (args: readonly string[]): Promise<void> => {
       corner++;
     }
     const endTriangle = corner / 3;
-    materialIds.fill(material, firstTriangle, endTriangle);
+    if (materials[material]?.name === WATER_MATERIAL) {
+      shapeChannel(positions, materialIds, [firstTriangle, endTriangle], {
+        surface: material,
+        bed: materials.length,
+        wall: materials.length + 1,
+      });
+    } else {
+      materialIds.fill(material, firstTriangle, endTriangle);
+    }
     if (TREE_MATERIALS.has(materials[material]?.name ?? "")) {
       for (let triangle = firstTriangle; triangle < endTriangle; triangle++) {
         treeFaces.push(triangle);
@@ -108,14 +125,22 @@ export const main = async (args: readonly string[]): Promise<void> => {
     positions,
     normals: normalsByAngle(positions, treeFaces, TREE_SMOOTHING_DEGREES),
     materialIds,
-    materials: materials.map((material) => ({
-      ...(material.name === "M_Water" ? { surface: "water" as const } : {}),
-      albedo:
-        material.name === "M_Water"
-          ? vec3(0.08, 0.11, 0.095)
-          : vec3(...materialAlbedo(material, false, undefined)),
-      emission: vec3(0, 0, 0),
-    })),
+    materials: [
+      ...materials.map((material) => ({
+        ...(material.name === WATER_MATERIAL
+          ? { surface: "water" as const }
+          : {}),
+        albedo:
+          material.name === WATER_MATERIAL
+            ? vec3(0.08, 0.11, 0.095)
+            : vec3(...materialAlbedo(material, false, undefined)),
+        emission: vec3(0, 0, 0),
+      })),
+      ...[BED_MATERIAL, WALL_MATERIAL].map((name) => ({
+        albedo: vec3(...materialAlbedo(sourceMaterial(name), false, undefined)),
+        emission: vec3(0, 0, 0),
+      })),
+    ],
   });
   assertCityMeshFitsDevice(mesh);
   await writeMeshFile(mesh, outPath);
