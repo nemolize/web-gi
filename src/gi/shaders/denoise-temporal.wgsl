@@ -22,13 +22,14 @@ const FIREFLY_SIGMA: f32 = 3.0;
 /** Stands in for "no ceiling", above any luminance the shading pass can emit. */
 const NO_CEILING: f32 = 1e20;
 
-fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f) -> vec4f {
+fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f, fromFiltered: bool) -> vec4f {
   let previousLighting = lightingResolutionOf(uni.previousResolution);
   let texel = lightingTexelAt(uv, uni.previousResolution);
   let origin = vec2i(floor(texel));
   let fraction = fract(texel);
   var sum = vec4f(0.0);
   var weightSum = 0.0;
+  var weightSquares = 0.0;
   for (var dy = 0; dy < 2; dy++) {
     for (var dx = 0; dx < 2; dx++) {
       let coord = origin + vec2i(dx, dy);
@@ -44,9 +45,10 @@ fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f) -> vec4f {
       }
       let weight = select(1.0 - fraction.x, fraction.x, dx == 1)
         * select(1.0 - fraction.y, fraction.y, dy == 1);
-      let tap = textureLoad(texPreviousFiltered, coord, 0);
+      let tap = select(textureLoad(texHistory, coord, 0), textureLoad(texPreviousFiltered, coord, 0), fromFiltered);
       sum += vec4f(tap.xyz, abs(tap.w)) * weight;
       weightSum += weight;
+      weightSquares += weight * weight;
     }
   }
   if (weightSum <= 1e-6) {
@@ -54,7 +56,9 @@ fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f) -> vec4f {
   }
   let history = sum / weightSum;
   // Interpolated samples are correlated; cap confidence so new detail can converge.
-  return vec4f(history.xyz, min(history.w, 16.0));
+  // A single dominant tap is an exact fetch and keeps its full history.
+  let sharpness = clamp((weightSquares / (weightSum * weightSum) - 0.25) / 0.75, 0.0, 1.0);
+  return vec4f(history.xyz, min(history.w, select(mix(16.0, history.w, sharpness), 16.0, fromFiltered)));
 }
 
 // Excluding the centre prevents an outlier from raising its own ceiling;
@@ -122,22 +126,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (uni.historyFrames > 0u) {
     let uv = projectToUv(uni.prevCam, x);
     if (uv.z > 0.5) {
-      if (any(uni.previousResolution != uni.resolution)) {
-        let stored = resizedHistory(uv.xy, x, n);
-        history = stored.xyz;
-        historyLength = stored.w;
-      } else {
-        let prevPixel = lightingPixelAt(uv.xy, uni.resolution);
-        let prevDepth = textureLoad(texPrevDepth, prevPixel, 0).x;
-        let prevNormal = textureLoad(texPrevNormal, prevPixel, 0).xyz;
-        let prevPosition = surfacePosition(uni.prevCam, prevPixel, prevDepth);
-        let samePlane = abs(dot(prevPosition - x, n)) < PLANE_TOLERANCE;
-        if (surfaceHit(prevDepth) && samePlane && dot(prevNormal, n) > NORMAL_TOLERANCE) {
-          let stored = textureLoad(texHistory, prevPixel, 0);
-          history = stored.xyz;
-          historyLength = abs(stored.w);
-        }
-      }
+      let stored = resizedHistory(uv.xy, x, n, any(uni.previousResolution != uni.resolution));
+      history = stored.xyz;
+      historyLength = stored.w;
     }
   }
 

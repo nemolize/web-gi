@@ -21,6 +21,7 @@ const CASES = [
   { divisor: 2, render: 8, previous: 4, history: 8.5 },
   { divisor: 2, render: 8, previous: 3, history: 6.625 },
   { divisor: 1, render: 4, previous: 2, history: 7, animatedWater: true },
+  { divisor: 2, render: 4, previous: 4, history: 99, length: 64 },
 ];
 
 for (const {
@@ -28,6 +29,7 @@ for (const {
   render: renderSize,
   previous,
   history,
+  length = 16,
   animatedWater = false,
 } of CASES) {
   const surface = animatedWater ? "animated water" : "diffuse";
@@ -206,10 +208,10 @@ for (const {
     expect(result.error).toBeNull();
     const expected = animatedWater
       ? (history + 12) / 2
-      : (history * 16 + 12) / 17;
+      : (history * length + 12) / (length + 1);
     for (const value of result.transferred.slice(0, 3))
       expect(value).toBeCloseTo(expected, 4);
-    expect(result.transferred[3]).toBe(animatedWater ? -2 : 17);
+    expect(result.transferred[3]).toBe(animatedWater ? -2 : length + 1);
     expect(result.rejected).toEqual([12, 12, 12, animatedWater ? -1 : 1]);
   });
 }
