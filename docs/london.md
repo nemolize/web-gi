@@ -11,6 +11,11 @@ The adaptation translates and rescales the model, simplifies buildings and
 trees, smooths the shading on tree canopies and trunks, applies an opaque water
 material to the Thames, and packages the result with its acceleration structure.
 The source terrain, roads, bridges and water keep their original triangles.
+The source models the Thames as a closed volume about 5 m deep. Only its upward
+faces are water; the downward faces become a river bed in the source terrain
+colour and the side faces channel walls in the source bridge colour, both
+reversed to face into the channel, so a camera between the surface and the bed
+sees no ripples or sun reflection on them.
 The Shard's vertices are locked during building simplification to preserve its shape.
 
 At visible water surfaces, one reflection ray samples the sky or nearby
@@ -56,7 +61,7 @@ materials, so it needs no crop, terrain assembly, or material classification.
    0.75 m for buildings outside The Shard's protected area and at 0.50 m
    for trees. It smooths normals across shared edges up to 90° on tree bark
    and foliage, including right-angle joints in the simplified trunks. The
-   result goes from 833,364 to 335,629 triangles, with 33,065,880 bytes
+   result goes from 833,364 to 335,629 triangles, with 33,065,936 bytes
    (31.5 MiB). The converter checks the default WebGPU
    buffer limits as for Shibuya.
 
