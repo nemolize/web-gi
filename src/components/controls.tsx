@@ -1,4 +1,7 @@
-export {};
+import { Disclosure } from "@/components/Disclosure";
+import { SectionPinButton } from "@/components/Pinnable";
+import { PANEL_COLLAPSED_STORAGE_KEY } from "@/hooks/useCollapsed";
+import type { PinSectionTitle } from "@/utils/pins";
 
 export type SliderProps = {
   readonly label: string;
@@ -49,18 +52,29 @@ export const Slider = ({
 
 export const Section = ({
   title,
+  pinSection,
   children,
 }: {
   readonly title: string;
+  readonly pinSection?: PinSectionTitle;
   readonly children: React.ReactNode;
 }) => (
   <section
     aria-label={title}
     className="space-y-2 border-t border-neutral-800 pt-3 first:border-0 first:pt-0"
   >
-    <h2 className="text-xs font-semibold tracking-widest text-neutral-500 uppercase">
-      {title}
-    </h2>
-    {children}
+    <Disclosure
+      title={title}
+      storageKey={PANEL_COLLAPSED_STORAGE_KEY}
+      foldKey={pinSection ?? title}
+      action={
+        pinSection === undefined ? undefined : (
+          <SectionPinButton section={pinSection} title={title} />
+        )
+      }
+      bodyClassName="space-y-2"
+    >
+      {children}
+    </Disclosure>
   </section>
 );

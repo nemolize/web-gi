@@ -1,13 +1,18 @@
+import type { LucideIcon } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useRef } from "react";
 
 type HoldButtonProps = {
   readonly label: string;
-  readonly glyph: string;
+  readonly icon: LucideIcon;
   readonly onHoldChange: (held: boolean) => void;
 };
 
-export const HoldButton = ({ label, glyph, onHoldChange }: HoldButtonProps) => {
+export const HoldButton = ({
+  label,
+  icon: Icon,
+  onHoldChange,
+}: HoldButtonProps) => {
   const pointerRef = useRef<number | null>(null);
 
   const release = (event: ReactPointerEvent<HTMLButtonElement>): void => {
@@ -29,9 +34,9 @@ export const HoldButton = ({ label, glyph, onHoldChange }: HoldButtonProps) => {
       onPointerUp={release}
       onPointerCancel={release}
       onLostPointerCapture={release}
-      className="size-11 touch-none rounded-full border border-neutral-700 bg-neutral-950/60 text-lg text-neutral-200 backdrop-blur select-none active:bg-neutral-700"
+      className="size-11 touch-none rounded-full border border-neutral-700 bg-neutral-950/60 text-neutral-200 backdrop-blur select-none active:bg-neutral-700"
     >
-      {glyph}
+      <Icon aria-hidden="true" className="mx-auto size-5" />
     </button>
   );
 };

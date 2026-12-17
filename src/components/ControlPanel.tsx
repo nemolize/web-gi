@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
@@ -228,7 +229,7 @@ const SettingsSections = memo(
 
     return (
       <>
-        <Section title="Renderer">
+        <Section title="Renderer" pinSection="Renderer">
           <Pinnable id="mode" label="Mode">
             <Segmented<RenderMode>
               label="Mode"
@@ -282,7 +283,7 @@ const SettingsSections = memo(
           />
         )}
 
-        <Section title="Sun">
+        <Section title="Sun" pinSection="Sun">
           <Pinnable id="latitude" label="Latitude">
             <Slider
               label="Latitude"
@@ -347,7 +348,10 @@ const SettingsSections = memo(
           </p>
         </Section>
 
-        <Section title={bdpt ? "Direct light" : "Direct light (ReSTIR DI)"}>
+        <Section
+          title={bdpt ? "Direct light" : "Direct light (ReSTIR DI)"}
+          pinSection="Direct light"
+        >
           <Pinnable id="diEnabled" label="Enabled" group="Direct light">
             <Toggle
               label="Enabled"
@@ -409,6 +413,7 @@ const SettingsSections = memo(
           title={
             bdpt ? "Indirect light / path reuse" : "Indirect light (ReSTIR GI)"
           }
+          pinSection="Indirect light"
         >
           <Pinnable id="giEnabled" label="Enabled" group="Indirect light">
             <Toggle
@@ -459,7 +464,7 @@ const SettingsSections = memo(
           </Pinnable>
         </Section>
 
-        <Section title="Reuse & filtering">
+        <Section title="Reuse & filtering" pinSection="Reuse & filtering">
           <Pinnable id="spatialSamples" label="Spatial neighbours">
             <Slider
               label="Spatial neighbours"
@@ -524,7 +529,7 @@ const SettingsSections = memo(
           </Pinnable>
         </Section>
 
-        <Section title="Output">
+        <Section title="Output" pinSection="Output">
           <Pinnable id="smoothMotion" label="Smooth camera motion">
             <Toggle
               label="Smooth camera motion"
@@ -887,9 +892,9 @@ export const ControlPanel = ({
             type="button"
             aria-label="Close controls"
             onClick={closePanel}
-            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-2xl leading-none text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 lg:hidden"
+            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 lg:hidden"
           >
-            <span aria-hidden="true">×</span>
+            <X aria-hidden="true" className="size-6" />
           </button>
         </header>
 

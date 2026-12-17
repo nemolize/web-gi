@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { HoldButton } from "@/components/HoldButton";
@@ -84,14 +85,14 @@ export const JoystickControls = ({
       <div className="absolute right-(--rise-column-right) bottom-16 z-20 flex flex-col gap-2">
         <HoldButton
           label="Rise"
-          glyph="▲"
+          icon={ChevronUp}
           onHoldChange={(held) => {
             riseRef.current = held;
           }}
         />
         <HoldButton
           label="Descend"
-          glyph="▼"
+          icon={ChevronDown}
           onHoldChange={(held) => {
             descendRef.current = held;
           }}

@@ -77,7 +77,8 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   day (the clock of the time zone nearest the longitude); scenes with a sun and
   sky respond.
 - **Pins** also show a setting at the top right of the view, for quick changes. Scene and Time of day start pinned; the choice is kept in the browser.
-  Scene-specific settings cannot be pinned.
+  A section's pin button pins every setting it shows. Scene-specific settings cannot be pinned.
+- Settings sections, and their groups among the pins, fold from their headings; the folds are kept in the browser.
 - The last scene shown is kept in the browser and opens next time, unless the
   link names a scene or a benchmark.
 - A closed room is a box; primary rays cull back-facing surfaces, so the near

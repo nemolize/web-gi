@@ -40,3 +40,5 @@ export const PIN_SECTIONS = [
 export type PinId = (typeof PIN_SECTIONS)[number]["ids"][number];
 
 export const PIN_IDS = PIN_SECTIONS.flatMap<PinId>((section) => section.ids);
+
+export type PinSectionTitle = (typeof PIN_SECTIONS)[number]["title"];
