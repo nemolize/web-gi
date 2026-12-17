@@ -10,7 +10,7 @@ fn traceSphereTree(ro: vec3f, rd: vec3f, invRd: vec3f, tMax: f32, anyHit: bool) 
   let root = glassShapes[base];
   let extent = max(abs(root.centerKind.xyz - ro), abs(root.extentRadius.xyz - ro));
   // The quadratic can round to a hit just outside the geometric sphere at grazing angles.
-  let pad = vec3f(0.002 * max(extent.x, max(extent.y, extent.z)) + RAY_EPS);
+  let pad = vec3f(0.002 * max(extent.x, max(extent.y, extent.z)) + originOffset(ro));
   var best = ShapeHit(NO_SHAPE, tMax);
   var node = 0u;
   while (node < u32(root.centerKind.w)) {

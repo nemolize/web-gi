@@ -30,7 +30,7 @@ fn bdptExtendSubpathUnbounded(path: ptr<function, BdptSubpath>, first: HitInfo, 
         return;
       }
       direction = normalize(difference);
-      var connected = traceScene(hit.pos + direction * SURFACE_EPS, direction);
+      var connected = traceScene(offsetAlongRay(hit.pos, hit.normal, direction), direction);
       if (!connected.hit || connected.materialIndex > 0u || length(connected.pos - reconnection.xyz) > 2.0 * SURFACE_EPS
         || connected.quadIndex != surfaceCode / 2u || connected.frontFace != ((surfaceCode & 1u) == 1u)) {
         (*path).count = 0u;
@@ -41,7 +41,7 @@ fn bdptExtendSubpathUnbounded(path: ptr<function, BdptSubpath>, first: HitInfo, 
       hit = connected;
       continue;
     }
-    hit = traceScene(hit.pos + direction * SURFACE_EPS, direction);
+    hit = traceScene(offsetAlongRay(hit.pos, hit.normal, direction), direction);
   }
 }
 
@@ -81,6 +81,6 @@ fn bdptBuildLightSubpathUnbounded(seed: u32, maximumVertices: u32, path: ptr<fun
   if (directionPdf <= 0.0 || maximumVertices == 1u) {
     return;
   }
-  let first = traceScene(light.pos + direction * SURFACE_EPS, direction);
+  let first = traceScene(offsetAlongRay(light.pos, light.normal, direction), direction);
   bdptExtendSubpathUnbounded(path, first, direction, light.emission * PI / light.pdfArea, false, maximumVertices, vec4f(0.0), 0u);
 }

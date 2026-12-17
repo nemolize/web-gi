@@ -9,6 +9,7 @@ import {
   type SceneControlSettings,
 } from "@/gi/scene-controls";
 import { solarAngles, TOKYO } from "@/gi/sky-model";
+import { STREET_LOW_OCCLUDERS_TIME } from "@/gi/street-low-occluders";
 import { SUNSET_DUNES_TIME } from "@/gi/sunset-dunes";
 
 export const RENDER_MODES = ["restir", "path-traced", "reference"] as const;
@@ -128,6 +129,7 @@ const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
   rooftopCity: ROOFTOP_CITY_TIME,
   instancingTrees: INSTANCING_FIXTURE_TIME,
   instancingVending: INSTANCING_FIXTURE_TIME,
+  streetLowOccluders: STREET_LOW_OCCLUDERS_TIME,
   generatedTerrain: GENERATED_TERRAIN_TIME,
   sanFrancisco: SAN_FRANCISCO_TIME,
   berlin: BERLIN_TIME,

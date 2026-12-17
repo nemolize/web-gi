@@ -120,7 +120,7 @@ fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
   let rippledNormal = normalize(tilted);
   let rippledDirection = reflect(incoming, rippledNormal);
   let direction = select(reflect(incoming, hit.normal), rippledDirection, dot(rippledDirection, hit.normal) > 0.0);
-  let reflected = traceScene(hit.pos + hit.normal * SURFACE_EPS, direction);
+  let reflected = traceScene(hit.pos + hit.normal * originOffset(hit.pos), direction);
   var radiance: vec3f;
   // Water on a slope is lit as level, so a grazing ray can run back into it.
   if (reflected.hit && !reflected.water) {

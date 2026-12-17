@@ -12,6 +12,9 @@ describe("ReSTIR first-bounce rays", () => {
         /trace(?:Scene|EnvironmentOccluded)\((.*), dir\)/g,
       ),
     ].map((match) => match[1]);
-    expect(rays).toEqual(Array(4).fill("firstBounceOrigin(x, dir)"));
+    expect(rays).toHaveLength(4);
+    for (const ray of rays) {
+      expect(ray).toMatch(/^firstBounceOrigin\(x, \w+, dir\)$/);
+    }
   });
 });

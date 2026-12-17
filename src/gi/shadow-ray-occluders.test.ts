@@ -6,7 +6,11 @@ import type { Vec3 } from "@/gi/math";
 import { add, normalize, scale, sub, vec3 } from "@/gi/math";
 import { makeSceneMesh } from "@/gi/mesh";
 import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
-import { intersectQuad, RAY_EPS } from "@/gi/ray-quad.test-helper";
+import {
+  intersectQuad,
+  originOffset,
+  visibleSegmentLength,
+} from "@/gi/ray-quad.test-helper";
 import type { Quad } from "@/gi/scene";
 import {
   BLACK_SKY,
@@ -19,7 +23,6 @@ import {
   sunDirection,
 } from "@/gi/scene";
 
-const SURFACE_EPS = 1e-3;
 const SEGMENTS = 200_000;
 const T_FAR = 1e20;
 
@@ -41,7 +44,7 @@ const segmentHitsBounds = (
   tMax: number,
 ): boolean => {
   const axes = ["x", "y", "z"] as const;
-  let enter = RAY_EPS;
+  let enter = originOffset(ro);
   let exit = tMax;
   for (const axis of axes) {
     const a = (lo[axis] - ro[axis]) * invRd[axis];
@@ -78,7 +81,7 @@ describe("clustered traversal", () => {
       // the block faces lying flat on the floor are unreachable.
       const reachable = quads.filter((q) => {
         const centre = add(q.origin, scale(add(q.u, q.v), 0.5));
-        const lifted = add(centre, scale(q.normal, SURFACE_EPS));
+        const lifted = add(centre, scale(q.normal, originOffset(centre)));
         return (
           lifted.x > 0 &&
           lifted.x < 1 &&
@@ -102,12 +105,16 @@ describe("clustered traversal", () => {
       let blocked: string | null = null;
       for (let i = 0; i < SEGMENTS; i++) {
         const from = pick();
-        const origin = add(pointOn(from), scale(from.normal, SURFACE_EPS));
+        const surfacePoint = pointOn(from);
+        const origin = add(
+          surfacePoint,
+          scale(from.normal, originOffset(surfacePoint)),
+        );
         const destination = pointOn(pick());
         const delta = sub(destination, origin);
         const distance = Math.hypot(delta.x, delta.y, delta.z);
-        const tMax = distance - 2 * SURFACE_EPS;
-        if (distance < 1e-5 || tMax <= RAY_EPS) continue;
+        const tMax = visibleSegmentLength(surfacePoint, destination);
+        if (distance < 1e-5 || tMax <= originOffset(origin)) continue;
         const direction = normalize(delta);
         tested++;
         for (const wall of walls) {
@@ -151,9 +158,10 @@ describe("clustered traversal", () => {
       // Aim a segment through each quad so sparse occluders are exercised too.
       for (const quad of occluders) {
         const center = add(quad.origin, scale(add(quad.u, quad.v), 0.5));
-        const origin = add(center, scale(quad.normal, SURFACE_EPS));
+        const height = 4 * originOffset(center);
+        const origin = add(center, scale(quad.normal, height));
         const direction = scale(quad.normal, -1);
-        expect(clusteredHit(origin, direction, 2 * SURFACE_EPS)).toBe(true);
+        expect(clusteredHit(origin, direction, 2 * height)).toBe(true);
       }
 
       let disagreements = 0;

@@ -33,7 +33,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     return;
   }
   let surface = resolveMeshHit(primary.tri, primary.t, ro, rd);
-  let origin = surface.pos + surface.normal * SURFACE_EPS;
+  let origin = surface.pos + surface.normal * originOffset(surface.pos);
 
   let bounce = cosineSampleHemisphere(surface.normal, hash01(seed * 5u), hash01(seed * 5u + 1u));
   _ = traceMeshClosest(origin, bounce, T_FAR, false);
@@ -43,8 +43,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let light = sampleLight(hash01(seed * 5u + 2u), hash01(seed * 5u + 3u), hash01(seed * 5u + 4u));
     let toLight = light.pos - origin;
     let distance = length(toLight);
-    if (distance > 2.0 * SURFACE_EPS) {
-      _ = traceMeshOccluded(origin, toLight / distance, distance - 2.0 * SURFACE_EPS);
+    let segment = visibleSegmentLength(surface.pos, light.pos);
+    if (segment > 0.0) {
+      _ = traceMeshOccluded(origin, toLight / distance, segment);
       countRay(2u);
     }
   }

@@ -38,6 +38,10 @@ import {
   sphereFieldGroundY,
   sphereFieldLandmarks,
 } from "@/gi/sphere-field";
+import {
+  STREET_LOW_OCCLUDERS_SCALE,
+  STREET_LOW_OCCLUDERS_TIME,
+} from "@/gi/street-low-occluders";
 import { SUNSET_DUNES_SCALE, SUNSET_DUNES_TIME } from "@/gi/sunset-dunes";
 
 export type Material = {
@@ -201,6 +205,7 @@ export const BENCHMARK_ONLY_SCENES: readonly SelectableScene[] = [
   "manyLights",
   "instancingTrees",
   "instancingVending",
+  "streetLowOccluders",
 ];
 
 export const MESH_SCENE_VARIANTS = [
@@ -222,6 +227,7 @@ export const MESH_SCENE_VARIANTS = [
   "berlin",
   "instancingTrees",
   "instancingVending",
+  "streetLowOccluders",
 ] as const;
 export type MeshSceneVariant = (typeof MESH_SCENE_VARIANTS)[number];
 export type SelectableScene = SceneVariant | MeshSceneVariant;
@@ -262,6 +268,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   rooftopCity: "Rooftop city",
   instancingTrees: "Instancing baseline: 10,000 trees",
   instancingVending: "Instancing baseline: 1,000 vending machines",
+  streetLowOccluders: "Ray offsets: 20 cm and 50 cm boxes",
   generatedTerrain: "Generated terrain",
 };
 
@@ -919,6 +926,13 @@ export const buildInstancingFixtureScene = (mesh: SceneMesh): Scene =>
     mesh,
     INSTANCING_FIXTURE_TIME,
     INSTANCING_FIXTURE_SCALE,
+  );
+
+export const buildStreetLowOccludersScene = (mesh: SceneMesh): Scene =>
+  buildTimedDaylightScene(
+    mesh,
+    STREET_LOW_OCCLUDERS_TIME,
+    STREET_LOW_OCCLUDERS_SCALE,
   );
 
 export const buildGeneratedTerrainScene = (mesh: SceneMesh): Scene =>

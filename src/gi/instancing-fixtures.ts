@@ -23,11 +23,14 @@ export const VENDING_MACHINE_COUNT = 1_000;
 export const VENDING_MACHINE_TRIANGLES = 12;
 export const VENDING_EMISSIVE_TRIANGLES = 2;
 
-const UNIT = 1 / INSTANCING_FIXTURE_SCALE.metresPerUnit;
+export const UNIT = 1 / INSTANCING_FIXTURE_SCALE.metresPerUnit;
 const GROUND_HALF_SIDE_M = 250;
 const GROUND_ID = 0;
 
-const material = (albedo: Vertex, emission: Vertex = [0, 0, 0]): Material => ({
+export const material = (
+  albedo: Vertex,
+  emission: Vertex = [0, 0, 0],
+): Material => ({
   albedo: vec3(...albedo),
   emission: vec3(...emission),
 });
@@ -73,7 +76,7 @@ const appendCopies = (
   }
 };
 
-const groundQuad = (sink: TriangleSink): void => {
+export const groundQuad = (sink: TriangleSink): void => {
   const side = GROUND_HALF_SIDE_M * UNIT;
   appendQuad(
     sink,
@@ -85,7 +88,7 @@ const groundQuad = (sink: TriangleSink): void => {
   );
 };
 
-const finish = (
+export const finish = (
   sink: TriangleSink,
   materials: readonly Material[],
   normals?: readonly number[],

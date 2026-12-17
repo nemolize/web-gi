@@ -19,7 +19,7 @@ fn glassDiagnostic(ro: vec3f, rd: vec3f) -> f32 {
   if (dot(insideDirection, insideDirection) == 0.0) {
     return 1.0;
   }
-  let exit = traceScene(entry.pos + insideDirection * SURFACE_EPS, insideDirection);
+  let exit = traceScene(offsetAlongRay(entry.pos, entry.normal, insideDirection), insideDirection);
   if (!exit.hit || exit.materialIndex != entry.materialIndex || exit.frontFace) {
     return 1.0;
   }
@@ -32,7 +32,7 @@ fn glassDiagnostic(ro: vec3f, rd: vec3f) -> f32 {
   if (dot(outsideDirection, outsideDirection) == 0.0) {
     return 1.0;
   }
-  let backdrop = traceScene(exit.pos + outsideDirection * SURFACE_EPS, outsideDirection);
+  let backdrop = traceScene(offsetAlongRay(exit.pos, exit.normal, outsideDirection), outsideDirection);
   let transmittedCode = 1.0 + f32(entry.materialIndex);
   return select(1.0, transmittedCode, backdrop.hit && backdrop.materialIndex == 0u);
 }

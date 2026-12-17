@@ -36,7 +36,7 @@ fn intersectQuad(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
   }
   let origin = quads[index].origin.xyz;
   let t = dot(normal, origin - ro) / denom;
-  if (t <= RAY_EPS || t >= tMax) {
+  if (t <= originOffset(ro) || t >= tMax) {
     return -1.0;
   }
   // `u.w` / `v.w` carry 1/|u|^2 and 1/|v|^2 from `packQuads`: recomputing them
@@ -66,11 +66,12 @@ fn intersectSphere(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
   }
   let root = sqrt(discriminant);
   let near = -halfB - root;
-  if (near > RAY_EPS && near < tMax) {
+  let tMin = originOffset(ro);
+  if (near > tMin && near < tMax) {
     return near;
   }
   let far = -halfB + root;
-  return select(-1.0, far, far > RAY_EPS && far < tMax);
+  return select(-1.0, far, far > tMin && far < tMax);
 }
 
 fn intersectBox(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
@@ -87,8 +88,9 @@ fn intersectBox(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
   if (enter > exit) {
     return -1.0;
   }
-  let t = select(exit, enter, enter > RAY_EPS);
-  return select(-1.0, t, t > RAY_EPS && t < tMax);
+  let tMin = originOffset(ro);
+  let t = select(exit, enter, enter > tMin);
+  return select(-1.0, t, t > tMin && t < tMax);
 }
 
 fn intersectGlassShape(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
@@ -163,13 +165,13 @@ fn safeInverse(v: f32) -> f32 {
   return 1.0 / v;
 }
 
-/** Whether the segment `[RAY_EPS, tMax]` along `rd` can meet the box at all. */
+/** Whether the segment `[originOffset(ro), tMax]` along `rd` can meet the box at all. */
 fn segmentHitsBounds(lo: vec3f, hi: vec3f, ro: vec3f, invRd: vec3f, tMax: f32) -> bool {
   let a = (lo - ro) * invRd;
   let b = (hi - ro) * invRd;
   let near = min(a, b);
   let far = max(a, b);
-  let enter = max(max(near.x, near.y), max(near.z, RAY_EPS));
+  let enter = max(max(near.x, near.y), max(near.z, originOffset(ro)));
   let exit = min(min(far.x, far.y), min(far.z, tMax));
   return enter <= exit;
 }
@@ -311,8 +313,8 @@ fn traceOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
 
 // Offset along the ray, not the normal: seen from `x` the hit must keep the
 // cosine the source pdf has, or a grazing GI sample's weight diverges.
-fn firstBounceOrigin(x: vec3f, dir: vec3f) -> vec3f {
-  return x + dir * SURFACE_EPS;
+fn firstBounceOrigin(x: vec3f, n: vec3f, dir: vec3f) -> vec3f {
+  return offsetAlongRay(x, n, dir);
 }
 
 // Environment shadow rays can cross a closed room's walls, so test every cluster.
@@ -328,7 +330,7 @@ fn mutuallyVisible(origin: vec3f, originNormal: vec3f, destination: vec3f) -> bo
     return true;
   }
   let dir = d / dist;
-  return !traceOccluded(origin + originNormal * SURFACE_EPS, dir, dist - 2.0 * SURFACE_EPS);
+  return !traceOccluded(origin + originNormal * originOffset(origin), dir, visibleSegmentLength(origin, destination));
 }
 
 // ---------------------------------------------------------------- sky and sun
@@ -401,7 +403,7 @@ fn sunDiffuse(pos: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
   if (cosine <= 0.0 || maxComponent(uni.sunIrradiance.xyz) <= 0.0) {
     return vec3f(0.0);
   }
-  if (traceEnvironmentOccluded(pos + n * SURFACE_EPS, uni.sunDirection.xyz)) {
+  if (traceEnvironmentOccluded(pos + n * originOffset(pos), uni.sunDirection.xyz)) {
     return vec3f(0.0);
   }
   return albedo * uni.sunIrradiance.xyz * (cosine * INV_PI);
@@ -576,7 +578,7 @@ fn nextEventEstimation(pos: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
   if (cosX <= 0.0 || cosL <= 0.0) {
     return vec3f(0.0);
   }
-  if (traceOccluded(pos + n * SURFACE_EPS, wi, dist - 2.0 * SURFACE_EPS)) {
+  if (traceOccluded(pos + n * originOffset(pos), wi, visibleSegmentLength(pos, ls.pos))) {
     return vec3f(0.0);
   }
   return albedo * INV_PI * ls.emission * (cosX * cosL / dist2) / ls.pdfArea;
@@ -667,7 +669,7 @@ fn tracePath(
       dir = cosineSampleHemisphere(normal, rand(), rand());
     }
 
-    let hit = traceScene(pos + dir * SURFACE_EPS, dir);
+    let hit = traceScene(offsetAlongRay(pos, normal, dir), dir);
     if (!hit.hit) {
       radiance += throughput * skyRadiance(dir);
       break;
