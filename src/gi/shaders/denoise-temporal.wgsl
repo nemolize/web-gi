@@ -22,7 +22,17 @@ const FIREFLY_SIGMA: f32 = 3.0;
 /** Stands in for "no ceiling", above any luminance the shading pass can emit. */
 const NO_CEILING: f32 = 1e20;
 
-fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f, fromFiltered: bool) -> vec4f {
+/** History length kept once interpolation has blurred it: chosen empirically, no fixed source (docs/adr/0015). */
+const INTERPOLATED_HISTORY_CAP: f32 = 16.0;
+/** Sum of squared bilinear weights when all four taps weigh the same. */
+const EVEN_TAPS_WEIGHT_SQUARES: f32 = 0.25;
+
+/**
+ * Previous frame's history at `uv`, bilinearly resampled over the taps on the same surface.
+ * After a resize it reads the filtered output and always caps the length; at the same size it
+ * reads the raw accumulation and caps it by how far the fetch is from a single exact tap.
+ */
+fn reprojectedHistory(uv: vec2f, x: vec3f, n: vec3f, resized: bool) -> vec4f {
   let previousLighting = lightingResolutionOf(uni.previousResolution);
   let texel = lightingTexelAt(uv, uni.previousResolution);
   let origin = vec2i(floor(texel));
@@ -45,7 +55,12 @@ fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f, fromFiltered: bool) -> vec4f {
       }
       let weight = select(1.0 - fraction.x, fraction.x, dx == 1)
         * select(1.0 - fraction.y, fraction.y, dy == 1);
-      let tap = select(textureLoad(texHistory, coord, 0), textureLoad(texPreviousFiltered, coord, 0), fromFiltered);
+      var tap: vec4f;
+      if (resized) {
+        tap = textureLoad(texPreviousFiltered, coord, 0);
+      } else {
+        tap = textureLoad(texHistory, coord, 0);
+      }
       sum += vec4f(tap.xyz, abs(tap.w)) * weight;
       weightSum += weight;
       weightSquares += weight * weight;
@@ -56,9 +71,10 @@ fn resizedHistory(uv: vec2f, x: vec3f, n: vec3f, fromFiltered: bool) -> vec4f {
   }
   let history = sum / weightSum;
   // Interpolated samples are correlated; cap confidence so new detail can converge.
-  // A single dominant tap is an exact fetch and keeps its full history.
-  let sharpness = clamp((weightSquares / (weightSum * weightSum) - 0.25) / 0.75, 0.0, 1.0);
-  return vec4f(history.xyz, min(history.w, select(mix(16.0, history.w, sharpness), 16.0, fromFiltered)));
+  // Raw weights, not renormalised ones: a lone surviving tap of weight 0.25 is no exact fetch.
+  let sharpness = clamp((weightSquares - EVEN_TAPS_WEIGHT_SQUARES) / (1.0 - EVEN_TAPS_WEIGHT_SQUARES), 0.0, 1.0);
+  let cap = select(mix(INTERPOLATED_HISTORY_CAP, history.w, sharpness), INTERPOLATED_HISTORY_CAP, resized);
+  return vec4f(history.xyz, min(history.w, cap));
 }
 
 // Excluding the centre prevents an outlier from raising its own ceiling;
@@ -126,7 +142,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (uni.historyFrames > 0u) {
     let uv = projectToUv(uni.prevCam, x);
     if (uv.z > 0.5) {
-      let stored = resizedHistory(uv.xy, x, n, any(uni.previousResolution != uni.resolution));
+      let stored = reprojectedHistory(uv.xy, x, n, any(uni.previousResolution != uni.resolution));
       history = stored.xyz;
       historyLength = stored.w;
     }
