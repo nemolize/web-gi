@@ -360,17 +360,17 @@ export const main = async (args: readonly string[]): Promise<void> => {
     );
   }
 
-  const park = boxed(PARK);
   const trellis = boxed(TRELLIS);
   const { bridgeFootprint: underBridge, pools } = landmarks;
   const built = [...underBridge, ...pools];
+  const isOpenGround = (at: number) =>
+    (labels[at] ?? -1) === -1 && grid.deck[at] === -Infinity;
   const trees = findTrees(grid, TREES, (x, y, at) => {
     return (
       rectHas(extent, x, y) &&
-      grid.deck[at] === -Infinity &&
+      isOpenGround(at) &&
       !rectHas(trellis, x, y) &&
       !built.some((plan) => polygonHas(plan, [x, y])) &&
-      (labels[at] ?? -1) === -1 &&
       !waterways.some((water) => polygonHas(water, [x, y]))
     );
   });
@@ -381,6 +381,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
 
   const groundExtent = { minX, minY, maxX, maxY };
   const { land, water } = partitionGround(groundExtent, waterways);
+  const park = boxed(PARK);
   const lawnOutlines = (
     await Promise.all(
       [park, boxed(LAKESHORE)].map((window) =>
@@ -391,8 +392,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
           toMercator,
           year: IMAGERY_YEAR,
           state: IMAGERY_STATE,
-          isOpenGround: (at) =>
-            (labels[at] ?? -1) === -1 && grid.deck[at] === -Infinity,
+          isOpenGround,
         }),
       ),
     )

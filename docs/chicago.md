@@ -76,14 +76,13 @@ point cloud, so the buildings are derived from it:
   crown without a trunk, as tall as that point, in one of three greens. The
   steel trellis over the Pritzker Pavilion lawn is classed as vegetation, so no
   trees are taken from a rectangle around it, nor on the bridge or the pool.
-- Ground inside the same park rectangle is lawn where the imagery reflects at
+- Ground inside the Millennium and Grant Park rectangle is lawn where the imagery reflects at
   least as much near infrared as red (NDVI of 0 or more), outside buildings and
   bridge decks, the BP bridge included. Lawn under a tree crown is what the
   crown looks like from above. Outlines are simplified with a one-cell
   tolerance; patches under 12 cells and holes under 4 are dropped.
 - Lawns also cover the lakeshore from the river's mouth north to 41.896° N,
-  Navy Pier's Gateway Park and Olive Park included, outlined the same way,
-  without trees.
+  Navy Pier's Gateway Park and Olive Park included, outlined the same way.
 - The landmarks are built by hand in `scripts/chicago-landmarks.ts`: plans
   traced on the imagery, heights read off the lidar. The bandshell's steel
   plates, the fountain's two glass towers and reflecting pool, the trellis and
