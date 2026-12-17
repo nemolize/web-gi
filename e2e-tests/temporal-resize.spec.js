@@ -21,6 +21,24 @@ const CASES = [
   { divisor: 2, render: 8, previous: 4, history: 8.5 },
   { divisor: 2, render: 8, previous: 3, history: 6.625 },
   { divisor: 1, render: 4, previous: 2, history: 7, animatedWater: true },
+  { divisor: 2, render: 4, previous: 4, history: 99, historyLength: 64 },
+  {
+    divisor: 2,
+    render: 4,
+    previous: 4,
+    history: 75,
+    historyLength: 26 + 2 / 3,
+    prevShiftX: 0.5,
+  },
+  {
+    divisor: 2,
+    render: 4,
+    previous: 4,
+    history: 99,
+    historyLength: 16,
+    prevShiftX: 0.5,
+    rejectLeft: true,
+  },
 ];
 
 for (const {
@@ -28,10 +46,17 @@ for (const {
   render: renderSize,
   previous,
   history,
+  historyLength = 16,
+  prevShiftX = 0,
+  rejectLeft = false,
   animatedWater = false,
 } of CASES) {
   const surface = animatedWater ? "animated water" : "diffuse";
-  test(`resolution changes interpolate ${surface} history and reject other surfaces at lighting 1/${String(divisor)}, ${String(renderSize)}px from ${String(previous)}px`, async ({
+  const change =
+    renderSize === previous
+      ? `same-size reprojection ${prevShiftX === 0 ? "keeps exact" : "interpolates"}${rejectLeft ? " one-sided" : ""} history`
+      : `resolution changes interpolate ${surface} history and reject other surfaces`;
+  test(`${change} at lighting 1/${String(divisor)}, ${String(renderSize)}px from ${String(previous)}px`, async ({
     page,
   }) => {
     await page.goto("/");
@@ -43,6 +68,8 @@ for (const {
         previous,
         divisorShift,
         animatedWater,
+        prevShiftX,
+        rejectLeft,
       }) => {
         const adapter = await navigator.gpu?.requestAdapter();
         if (!adapter) return null;
@@ -62,6 +89,7 @@ for (const {
               offset,
             );
           }
+          floats[16] = prevShiftX;
           integers.set([renderSize, renderSize, 0, 0], 32);
           integers[42] =
             (divisor << divisorShift) |
@@ -97,8 +125,8 @@ for (const {
             texture(() => [1, 0, 0, 0]),
             texture(() => [0, 0, 1, 0]),
             texture(() => [1, 0, 0, 0]),
-            texture(() => [0, 0, 1, 0]),
-            texture(() => [99, 99, 99, 64]),
+            texture((x) => [0, 0, rejectLeft && x === 0 ? -1 : 1, 0]),
+            texture((x) => (x === 1 ? [99, 99, 99, 64] : [51, 51, 51, 32])),
           ];
           const output = device.createTexture({
             size: [4, 4],
@@ -200,16 +228,21 @@ for (const {
         previous,
         divisorShift: LIGHTING_DIVISOR_SHIFT,
         animatedWater,
+        prevShiftX,
+        rejectLeft,
       },
     );
     test.skip(result === null, "requires a WebGPU adapter");
     expect(result.error).toBeNull();
     const expected = animatedWater
       ? (history + 12) / 2
-      : (history * 16 + 12) / 17;
+      : (history * historyLength + 12) / (historyLength + 1);
     for (const value of result.transferred.slice(0, 3))
       expect(value).toBeCloseTo(expected, 4);
-    expect(result.transferred[3]).toBe(animatedWater ? -2 : 17);
+    expect(result.transferred[3]).toBeCloseTo(
+      animatedWater ? -2 : historyLength + 1,
+      4,
+    );
     expect(result.rejected).toEqual([12, 12, 12, animatedWater ? -1 : 1]);
   });
 }
