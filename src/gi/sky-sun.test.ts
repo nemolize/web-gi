@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import { atmosphereModel, sunIrradianceAtGround } from "@/gi/atmosphere";
 import { bdptVertexLimitForScene } from "@/gi/bdpt/pipeline";
 import { vec3 } from "@/gi/math";
-import { BLACK_SKY, buildFurnaceScene, buildScene } from "@/gi/scene";
+import {
+  BLACK_SKY,
+  buildFurnaceScene,
+  buildScene,
+  sunDirection,
+} from "@/gi/scene";
 import {
   clampSunAzimuth,
   clampSunElevation,
@@ -20,14 +26,23 @@ import giWgsl from "@/gi/shaders/restir-gi.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import {
+  SKY_LUT_AZIMUTH,
+  SKY_LUT_ELEVATION,
+  SKY_LUT_TEXELS,
+  skyRadianceFromTable,
+  skyTable,
+} from "@/gi/sky-table";
+import {
   createUniformData,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
   SKY_LANES_OFFSET,
+  SKY_LUT_OFFSET,
   UNIFORM_BYTES,
   WATER_PHASE_OFFSET,
   writeSkyAndSun,
 } from "@/gi/uniforms";
+import { wgslConstant } from "@/gi/wgsl-constant.test-helper";
 
 const allShaders = import.meta.glob<string>("./shaders/*.wgsl", {
   query: "?raw",
@@ -65,11 +80,15 @@ const uniformLayout = (): {
   const offsets: Record<string, number> = {};
   let offset = 0;
   let largest = 1;
-  for (const line of body.replace(/\/\/[^\n]*/g, "").split(",")) {
-    const match = /(\w+)\s*:\s*(\w+)/.exec(line);
-    if (match === null) continue;
-    const [, name = "", type = ""] = match;
-    const layout = WGSL_SIZES[type];
+  const members = body
+    .replace(/\/\/[^\n]*/g, "")
+    .matchAll(/(\w+)\s*:\s*(array<vec4f,\s*(\w+)>|\w+)\s*,/g);
+  for (const match of members) {
+    const [, name = "", type = "", count] = match;
+    const layout =
+      count === undefined
+        ? WGSL_SIZES[type]
+        : { size: 16 * wgslConstant(commonWgsl, count), align: 16 };
     if (layout === undefined) throw new Error(`unknown WGSL type ${type}`);
     offset = Math.ceil(offset / layout.align) * layout.align;
     offsets[name] = offset;
@@ -98,6 +117,16 @@ describe("Uniforms buffer", () => {
 
   it("writes the water phase where the WGSL struct declares it", () => {
     expect(uniformLayout().offsets["waterPhase"]).toBe(WATER_PHASE_OFFSET);
+  });
+
+  it("writes the sky table where the WGSL struct declares it, as many texels as the shader reads", () => {
+    expect(uniformLayout().offsets["skyTable"]).toBe(SKY_LUT_OFFSET);
+    expect(wgslConstant(commonWgsl, "SKY_LUT_ELEVATION")).toBe(
+      SKY_LUT_ELEVATION,
+    );
+    expect(wgslConstant(commonWgsl, "SKY_LUT_AZIMUTH")).toBe(SKY_LUT_AZIMUTH);
+    expect(wgslConstant(commonWgsl, "SKY_LUT_TEXELS")).toBe(SKY_LUT_TEXELS);
+    expect(SKY_LUT_ELEVATION * SKY_LUT_AZIMUTH).toBe(SKY_LUT_TEXELS);
   });
 
   it("puts the sky and sun lanes after the first 224 bytes", () => {
@@ -139,8 +168,64 @@ describe("Uniforms buffer", () => {
     expect(lane(0)).toEqual(Object.values(scene.sky.horizon).map(Math.fround));
     expect(lane(1)).toEqual(Object.values(scene.sky.zenith).map(Math.fround));
     expect(lane(2)[1]).toBeCloseTo(1);
+    const incident = scene.sun.irradiance;
+    const atGround = sunIrradianceAtGround(atmosphereModel(), 90, incident);
     expect(lane(3)).toEqual(
-      Object.values(scene.sun.irradiance).map(Math.fround),
+      [atGround.x, atGround.y, atGround.z].map(Math.fround),
+    );
+    expect(lane(3)[2]).toBeLessThan(incident.z);
+  });
+
+  it("attenuates the incident sun once, whatever the scene's own sun lane holds", () => {
+    const scene = buildScene("outdoor");
+    const view = new DataView(createUniformData());
+    writeSkyAndSun(view, scene, { sunAzimuthDeg: 0, sunElevationDeg: 30 });
+    const written = [0, 4, 8].map((o) =>
+      view.getFloat32(SKY_LANES_OFFSET + 3 * 16 + o, true),
+    );
+    const once = sunIrradianceAtGround(
+      atmosphereModel(),
+      30,
+      scene.sun.irradiance,
+    );
+    expect(written).toEqual([once.x, once.y, once.z].map(Math.fround));
+  });
+
+  it("carries the share of the disc above the horizon beside the irradiance, and 1 without an atmosphere", () => {
+    const lane = (scene: ReturnType<typeof buildScene>, elevation: number) => {
+      const view = new DataView(createUniformData());
+      writeSkyAndSun(view, scene, {
+        sunAzimuthDeg: 0,
+        sunElevationDeg: elevation,
+      });
+      return view.getFloat32(SKY_LANES_OFFSET + 3 * 16 + 12, true);
+    };
+    expect(lane(buildScene("outdoor"), 0)).toBeCloseTo(0.5, 6);
+    expect(lane(buildScene("outdoor"), 30)).toBe(1);
+    expect(lane(buildScene("classic"), 0)).toBe(1);
+    expect(sceneWgsl).toMatch(
+      /sunIrradiance\.xyz \/ max\(uni\.sunIrradiance\.w, 1e-6\)/,
+    );
+  });
+
+  it("writes the sky table the shader reads, and turns the sun off below the horizon", () => {
+    const scene = buildScene("outdoor");
+    const view = new DataView(createUniformData());
+    writeSkyAndSun(view, scene, { sunAzimuthDeg: 0, sunElevationDeg: -10 });
+    const written = new Float32Array(
+      view.buffer,
+      SKY_LUT_OFFSET,
+      SKY_LUT_TEXELS * 4,
+    );
+    expect(written).toEqual(
+      skyTable(atmosphereModel(), -10, scene.sun.irradiance),
+    );
+    expect(new Float32Array(view.buffer, SKY_LANES_OFFSET + 3 * 16, 3)).toEqual(
+      new Float32Array(3),
+    );
+    const sun = sunDirection(0, -10);
+    expect(skyRadianceFromTable(written, vec3(0, 1, 0), sun).z).toBeGreaterThan(
+      0,
     );
   });
 
@@ -152,7 +237,7 @@ describe("Uniforms buffer", () => {
     const lanes = new Float32Array(view.buffer, SKY_LANES_OFFSET, 16);
     expect(lanes.slice(0, 3)).toEqual(new Float32Array(3));
     expect(lanes.slice(4, 7)).toEqual(new Float32Array(3));
-    expect(lanes.slice(12, 16)).toEqual(new Float32Array(4));
+    expect(lanes.slice(12, 16)).toEqual(new Float32Array([0, 0, 0, 1]));
   });
 
   it("clamps the sun angles to their ranges", () => {

@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { atmosphereModel } from "@/gi/atmosphere";
 import { cameraBasis, DEFAULT_CAMERA, primaryRayDirection } from "@/gi/camera";
+import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import { buildScene, sunDirection } from "@/gi/scene";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
-import { atmosphere, atmosphereRadiance, solarAngles } from "@/gi/sky-model";
+import { solarAngles } from "@/gi/sky-model";
+import { skyRadianceFromTable, skyTable } from "@/gi/sky-table";
 import {
   AUTO_EXPOSURE_BLEND,
   AUTO_EXPOSURE_KEY,
@@ -42,14 +45,7 @@ import {
   SKY_LANES_OFFSET,
   writeSkyAndSun,
 } from "@/gi/uniforms";
-
-const wgslConstant = (source: string, name: string): number => {
-  const match = new RegExp(`const ${name}: [fu]32 = ([0-9.e+-]+)u?;`).exec(
-    source,
-  );
-  if (match?.[1] === undefined) throw new Error(`${name} not found`);
-  return Number(match[1]);
-};
+import { wgslConstant } from "@/gi/wgsl-constant.test-helper";
 
 describe("the WGSL constants the CPU mirror pins", () => {
   it.each([
@@ -143,11 +139,12 @@ const skyAt = (hour: number) => {
     view.getFloat32(lane + 4, true),
     view.getFloat32(lane + 8, true),
   ];
-  const sky = atmosphere(
-    scene.sky.atmosphere?.turbidity ?? 2.5,
+  const table = skyTable(
+    atmosphereModel(),
     angles.elevationDeg,
-    toSun,
+    scene.sun.irradiance,
   );
+  const sky = (dir: Vec3): Vec3 => skyRadianceFromTable(table, dir, toSun);
   return { angles, toSun, irradiance, sky };
 };
 
@@ -186,7 +183,7 @@ const frameAt = (hour: number): Frame => {
         Math.sin(elevation),
         Math.cos(elevation) * Math.cos(azimuth),
       );
-      const radiance = atmosphereRadiance(sky, dir);
+      const radiance = sky(dir);
       const cosine = Math.sin(elevation);
       hemisphere += luminanceOf(radiance.x, radiance.y, radiance.z) * cosine;
       weight += cosine;
@@ -212,7 +209,7 @@ const frameAt = (hour: number): Frame => {
         dir.y < 0
           ? (basis.pos.y / -dir.y) * Math.hypot(dir.x, dir.z)
           : Infinity;
-      const radiance = atmosphereRadiance(sky, dir);
+      const radiance = sky(dir);
       const luminance =
         reach <= GROUND_REACH
           ? groundLuminance
@@ -258,7 +255,7 @@ describe("automatic exposure on the outdoor scene", () => {
       const { irradiance, sky, toSun } = skyAt(hour);
       const frame = frameAt(hour);
       const exposure = metered(frame);
-      const background = atmosphereRadiance(sky, toSun);
+      const background = sky(toSun);
       const channels = [background.x, background.y, background.z];
       const code = (radius: number): number[] =>
         channels.map((base, channel) =>

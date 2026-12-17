@@ -4,6 +4,7 @@
 
 const PI: f32 = 3.14159265359;
 const INV_PI: f32 = 0.31830988618;
+const HALF_PI: f32 = 1.57079632679;
 const RAY_EPS: f32 = 1e-4;
 const SURFACE_EPS: f32 = 1e-3;
 const T_FAR: f32 = 1e20;
@@ -34,6 +35,10 @@ fn camAspect(cam: Camera) -> f32 {
   return cam.right.w;
 }
 
+const SKY_LUT_ELEVATION: u32 = 48u;
+const SKY_LUT_AZIMUTH: u32 = 40u;
+const SKY_LUT_TEXELS: u32 = 1920u;
+
 struct Uniforms {
   cam: Camera,
   prevCam: Camera,
@@ -56,18 +61,13 @@ struct Uniforms {
   historyFrames: u32,
   previousResolution: vec2u,
   transition: vec4f,
-  skyHorizon: vec4f,    // xyz = radiance at and below the horizon
+  skyHorizon: vec4f,    // xyz = radiance at and below the horizon; w = 1 selects the physical atmosphere
   skyZenith: vec4f,     // xyz = radiance straight up
   sunDirection: vec4f,  // xyz = unit vector towards the sun
-  sunIrradiance: vec4f, // xyz = irradiance on a surface facing the sun
-  perezLuminance: vec4f, // A, B, C, D of the luminance distribution
-  perezX: vec4f,         // A, B, C, D of the x chromaticity distribution
-  perezY: vec4f,         // A, B, C, D of the y chromaticity distribution
-  perezE: vec4f,         // E of luminance, x, y
-  zenithXyY: vec4f,      // zenith x, y and luminance
-  zenithNorms: vec4f,    // distributions at the zenith: luminance, x, y
+  sunIrradiance: vec4f, // xyz = irradiance on a surface facing the sun; w = share of the disc above the horizon (1 when no atmosphere)
   reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
   waterPhase: f32,      // fraction of a ripple cycle; negative fixes the phase at zero
+  skyTable: array<vec4f, SKY_LUT_TEXELS>, // xyz = atmosphere radiance by view elevation row and sun-relative azimuth column
 }
 
 /** vec4f throughout for the same reason as `Camera`; layout is unchanged. */

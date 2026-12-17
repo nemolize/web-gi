@@ -9,7 +9,7 @@ const pendingRenderer = () => {
   Object.assign(renderer, {
     settings: { ...DEFAULT_SETTINGS, restirMethod: "bdpt" },
     scene: {
-      sky: { atmosphere: { turbidity: 2.5 } },
+      sky: { atmosphere: { metresPerUnit: 10, referenceHeight: 0 } },
       sun: { irradiance: { x: 1, y: 1, z: 1 } },
     },
     bdptFrameActive: true,
