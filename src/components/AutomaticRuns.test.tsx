@@ -118,6 +118,8 @@ beforeEach(() => {
       setCamera: vi.fn(),
       accumFrames: vi.fn(),
       captureComposited: vi.fn(),
+      sceneStats: vi.fn(),
+      bvhVisitCensus: vi.fn(),
     },
   );
 });

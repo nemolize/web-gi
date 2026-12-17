@@ -1,4 +1,5 @@
 /** Global access to diagnostics in development and explicitly enabled E2E builds. */
+import type { BvhVisitCensus } from "@/gi/bvh-visit-census";
 import type { OrbitCamera } from "@/gi/camera";
 import type { LinearImage } from "@/gi/compare";
 import { compareLinear } from "@/gi/compare";
@@ -12,7 +13,8 @@ import {
   getAutoRun,
   type MeasurementHooks,
 } from "@/gi/measurement-hooks";
-import type { Scene } from "@/gi/scene";
+import type { Scene, SelectableScene } from "@/gi/scene";
+import type { SceneBufferStats } from "@/gi/scene-buffer-ledger";
 import type { RenderSettings } from "@/gi/settings";
 
 export type RendererTestControls = {
@@ -21,6 +23,17 @@ export type RendererTestControls = {
   readonly accumFrames: () => number;
   readonly captureComposited: () => Promise<LinearImage | null>;
   readonly setCamera: (camera: OrbitCamera) => void;
+  readonly sceneStats: () => RendererSceneStats;
+  readonly bvhVisitCensus: () => Promise<BvhVisitCensus>;
+};
+
+export type RendererSceneStats = SceneBufferStats & {
+  readonly shownScene: SelectableScene;
+  readonly loading: boolean;
+  readonly failure: string | null;
+  readonly width: number;
+  readonly height: number;
+  readonly storedTriangles: number;
 };
 
 export type DevHooks = RendererTestControls &
@@ -28,6 +41,7 @@ export type DevHooks = RendererTestControls &
     readonly capture: () => Promise<LinearImage | null>;
     readonly compare: typeof compareLinear;
     readonly saveReference: ComparisonSession["saveReference"];
+    readonly saveReferenceAfterFrames: ComparisonSession["saveReferenceAfterFrames"];
     readonly compareReference: ComparisonSession["compareReference"];
     readonly compareReferenceAfter: ComparisonSession["compareReferenceAfter"];
     readonly summarizeMatrix: typeof summarizeComparisonMatrix;
@@ -56,6 +70,7 @@ export const installDevHooks = (
     capture,
     compare: compareLinear,
     saveReference: comparison.saveReference,
+    saveReferenceAfterFrames: comparison.saveReferenceAfterFrames,
     compareReference: comparison.compareReference,
     compareReferenceAfter: comparison.compareReferenceAfter,
     summarizeMatrix: summarizeComparisonMatrix,

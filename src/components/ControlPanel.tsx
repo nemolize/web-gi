@@ -50,15 +50,17 @@ const ANTI_ALIASING_LABELS: Readonly<Record<AntiAliasing, string>> = {
 
 const sceneOptions = (active: SelectableScene) =>
   [
-    ...SCENE_VARIANTS.filter(
-      (variant) =>
-        variant === active ||
-        !BENCHMARK_ONLY_SCENES.some((hidden) => hidden === variant),
-    ),
+    ...SCENE_VARIANTS,
     ...MESH_SCENE_VARIANTS.filter(
       (variant) => meshSceneSource(variant) !== undefined,
     ),
-  ].map((value) => ({ value, label: SCENE_LABELS[value] }));
+  ]
+    .filter(
+      (variant) =>
+        variant === active ||
+        !BENCHMARK_ONLY_SCENES.some((hidden) => hidden === variant),
+    )
+    .map((value) => ({ value, label: SCENE_LABELS[value] }));
 
 type ToggleProps = {
   readonly label: string;

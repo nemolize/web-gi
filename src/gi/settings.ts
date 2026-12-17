@@ -1,4 +1,5 @@
 import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
+import { INSTANCING_FIXTURE_TIME } from "@/gi/instancing-fixtures";
 import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { SelectableScene } from "@/gi/scene";
 import {
@@ -125,6 +126,8 @@ const BERLIN_TIME = {
 const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
   sunsetDunes: SUNSET_DUNES_TIME,
   rooftopCity: ROOFTOP_CITY_TIME,
+  instancingTrees: INSTANCING_FIXTURE_TIME,
+  instancingVending: INSTANCING_FIXTURE_TIME,
   generatedTerrain: GENERATED_TERRAIN_TIME,
   sanFrancisco: SAN_FRANCISCO_TIME,
   berlin: BERLIN_TIME,

@@ -29,6 +29,7 @@ import {
   createBdptSkyRuntime,
 } from "@/gi/bdpt/runtime";
 import { type BufferSize, summarizeBuffers } from "@/gi/buffer-sizes";
+import { type BvhVisitCensus, runBvhVisitCensus } from "@/gi/bvh-visit-census";
 import type { CameraBasis, OrbitCamera } from "@/gi/camera";
 import { cameraBasis } from "@/gi/camera";
 import type { LinearImage } from "@/gi/compare";
@@ -102,6 +103,7 @@ import {
   shapeCount,
   sunMatters,
 } from "@/gi/scene";
+import { createSceneBufferLedger } from "@/gi/scene-buffer-ledger";
 import type { RenderSettings } from "@/gi/settings";
 import {
   activeAntiAliasing,
@@ -825,6 +827,8 @@ export class GiRenderer {
   private bdptGeneration = 0;
   private bdptPending = false;
   private capture: CaptureResources | null = null;
+  private readonly sceneLedger = createSceneBufferLedger();
+  private sceneBufferIds: readonly number[] = [];
   private readonly capturePipelines = new Map<boolean, CapturePipelines>();
   private captureInProgress = false;
   private quadBuffer: GPUBuffer;
@@ -1007,6 +1011,18 @@ export class GiRenderer {
       setCamera: (camera) => {
         this.testCamera = camera;
       },
+      sceneStats: () => ({
+        shownScene: this.shownScene,
+        loading: this.sceneLoad !== null || this.backdropOnly,
+        failure: this.sceneLoadFailure?.message ?? null,
+        width: this.targets?.width ?? 0,
+        height: this.targets?.height ?? 0,
+        storedTriangles: this.scene.mesh
+          ? triangleCount(this.scene.mesh.mesh)
+          : 0,
+        ...this.sceneLedger.stats(),
+      }),
+      bvhVisitCensus: () => this.measureBvhVisits(),
     });
     const startsOnMeshScene = isMeshScene(settings.scene);
     this.backdropOnly = startsOnMeshScene;
@@ -1019,6 +1035,7 @@ export class GiRenderer {
     this.clusterBuffer = uploaded.clusterBuffer;
     this.glassShapeBuffer = uploaded.glassShapeBuffer;
     this.sceneBindGroup = uploaded.bindGroup;
+    this.sceneBufferIds = uploaded.ledgerIds;
     if (startsOnMeshScene) void this.loadMeshScene(settings.scene);
   }
 
@@ -1323,6 +1340,7 @@ export class GiRenderer {
     clusterBuffer: GPUBuffer;
     glassShapeBuffer: GPUBuffer;
     bindGroup: GPUBindGroup;
+    ledgerIds: readonly number[];
   } {
     const quadData = packQuads(scene);
     const lightData = packLights(scene);
@@ -1365,6 +1383,9 @@ export class GiRenderer {
       clusterBuffer,
       glassShapeBuffer,
       bindGroup,
+      ledgerIds: [quadBuffer, lightBuffer, clusterBuffer, glassShapeBuffer].map(
+        (buffer) => this.sceneLedger.allocate(buffer.size),
+      ),
     };
   }
 
@@ -1537,8 +1558,10 @@ export class GiRenderer {
       this.clusterBuffer,
       this.glassShapeBuffer,
     ];
+    const retiredIds = this.sceneBufferIds;
     void this.device.queue.onSubmittedWorkDone().then(() => {
       for (const buffer of retired) buffer.destroy();
+      for (const id of retiredIds) this.sceneLedger.release(id);
     });
     this.scene = scene;
     this.sceneFeatureFlags = sceneFlags(scene);
@@ -1548,6 +1571,7 @@ export class GiRenderer {
     this.clusterBuffer = uploaded.clusterBuffer;
     this.glassShapeBuffer = uploaded.glassShapeBuffer;
     this.sceneBindGroup = uploaded.bindGroup;
+    this.sceneBufferIds = uploaded.ledgerIds;
   }
 
   private installScene(scene: Scene): void {
@@ -1638,6 +1662,18 @@ export class GiRenderer {
       sceneLoadFailure: this.sceneLoadFailure,
       meteredExposure: this.exposureReadback.latest,
     };
+  }
+
+  private async measureBvhVisits(): Promise<BvhVisitCensus> {
+    const targets = this.targets;
+    if (targets === null) throw new Error("Render a frame before counting.");
+    return runBvhVisitCensus(
+      this.device,
+      this.sceneLayoutFor(this.scene),
+      this.sceneBindGroup,
+      targets,
+      usesSphereBvh(this.scene.diffuseSpheres.length),
+    );
   }
 
   async saveComparisonReference(): Promise<boolean> {
