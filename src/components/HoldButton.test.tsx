@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { ChevronUp } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HoldButton } from "@/components/HoldButton";
@@ -9,7 +10,9 @@ afterEach(() => {
 
 const renderButton = () => {
   const onHoldChange = vi.fn();
-  render(<HoldButton label="Rise" glyph="▲" onHoldChange={onHoldChange} />);
+  render(
+    <HoldButton label="Rise" icon={ChevronUp} onHoldChange={onHoldChange} />,
+  );
   const button = screen.getByRole("button", { name: "Rise" });
   button.setPointerCapture = vi.fn();
   return { button, onHoldChange };

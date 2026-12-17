@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
@@ -891,9 +892,9 @@ export const ControlPanel = ({
             type="button"
             aria-label="Close controls"
             onClick={closePanel}
-            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-2xl leading-none text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 lg:hidden"
+            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 lg:hidden"
           >
-            <span aria-hidden="true">×</span>
+            <X aria-hidden="true" className="size-6" />
           </button>
         </header>
 
