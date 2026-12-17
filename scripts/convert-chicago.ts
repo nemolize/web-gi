@@ -366,14 +366,15 @@ export const main = async (args: readonly string[]): Promise<void> => {
   const built = [...underBridge, ...pools];
   const trees = findTrees(grid, TREES, (x, y, at) => {
     return (
-      rectHas(park, x, y) &&
+      rectHas(extent, x, y) &&
+      grid.deck[at] === -Infinity &&
       !rectHas(trellis, x, y) &&
       !built.some((plan) => polygonHas(plan, [x, y])) &&
       (labels[at] ?? -1) === -1 &&
       !waterways.some((water) => polygonHas(water, [x, y]))
     );
   });
-  if (trees.length === 0) throw new Error("No trees found in the parks");
+  if (trees.length === 0) throw new Error("No trees found in the crop");
   trees.forEach((tree, i) => {
     layers.push(...canopyLayers(tree, LEAVES[i % LEAVES.length] ?? 0));
   });

@@ -47,7 +47,8 @@ here) match what the converter reads.
 5. **Stay inside the limit.** Over the buffer limit, set `detailHalfWidth` (metres) in
    the config to keep LOD2 roof shapes only near the centre and LOD1 boxes
    beyond; state the half width and the counts before and after in the city's
-   docs page. Shibuya does this.
+   docs page. No city does this now: Shibuya, which did, has LOD2 over its whole
+   square since the 350,000-triangle limit went (#630).
 6. **Register and publish.** Add the scene name to `MESH_SCENE_VARIANTS` and
    `SCENE_LABELS` in `src/gi/scene.ts` and a credit to `MESH_SCENE_CREDITS` in
    `src/gi/mesh-models.ts`; publish the file as in the Publish section of the
