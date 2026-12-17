@@ -28,7 +28,7 @@ the pixel count matches but the framing differs.
 - **GPU time per pass**: median of the three runs of `measurePerformance()` (`timestamp-query`). On the desktop `present` includes the wait for the display, so it is not GPU cost there.
 - **BVH node visits per ray**: one ray of each type per pixel of the fixed camera, run in a separate pipeline that counts every node read, AABB misses included. It is a census of the ray types, not the rays of one rendered frame. `finiteVisibility` is 0 where the scene has no emissive mesh. `primaryClosest` is the cost of a primary BVH traversal, which a ReSTIR frame without TAA gets from the raster pass instead.
 - **Frame time**: intervals between presented frames after warm-up, at least 300, nearest-rank percentiles. They are bound by the display refresh rate on the desktop, so read them as stalls rather than GPU cost.
-- **Relative L2**: linear-RGB `relativeL2` of a 5 s GPU-completion-paced ReSTIR window against a 1,024-frame Reference PT image from the same camera. For `walk` the camera stops at the path's end first, and GPU time per pass, the node-visit census and this difference are all read there; only the frame-time rows and the resident bytes are read during the walk.
+- **Relative L2**: linear-RGB `relativeL2` of a 5 s GPU-completion-paced ReSTIR window against a Reference PT image from the same camera, 1,024 frames unless the cell names a shorter reference (a shorter one is noisier, so that value is not comparable with the 1,024-frame rows). For `walk` the camera stops at the path's end first, and GPU time per pass, the node-visit census and this difference are all read there; only the frame-time rows and the resident bytes are read during the walk.
 - `unavailable: <reason>` means the metric could not be read on that device.
 
 ## Running it
@@ -51,12 +51,18 @@ node scripts/run-ts.mjs e2e-tests/measure-instancing-baseline.ts \
 node scripts/run-ts.mjs scripts/format-instancing-baseline.ts desktop.json fold5.json
 ```
 
-`--fixtures city,trees` limits the run; `--reference-frames N` shortens the reference.
+`--fixtures city,trees` limits the run; `--reference-frames N` shortens the reference
+for every fixture of the run. The Fold5 `city` and `walk` 1,024-frame reference
+times out, so those two rows take their `referenceDifference` from two more Fold5
+runs (same `--cdp` and `--device Fold5`, one `--out` file each):
+`--fixtures city --reference-frames 256` and `--fixtures walk --reference-frames 512`.
+Copy it into the matching record of the full run's `fold5.json`; every other cell
+stays from the full run, and the formatter takes one report per device.
 
 ## Baseline
 
 Desktop: Apple Metal 3 (Chrome, headed, 1280 x 720). Fold5: Galaxy Z Fold5,
-Qualcomm Adreno 7xx (Chrome 159). Measured with the commit that added this file.
+Qualcomm Adreno 7xx (Chrome 159).
 
 ### city
 
@@ -123,7 +129,8 @@ Qualcomm Adreno 7xx (Chrome 159). Measured with the commit that added this file.
 | Relative L2 against the reference  | 0.1040 (5.0 s, 500 frames, reference 1024)                                                                                                                                                              | 0.1995 (5.0 s, 34 frames, reference 512)                                                                                                                                                                    |
 
 On the Fold5 the 1,024-frame reference did not finish inside the renderer's
-reference-capture timeout for `city` and `walk` (about 0.2 s per frame there).
-Those two rows use a shorter reference (`city` 256 frames, `walk` 512 frames,
-via `--reference-frames`), so their image difference is measured against a
-noisier reference than the other rows and is not directly comparable with them.
+reference-capture timeout (5 minutes) for `city` and `walk`. A reference frame
+costs more than the ReSTIR frame times above: `city` did not finish 512 either.
+Those two rows use a shorter reference (the frame count is in the cell), so
+their image difference is measured against a noisier reference than the other
+rows and is not directly comparable with them.
