@@ -96,14 +96,17 @@ describe("the scene picker", () => {
       .getAllByRole("option")
       .map((option) => option.getAttribute("value"));
 
-  it("lists the benchmark-only 30 lights scene only while it is active", () => {
-    renderPanel();
-    expect(optionValues()).not.toContain("manyLights");
-    cleanup();
-    renderPanel({ ...DEFAULT_SETTINGS, scene: "manyLights" });
-    expect(optionValues()).toContain("manyLights");
-    expect(screen.getByLabelText("Scene")).toHaveValue("manyLights");
-  });
+  it.each(["manyLights", "instancingTrees", "instancingVending"] as const)(
+    "lists the benchmark-only %s scene only while it is active",
+    (scene) => {
+      renderPanel();
+      expect(optionValues()).not.toContain(scene);
+      cleanup();
+      renderPanel({ ...DEFAULT_SETTINGS, scene });
+      expect(optionValues()).toContain(scene);
+      expect(screen.getByLabelText("Scene")).toHaveValue(scene);
+    },
+  );
 });
 
 describe("smooth motion controls", () => {

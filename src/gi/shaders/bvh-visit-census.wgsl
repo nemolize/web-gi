@@ -35,12 +35,12 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let surface = resolveMeshHit(primary.tri, primary.t, ro, rd);
   let origin = surface.pos + surface.normal * SURFACE_EPS;
 
-  let bounce = cosineSampleHemisphere(surface.normal, hash01(seed * 4u), hash01(seed * 4u + 1u));
+  let bounce = cosineSampleHemisphere(surface.normal, hash01(seed * 5u), hash01(seed * 5u + 1u));
   _ = traceMeshClosest(origin, bounce, T_FAR, false);
   countRay(1u);
 
   if (uni.lightCount > 0u) {
-    let light = sampleLight(hash01(seed * 4u + 2u), hash01(seed * 4u + 3u), hash01(seed * 4u + 5u));
+    let light = sampleLight(hash01(seed * 5u + 2u), hash01(seed * 5u + 3u), hash01(seed * 5u + 4u));
     let toLight = light.pos - origin;
     let distance = length(toLight);
     if (distance > 2.0 * SURFACE_EPS) {

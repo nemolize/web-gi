@@ -197,9 +197,8 @@ export const SCENE_VARIANTS = [
 ] as const;
 export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
-export const BENCHMARK_ONLY_SCENES: readonly SceneVariant[] = ["manyLights"];
-
-export const BENCHMARK_ONLY_MESH_SCENES: readonly MeshSceneVariant[] = [
+export const BENCHMARK_ONLY_SCENES: readonly SelectableScene[] = [
+  "manyLights",
   "instancingTrees",
   "instancingVending",
 ];

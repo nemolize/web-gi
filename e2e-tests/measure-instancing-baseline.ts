@@ -24,16 +24,17 @@ import {
   BASELINE_FIXTURE_SCENES,
   BASELINE_FIXTURES,
   BASELINE_REFERENCE_FRAMES,
-  BASELINE_RENDER_WIDTH,
+  BASELINE_RENDER_PIXELS,
   BASELINE_SETTINGS,
-  baselineCells,
   logicalTriangleCount,
   MIN_FRAME_INTERVALS,
+  nearestRank,
   parseBaselineFixture,
   summarizeFrameIntervals,
   WALK_FRAMES,
   walkCameraAt,
 } from "../src/gi/instancing-baseline";
+import { baselineCells } from "../src/gi/instancing-baseline-report";
 
 type Options = {
   readonly url: string;
@@ -154,12 +155,7 @@ const attempt = async <T>(run: () => Promise<T>): Promise<Metric<T>> => {
   }
 };
 
-const median = (values: readonly number[]): number => {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? 0;
-};
-
-const INSTRUMENT = (): void => {
+const instrumentPresents = (): void => {
   const presents: number[] = [];
   Object.assign(window, { __presents: presents });
   const current = GPUCanvasContext.prototype.getCurrentTexture;
@@ -173,11 +169,12 @@ const openPage = async (
   context: BrowserContext,
   scene: string,
 ): Promise<Page> => {
-  await context.addInitScript(INSTRUMENT);
-  await context.addInitScript((value) => {
+  const page = await context.newPage();
+  await page.addInitScript(instrumentPresents);
+  await page.addInitScript((value) => {
     localStorage.setItem("web-gi.last-scene", value);
   }, scene);
-  return context.newPage();
+  return page;
 };
 
 const waitUntil = async (
@@ -205,6 +202,7 @@ const intervalsOf = (times: readonly number[]): number[] =>
 
 const LOAD_TIMEOUT_MS = 600_000;
 const FRAME_TIMEOUT_MS = 900_000;
+const SETTLE_TIMEOUT_MS = 120_000;
 
 const measureFixture = async (
   context: BrowserContext,
@@ -241,7 +239,7 @@ const measureFixture = async (
     );
 
     const setup = await page.evaluate(
-      async ({ width, scene: sceneName, settings, camera }) => {
+      async ({ pixels, scene: sceneName, settings, camera }) => {
         const hooks = globalThis.__gi;
         if (hooks === undefined) throw new Error("No dev hooks");
         const canvas = document.querySelector("canvas");
@@ -249,7 +247,9 @@ const measureFixture = async (
         const rect = canvas.getBoundingClientRect();
         const resolutionScale = Math.min(
           1,
-          width / (rect.width * window.devicePixelRatio),
+          Math.sqrt(
+            pixels / (rect.width * rect.height * window.devicePixelRatio ** 2),
+          ),
         );
         hooks.configure({ ...settings, resolutionScale });
         hooks.setCamera(camera);
@@ -263,7 +263,7 @@ const measureFixture = async (
         };
       },
       {
-        width: BASELINE_RENDER_WIDTH,
+        pixels: BASELINE_RENDER_PIXELS,
         scene,
         settings: BASELINE_SETTINGS,
         camera:
@@ -271,10 +271,11 @@ const measureFixture = async (
       },
     );
 
+    const configured = await presentCount(page);
     await waitUntil(
       page,
       "settled frames",
-      async () => (await presentCount(page)) > 30,
+      async () => (await presentCount(page)) - configured > 30,
       FRAME_TIMEOUT_MS,
     );
 
@@ -285,28 +286,35 @@ const measureFixture = async (
       const path = Array.from({ length: WALK_FRAMES }, (_, frame) =>
         walkCameraAt(frame),
       );
-      const sampled = await page.evaluate(async (cameras) => {
-        const hooks = globalThis.__gi;
-        const presents = globalThis.__presents;
-        const start = presents.length;
-        let step = 0;
-        let seen = start;
-        let resident = 0;
-        while (step < cameras.length) {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-          if (presents.length > seen) {
-            seen = presents.length;
-            const camera = cameras[step];
-            step += 1;
-            if (camera !== undefined) hooks?.setCamera(camera);
-            resident = Math.max(
-              resident,
-              hooks?.sceneStats().residentBytes ?? 0,
-            );
+      const sampled = await page.evaluate(
+        async ({ cameras, timeoutMs }) => {
+          const hooks = globalThis.__gi;
+          const presents = globalThis.__presents;
+          const start = presents.length;
+          let step = 0;
+          let seen = start;
+          let resident = 0;
+          const deadline = performance.now() + timeoutMs;
+          while (step < cameras.length) {
+            if (performance.now() > deadline) {
+              throw new Error("The walk made no progress before its deadline");
+            }
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            if (presents.length > seen) {
+              seen = presents.length;
+              const camera = cameras[step];
+              step += 1;
+              if (camera !== undefined) hooks?.setCamera(camera);
+              resident = Math.max(
+                resident,
+                hooks?.sceneStats().residentBytes ?? 0,
+              );
+            }
           }
-        }
-        return resident;
-      }, path);
+          return resident;
+        },
+        { cameras: path, timeoutMs: FRAME_TIMEOUT_MS },
+      );
       memoryPeak.residentBytes = sampled;
       intervalTimes = await framesAfter(page, from);
     } else {
@@ -337,7 +345,13 @@ const measureFixture = async (
         }
       }
       return Object.fromEntries(
-        [...perPass].map(([pass, medians]) => [pass, median(medians)]),
+        [...perPass].map(([pass, medians]) => [
+          pass,
+          nearestRank(
+            medians.sort((a, b) => a - b),
+            50,
+          ),
+        ]),
       );
     });
 
@@ -359,12 +373,16 @@ const measureFixture = async (
         );
       }
       return page.evaluate(
-        async ({ referenceFrames, durationMs }) => {
+        async ({ referenceFrames, durationMs, settleMs }) => {
           const hooks = globalThis.__gi;
           if (hooks === undefined) throw new Error("No dev hooks");
           const settle = async (frames: number): Promise<void> => {
             const target = globalThis.__presents.length + frames;
+            const deadline = performance.now() + settleMs;
             while (globalThis.__presents.length < target) {
+              if (performance.now() > deadline) {
+                throw new Error("No frames were presented while settling");
+              }
               await new Promise((resolve) => requestAnimationFrame(resolve));
             }
           };
@@ -390,6 +408,7 @@ const measureFixture = async (
         {
           referenceFrames: options.referenceFrames,
           durationMs: BASELINE_COMPARISON_MS,
+          settleMs: SETTLE_TIMEOUT_MS,
         },
       );
     });

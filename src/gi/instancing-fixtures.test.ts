@@ -47,6 +47,25 @@ describe("instancing fixtures", () => {
     expect(emissiveTriangles(mesh)).toBe(0);
   });
 
+  it("gives every tree vertex a unit smooth normal", () => {
+    const { positions, normals } = makeStreetTreesMesh();
+    expect(normals).toHaveLength(positions.length);
+    let worst = 0;
+    for (let at = 0; at < (normals?.length ?? 0); at += 3) {
+      worst = Math.max(
+        worst,
+        Math.abs(
+          Math.hypot(
+            normals?.[at] ?? 0,
+            normals?.[at + 1] ?? 0,
+            normals?.[at + 2] ?? 0,
+          ) - 1,
+        ),
+      );
+    }
+    expect(worst).toBeLessThan(1e-5);
+  });
+
   it("places every tree inside the ground, standing on it", () => {
     const { positions } = makeStreetTreesMesh();
     const half = 250 / INSTANCING_FIXTURE_SCALE.metresPerUnit;

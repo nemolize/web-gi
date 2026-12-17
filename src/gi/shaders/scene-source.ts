@@ -53,7 +53,10 @@ const withSphereTraversal = (): string => {
 const NODE_READ = "    let record = clusters[nodeBase + node];\n";
 
 const withNodeVisitCount = (mesh: string): string => {
-  if (mesh.split(NODE_READ).length !== 3) {
+  if (
+    mesh.split(NODE_READ).length !== 3 ||
+    mesh.split("clusters[nodeBase").length !== 3
+  ) {
     throw new Error(
       "scene-mesh.wgsl must read a BVH node in exactly two loops",
     );

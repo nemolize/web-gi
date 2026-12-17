@@ -43,6 +43,7 @@ const appendCopies = (
   prototype: TriangleSink,
   placements: readonly Placement[],
   materialOffset: number,
+  normals?: { readonly prototype: readonly number[]; readonly sink: number[] },
 ): void => {
   for (const { x, z, yaw } of placements) {
     const cos = Math.cos(yaw);
@@ -59,6 +60,15 @@ const appendCopies = (
     }
     for (const id of prototype.materialIds) {
       sink.materialIds.push(id + materialOffset);
+    }
+    for (let at = 0; at < (normals?.prototype.length ?? 0); at += 3) {
+      const nx = normals?.prototype[at] ?? 0;
+      const nz = normals?.prototype[at + 2] ?? 0;
+      normals?.sink.push(
+        nx * cos + nz * sin,
+        normals.prototype[at + 1] ?? 0,
+        -nx * sin + nz * cos,
+      );
     }
   }
 };
@@ -78,8 +88,10 @@ const groundQuad = (sink: TriangleSink): void => {
 const finish = (
   sink: TriangleSink,
   materials: readonly Material[],
+  normals?: readonly number[],
 ): TriangleMesh => ({
   positions: Float32Array.from(sink.positions),
+  ...(normals === undefined ? {} : { normals: Float32Array.from(normals) }),
   materialIds: Uint32Array.from(sink.materialIds),
   materials,
 });
@@ -88,6 +100,10 @@ const BARK_ID = 1;
 const TRUNK_SIDES = 10;
 const CROWN_SEGMENTS = 8;
 const CROWN_LATITUDES = 7;
+
+const CROWN_RADIUS_XZ_M = 2.2;
+const CROWN_RADIUS_Y_M = 2.6;
+const CROWN_CENTRE_Y_M = 5.5;
 
 export const makeStreetTreePrototype = (): TriangleSink => {
   const sink: TriangleSink = { positions: [], materialIds: [] };
@@ -105,9 +121,9 @@ export const makeStreetTreePrototype = (): TriangleSink => {
       [trunkRadius * Math.cos(b), 0, trunkRadius * Math.sin(b)],
     );
   }
-  const centreY = 5.5;
-  const radiusXZ = 2.2;
-  const radiusY = 2.6;
+  const centreY = CROWN_CENTRE_Y_M;
+  const radiusXZ = CROWN_RADIUS_XZ_M;
+  const radiusY = CROWN_RADIUS_Y_M;
   const vertex = (latitude: number, segment: number): Vertex => {
     const polar = (Math.PI * latitude) / (CROWN_LATITUDES - 1);
     const azimuth = (2 * Math.PI * segment) / CROWN_SEGMENTS;
@@ -144,6 +160,27 @@ export const makeStreetTreePrototype = (): TriangleSink => {
 const STREET_TREE_GRID = 100;
 const STREET_TREE_SPACING_M = 5;
 
+const smoothTreeNormals = ({
+  positions,
+  materialIds,
+}: TriangleSink): number[] =>
+  positions.flatMap((_, at) => {
+    if (at % 3 !== 0) return [];
+    const x = positions[at] ?? 0;
+    const y = positions[at + 1] ?? 0;
+    const z = positions[at + 2] ?? 0;
+    const crown = materialIds[Math.floor(at / 9)] === 1;
+    const [nx, ny, nz] = crown
+      ? [
+          x / CROWN_RADIUS_XZ_M ** 2,
+          (y - CROWN_CENTRE_Y_M) / CROWN_RADIUS_Y_M ** 2,
+          z / CROWN_RADIUS_XZ_M ** 2,
+        ]
+      : [x, 0, z];
+    const length = Math.hypot(nx, ny, nz) || 1;
+    return [nx / length, ny / length, nz / length];
+  });
+
 export const makeStreetTreesMesh = (): TriangleMesh => {
   const placements: Placement[] = [];
   for (let row = 0; row < STREET_TREE_GRID; row++) {
@@ -157,13 +194,21 @@ export const makeStreetTreesMesh = (): TriangleMesh => {
   }
   const sink: TriangleSink = { positions: [], materialIds: [] };
   groundQuad(sink);
+  const normals: number[] = Array.from({ length: 6 }, () => [0, 1, 0]).flat();
   const prototype = makeStreetTreePrototype();
-  appendCopies(sink, prototype, placements, BARK_ID);
-  return finish(sink, [
-    material([0.3, 0.3, 0.3]),
-    material([0.25, 0.17, 0.1]),
-    material([0.12, 0.3, 0.08]),
-  ]);
+  appendCopies(sink, prototype, placements, BARK_ID, {
+    prototype: smoothTreeNormals(prototype),
+    sink: normals,
+  });
+  return finish(
+    sink,
+    [
+      material([0.3, 0.3, 0.3]),
+      material([0.25, 0.17, 0.1]),
+      material([0.12, 0.3, 0.08]),
+    ],
+    normals,
+  );
 };
 
 const VENDING_BODY_ID = 1;

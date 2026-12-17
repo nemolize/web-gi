@@ -1,5 +1,5 @@
-import type { BvhRayType, BvhVisitCount } from "@/gi/instancing-baseline";
-import { BVH_RAY_TYPES } from "@/gi/instancing-baseline";
+import type { BvhRayType, BvhVisitCount } from "@/gi/bvh-visit-types";
+import { BVH_RAY_TYPES } from "@/gi/bvh-visit-types";
 import censusWgsl from "@/gi/shaders/bvh-visit-census.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";

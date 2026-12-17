@@ -14,7 +14,6 @@ import { clamp } from "@/gi/math";
 import { meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
 import {
-  BENCHMARK_ONLY_MESH_SCENES,
   BENCHMARK_ONLY_SCENES,
   MESH_SCENE_VARIANTS,
   SCENE_LABELS,
@@ -50,18 +49,17 @@ const ANTI_ALIASING_LABELS: Readonly<Record<AntiAliasing, string>> = {
 
 const sceneOptions = (active: SelectableScene) =>
   [
-    ...SCENE_VARIANTS.filter(
+    ...SCENE_VARIANTS,
+    ...MESH_SCENE_VARIANTS.filter(
+      (variant) => meshSceneSource(variant) !== undefined,
+    ),
+  ]
+    .filter(
       (variant) =>
         variant === active ||
         !BENCHMARK_ONLY_SCENES.some((hidden) => hidden === variant),
-    ),
-    ...MESH_SCENE_VARIANTS.filter(
-      (variant) =>
-        meshSceneSource(variant) !== undefined &&
-        (variant === active ||
-          !BENCHMARK_ONLY_MESH_SCENES.some((hidden) => hidden === variant)),
-    ),
-  ].map((value) => ({ value, label: SCENE_LABELS[value] }));
+    )
+    .map((value) => ({ value, label: SCENE_LABELS[value] }));
 
 type ToggleProps = {
   readonly label: string;
