@@ -120,6 +120,22 @@ describe("formatBaselineTables", () => {
     expect(table).toContain("unavailable: no timestamp-query");
     expect(table).toContain("unavailable: no reference");
   });
+
+  it("keeps only the first line of a multi-line reason", () => {
+    const failed = record("city", {
+      referenceDifference: { unavailable: "timed out\n    at renderer.ts:1" },
+    });
+    const table = formatBaselineTables(
+      new Map([
+        [
+          "Desktop",
+          [failed, ...BASELINE_FIXTURES.slice(1).map((f) => record(f))],
+        ],
+      ]),
+    );
+    expect(table).toContain("unavailable: timed out |");
+    expect(table).not.toContain("renderer.ts");
+  });
 });
 
 describe("parseBaselineFixture", () => {

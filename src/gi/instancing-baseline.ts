@@ -185,7 +185,9 @@ export const summarizeFrameIntervals = (
 const MIB = 1024 ** 2;
 
 const text = <T>(metric: Metric<T>, show: (value: T) => string): string =>
-  isUnavailable(metric) ? `unavailable: ${metric.unavailable}` : show(metric);
+  isUnavailable(metric)
+    ? `unavailable: ${metric.unavailable.split("\n")[0] ?? ""}`
+    : show(metric);
 
 const number = (value: number, digits = 2): string => value.toFixed(digits);
 
