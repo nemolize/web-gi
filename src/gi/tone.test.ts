@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  atmosphereModel,
-  skyRadianceFromTable,
-  skyTable,
-} from "@/gi/atmosphere";
+import { atmosphereModel } from "@/gi/atmosphere";
 import { cameraBasis, DEFAULT_CAMERA, primaryRayDirection } from "@/gi/camera";
 import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
@@ -13,6 +9,7 @@ import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import { solarAngles } from "@/gi/sky-model";
+import { skyRadianceFromTable, skyTable } from "@/gi/sky-table";
 import {
   AUTO_EXPOSURE_BLEND,
   AUTO_EXPOSURE_KEY,
@@ -48,14 +45,7 @@ import {
   SKY_LANES_OFFSET,
   writeSkyAndSun,
 } from "@/gi/uniforms";
-
-const wgslConstant = (source: string, name: string): number => {
-  const match = new RegExp(`const ${name}: [fu]32 = ([0-9.e+-]+)u?;`).exec(
-    source,
-  );
-  if (match?.[1] === undefined) throw new Error(`${name} not found`);
-  return Number(match[1]);
-};
+import { wgslConstant } from "@/gi/wgsl-constant.test-helper";
 
 describe("the WGSL constants the CPU mirror pins", () => {
   it.each([

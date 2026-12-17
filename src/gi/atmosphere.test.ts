@@ -6,8 +6,6 @@ import {
   depthToTopFromTable,
   GROUND_RADIUS_M,
   skyRadianceAt,
-  skyRadianceFromTable,
-  skyTable,
   SOLAR_IRRADIANCE,
   sunIrradianceAtGround,
   sunVisibleFraction,
@@ -16,6 +14,7 @@ import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import { CLEAR_MEDIUM, transmittance } from "@/gi/medium";
 import { sunDirection } from "@/gi/scene";
+import { skyRadianceFromTable, skyTable } from "@/gi/sky-table";
 import { SUN_COS_RADIUS } from "@/gi/tone";
 
 const model = atmosphereModel();

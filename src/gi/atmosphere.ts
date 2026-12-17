@@ -1,23 +1,18 @@
 import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import type { Medium, PhaseFunction } from "@/gi/medium";
-import { CLEAR_MEDIUM, phaseValue } from "@/gi/medium";
+import { CLEAR_MEDIUM, extinction, phaseValue } from "@/gi/medium";
 import { SUN_COS_RADIUS } from "@/gi/tone";
 
 export const GROUND_RADIUS_M = 6_360_000;
-export const TOP_RADIUS_M = 6_460_000;
+const TOP_RADIUS_M = 6_460_000;
 
-/** Incident solar irradiance, equal in all channels; chosen empirically, no fixed source (`docs/atmosphere.md`). */
+/** Incident solar irradiance; chosen empirically, no fixed source (`docs/adr/0015-solar-irradiance-scale.md`). */
 export const SOLAR_IRRADIANCE: Vec3 = vec3(7, 7, 7);
 
-export const GROUND_ALBEDO = 0.3;
+const GROUND_ALBEDO = 0.3;
 
 const SUN_ANGULAR_RADIUS = Math.acos(SUN_COS_RADIUS);
-
-/** The sky table: rows by view elevation, columns by angle from the sun's azimuth. Mirrored by `scene.wgsl`. */
-export const SKY_LUT_ELEVATION = 48;
-export const SKY_LUT_AZIMUTH = 40;
-export const SKY_LUT_TEXELS = SKY_LUT_ELEVATION * SKY_LUT_AZIMUTH;
 
 const RAD = Math.PI / 180;
 const HORIZON_DISTANCE = Math.sqrt(
@@ -43,6 +38,8 @@ type Packed = {
   readonly phase: PhaseFunction;
 };
 
+type Components = Pick<AtmosphereModel, "components">;
+
 export type AtmosphereModel = {
   readonly components: readonly Packed[];
   readonly depth: Float64Array;
@@ -60,7 +57,7 @@ const radiusAlong = (r: number, mu: number, distance: number): number =>
   Math.sqrt(Math.max(r * r + 2 * r * mu * distance + distance * distance, 0));
 
 const coefficientsAt = (
-  model: AtmosphereModel,
+  model: Components,
   heightM: number,
   out: Float64Array,
 ): void => {
@@ -78,7 +75,7 @@ const coefficientsAt = (
 };
 
 const opticalDepth = (
-  model: AtmosphereModel,
+  model: Components,
   r: number,
   mu: number,
   length: number,
@@ -108,9 +105,9 @@ const packMedium = (medium: Medium): readonly Packed[] =>
       component.scattering.z,
     ],
     extinction: [
-      component.scattering.x + component.absorption.x,
-      component.scattering.y + component.absorption.y,
-      component.scattering.z + component.absorption.z,
+      extinction(component).x,
+      extinction(component).y,
+      extinction(component).z,
     ],
     inverseScaleHeight: 1 / component.scaleHeightMetres,
     phase: component.phase,
@@ -130,11 +127,8 @@ const depthCoordinates = (
   };
 };
 
-const buildDepthTable = (
-  model: Omit<AtmosphereModel, "depth">,
-): Float64Array => {
+const buildDepthTable = (model: Components): Float64Array => {
   const table = new Float64Array(DEPTH_MU * DEPTH_R * 3);
-  const holder = { ...model, depth: new Float64Array(0) };
   const out = new Float64Array(3);
   for (let row = 0; row < DEPTH_R; row++) {
     const rho = (row / (DEPTH_R - 1)) * HORIZON_DISTANCE;
@@ -151,7 +145,7 @@ const buildDepthTable = (
               -1,
               1,
             );
-      opticalDepth(holder, r, mu, d, DEPTH_STEPS, out);
+      opticalDepth(model, r, mu, d, DEPTH_STEPS, out);
       const at = (row * DEPTH_MU + column) * 3;
       table[at] = out[0] ?? 0;
       table[at + 1] = out[1] ?? 0;
@@ -203,9 +197,6 @@ const depthToTop = (
 
 const sunBlocked = (r: number, mu: number): boolean =>
   mu < -Math.sqrt(Math.max(1 - (GROUND_RADIUS_M / r) ** 2, 0));
-
-const phaseOf = (phase: PhaseFunction, cosine: number): number =>
-  phaseValue(phase, cosine);
 
 const fibonacciSphere = (count: number): readonly Vec3[] =>
   Array.from({ length: count }, (_, index) => {
@@ -341,7 +332,6 @@ const multiScatterAt = (
 const OBSERVER_RADIUS = GROUND_RADIUS_M;
 
 export type SkyOptions = {
-  /** Irradiance outside the atmosphere; `SOLAR_IRRADIANCE` when omitted. */
   readonly incident?: Vec3;
   readonly multipleScattering?: boolean;
   readonly exactSunDepth?: boolean;
@@ -402,7 +392,7 @@ export const skyRadianceAt = (
     if (lit) {
       for (const component of model.components) {
         const density = Math.exp(-height * component.inverseScaleHeight);
-        const phase = phaseOf(component.phase, cosine);
+        const phase = phaseValue(component.phase, cosine);
         for (let channel = 0; channel < 3; channel++) {
           single[channel] =
             (single[channel] ?? 0) +
@@ -429,70 +419,6 @@ export const skyRadianceAt = (
 
 const channelOf = (value: Vec3, channel: number): number =>
   channel === 0 ? value.x : channel === 1 ? value.y : value.z;
-
-const elevationOfRow = (row: number): number =>
-  (Math.PI / 2) * (row / (SKY_LUT_ELEVATION - 1)) ** 2;
-const azimuthOfColumn = (column: number): number =>
-  Math.PI * (column / (SKY_LUT_AZIMUTH - 1)) ** 2;
-
-export const skyTable = (
-  model: AtmosphereModel,
-  sunElevationDeg: number,
-  incident: Vec3 = SOLAR_IRRADIANCE,
-): Float32Array => {
-  const table = new Float32Array(SKY_LUT_TEXELS * 4);
-  for (let row = 0; row < SKY_LUT_ELEVATION; row++) {
-    for (let column = 0; column < SKY_LUT_AZIMUTH; column++) {
-      const radiance = skyRadianceAt(
-        model,
-        sunElevationDeg,
-        elevationOfRow(row),
-        azimuthOfColumn(column),
-        { incident },
-      );
-      const at = (row * SKY_LUT_AZIMUTH + column) * 4;
-      table[at] = radiance.x;
-      table[at + 1] = radiance.y;
-      table[at + 2] = radiance.z;
-    }
-  }
-  return table;
-};
-
-/** Mirrors `atmosphereRadiance` in `scene.wgsl`: radiance of an escaped ray, read from a `skyTable`. */
-export const skyRadianceFromTable = (
-  table: Float32Array,
-  dir: Vec3,
-  toSun: Vec3,
-): Vec3 => {
-  const elevation = Math.asin(clamp(dir.y, 0, 1));
-  const rowCoordinate =
-    Math.sqrt(elevation / (Math.PI / 2)) * (SKY_LUT_ELEVATION - 1);
-  const horizontal = Math.hypot(dir.x, dir.z);
-  const sunHorizontal = Math.hypot(toSun.x, toSun.z);
-  const cosine =
-    horizontal > 1e-6 && sunHorizontal > 1e-6
-      ? clamp(
-          (dir.x * toSun.x + dir.z * toSun.z) / (horizontal * sunHorizontal),
-          -1,
-          1,
-        )
-      : 1;
-  const columnCoordinate =
-    Math.sqrt(Math.acos(cosine) / Math.PI) * (SKY_LUT_AZIMUTH - 1);
-  const row = Math.min(Math.floor(rowCoordinate), SKY_LUT_ELEVATION - 2);
-  const column = Math.min(Math.floor(columnCoordinate), SKY_LUT_AZIMUTH - 2);
-  const fr = rowCoordinate - row;
-  const fc = columnCoordinate - column;
-  const fetch = (r: number, c: number, channel: number): number =>
-    table[(r * SKY_LUT_AZIMUTH + c) * 4 + channel] ?? 0;
-  const blend = (channel: number): number =>
-    fetch(row, column, channel) * (1 - fc) * (1 - fr) +
-    fetch(row, column + 1, channel) * fc * (1 - fr) +
-    fetch(row + 1, column, channel) * (1 - fc) * fr +
-    fetch(row + 1, column + 1, channel) * fc * fr;
-  return vec3(blend(0), blend(1), blend(2));
-};
 
 export const sunVisibleFraction = (elevationDeg: number): number => {
   const ratio = clamp((elevationDeg * RAD) / SUN_ANGULAR_RADIUS, -1, 1);

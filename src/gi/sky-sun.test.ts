@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  atmosphereModel,
-  SKY_LUT_AZIMUTH,
-  SKY_LUT_ELEVATION,
-  SKY_LUT_TEXELS,
-  skyRadianceFromTable,
-  skyTable,
-  sunIrradianceAtGround,
-} from "@/gi/atmosphere";
+import { atmosphereModel, sunIrradianceAtGround } from "@/gi/atmosphere";
 import { bdptVertexLimitForScene } from "@/gi/bdpt/pipeline";
 import { vec3 } from "@/gi/math";
 import {
@@ -34,6 +26,13 @@ import giWgsl from "@/gi/shaders/restir-gi.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import {
+  SKY_LUT_AZIMUTH,
+  SKY_LUT_ELEVATION,
+  SKY_LUT_TEXELS,
+  skyRadianceFromTable,
+  skyTable,
+} from "@/gi/sky-table";
+import {
   createUniformData,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
@@ -43,6 +42,7 @@ import {
   WATER_PHASE_OFFSET,
   writeSkyAndSun,
 } from "@/gi/uniforms";
+import { wgslConstant } from "@/gi/wgsl-constant.test-helper";
 
 const allShaders = import.meta.glob<string>("./shaders/*.wgsl", {
   query: "?raw",
@@ -72,12 +72,6 @@ const WGSL_SIZES: Record<string, { size: number; align: number }> = {
   Camera: { size: 64, align: 16 },
 };
 
-const wgslCount = (name: string): number => {
-  const match = new RegExp(`const ${name}: u32 = (\\d+)u;`).exec(commonWgsl);
-  if (match?.[1] === undefined) throw new Error(`${name} not found`);
-  return Number(match[1]);
-};
-
 const uniformLayout = (): {
   offsets: Record<string, number>;
   bytes: number;
@@ -94,7 +88,7 @@ const uniformLayout = (): {
     const layout =
       count === undefined
         ? WGSL_SIZES[type]
-        : { size: 16 * wgslCount(count), align: 16 };
+        : { size: 16 * wgslConstant(commonWgsl, count), align: 16 };
     if (layout === undefined) throw new Error(`unknown WGSL type ${type}`);
     offset = Math.ceil(offset / layout.align) * layout.align;
     offsets[name] = offset;
@@ -127,9 +121,11 @@ describe("Uniforms buffer", () => {
 
   it("writes the sky table where the WGSL struct declares it, as many texels as the shader reads", () => {
     expect(uniformLayout().offsets["skyTable"]).toBe(SKY_LUT_OFFSET);
-    expect(wgslCount("SKY_LUT_ELEVATION")).toBe(SKY_LUT_ELEVATION);
-    expect(wgslCount("SKY_LUT_AZIMUTH")).toBe(SKY_LUT_AZIMUTH);
-    expect(wgslCount("SKY_LUT_TEXELS")).toBe(SKY_LUT_TEXELS);
+    expect(wgslConstant(commonWgsl, "SKY_LUT_ELEVATION")).toBe(
+      SKY_LUT_ELEVATION,
+    );
+    expect(wgslConstant(commonWgsl, "SKY_LUT_AZIMUTH")).toBe(SKY_LUT_AZIMUTH);
+    expect(wgslConstant(commonWgsl, "SKY_LUT_TEXELS")).toBe(SKY_LUT_TEXELS);
     expect(SKY_LUT_ELEVATION * SKY_LUT_AZIMUTH).toBe(SKY_LUT_TEXELS);
   });
 
@@ -195,6 +191,23 @@ describe("Uniforms buffer", () => {
     expect(written).toEqual([once.x, once.y, once.z].map(Math.fround));
   });
 
+  it("carries the share of the disc above the horizon beside the irradiance, and 1 without an atmosphere", () => {
+    const lane = (scene: ReturnType<typeof buildScene>, elevation: number) => {
+      const view = new DataView(createUniformData());
+      writeSkyAndSun(view, scene, {
+        sunAzimuthDeg: 0,
+        sunElevationDeg: elevation,
+      });
+      return view.getFloat32(SKY_LANES_OFFSET + 3 * 16 + 12, true);
+    };
+    expect(lane(buildScene("outdoor"), 0)).toBeCloseTo(0.5, 6);
+    expect(lane(buildScene("outdoor"), 30)).toBe(1);
+    expect(lane(buildScene("classic"), 0)).toBe(1);
+    expect(sceneWgsl).toMatch(
+      /sunIrradiance\.xyz \/ max\(uni\.sunIrradiance\.w, 1e-6\)/,
+    );
+  });
+
   it("writes the sky table the shader reads, and turns the sun off below the horizon", () => {
     const scene = buildScene("outdoor");
     const view = new DataView(createUniformData());
@@ -224,7 +237,7 @@ describe("Uniforms buffer", () => {
     const lanes = new Float32Array(view.buffer, SKY_LANES_OFFSET, 16);
     expect(lanes.slice(0, 3)).toEqual(new Float32Array(3));
     expect(lanes.slice(4, 7)).toEqual(new Float32Array(3));
-    expect(lanes.slice(12, 16)).toEqual(new Float32Array(4));
+    expect(lanes.slice(12, 16)).toEqual(new Float32Array([0, 0, 0, 1]));
   });
 
   it("clamps the sun angles to their ranges", () => {

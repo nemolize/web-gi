@@ -8,12 +8,12 @@ The air is the medium of `docs/medium.md` (Rayleigh air molecules and Mie aeroso
 
 The observer stands on the ground at the scene's reference height, whatever the camera's own height: the sky is a function of direction alone. A ray below the horizon reads the sky at the horizon.
 
-| Part                     | How                                                                                                                                                                                                                                    |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Optical depth to the sun | Integrated along the ray to the top of the atmosphere and tabulated by the horizon-resolving coordinates of Bruneton and Neyret (2008); the table's depth agrees with a direct integral to under 1 % wherever the sun can be seen.     |
-| Single scattering        | Marched along the view ray with the air and aerosol phase functions; a point the planet shadows gets no sunlight, which is what makes twilight.                                                                                        |
-| Multiple scattering      | Hillaire (2020), section 5.5: the light scattered more than once as an isotropic source, tabulated by height and by the sun's angle at that point. The ground's bounce uses a fixed albedo of 0.3 (the Earth's mean), not the scene's. |
-| Sun disc                 | The part of the 0.53 degree disc above the horizon, a circular segment, so the sun fades out across the horizon rather than switching off.                                                                                             |
+| Part                     | How                                                                                                                                                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Optical depth to the sun | Integrated along the ray to the top of the atmosphere and tabulated by the horizon-resolving coordinates of Bruneton and Neyret (2008); the table's depth agrees with a direct integral to under 1 % wherever the sun can be seen.                     |
+| Single scattering        | Marched along the view ray with the air and aerosol phase functions; a point the planet shadows gets no sunlight, which is what makes twilight.                                                                                                        |
+| Multiple scattering      | Hillaire (2020), section 5.5: the light scattered more than once as an isotropic source, tabulated by height and by the sun's angle at that point. The ground's bounce uses a fixed albedo of 0.3 (the Earth's mean), not the scene's.                 |
+| Sun disc                 | Surfaces get the irradiance scaled by the share of the 0.53 degree disc above the horizon (a circular segment), so the light fades out across the horizon. The camera sees only that part, at the full radiance (`sunIrradiance.w` carries the share). |
 
 ## One irradiance, extinguished once
 
@@ -23,7 +23,7 @@ The observer stands on the ground at the scene's reference height, whatever the 
 
 ## What reaches the shader
 
-`skyTable` evaluates the sky on a grid of view elevation (rows) by angle from the sun's azimuth (columns), both spaced by a square root so the horizon and the sun's glow get the texels. The CPU recomputes it when the sun's elevation (or the scene's irradiance) changes and writes it to `Uniforms.skyTable`, which every pass already binds; the shader interpolates it bilinearly and `skyRadianceFromTable` mirrors that read. Against the integral it was tabulated from, the table is within 1 % of the radiance (3 % in the faintest twilight). `SKY_LUT_*` in `atmosphere.ts` and in `common.wgsl` must agree; a unit test checks.
+`skyTable` (`sky-table.ts`) evaluates the sky on a grid of view elevation (rows) by angle from the sun's azimuth (columns), both spaced by a square root so the horizon and the sun's glow get the texels. The CPU recomputes it when the sun's elevation (or the scene's irradiance) changes and writes it to `Uniforms.skyTable`, which every pass already binds; the shader interpolates it bilinearly and `skyRadianceFromTable` mirrors that read. Against the integral it was tabulated from, the table is within 1 % of the radiance (3 % in the faintest twilight). `SKY_LUT_*` in `sky-table.ts` and in `common.wgsl` must agree; a unit test checks.
 
 ## Across the sun's elevation range, -20 to 90 degrees
 

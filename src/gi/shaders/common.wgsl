@@ -62,9 +62,9 @@ struct Uniforms {
   previousResolution: vec2u,
   transition: vec4f,
   skyHorizon: vec4f,    // xyz = radiance at and below the horizon; w = 1 selects the physical atmosphere
-  skyZenith: vec4f,     // xyz = radiance straight up; w = 1 when the atmosphere's sky carries light
+  skyZenith: vec4f,     // xyz = radiance straight up
   sunDirection: vec4f,  // xyz = unit vector towards the sun
-  sunIrradiance: vec4f, // xyz = irradiance on a surface facing the sun
+  sunIrradiance: vec4f, // xyz = irradiance on a surface facing the sun; w = share of the disc above the horizon (1 when no atmosphere)
   reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
   waterPhase: f32,      // fraction of a ripple cycle; negative fixes the phase at zero
   skyTable: array<vec4f, SKY_LUT_TEXELS>, // xyz = atmosphere radiance by view elevation row and sun-relative azimuth column

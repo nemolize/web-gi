@@ -26,8 +26,9 @@ test("ReSTIR + PT fallback integrates an atmospheric sky over a diffuse wall", a
   const result = await page.evaluate(async () => {
     const { makeSceneMesh } = await import("/src/gi/mesh.ts");
     const { buildMeshScene, sunDirection } = await import("/src/gi/scene.ts");
-    const { atmosphereModel, skyRadianceFromTable, skyTable } =
-      await import("/src/gi/atmosphere.ts");
+    const { atmosphereModel } = await import("/src/gi/atmosphere.ts");
+    const { skyRadianceFromTable, skyTable } =
+      await import("/src/gi/sky-table.ts");
     const hooks = globalThis.__gi;
     const albedo = 0.6;
     const wall = buildMeshScene(
@@ -65,7 +66,6 @@ test("ReSTIR + PT fallback integrates an atmospheric sky over a diffuse wall", a
       wall.sun.irradiance,
     );
     const expected = [0, 0, 0];
-    // Equal-solid-angle quadrature over the full sphere. The wall faces +Z.
     const steps = 128;
     for (let row = 0; row < steps; row++) {
       const y = (2 * (row + 0.5)) / steps - 1;
@@ -131,8 +131,9 @@ for (const { name, azimuthDeg, elevationDeg } of CASES) {
         const { cameraBasis, DEFAULT_CAMERA } =
           await import("/src/gi/camera.ts");
         const { buildScene, sunDirection } = await import("/src/gi/scene.ts");
-        const { atmosphereModel, skyRadianceFromTable, skyTable } =
-          await import("/src/gi/atmosphere.ts");
+        const { atmosphereModel } = await import("/src/gi/atmosphere.ts");
+        const { skyRadianceFromTable, skyTable } =
+          await import("/src/gi/sky-table.ts");
         const hooks = globalThis.__gi;
         const camera = {
           ...DEFAULT_CAMERA,
@@ -322,10 +323,12 @@ for (const method of METHODS) {
     await requireRenderer(page, { timeout: 30_000 });
     const results = await page.evaluate(
       async ({ method, elevations }) => {
-        const { cameraBasis } = await import("/src/gi/camera.ts");
+        const { cameraBasis, primaryRayDirection } =
+          await import("/src/gi/camera.ts");
         const { buildScene, sunDirection } = await import("/src/gi/scene.ts");
-        const { atmosphereModel, skyRadianceFromTable, skyTable } =
-          await import("/src/gi/atmosphere.ts");
+        const { atmosphereModel } = await import("/src/gi/atmosphere.ts");
+        const { skyRadianceFromTable, skyTable } =
+          await import("/src/gi/sky-table.ts");
         const hooks = globalThis.__gi;
         const azimuthDeg = -90;
         const scene = buildScene("outdoor");
@@ -377,32 +380,13 @@ for (const method of METHODS) {
             elevationDeg,
             scene.sun.irradiance,
           );
-          let compared = 0;
-          let worst = 0;
+          const pairs = [];
           let disc = 0;
           for (let py = 0; py < height; py++) {
             for (let px = 0; px < width; px++) {
               const ndcX = ((px + 0.5) / width) * 2 - 1;
               const ndcY = 1 - ((py + 0.5) / height) * 2;
-              const k = [0, 1, 2].map((c) =>
-                [basis.forward, basis.right, basis.up].reduce(
-                  (sum, axis, i) =>
-                    sum +
-                    [
-                      1,
-                      ndcX * basis.tanHalfFov * basis.aspect,
-                      ndcY * basis.tanHalfFov,
-                    ][i] *
-                      [axis.x, axis.y, axis.z][c],
-                  0,
-                ),
-              );
-              const length = Math.hypot(...k);
-              const dir = {
-                x: k[0] / length,
-                y: k[1] / length,
-                z: k[2] / length,
-              };
+              const dir = primaryRayDirection(basis, ndcX, ndcY);
               const cosSun =
                 dir.x * toSun.x + dir.y * toSun.y + dir.z * toSun.z;
               const i = (py * width + px) * 4;
@@ -413,20 +397,31 @@ for (const method of METHODS) {
               if (dir.y < 0.25 || cosSun > Math.cos((8 * Math.PI) / 180))
                 continue;
               const want = skyRadianceFromTable(table, dir, toSun);
-              for (const [c, w] of [
-                [0, want.x],
-                [1, want.y],
-                [2, want.z],
-              ]) {
-                worst = Math.max(
-                  worst,
-                  Math.abs(data[i + c] - w) / Math.max(w, 0.02),
-                );
-              }
-              compared++;
+              pairs.push([data[i], want.x], [data[i + 1], want.y]);
+              pairs.push([data[i + 2], want.z]);
             }
           }
-          out.push({ elevationDeg, image: true, compared, worst, disc });
+          // The floor follows the frame's level (not below half-float's reach), so a black twilight sky fails.
+          const mean = (index) =>
+            pairs.reduce((sum, pair) => sum + pair[index], 0) / pairs.length;
+          const floor = Math.max(Math.min(0.02, 0.2 * mean(1)), 1e-4);
+          const worst = pairs.reduce(
+            (most, [got, w]) =>
+              Math.max(most, Math.abs(got - w) / Math.max(w, floor)),
+            0,
+          );
+          const compared = pairs.length / 3;
+          const expected = mean(1);
+          const level = mean(0) / expected;
+          out.push({
+            elevationDeg,
+            image: true,
+            compared,
+            worst,
+            disc,
+            level,
+            expected,
+          });
         }
         return out;
       },
@@ -435,6 +430,13 @@ for (const method of METHODS) {
     for (const result of results) {
       expect(result.image, `elevation ${result.elevationDeg}`).toBe(true);
       expect(result.compared).toBeGreaterThan(300);
+      // Half-float output cannot hold the -20 degree sky (about 1e-9).
+      if (result.expected > 1e-5) {
+        expect(
+          result.level,
+          `elevation ${result.elevationDeg}`,
+        ).toBeGreaterThan(0.9);
+      }
       expect(result.worst, `elevation ${result.elevationDeg}`).toBeLessThan(
         0.06,
       );

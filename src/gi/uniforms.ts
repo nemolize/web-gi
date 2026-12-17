@@ -1,10 +1,8 @@
 import {
   atmosphereModel,
-  SKY_LUT_TEXELS,
-  skyTable,
   sunIrradianceAtGround,
+  sunVisibleFraction,
 } from "@/gi/atmosphere";
-import type { Vec3 } from "@/gi/math";
 import type { Scene } from "@/gi/scene";
 import { sunDirection } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
@@ -15,6 +13,7 @@ import {
   FLAG_HAS_MESH,
   FLAG_HAS_WATER,
 } from "@/gi/settings";
+import { SKY_LUT_TEXELS, skyTable } from "@/gi/sky-table";
 
 export const RESERVOIR_STRIDE_OFFSET = 288;
 export const WATER_PHASE_OFFSET = 292;
@@ -36,20 +35,6 @@ export const sceneFlags = (
   true
     ? FLAG_HAS_WATER
     : 0);
-
-let cachedTable:
-  { readonly key: string; readonly table: Float32Array } | undefined;
-
-const skyTableFor = (elevationDeg: number, incident: Vec3): Float32Array => {
-  const key = `${String(elevationDeg)} ${String(incident.x)} ${String(incident.y)} ${String(incident.z)}`;
-  if (cachedTable?.key !== key) {
-    cachedTable = {
-      key,
-      table: skyTable(atmosphereModel(), elevationDeg, incident),
-    };
-  }
-  return cachedTable.table;
-};
 
 export const writeSkyAndSun = (
   view: DataView,
@@ -78,21 +63,21 @@ export const writeSkyAndSun = (
   );
   lane(2, toSun.x, toSun.y, toSun.z);
   let { irradiance } = scene.sun;
-  let skyLit = 0;
+  let visible = 1;
   if (atmosphere !== undefined) {
     irradiance = sunIrradianceAtGround(
       atmosphereModel(),
       elevation,
       scene.sun.irradiance,
     );
-    const table = skyTableFor(elevation, scene.sun.irradiance);
+    const table = skyTable(atmosphereModel(), elevation, scene.sun.irradiance);
     new Float32Array(
       view.buffer,
       view.byteOffset + SKY_LUT_OFFSET,
       table.length,
     ).set(table);
-    skyLit = table.some((value) => value > 0) ? 1 : 0;
+    visible = sunVisibleFraction(elevation);
   }
-  lane(1, zenith.x, zenith.y, zenith.z, skyLit);
-  lane(3, irradiance.x, irradiance.y, irradiance.z);
+  lane(1, zenith.x, zenith.y, zenith.z);
+  lane(3, irradiance.x, irradiance.y, irradiance.z, visible);
 };

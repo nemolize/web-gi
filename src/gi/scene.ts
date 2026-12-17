@@ -69,14 +69,14 @@ export type DiffuseSphere = {
 export type Sky = {
   readonly horizon: Vec3;
   readonly zenith: Vec3;
-  /**
-   * Present: the physical atmosphere (`atmosphere.ts`) replaces the gradient,
-   * which stays only as the fallback colours. The sun's elevation shapes the sky.
-   */
+  /** Present: the physical atmosphere (`atmosphere.ts`) replaces the gradient. */
   readonly atmosphere?: SceneScale;
 };
 
-/** Delta directional light; with an atmosphere sky `irradiance` is incident, attenuated once by the render. */
+/**
+ * Delta directional light; with an atmosphere sky `irradiance` is incident and
+ * attenuated once by the render. The angles are the default; the settings' render.
+ */
 export type Sun = {
   readonly irradiance: Vec3;
   readonly azimuthDeg: number;

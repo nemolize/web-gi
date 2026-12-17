@@ -390,9 +390,16 @@ for (const technique of TECHNIQUES) {
       );
     });
 
+    // The sky is lit by the sun, so zeroing the sun would black the sky too:
+    // put the sun on the far side of the window instead.
     test("the sky alone lights the interior", async ({ page }) => {
-      const skyOnly = await render(page, { technique, lights: { sky: true } });
+      const skyOnly = await render(page, {
+        technique,
+        lights: { sun: true, sky: true },
+        sunAngles: { azimuthDeg: 80, elevationDeg: 40 },
+      });
       expect(skyOnly).not.toBeNull();
+      expect(skyOnly.classes.floorSunLit?.count ?? 0).toBe(0);
       expect(skyOnly.mean.every((v) => v > 0.01)).toBe(true);
       const floor = skyOnly.classes.floorSunShadowed;
       expect(floor?.count ?? 0).toBeGreaterThan(5);

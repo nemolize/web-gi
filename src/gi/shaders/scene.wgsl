@@ -336,7 +336,7 @@ fn mutuallyVisible(origin: vec3f, originNormal: vec3f, destination: vec3f) -> bo
 /**
  * Radiance of an escaped ray. `skyHorizon.w` selects the model: 0 blends the
  * horizon colour to the zenith colour; 1 reads the physical atmosphere's table.
- * Mirrored by `skyRadiance` / `skyRadianceFromTable` in `scene.ts` / `atmosphere.ts`.
+ * Mirrored by `skyRadiance` / `skyRadianceFromTable` in `scene.ts` / `sky-table.ts`.
  */
 fn skyRadiance(dir: vec3f) -> vec3f {
   if (uni.skyHorizon.w < 0.5) {
@@ -378,17 +378,19 @@ const SUN_DISC_PROFILE_POWER: f32 = 6.0;
 fn primarySkyRadiance(dir: vec3f) -> vec3f {
   var radiance = skyRadiance(dir);
   let cosine = dot(dir, uni.sunDirection.xyz);
-  if (cosine > SUN_COS_RADIUS) {
+  let partlyUp = uni.sunIrradiance.w < 1.0;
+  if (cosine > SUN_COS_RADIUS && (!partlyUp || dir.y >= 0.0)) {
     let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
     let profile = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
-    radiance += min(uni.sunIrradiance.xyz / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * profile;
+    let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
+    radiance += min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * profile;
   }
   return radiance;
 }
 
 fn skyIsLit() -> bool {
   if (uni.skyHorizon.w > 0.5) {
-    return uni.skyZenith.w > 0.5;
+    return true;
   }
   return maxComponent(uni.skyHorizon.xyz) > 0.0 || maxComponent(uni.skyZenith.xyz) > 0.0;
 }

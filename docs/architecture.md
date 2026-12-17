@@ -163,8 +163,8 @@ packing offsets that have to agree with the WGSL layout by hand.
 
 An escaped ray returns the sky. Daylight scenes use the physical atmosphere
 (`docs/atmosphere.md`): the CPU tabulates the sky for the sun's elevation
-(`skyTable` in `atmosphere.ts`) and `atmosphereRadiance` in `scene.wgsl` reads
-the table, mirrored by `skyRadianceFromTable`. Other scenes use a
+(`skyTable` in `sky-table.ts`) and `atmosphereRadiance` in `scene.wgsl` reads
+the table, mirrored by `skyRadianceFromTable` there. Other scenes use a
 horizon-to-zenith gradient (`skyRadiance`, mirrored in `scene.ts`). The sun's
 position comes from latitude, longitude, date and clock time (`solarAngles`);
 its strength and colour from the incident irradiance attenuated once by the
