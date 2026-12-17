@@ -533,7 +533,9 @@ test.describe("mobile controls", () => {
 
     await page.setViewportSize({ width: 1024, height: 844 });
     await expect(
-      page.getByRole("button", { name: "Renderer", exact: true }),
+      page
+        .getByRole("region", { name: "Renderer" })
+        .getByRole("button", { name: "Renderer", exact: true }),
     ).toBeFocused();
 
     await page.setViewportSize({ width: 390, height: 844 });
