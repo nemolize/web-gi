@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { INSTANCING_FIXTURE_SCALE } from "@/gi/instancing-fixtures";
+import { UNIT } from "@/gi/instancing-fixtures";
 import { solarAngles } from "@/gi/sky-model";
 import {
   makeStreetLowOccludersMesh,
@@ -8,8 +8,6 @@ import {
   STREET_LOW_OCCLUDERS_TIME,
   streetOccluders,
 } from "@/gi/street-low-occluders";
-
-const UNIT = 1 / INSTANCING_FIXTURE_SCALE.metresPerUnit;
 
 describe("street low occluders", () => {
   it("holds a 20 cm and a 50 cm box on a ground", () => {

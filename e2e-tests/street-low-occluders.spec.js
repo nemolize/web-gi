@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 
 import { requireRenderer } from "./renderer-startup";
 
-// A fixed model-unit ray offset lifts a sun ray above both boxes at 500 m per unit.
 const MAX_SHADOW_TO_LIT = 0.5;
 const FRAMES = 96;
 const PATCH_RADIUS_PX = 5;
@@ -53,12 +52,17 @@ test("a 20 cm and a 50 cm box shade the ground at city scale", async ({
           pitch: (65 * Math.PI) / 180,
           fovY: (40 * Math.PI) / 180,
         };
+        const before = hooks.accumFrames();
         hooks.setCamera(camera);
-        await new Promise((resolve) => {
-          const poll = () =>
-            hooks.accumFrames() >= frames ? resolve() : setTimeout(poll, 100);
-          setTimeout(poll, 500);
-        });
+        // The reset arrives with the next frame: wait for the count to drop
+        // before waiting for it to climb again, or a stale image passes.
+        const waitFor = (done) =>
+          new Promise((resolve) => {
+            const poll = () => (done() ? resolve() : setTimeout(poll, 50));
+            poll();
+          });
+        if (before > 0) await waitFor(() => hooks.accumFrames() < before);
+        await waitFor(() => hooks.accumFrames() >= frames);
         const image = await hooks.capture();
         if (image === null || !image.data.every(Number.isFinite)) return null;
         const basis = cameraBasis(camera, image.width / image.height);

@@ -165,7 +165,6 @@ fn safeInverse(v: f32) -> f32 {
   return 1.0 / v;
 }
 
-/** Whether the segment `[originOffset(ro), tMax]` along `rd` can meet the box at all. */
 fn segmentHitsBounds(lo: vec3f, hi: vec3f, ro: vec3f, invRd: vec3f, tMax: f32) -> bool {
   let a = (lo - ro) * invRd;
   let b = (hi - ro) * invRd;

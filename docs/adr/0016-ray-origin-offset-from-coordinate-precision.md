@@ -75,8 +75,9 @@ patch against a lit patch is 1.0 on the base commit and at most 0.5 now
   no analytic scene larger than it was measured.
 - A ray flatter than `ORIGIN_MIN_COSINE` (about 0.4% of a cosine-weighted
   hemisphere) starts up to 16 offsets along its line, 24 cm at 500 m per unit.
-- BDPT reconnection tolerances still compare positions with `SURFACE_EPS`
-  (1 mm at 1 m per unit, 50 cm at 500 m per unit): out of scope here.
+- BDPT reconnection checks and the camera-connection visibility window
+  (`bdptCameraVisible`) still compare positions with `SURFACE_EPS` (1 mm at 1 m
+  per unit, 50 cm at 500 m per unit): out of scope here.
 - The offset follows the origin's coordinate magnitude, not the length of the
   ray that produced it, so a far camera looking at a hit near the origin leans
   on the floor.

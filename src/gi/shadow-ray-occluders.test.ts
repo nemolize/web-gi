@@ -61,6 +61,9 @@ const lcg = (state: number) => () => {
   return state / 0x7fffffff;
 };
 
+/** Starts the probe far enough above the quad to clear the nearest hit a ray accepts. */
+const CLEARANCE_IN_OFFSETS = 4;
+
 const CLOSED_VARIANTS = SCENE_VARIANTS.filter(
   (variant) => buildScene(variant).closed,
 );
@@ -158,7 +161,7 @@ describe("clustered traversal", () => {
       // Aim a segment through each quad so sparse occluders are exercised too.
       for (const quad of occluders) {
         const center = add(quad.origin, scale(add(quad.u, quad.v), 0.5));
-        const height = 4 * originOffset(center);
+        const height = CLEARANCE_IN_OFFSETS * originOffset(center);
         const origin = add(center, scale(quad.normal, height));
         const direction = scale(quad.normal, -1);
         expect(clusteredHit(origin, direction, 2 * height)).toBe(true);

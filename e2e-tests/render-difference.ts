@@ -1,5 +1,5 @@
 // Renders scenes in Reference mode and compares two such renders, so a shader
-// change can be shown not to move the converged image (#638).
+// change can be shown not to move the converged image.
 //
 //   node scripts/run-ts.mjs e2e-tests/render-difference.ts render \
 //     --url http://localhost:5173 --out before --scenes classic,instancingTrees
@@ -53,14 +53,24 @@ const render = async (args: readonly string[]): Promise<void> => {
   if (url === undefined || out === undefined) {
     throw new Error("--url and --out are required");
   }
+  const known = new Set(["--url", "--out", "--scenes", "--frames"]);
+  for (const flag of args.filter((arg) => arg.startsWith("--"))) {
+    if (!known.has(flag)) throw new Error(`Unknown option ${flag}`);
+  }
   const frames = Number(option(args, "frames") ?? BASELINE_REFERENCE_FRAMES);
+  if (!Number.isInteger(frames) || frames < 1) {
+    throw new Error("--frames must be a positive integer");
+  }
   const names = (option(args, "scenes") ?? Object.keys(SCENES).join(",")).split(
     ",",
   );
   mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({
     headless: false,
-    args: ["--enable-unsafe-webgpu", "--use-angle=metal"],
+    args: [
+      "--enable-unsafe-webgpu",
+      ...(process.platform === "darwin" ? ["--use-angle=metal"] : []),
+    ],
   });
   try {
     for (const name of names) {

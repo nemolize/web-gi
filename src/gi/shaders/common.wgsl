@@ -7,9 +7,8 @@ const INV_PI: f32 = 0.31830988618;
 const HALF_PI: f32 = 1.57079632679;
 /** Tolerance for comparing two surface positions; not a ray origin offset (see `originOffset`). */
 const SURFACE_EPS: f32 = 1e-3;
-/** f32 spacing at a magnitude of 1 (2^-23). */
 const F32_ULP: f32 = 1.1920929e-7;
-/** Offset in f32 spacings, enough to clear the rounding of a computed hit and its barycentric solve. */
+/** Clears the rounding of a computed hit and its barycentric solve; chosen empirically (ADR 0016). */
 const ORIGIN_OFFSET_ULPS: f32 = 128.0;
 /** Cosine at which an along-ray offset stops growing, so a grazing ray never skips far along its line. */
 const ORIGIN_MIN_COSINE: f32 = 0.0625;
@@ -246,19 +245,12 @@ fn maxComponent(c: vec3f) -> f32 {
   return max(c.x, max(c.y, c.z));
 }
 
-/**
- * How far a ray origin at `p` moves off its surface, and the nearest hit it
- * accepts: a fixed number of f32 spacings at `p`'s magnitude, not a length in
- * model units, so it follows the coordinate precision of any scene scale.
- */
+/** How far a ray origin at `p` moves off its surface, and the nearest hit it accepts. */
 fn originOffset(p: vec3f) -> f32 {
   return ORIGIN_OFFSET_ULPS * F32_ULP * max(maxComponent(abs(p)), ORIGIN_MIN_MAGNITUDE);
 }
 
-/**
- * Moves `p` along `dir` until it stands `originOffset(p)` clear of its surface
- * (normal `n`); a slanted ray needs a longer step for the same clearance.
- */
+/** Moves `p` along `dir` until it stands `originOffset(p)` clear of its surface (normal `n`). */
 fn offsetAlongRay(p: vec3f, n: vec3f, dir: vec3f) -> vec3f {
   return p + dir * (originOffset(p) / max(abs(dot(n, dir)), ORIGIN_MIN_COSINE));
 }

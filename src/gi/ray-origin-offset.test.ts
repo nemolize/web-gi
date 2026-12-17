@@ -10,11 +10,14 @@ import {
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import { wgslConstant } from "@/gi/wgsl-constant.test-helper";
 
-const shaderSources = import.meta.glob<string>("/src/gi/shaders/*.wgsl", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+const shaderSources = import.meta.glob<string>(
+  ["/src/gi/shaders/*.wgsl", "/e2e-tests/*.wgsl"],
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  },
+);
 
 const CM = 0.01;
 const metres = (units: number) =>
