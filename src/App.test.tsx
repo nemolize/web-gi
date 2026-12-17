@@ -216,6 +216,23 @@ describe("pinned controls", () => {
     expect(tray().getByRole("slider", { name: /Bounces/ })).toBeInTheDocument();
   });
 
+  it("move every control of a section onto the view with the section pin", () => {
+    renderApp("running");
+    fireEvent.click(screen.getByRole("button", { name: "Pin Sun section" }));
+
+    for (const name of [/Latitude/, /Longitude/, /Time of day/]) {
+      expect(tray().getByRole("slider", { name })).toBeInTheDocument();
+    }
+
+    cleanup();
+    renderApp("running");
+    expect(
+      tray().getByRole("slider", { name: /Latitude/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pin Sun section" }));
+    expect(tray().queryByRole("slider")).not.toBeInTheDocument();
+  });
+
   it("stay removed after the last one is unpinned", () => {
     renderApp("running");
     fireEvent.click(screen.getByRole("button", { name: "Pin Scene" }));
@@ -323,4 +340,35 @@ describe("joysticks", () => {
       expect(screen.queryByLabelText("Look joystick")).not.toBeInTheDocument();
     },
   );
+});
+
+describe("section disclosure", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("folds a section away, keeps its pinned control, and remembers the fold", () => {
+    renderApp("running");
+    const sun = () => screen.getByRole("region", { name: "Sun" });
+    fireEvent.click(within(sun()).getByRole("button", { name: "Sun" }));
+
+    expect(within(sun()).getByRole("button", { name: "Sun" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(within(sun()).queryByRole("slider")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("group", { name: "Pinned controls" })).getByRole(
+        "slider",
+        { name: /Time of day/ },
+      ),
+    ).toBeInTheDocument();
+
+    cleanup();
+    renderApp("running");
+    expect(within(sun()).getByRole("button", { name: "Sun" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
 });

@@ -6,6 +6,7 @@ import type { PinId } from "@/utils/pins";
 type PinContextValue = {
   readonly pins: readonly PinId[];
   readonly togglePin: (id: PinId) => void;
+  readonly setPinned: (ids: readonly PinId[], pinned: boolean) => void;
   // Returns the call that takes the control off the view again.
   readonly showPin: () => () => void;
   readonly tray: HTMLElement | null;

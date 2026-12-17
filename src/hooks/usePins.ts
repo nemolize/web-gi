@@ -46,5 +46,19 @@ export const usePins = () => {
     });
   }, []);
 
-  return { pins, togglePin, showPin, anyPinShown: shownCount > 0 };
+  const setPinned = useCallback(
+    (ids: readonly PinId[], pinned: boolean): void => {
+      setPins((current) => {
+        const kept = current.filter((id) => !ids.includes(id));
+        const next = pinned
+          ? PIN_IDS.filter((id) => kept.includes(id) || ids.includes(id))
+          : kept;
+        writeStored(PINS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    },
+    [],
+  );
+
+  return { pins, togglePin, setPinned, showPin, anyPinShown: shownCount > 0 };
 };
