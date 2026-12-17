@@ -1,8 +1,11 @@
-import { useContext, useId, useState } from "react";
+import { useContext, useId } from "react";
 
 import { PinContext } from "@/components/Pinnable";
+import {
+  PANEL_COLLAPSED_STORAGE_KEY,
+  useCollapsed,
+} from "@/hooks/useCollapsed";
 import { PIN_SECTIONS, type PinId, type PinSectionTitle } from "@/utils/pins";
-import { readStored, writeStored } from "@/utils/storage";
 
 export type SliderProps = {
   readonly label: string;
@@ -51,22 +54,6 @@ export const Slider = ({
   </label>
 );
 
-const COLLAPSED_STORAGE_KEY = "web-gi.collapsed-sections";
-
-const loadCollapsed = (): readonly string[] => {
-  const stored = readStored(COLLAPSED_STORAGE_KEY);
-  if (stored === null) return [];
-  try {
-    const value: unknown = JSON.parse(stored);
-    return Array.isArray(value)
-      ? value.filter((item): item is string => typeof item === "string")
-      : [];
-  } catch (error) {
-    if (error instanceof SyntaxError) return [];
-    throw error;
-  }
-};
-
 export const Section = ({
   title,
   pinSection,
@@ -78,7 +65,10 @@ export const Section = ({
 }) => {
   const key = pinSection ?? title;
   const bodyId = useId();
-  const [open, setOpen] = useState(() => !loadCollapsed().includes(key));
+  const { open, toggle: toggleOpen } = useCollapsed(
+    PANEL_COLLAPSED_STORAGE_KEY,
+    key,
+  );
   const pinContext = useContext(PinContext);
   const ids: readonly PinId[] =
     pinSection === undefined
@@ -87,16 +77,6 @@ export const Section = ({
         []);
   const allPinned =
     ids.length > 0 && ids.every((id) => pinContext?.pins.includes(id) === true);
-
-  const toggleOpen = (): void => {
-    const next = !open;
-    setOpen(next);
-    const rest = loadCollapsed().filter((item) => item !== key);
-    writeStored(
-      COLLAPSED_STORAGE_KEY,
-      JSON.stringify(next ? rest : [...rest, key]),
-    );
-  };
 
   return (
     <section
@@ -112,7 +92,9 @@ export const Section = ({
             onClick={toggleOpen}
             className="flex w-full items-center gap-1 rounded py-1 text-left uppercase focus-visible:outline-2 focus-visible:outline-sky-400"
           >
-            <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+            <span aria-hidden="true" className="w-4 text-base leading-none">
+              {open ? "▾" : "▸"}
+            </span>
             {title}
           </button>
         </h2>

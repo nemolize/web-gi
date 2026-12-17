@@ -372,3 +372,25 @@ describe("section disclosure", () => {
     );
   });
 });
+
+describe("pinned section disclosure", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("folds a tray section without unpinning its controls", () => {
+    renderApp("running");
+    const tray = () =>
+      within(screen.getByRole("group", { name: "Pinned controls" }));
+    fireEvent.click(tray().getByRole("button", { name: "Sun" }));
+
+    expect(tray().getByRole("button", { name: "Sun" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(tray().queryByRole("slider")).not.toBeInTheDocument();
+
+    fireEvent.click(tray().getByRole("button", { name: "Sun" }));
+    expect(tray().getByRole("slider", { name: /Time of day/ })).toBeVisible();
+  });
+});
