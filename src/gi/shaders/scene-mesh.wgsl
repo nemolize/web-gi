@@ -48,7 +48,7 @@ fn intersectMeshTriangle(record: u32, tri: u32, ro: vec3f, rd: vec3f, tMax: f32,
     return -1.0;
   }
   let t = dot(e2, q) * inv;
-  if (!(t > RAY_EPS && t < tMax)) {
+  if (!(t > originOffset(ro) && t < tMax)) {
     return -1.0;
   }
   if (first.lo.w >= 0.0 && !meshOpaqueAt(tri, u32(first.lo.w), u, v)) {
@@ -270,7 +270,7 @@ fn traceScenePrimaryRastered(ro: vec3f, rd: vec3f, rasterTriangle: u32) -> HitIn
     return analytic;
   }
   let t = dot(p0 - ro, normal) / denominator;
-  if (!(t > RAY_EPS) || (analytic.hit && analytic.t <= t)) {
+  if (!(t > originOffset(ro)) || (analytic.hit && analytic.t <= t)) {
     return analytic;
   }
   return resolveMeshHit(tri, t, ro, rd);

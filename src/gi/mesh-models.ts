@@ -18,11 +18,13 @@ import {
   buildInstancingFixtureScene,
   buildMengerSpongeScene,
   buildRooftopCityScene,
+  buildStreetLowOccludersScene,
   buildSunsetDunesScene,
   CORNELL_KNOT_PEDESTAL_TOP,
   makeMengerSpongeMesh,
 } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
+import { makeStreetLowOccludersMesh } from "@/gi/street-low-occluders";
 import { makeSunsetDunesMesh } from "@/gi/sunset-dunes";
 
 type DownloadableMeshScene = Exclude<
@@ -33,6 +35,7 @@ type DownloadableMeshScene = Exclude<
   | "instancingVending"
   | "mengerSponge"
   | "rooftopCity"
+  | "streetLowOccluders"
   | "sunsetDunes"
 >;
 type MeshSceneSource =
@@ -298,6 +301,13 @@ const instancingVendingSource: MeshSceneSource = {
     ),
 };
 
+const streetLowOccludersSource: MeshSceneSource = {
+  build: async (signal) =>
+    buildStreetLowOccludersScene(
+      await buildSceneMeshInWorker(makeStreetLowOccludersMesh(), signal),
+    ),
+};
+
 const generatedTerrainSource: MeshSceneSource = {
   build: async (signal, settings) =>
     buildGeneratedTerrainScene(
@@ -316,6 +326,7 @@ export const meshSceneSource = (
   if (variant === "generatedTerrain") return generatedTerrainSource;
   if (variant === "instancingTrees") return instancingTreesSource;
   if (variant === "instancingVending") return instancingVendingSource;
+  if (variant === "streetLowOccluders") return streetLowOccludersSource;
   const manifest = manifests.get(variant);
   return manifest === undefined
     ? undefined

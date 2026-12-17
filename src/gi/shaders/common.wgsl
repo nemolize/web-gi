@@ -5,8 +5,15 @@
 const PI: f32 = 3.14159265359;
 const INV_PI: f32 = 0.31830988618;
 const HALF_PI: f32 = 1.57079632679;
-const RAY_EPS: f32 = 1e-4;
+/** Tolerance for comparing two surface positions; not a ray origin offset (see `originOffset`). */
 const SURFACE_EPS: f32 = 1e-3;
+const F32_ULP: f32 = 1.1920929e-7;
+/** Clears the rounding of a computed hit and its barycentric solve; chosen empirically (ADR 0016). */
+const ORIGIN_OFFSET_ULPS: f32 = 128.0;
+/** Cosine at which an along-ray offset stops growing, so a grazing ray never skips far along its line. */
+const ORIGIN_MIN_COSINE: f32 = 0.0625;
+/** Scenes are authored around a unit cube, so a hit near the origin still carries the rounding of its ray. */
+const ORIGIN_MIN_MAGNITUDE: f32 = 1.0;
 const T_FAR: f32 = 1e20;
 /** Firefly guard; generous enough that it never clips the lit floor. */
 const MAX_ILLUMINATION: f32 = 200.0;
@@ -236,6 +243,21 @@ fn luminance(c: vec3f) -> f32 {
 
 fn maxComponent(c: vec3f) -> f32 {
   return max(c.x, max(c.y, c.z));
+}
+
+/** How far a ray origin at `p` moves off its surface, and the nearest hit it accepts. */
+fn originOffset(p: vec3f) -> f32 {
+  return ORIGIN_OFFSET_ULPS * F32_ULP * max(maxComponent(abs(p)), ORIGIN_MIN_MAGNITUDE);
+}
+
+/** Moves `p` along `dir` until it stands `originOffset(p)` clear of its surface (normal `n`). */
+fn offsetAlongRay(p: vec3f, n: vec3f, dir: vec3f) -> vec3f {
+  return p + dir * (originOffset(p) / max(abs(dot(n, dir)), ORIGIN_MIN_COSINE));
+}
+
+/** Length of the segment between two surface points that stays clear of both ends' surfaces. */
+fn visibleSegmentLength(a: vec3f, b: vec3f) -> f32 {
+  return length(b - a) - originOffset(a) - originOffset(b);
 }
 
 fn safeDiv(a: f32, b: f32) -> f32 {

@@ -110,6 +110,12 @@ type HookSurface = {
   };
   readonly configure: (patch: Record<string, unknown>) => void;
   readonly setCamera: (camera: OrbitCamera) => void;
+  readonly accumFrames: () => number;
+  readonly capture: () => Promise<{
+    readonly width: number;
+    readonly height: number;
+    readonly data: Float32Array;
+  } | null>;
   readonly measurePerformance?: () => Promise<{
     readonly capture: {
       readonly runs: readonly {

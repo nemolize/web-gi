@@ -96,7 +96,12 @@ describe("the scene picker", () => {
       .getAllByRole("option")
       .map((option) => option.getAttribute("value"));
 
-  it.each(["manyLights", "instancingTrees", "instancingVending"] as const)(
+  it.each([
+    "manyLights",
+    "instancingTrees",
+    "instancingVending",
+    "streetLowOccluders",
+  ] as const)(
     "lists the benchmark-only %s scene only while it is active",
     (scene) => {
       renderPanel();
