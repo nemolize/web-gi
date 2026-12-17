@@ -36,6 +36,31 @@ export const usePins = () => {
     };
   }, []);
 
+  const [mounted, setMounted] = useState<readonly PinId[]>([]);
+
+  const mount = useCallback((id: PinId): (() => void) => {
+    setMounted((current) => [...current, id]);
+    return () => {
+      setMounted((current) => {
+        const index = current.indexOf(id);
+        return current.filter((_, position) => position !== index);
+      });
+    };
+  }, []);
+
+  const setPinned = useCallback(
+    (ids: readonly PinId[], pinned: boolean): void => {
+      setPins((current) => {
+        const next = pinned
+          ? [...current, ...ids.filter((id) => !current.includes(id))]
+          : current.filter((id) => !ids.includes(id));
+        writeStored(PINS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    },
+    [],
+  );
+
   const togglePin = useCallback((id: PinId): void => {
     setPins((current) => {
       const next = current.includes(id)
@@ -46,19 +71,13 @@ export const usePins = () => {
     });
   }, []);
 
-  const setPinned = useCallback(
-    (ids: readonly PinId[], pinned: boolean): void => {
-      setPins((current) => {
-        const kept = current.filter((id) => !ids.includes(id));
-        const next = pinned
-          ? PIN_IDS.filter((id) => kept.includes(id) || ids.includes(id))
-          : kept;
-        writeStored(PINS_STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
-    },
-    [],
-  );
-
-  return { pins, togglePin, setPinned, showPin, anyPinShown: shownCount > 0 };
+  return {
+    pins,
+    mounted,
+    mount,
+    togglePin,
+    setPinned,
+    showPin,
+    anyPinShown: shownCount > 0,
+  };
 };

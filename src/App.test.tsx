@@ -23,6 +23,9 @@ vi.mock("@/hooks/useGiRenderer", () => ({
   useGiRenderer: useGiRendererMock,
 }));
 
+const tray = () =>
+  within(screen.getByRole("group", { name: "Pinned controls" }));
+
 const renderApp = (
   status: RendererStatus,
   activity: RendererActivity | null = null,
@@ -31,7 +34,7 @@ const renderApp = (
     presentedScene: "classic",
   },
   overrides: Partial<typeof DEFAULT_SETTINGS> = {},
-): void => {
+) => {
   useGiRendererMock.mockReturnValue({
     canvasRef: createRef<HTMLCanvasElement>(),
     settings: { ...DEFAULT_SETTINGS, ...overrides },
@@ -66,7 +69,7 @@ const renderApp = (
     retryRenderer: vi.fn(),
   });
 
-  render(<App />);
+  return render(<App />);
 };
 
 afterEach(() => {
@@ -167,9 +170,6 @@ describe("pinned controls", () => {
     window.localStorage.clear();
   });
 
-  const tray = () =>
-    within(screen.getByRole("group", { name: "Pinned controls" }));
-
   it("start with the time of day, which moves the sun with the clock", () => {
     renderApp("running");
 
@@ -195,7 +195,8 @@ describe("pinned controls", () => {
     renderApp("running");
     fireEvent.click(screen.getByRole("button", { name: "Pin Latitude" }));
 
-    const section = tray().getByRole("heading", { name: "Sun" }).parentElement;
+    const section = tray().getByRole("heading", { name: "Sun" }).parentElement
+      ?.parentElement;
     const latitude = tray().getByRole("slider", { name: /Latitude/ });
     const time = tray().getByRole("slider", { name: /Time of day/ });
     expect(section).toContainElement(latitude);
@@ -231,6 +232,53 @@ describe("pinned controls", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pin Sun section" }));
     expect(tray().queryByRole("slider")).not.toBeInTheDocument();
+  });
+
+  it("section pin reads pressed once every shown control is pinned, and unpins them all", () => {
+    renderApp("running");
+    const sectionPin = () =>
+      screen.getByRole("button", { name: "Pin Sun section" });
+    expect(sectionPin()).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(sectionPin());
+    expect(sectionPin()).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(sectionPin());
+    expect(sectionPin()).toHaveAttribute("aria-pressed", "false");
+    expect(tray().queryByRole("slider")).not.toBeInTheDocument();
+  });
+
+  it("section pin counts only the controls the settings show", () => {
+    window.localStorage.setItem(PINS_STORAGE_KEY, '["diEnabled"]');
+    renderApp("running", null, undefined, {
+      mode: "restir",
+      restirMethod: "bdpt",
+    });
+
+    expect(
+      screen.getByRole("button", { name: "Pin Direct light section" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("section pin follows controls that leave while the app runs", () => {
+    window.localStorage.setItem(PINS_STORAGE_KEY, '["diEnabled"]');
+    const view = renderApp("running");
+    const sectionPin = () =>
+      screen.getByRole("button", {
+        name: "Pin Direct light (ReSTIR DI) section",
+      });
+    expect(sectionPin()).toHaveAttribute("aria-pressed", "false");
+
+    const current = useGiRendererMock.mock.results.at(-1)?.value;
+    useGiRendererMock.mockReturnValue({
+      ...current,
+      settings: { ...current.settings, restirMethod: "bdpt" },
+    });
+    view.rerender(<App />);
+
+    expect(
+      screen.getByRole("button", { name: "Pin Direct light section" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("stay removed after the last one is unpinned", () => {
@@ -378,10 +426,8 @@ describe("pinned section disclosure", () => {
     window.localStorage.clear();
   });
 
-  it("folds a tray section without unpinning its controls", () => {
+  it("folds a tray section without unpinning its controls, and remembers the fold", () => {
     renderApp("running");
-    const tray = () =>
-      within(screen.getByRole("group", { name: "Pinned controls" }));
     fireEvent.click(tray().getByRole("button", { name: "Sun" }));
 
     expect(tray().getByRole("button", { name: "Sun" })).toHaveAttribute(
@@ -389,6 +435,13 @@ describe("pinned section disclosure", () => {
       "false",
     );
     expect(tray().queryByRole("slider")).not.toBeInTheDocument();
+
+    cleanup();
+    renderApp("running");
+    expect(tray().getByRole("button", { name: "Sun" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
 
     fireEvent.click(tray().getByRole("button", { name: "Sun" }));
     expect(tray().getByRole("slider", { name: /Time of day/ })).toBeVisible();

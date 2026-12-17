@@ -78,7 +78,8 @@ export const App = () => {
     stats.presentedScene,
     stats.sceneLoadFailure !== null,
   );
-  const { pins, togglePin, setPinned, showPin, anyPinShown } = usePins();
+  const { pins, mounted, mount, togglePin, setPinned, showPin, anyPinShown } =
+    usePins();
   const [pinTray, setPinTray] = useState<HTMLDivElement | null>(null);
 
   return (
@@ -137,7 +138,15 @@ export const App = () => {
         )}
       </main>
       <PinContext
-        value={{ pins, togglePin, setPinned, showPin, tray: pinTray }}
+        value={{
+          pins,
+          mounted,
+          mount,
+          togglePin,
+          setPinned,
+          showPin,
+          tray: pinTray,
+        }}
       >
         <ControlPanel
           settings={settings}

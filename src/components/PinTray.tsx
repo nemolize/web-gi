@@ -1,37 +1,25 @@
-import { type Ref, useId } from "react";
+import type { Ref } from "react";
 
-import { FoldChevron } from "@/components/controls";
-import { TRAY_COLLAPSED_STORAGE_KEY, useCollapsed } from "@/hooks/useCollapsed";
+import { Disclosure } from "@/components/Disclosure";
+import { TRAY_COLLAPSED_STORAGE_KEY } from "@/hooks/useCollapsed";
 import { PIN_SECTIONS } from "@/utils/pins";
 
 type TraySectionProps = (typeof PIN_SECTIONS)[number];
 
-const TraySection = ({ title, ids }: TraySectionProps) => {
-  const bodyId = useId();
-  const { open, toggle } = useCollapsed(TRAY_COLLAPSED_STORAGE_KEY, title);
-  return (
-    <div className="shrink-0 rounded-xl border border-neutral-700 bg-neutral-950/80 px-3 py-2 backdrop-blur [&:not(:has([data-pin-slot]>*))]:hidden">
-      <h2 className="text-xs font-semibold tracking-widest text-neutral-500 uppercase">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={toggle}
-          className="flex w-full items-center gap-1 rounded py-1 text-left uppercase focus-visible:outline-2 focus-visible:outline-sky-400"
-        >
-          <FoldChevron open={open} />
-          {title}
-        </button>
-      </h2>
-      {/* Hidden, not unmounted: the slots hold the portaled controls. */}
-      <div id={bodyId} hidden={!open} className="mt-1 flex flex-col gap-2">
-        {ids.map((id) => (
-          <div key={id} data-pin-slot={id} className="empty:hidden" />
-        ))}
-      </div>
-    </div>
-  );
-};
+const TraySection = ({ title, ids }: TraySectionProps) => (
+  <div className="shrink-0 rounded-xl border border-neutral-700 bg-neutral-950/80 px-3 py-2 backdrop-blur [&:not(:has([data-pin-slot]>*))]:hidden">
+    <Disclosure
+      title={title}
+      storageKey={TRAY_COLLAPSED_STORAGE_KEY}
+      foldKey={title}
+      bodyClassName="mt-1 flex flex-col gap-2"
+    >
+      {ids.map((id) => (
+        <div key={id} data-pin-slot={id} className="empty:hidden" />
+      ))}
+    </Disclosure>
+  </div>
+);
 
 export const PinTray = ({ ref }: { readonly ref: Ref<HTMLDivElement> }) => (
   // Ends above the joysticks; on short screens it starts at the top instead,
