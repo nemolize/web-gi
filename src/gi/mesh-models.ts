@@ -93,7 +93,7 @@ export const MESH_SCENE_CREDITS: Partial<
     },
   },
   chicago: {
-    text: "USGS 3D Elevation Program lidar (Cook County, 2017) and National Hydrography Dataset, U.S. Geological Survey. Cropped to 4.25 km of downtown Chicago; buildings extruded from the point cloud with invented window textures and roof colours from aerial imagery, flat land, simple trees in the lakefront parks and reflective water. Roads drawn from U.S. Census Bureau road centrelines from The National Map, with widths, lane lines and crosswalks that are approximate. Lawns from, and park landmarks traced on, USDA National Agriculture Imagery Program imagery from The National Map (U.S. Geological Survey, National Geospatial Program)",
+    text: "USGS 3D Elevation Program lidar (Cook County, 2017) and National Hydrography Dataset, U.S. Geological Survey. Cropped to 4.25 km of downtown Chicago; buildings extruded from the point cloud with invented window textures and roof colours from aerial imagery, flat land, simple trees and reflective water. Roads drawn from U.S. Census Bureau road centrelines from The National Map, with widths, lane lines and crosswalks that are approximate. Lawns from, and park landmarks traced on, USDA National Agriculture Imagery Program imagery from The National Map (U.S. Geological Survey, National Geospatial Program)",
     source: {
       name: "Lidar survey",
       url: "https://www.fisheries.noaa.gov/inport/item/59012",
@@ -168,10 +168,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "shibuya",
     {
       name: "Shibuya",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shibuya-b7e0eaa5.wgmb",
-      bytes: 21517072,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shibuya-e750883e.wgmb",
+      bytes: 22146848,
       sha256:
-        "b7e0eaa584d8c2fb83ab28c044b745883cd9c6dcf1c248f630830deed20dca30",
+        "e750883e30ce8853cb3b00508aad9215ece1db328cdf91e25f90b66bd8c86bfd",
     },
   ],
   [
@@ -218,10 +218,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "chicago",
     {
       name: "Chicago",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/chicago-ae9db984.wgmb",
-      bytes: 37276408,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/chicago-9078f8bb.wgmb",
+      bytes: 78922904,
       sha256:
-        "ae9db98487685fc8545f4acbd15d3cad8452aa86f5d5de2188ed8c195b4f7f49",
+        "9078f8bbfa7d874009b9e6df3c41568863fe03cbc0d08c803138f1886dfea9bd",
     },
   ],
   [

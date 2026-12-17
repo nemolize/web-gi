@@ -47,8 +47,8 @@ city scene, on a desktop and an Adreno 7xx phone:
   size: a file at the ceiling is about 128 MiB. Serving them with
   `Content-Encoding: br` (7.1 of 36.2 MB for Berlin) is a separate change, and how
   long a download may take is the owner's call.
-- Chicago keeps trees to its parks and Shibuya its LOD2 thinning, both chosen to
-  fit the removed cap. They stay as built until someone rebuilds those scenes.
+- Chicago's trees (parks only) and Shibuya's LOD2 thinning were chosen to fit the
+  removed cap. Both scenes were rebuilt without them in #630.
 - The R2 public URL was not tested with `Content-Encoding: br`. #620 showed that
   a brotli-served file passes the unchanged loader (hash and byte count match).
 - The phone renders today's scenes at 3 to 6 frames per second, mostly the GI

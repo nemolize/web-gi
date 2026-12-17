@@ -360,26 +360,28 @@ export const main = async (args: readonly string[]): Promise<void> => {
     );
   }
 
-  const park = boxed(PARK);
   const trellis = boxed(TRELLIS);
   const { bridgeFootprint: underBridge, pools } = landmarks;
   const built = [...underBridge, ...pools];
+  const isOpenGround = (at: number) =>
+    (labels[at] ?? -1) === -1 && grid.deck[at] === -Infinity;
   const trees = findTrees(grid, TREES, (x, y, at) => {
     return (
-      rectHas(park, x, y) &&
+      rectHas(extent, x, y) &&
+      isOpenGround(at) &&
       !rectHas(trellis, x, y) &&
       !built.some((plan) => polygonHas(plan, [x, y])) &&
-      (labels[at] ?? -1) === -1 &&
       !waterways.some((water) => polygonHas(water, [x, y]))
     );
   });
-  if (trees.length === 0) throw new Error("No trees found in the parks");
+  if (trees.length === 0) throw new Error("No trees found in the crop");
   trees.forEach((tree, i) => {
     layers.push(...canopyLayers(tree, LEAVES[i % LEAVES.length] ?? 0));
   });
 
   const groundExtent = { minX, minY, maxX, maxY };
   const { land, water } = partitionGround(groundExtent, waterways);
+  const park = boxed(PARK);
   const lawnOutlines = (
     await Promise.all(
       [park, boxed(LAKESHORE)].map((window) =>
@@ -390,8 +392,7 @@ export const main = async (args: readonly string[]): Promise<void> => {
           toMercator,
           year: IMAGERY_YEAR,
           state: IMAGERY_STATE,
-          isOpenGround: (at) =>
-            (labels[at] ?? -1) === -1 && grid.deck[at] === -Infinity,
+          isOpenGround,
         }),
       ),
     )

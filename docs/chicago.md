@@ -69,22 +69,20 @@ point cloud, so the buildings are derived from it:
   (class 6) return per cell that stands 4 m or more above ground. The survey
   leaves most towers unclassified, so class 6 alone has no high-rises.
   Vegetation (class 5) also completes a roof edge at a similar height.
-- Trees are drawn only in the parks east of Michigan Avenue (Millennium and
-  Grant Park); those of the whole crop did not fit the 350,000-triangle limit
-  the scene was built under. On the same grid, a high point of medium or high vegetation (classes 4 and 5) 3 to
+- Trees are drawn across the whole crop, except on bridge decks and under the
+  elevated railway, in buildings, on water, and where landmarks stand. On the same grid, a high point of medium or high vegetation (classes 4 and 5) 3 to
   25 m up becomes a tree if 60% of the surrounding 5 × 5 cells are vegetation
   too and no taller tree stands within 8 m. Each is a smooth-shaded 20-triangle
   crown without a trunk, as tall as that point, in one of three greens. The
   steel trellis over the Pritzker Pavilion lawn is classed as vegetation, so no
   trees are taken from a rectangle around it, nor on the bridge or the pool.
-- Ground inside the same park rectangle is lawn where the imagery reflects at
+- Ground inside the Millennium and Grant Park rectangle is lawn where the imagery reflects at
   least as much near infrared as red (NDVI of 0 or more), outside buildings and
   bridge decks, the BP bridge included. Lawn under a tree crown is what the
   crown looks like from above. Outlines are simplified with a one-cell
   tolerance; patches under 12 cells and holes under 4 are dropped.
 - Lawns also cover the lakeshore from the river's mouth north to 41.896° N,
-  Navy Pier's Gateway Park and Olive Park included, outlined the same way,
-  without trees.
+  Navy Pier's Gateway Park and Olive Park included, outlined the same way.
 - The landmarks are built by hand in `scripts/chicago-landmarks.ts`: plans
   traced on the imagery, heights read off the lidar. The bandshell's steel
   plates, the fountain's two glass towers and reflecting pool, the trellis and
@@ -129,9 +127,11 @@ point cloud, so the buildings are derived from it:
 - Willis Tower and 875 North Michigan Avenue get the dark bronze wall. Their
   heights come out as 445 m and 338 m.
 
-The model keeps 1,143 buildings made of 3,421 roof regions and 4,699 trees. 10 buildings on the
-water and 3,957 small clusters are left out. It has 294,082 triangles,
-including 363 water triangles, and is 37,276,408 bytes (35.5 MiB), with no thinning.
+The model keeps 1,143 buildings made of 3,421 roof regions and 21,621 trees. 10
+buildings on the water and 3,957 small clusters are left out. It has 632,522
+triangles, including 363 water triangles, and is 78,922,904 bytes (75.3 MiB);
+the converter checks that it fits the 128 MiB device buffer (ADR 0010), with no
+thinning.
 
 ## Rebuild
 
