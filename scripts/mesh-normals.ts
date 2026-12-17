@@ -22,7 +22,7 @@ const pointKey = ({ x, y, z }: Vec3): string =>
 const edgeKey = (a: string, b: string): string =>
   a < b ? `${a}/${b}` : `${b}/${a}`;
 
-const cornersOf = (
+export const cornersOf = (
   positions: Float32Array,
   triangle: number,
 ): [Vec3, Vec3, Vec3] => {
