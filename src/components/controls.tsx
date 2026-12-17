@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useContext, useId } from "react";
 
 import { PinContext } from "@/components/Pinnable";
@@ -54,6 +55,13 @@ export const Slider = ({
   </label>
 );
 
+export const FoldChevron = ({ open }: { readonly open: boolean }) => (
+  <ChevronDown
+    aria-hidden="true"
+    className={`size-5 shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
+  />
+);
+
 export const Section = ({
   title,
   pinSection,
@@ -92,9 +100,7 @@ export const Section = ({
             onClick={toggleOpen}
             className="flex w-full items-center gap-1 rounded py-1 text-left uppercase focus-visible:outline-2 focus-visible:outline-sky-400"
           >
-            <span aria-hidden="true" className="w-4 text-base leading-none">
-              {open ? "▾" : "▸"}
-            </span>
+            <FoldChevron open={open} />
             {title}
           </button>
         </h2>

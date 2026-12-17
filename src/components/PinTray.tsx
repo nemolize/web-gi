@@ -1,5 +1,6 @@
 import { type Ref, useId } from "react";
 
+import { FoldChevron } from "@/components/controls";
 import { TRAY_COLLAPSED_STORAGE_KEY, useCollapsed } from "@/hooks/useCollapsed";
 import { PIN_SECTIONS } from "@/utils/pins";
 
@@ -18,9 +19,7 @@ const TraySection = ({ title, ids }: TraySectionProps) => {
           onClick={toggle}
           className="flex w-full items-center gap-1 rounded py-1 text-left uppercase focus-visible:outline-2 focus-visible:outline-sky-400"
         >
-          <span aria-hidden="true" className="w-4 text-base leading-none">
-            {open ? "▾" : "▸"}
-          </span>
+          <FoldChevron open={open} />
           {title}
         </button>
       </h2>
