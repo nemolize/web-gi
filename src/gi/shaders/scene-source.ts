@@ -50,11 +50,23 @@ const withSphereTraversal = (): string => {
   return `${source}\n${sceneSphereBvhWgsl}`;
 };
 
+const NODE_READ = "    let record = clusters[nodeBase + node];\n";
+
+const withNodeVisitCount = (mesh: string): string => {
+  if (mesh.split(NODE_READ).length !== 3) {
+    throw new Error(
+      "scene-mesh.wgsl must read a BVH node in exactly two loops",
+    );
+  }
+  return `var<private> nodeVisits: u32;\n${mesh.replaceAll(NODE_READ, `${NODE_READ}    nodeVisits = nodeVisits + 1u;\n`)}`;
+};
+
 /** Keep sparse scenes on the original shader to avoid extra work and BDPT compile stalls. */
 export const composeScene = (
   withMesh: boolean,
   withSphereBvh = false,
   geometricEmitterNormals = false,
+  countNodeVisits = false,
 ): string => {
   let source = withSphereBvh ? withSphereTraversal() : sceneWgsl;
   if (!withMesh) return source;
@@ -69,5 +81,5 @@ export const composeScene = (
     }
     source = source.replace(declaration, `fn ${name}Analytic(`);
   }
-  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\n${sceneMeshTextureWgsl}\n${sceneMeshWgsl}`;
+  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\n${sceneMeshTextureWgsl}\n${countNodeVisits ? withNodeVisitCount(sceneMeshWgsl) : sceneMeshWgsl}`;
 };

@@ -1,4 +1,8 @@
 import { terrainParamsOf } from "@/gi/generated-terrain";
+import {
+  makeStreetTreesMesh,
+  makeVendingMachinesMesh,
+} from "@/gi/instancing-fixtures";
 import type { SceneScale } from "@/gi/medium";
 import {
   buildGeneratedTerrainInWorker,
@@ -11,6 +15,7 @@ import type { MeshSceneVariant, Scene } from "@/gi/scene";
 import {
   buildCornellKnotScene,
   buildGeneratedTerrainScene,
+  buildInstancingFixtureScene,
   buildMengerSpongeScene,
   buildRooftopCityScene,
   buildSunsetDunesScene,
@@ -24,6 +29,8 @@ type DownloadableMeshScene = Exclude<
   MeshSceneVariant,
   | "cornellKnot"
   | "generatedTerrain"
+  | "instancingTrees"
+  | "instancingVending"
   | "mengerSponge"
   | "rooftopCity"
   | "sunsetDunes"
@@ -277,6 +284,20 @@ const rooftopCitySource: MeshSceneSource = {
     ),
 };
 
+const instancingTreesSource: MeshSceneSource = {
+  build: async (signal) =>
+    buildInstancingFixtureScene(
+      await buildSceneMeshInWorker(makeStreetTreesMesh(), signal),
+    ),
+};
+
+const instancingVendingSource: MeshSceneSource = {
+  build: async (signal) =>
+    buildInstancingFixtureScene(
+      await buildSceneMeshInWorker(makeVendingMachinesMesh(), signal),
+    ),
+};
+
 const generatedTerrainSource: MeshSceneSource = {
   build: async (signal, settings) =>
     buildGeneratedTerrainScene(
@@ -293,6 +314,8 @@ export const meshSceneSource = (
   if (variant === "sunsetDunes") return sunsetDunesSource;
   if (variant === "rooftopCity") return rooftopCitySource;
   if (variant === "generatedTerrain") return generatedTerrainSource;
+  if (variant === "instancingTrees") return instancingTreesSource;
+  if (variant === "instancingVending") return instancingVendingSource;
   const manifest = manifests.get(variant);
   return manifest === undefined
     ? undefined

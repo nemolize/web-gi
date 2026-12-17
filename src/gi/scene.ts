@@ -3,6 +3,10 @@ import {
   GENERATED_TERRAIN_SCALE,
   GENERATED_TERRAIN_TIME,
 } from "@/gi/generated-terrain";
+import {
+  INSTANCING_FIXTURE_SCALE,
+  INSTANCING_FIXTURE_TIME,
+} from "@/gi/instancing-fixtures";
 import type { Vec3 } from "@/gi/math";
 import {
   add,
@@ -195,6 +199,11 @@ export type SceneVariant = (typeof SCENE_VARIANTS)[number];
 
 export const BENCHMARK_ONLY_SCENES: readonly SceneVariant[] = ["manyLights"];
 
+export const BENCHMARK_ONLY_MESH_SCENES: readonly MeshSceneVariant[] = [
+  "instancingTrees",
+  "instancingVending",
+];
+
 export const MESH_SCENE_VARIANTS = [
   "cornellKnot",
   "mengerSponge",
@@ -212,6 +221,8 @@ export const MESH_SCENE_VARIANTS = [
   "sanFrancisco",
   "chicago",
   "berlin",
+  "instancingTrees",
+  "instancingVending",
 ] as const;
 export type MeshSceneVariant = (typeof MESH_SCENE_VARIANTS)[number];
 export type SelectableScene = SceneVariant | MeshSceneVariant;
@@ -250,6 +261,8 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   mengerSponge: "Menger sponge",
   sunsetDunes: "Sunset dunes",
   rooftopCity: "Rooftop city",
+  instancingTrees: "Instancing baseline: 10,000 trees",
+  instancingVending: "Instancing baseline: 1,000 vending machines",
   generatedTerrain: "Generated terrain",
 };
 
@@ -901,6 +914,13 @@ export const buildSunsetDunesScene = (mesh: SceneMesh): Scene =>
 
 export const buildRooftopCityScene = (mesh: SceneMesh): Scene =>
   buildTimedDaylightScene(mesh, ROOFTOP_CITY_TIME, ROOFTOP_CITY_SCALE);
+
+export const buildInstancingFixtureScene = (mesh: SceneMesh): Scene =>
+  buildTimedDaylightScene(
+    mesh,
+    INSTANCING_FIXTURE_TIME,
+    INSTANCING_FIXTURE_SCALE,
+  );
 
 export const buildGeneratedTerrainScene = (mesh: SceneMesh): Scene =>
   buildTimedDaylightScene(

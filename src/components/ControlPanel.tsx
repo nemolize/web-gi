@@ -14,6 +14,7 @@ import { clamp } from "@/gi/math";
 import { meshSceneSource } from "@/gi/mesh-models";
 import type { SelectableScene } from "@/gi/scene";
 import {
+  BENCHMARK_ONLY_MESH_SCENES,
   BENCHMARK_ONLY_SCENES,
   MESH_SCENE_VARIANTS,
   SCENE_LABELS,
@@ -55,7 +56,10 @@ const sceneOptions = (active: SelectableScene) =>
         !BENCHMARK_ONLY_SCENES.some((hidden) => hidden === variant),
     ),
     ...MESH_SCENE_VARIANTS.filter(
-      (variant) => meshSceneSource(variant) !== undefined,
+      (variant) =>
+        meshSceneSource(variant) !== undefined &&
+        (variant === active ||
+          !BENCHMARK_ONLY_MESH_SCENES.some((hidden) => hidden === variant)),
     ),
   ].map((value) => ({ value, label: SCENE_LABELS[value] }));
 
