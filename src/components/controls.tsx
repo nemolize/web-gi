@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Pin } from "lucide-react";
 import { useContext, useId } from "react";
 
 import { PinContext } from "@/components/Pinnable";
@@ -113,12 +113,10 @@ export const Section = ({
               pinContext.setPinned(ids, !allPinned);
             }}
             className={`grid size-9 shrink-0 place-items-center rounded focus-visible:outline-2 focus-visible:outline-sky-400 ${
-              allPinned
-                ? "bg-sky-500/30"
-                : "opacity-40 grayscale hover:opacity-100"
+              allPinned ? "bg-sky-500/30" : "opacity-40 hover:opacity-100"
             }`}
           >
-            <span aria-hidden="true">📌</span>
+            <Pin aria-hidden="true" className="size-5 text-neutral-100" />
             <span className="sr-only">Pin {title} section</span>
           </button>
         )}

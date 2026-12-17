@@ -1,3 +1,4 @@
+import { Pin } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { createPortal } from "react-dom";
 
@@ -46,10 +47,10 @@ export const Pinnable = ({ id, label, group, children }: PinnableProps) => {
             togglePin(id);
           }}
           className={`grid size-9 shrink-0 place-items-center rounded focus-visible:outline-2 focus-visible:outline-sky-400 ${
-            pinned ? "bg-sky-500/30" : "opacity-40 grayscale hover:opacity-100"
+            pinned ? "bg-sky-500/30" : "opacity-40 hover:opacity-100"
           }`}
         >
-          <span aria-hidden="true">📌</span>
+          <Pin aria-hidden="true" className="size-5 text-neutral-100" />
           {/* Not aria-label: that would also match a search for the control. */}
           <span className="sr-only">Pin {name}</span>
         </button>
