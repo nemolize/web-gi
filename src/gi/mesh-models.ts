@@ -72,7 +72,7 @@ export const MESH_SCENE_CREDITS: Partial<
     text: "3D city model of Tokyo 23 wards (Project PLATEAU), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the Shibuya Scramble Crossing, recoloured with flat colours and no textures.",
   },
   shinjuku: {
-    text: "3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to about 1 km around the west side of Shinjuku Station, recoloured with flat colours and no textures.",
+    text: "3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry of Land, Infrastructure, Transport and Tourism, Japan, used under its site policy (compatible with CC BY 4.0). Cropped to a 2 km square around Shinjuku Station, including Kabukicho and the NTT Docomo Yoyogi Building, recoloured with flat colours and no textures.",
   },
   london: {
     text: "TQ3280 Level 3 by 3D London | AccuCities. Rescaled and simplified with smooth shading on trees and reflective water. Original and adapted model licensed under",
@@ -135,7 +135,7 @@ const downloadedScales: Record<DownloadableMeshScene, SceneScale> = {
   whiteRoom: { metresPerUnit: 3.4, referenceHeight: 0.18 },
   tokyoStation: kilometreCity(500),
   shibuya: kilometreCity(500),
-  shinjuku: kilometreCity(500),
+  shinjuku: kilometreCity(1000),
   london: kilometreCity(500),
   newYork: kilometreCity(1000),
   sanFrancisco: kilometreCity(1000),
@@ -188,10 +188,10 @@ const manifests = new Map<DownloadableMeshScene, MeshModelManifest>([
     "shinjuku",
     {
       name: "Shinjuku",
-      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shinjuku-11ea3214.wgmb",
-      bytes: 22751084,
+      url: "https://pub-3e30243a03ca485f81f18e8cb992f214.r2.dev/shinjuku-9b5f7070.wgmb",
+      bytes: 73837912,
       sha256:
-        "11ea321463945a5cd52ac5f7baa530d9350b9d88afd4a4fa281eeee1086e38a5",
+        "9b5f707013dffa252d2cac183d7873407e3a18a9f1ba8265571d1b6e60c59e40",
     },
   ],
   [
