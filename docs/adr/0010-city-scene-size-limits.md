@@ -1,6 +1,6 @@
 # ADR 0010 — A city scene is judged by the device buffer it needs
 
-- Status: accepted
+- Status: accepted; the triangle ceilings below are superseded by ADR 0017
 - Date: 2026-12-16
 
 ## Context
