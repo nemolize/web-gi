@@ -1,0 +1,241 @@
+import { describe, expect, it } from "vitest";
+
+import { vec3 } from "@/gi/math";
+import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
+import { makeSceneMesh } from "@/gi/mesh";
+import type { InstanceTransform, MeshWorld } from "@/gi/mesh-world";
+import {
+  decodeSurfaceId,
+  IDENTITY_TRANSFORM,
+  identityMeshWorld,
+  makeMeshWorld,
+  requireFlatMesh,
+  surfaceBases,
+  worldSurfaceId,
+} from "@/gi/mesh-world";
+import { buildMeshScene } from "@/gi/scene";
+import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
+import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
+import {
+  assertSurfaceRange,
+  DIFFUSE_SPHERE_ID_BASE,
+  MESH_ID_BASE,
+  MESH_SURFACE_CAPACITY,
+  meshSurfaceId,
+} from "@/gi/surface-id";
+
+const material = { albedo: vec3(0.5, 0.5, 0.5), emission: vec3(0, 0, 0) };
+
+const triangles = (count: number): TriangleMesh => ({
+  positions: new Float32Array(
+    Array.from({ length: count }, (_, t) => [
+      t,
+      0,
+      0,
+      t + 1,
+      0,
+      0,
+      t,
+      1,
+      0,
+    ]).flat(),
+  ),
+  materialIds: new Uint32Array(count),
+  materials: [material],
+});
+
+const prototype = (count: number): SceneMesh => makeSceneMesh(triangles(count));
+
+const wgslConstant = (source: string, name: string): number => {
+  const match = new RegExp(`const ${name}: u32 = (0x[0-9a-f]+)u;`).exec(source);
+  if (match?.[1] === undefined) throw new Error(`${name} not found in WGSL`);
+  return Number(match[1]);
+};
+
+describe("surface id constants", () => {
+  it("equal the WGSL constants they mirror", () => {
+    expect(MESH_ID_BASE).toBe(wgslConstant(sceneMeshWgsl, "MESH_ID_BASE"));
+    expect(DIFFUSE_SPHERE_ID_BASE).toBe(
+      wgslConstant(sceneWgsl, "DIFFUSE_SPHERE_ID_BASE"),
+    );
+  });
+
+  it("leaves 2^29 ids and keeps every replay code in a u32", () => {
+    expect(MESH_SURFACE_CAPACITY).toBe(2 ** 29);
+    const largest = meshSurfaceId(0, MESH_SURFACE_CAPACITY - 1);
+    expect(largest).toBe(DIFFUSE_SPHERE_ID_BASE - 1);
+    expect(largest * 2 + 1).toBeLessThanOrEqual(0x7fffffff);
+  });
+
+  it("accepts 2^29 surfaces and rejects one more, without allocating them", () => {
+    expect(() => {
+      assertSurfaceRange(0, 2 ** 29);
+    }).not.toThrow();
+    expect(() => {
+      assertSurfaceRange(0, 2 ** 29 + 1);
+    }).toThrow(RangeError);
+    expect(() => {
+      assertSurfaceRange(2 ** 29, 1);
+    }).toThrow(RangeError);
+    expect(() => {
+      assertSurfaceRange(-1, 1);
+    }).toThrow(RangeError);
+    expect(() => {
+      assertSurfaceRange(0, Number.NaN);
+    }).toThrow(RangeError);
+  });
+});
+
+describe("identity world", () => {
+  it("is one prototype, one identity instance and one leaf", () => {
+    const mesh = prototype(5);
+    const world = identityMeshWorld(mesh);
+    expect(world.prototypes).toEqual([mesh]);
+    expect(world.instances).toEqual([
+      { prototypeId: 0, transform: IDENTITY_TRANSFORM },
+    ]);
+    expect(world.topLevel).toEqual({ kind: "leaf", instanceIds: [0] });
+    expect(requireFlatMesh(world)).toBe(mesh);
+  });
+
+  it("gives surface ids equal to MESH_ID_BASE + tri", () => {
+    const world = identityMeshWorld(prototype(7));
+    for (let tri = 0; tri < 7; tri++) {
+      expect(worldSurfaceId(world, 0, tri)).toBe(MESH_ID_BASE + tri);
+    }
+  });
+
+  it("is attached to every scene that has a mesh and to no other", () => {
+    const mesh = prototype(3);
+    const scene = buildMeshScene(mesh);
+    expect(scene.mesh).toBe(mesh);
+    if (scene.world === undefined) throw new Error("scene has no world");
+    expect(requireFlatMesh(scene.world)).toBe(mesh);
+  });
+});
+
+describe("surface ids across instances", () => {
+  const two = (): MeshWorld =>
+    makeMeshWorld(
+      [prototype(3), prototype(4)],
+      [
+        { prototypeId: 0, transform: IDENTITY_TRANSFORM },
+        { prototypeId: 1, transform: IDENTITY_TRANSFORM },
+        { prototypeId: 0, transform: IDENTITY_TRANSFORM },
+      ],
+    );
+
+  it("starts each instance after the triangles of the earlier ones", () => {
+    expect(surfaceBases(two())).toEqual([0, 3, 7]);
+  });
+
+  it("never gives two surfaces one id, and decodes every id back", () => {
+    const world = two();
+    const seen = new Map<number, string>();
+    world.instances.forEach(({ prototypeId }, instanceId) => {
+      const count = world.prototypes[prototypeId]?.mesh.materialIds.length ?? 0;
+      for (let local = 0; local < count; local++) {
+        const id = worldSurfaceId(world, instanceId, local);
+        expect(seen.has(id)).toBe(false);
+        seen.set(id, `${instanceId}:${local}`);
+        expect(decodeSurfaceId(world, id)).toEqual({
+          instanceId,
+          localTriangle: local,
+        });
+      }
+    });
+    expect(seen.size).toBe(10);
+    expect(decodeSurfaceId(world, MESH_ID_BASE + 10)).toBeUndefined();
+    expect(decodeSurfaceId(world, MESH_ID_BASE - 1)).toBeUndefined();
+  });
+
+  it("does not depend on where a prototype is packed", () => {
+    const a = two();
+    const b = makeMeshWorld(a.prototypes, a.instances);
+    expect(worldSurfaceId(a, 2, 1)).toBe(worldSurfaceId(b, 2, 1));
+  });
+
+  it("refuses an out-of-range local triangle", () => {
+    const world = two();
+    expect(() => worldSurfaceId(world, 0, 3)).toThrow(RangeError);
+    expect(() => worldSurfaceId(world, 9, 0)).toThrow(RangeError);
+    expect(() => worldSurfaceId(world, 0, -1)).toThrow(RangeError);
+  });
+});
+
+describe("construction", () => {
+  it("rejects a world with no prototype or no instance", () => {
+    expect(() => makeMeshWorld([], [])).toThrow(RangeError);
+    expect(() => makeMeshWorld([prototype(1)], [])).toThrow(RangeError);
+  });
+
+  it("rejects an instance of a missing prototype", () => {
+    expect(() =>
+      makeMeshWorld(
+        [prototype(1)],
+        [{ prototypeId: 1, transform: IDENTITY_TRANSFORM }],
+      ),
+    ).toThrow(RangeError);
+  });
+});
+
+describe("the flat renderer boundary", () => {
+  const withTransform = (transform: InstanceTransform): MeshWorld => ({
+    prototypes: [prototype(2)],
+    instances: [{ prototypeId: 0, transform }],
+    topLevel: { kind: "leaf", instanceIds: [0] },
+  });
+
+  const refused: [string, InstanceTransform][] = [
+    ["a translation", { ...IDENTITY_TRANSFORM, translation: vec3(1, 0, 0) }],
+    [
+      "a rotation",
+      { ...IDENTITY_TRANSFORM, rotation: [0, 0.7071068, 0, 0.7071068] },
+    ],
+    ["scale 2", { ...IDENTITY_TRANSFORM, scale: 2 }],
+    ["scale 0", { ...IDENTITY_TRANSFORM, scale: 0 }],
+    ["scale -1", { ...IDENTITY_TRANSFORM, scale: -1 }],
+    ["scale NaN", { ...IDENTITY_TRANSFORM, scale: Number.NaN }],
+  ];
+
+  it.each(refused)("refuses %s", (_, transform) => {
+    expect(() => requireFlatMesh(withTransform(transform))).toThrow(RangeError);
+  });
+
+  it("refuses two instances", () => {
+    const world = makeMeshWorld(
+      [prototype(2)],
+      [
+        { prototypeId: 0, transform: IDENTITY_TRANSFORM },
+        { prototypeId: 0, transform: IDENTITY_TRANSFORM },
+      ],
+    );
+    expect(() => requireFlatMesh(world)).toThrow(RangeError);
+  });
+
+  it("refuses an instance whose data model it would otherwise accept", () => {
+    const moved = makeMeshWorld(
+      [prototype(2)],
+      [
+        {
+          prototypeId: 0,
+          transform: { ...IDENTITY_TRANSFORM, translation: vec3(0, 3, 0) },
+        },
+      ],
+    );
+    expect(() => requireFlatMesh(moved)).toThrow(RangeError);
+  });
+
+  it("makeMeshWorld rejects a non-positive or non-finite scale and a non-unit rotation", () => {
+    for (const transform of [
+      { ...IDENTITY_TRANSFORM, scale: 0 },
+      { ...IDENTITY_TRANSFORM, scale: -1 },
+      { ...IDENTITY_TRANSFORM, scale: Number.NaN },
+      { ...IDENTITY_TRANSFORM, rotation: [0, 0, 0, 2] as const },
+    ]) {
+      expect(() =>
+        makeMeshWorld([prototype(1)], [{ prototypeId: 0, transform }]),
+      ).toThrow(RangeError);
+    }
+  });
+});

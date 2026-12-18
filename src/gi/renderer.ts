@@ -72,6 +72,7 @@ import {
   type MeshRasterViews,
   recordMeshRaster,
 } from "@/gi/mesh-raster";
+import { requireFlatMesh } from "@/gi/mesh-world";
 import type { GpuFrameSample } from "@/gi/performance";
 import type { RenderSize } from "@/gi/render-size";
 import {
@@ -1535,6 +1536,7 @@ export class GiRenderer {
       if (this.sceneLoad !== load || this.destroyed) return;
       const tooBig = meshSceneFitsDevice(scene, this.device.limits);
       if (tooBig !== null) throw new MeshLoadError(tooBig);
+      this.requireFlatScene(scene);
       this.sceneLoad = null;
       this.shownScene = variant;
       this.shownBuildKey = load.key;
@@ -1550,7 +1552,14 @@ export class GiRenderer {
     }
   }
 
+  private requireFlatScene({ world, mesh }: Scene): void {
+    if (world !== undefined && requireFlatMesh(world) !== mesh) {
+      throw new RangeError("The scene's mesh is not its world's prototype");
+    }
+  }
+
   private replaceScene(scene: Scene): void {
+    this.requireFlatScene(scene);
     this.backdropOnly = false;
     const retired = [
       this.quadBuffer,
@@ -1575,6 +1584,7 @@ export class GiRenderer {
   }
 
   private installScene(scene: Scene): void {
+    this.requireFlatScene(scene);
     this.comparisonGeneration += 1;
     this.abortComparison("The scene changed during the comparison.");
     if (this.bdpt || this.bdptPending) this.releaseBdpt();

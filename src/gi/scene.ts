@@ -28,6 +28,8 @@ import type { MeshEmitter } from "@/gi/mesh-lights";
 import { collectMeshEmitters, emittedPower } from "@/gi/mesh-lights";
 import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
+import type { MeshWorld } from "@/gi/mesh-world";
+import { identityMeshWorld } from "@/gi/mesh-world";
 import { ROOFTOP_CITY_SCALE, ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { Location } from "@/gi/sky-model";
 import { solarAngles } from "@/gi/sky-model";
@@ -185,6 +187,7 @@ export type Scene = {
   /** `clusters[0 .. occluderClusterCount)` are the ones a shadow ray tests. */
   readonly occluderClusterCount: number;
   readonly mesh?: SceneMesh;
+  readonly world?: MeshWorld;
 };
 
 export const SCENE_VARIANTS = [
@@ -800,7 +803,7 @@ const assembleScene = ({
     occluderCount: occluderGroups.flat().length,
     clusters,
     occluderClusterCount: occluderGroups.length,
-    ...(mesh === undefined ? {} : { mesh }),
+    ...(mesh === undefined ? {} : { mesh, world: identityMeshWorld(mesh) }),
   };
 };
 
