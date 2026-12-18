@@ -11,7 +11,7 @@ ADR 0010 left one binding as the model-size ceiling: the `clusters` buffer held 
 
 - Group 0 keeps four storage buffers: one holding the quads, lights and glass shapes; the clusters buffer (occluder clusters, mesh header, BVH nodes, materials, atlas); the triangle positions with the material id (40 B per triangle); the oct normals with the UVs (24 B, or 48 B textured).
 - `meshSceneFitsDevice` judges each binding against the device limit on its own. The ceilings become about 3.35M untextured triangles (bound by the 40 B positions) and about 2.8M textured (bound by the 48 B shading).
-- The offsets of the lights and glass shapes inside the shared buffer are a header record at its start, not uniforms. Reading one more uniform field in the scene code stalled the BDPT spatial pass: the Metal run did not finish, while the same code with the offsets as constants did.
+- The offsets of the lights and glass shapes inside the shared buffer are a header record at its start, not uniforms. With the offsets as extra uniform fields, a Metal run of the BDPT spatial pass did not finish, while the same code with the offsets as constants did. This was seen in repeated runs of one spec; the cause is not identified.
 - A light's quad index is stored as a float (exact below 2^24, like the other integers in these buffers), so one `vec4f` array can hold all three record types.
 
 ## Rejected

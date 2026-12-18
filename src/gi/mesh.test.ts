@@ -278,7 +278,7 @@ describe("packMeshRegion", () => {
   it("lays the header, nodes and materials out as the header says", () => {
     const start = 9;
     const packed = packMeshRegion(sceneMesh, start);
-    const out = packed.rest;
+    const out = packed.clusterRecords;
     const layout = meshLayout(sceneMesh, start);
     expect(out.length).toBe((layout.end - start) * 8);
     expect([out[0], out[1], out[2], out[3]]).toEqual([
@@ -301,6 +301,21 @@ describe("packMeshRegion", () => {
       sceneMesh.mesh.materialIds[sceneMesh.bvh.order[0] ?? 0],
     );
     expect(packed.shading.length).toBe(sceneMesh.bvh.order.length * 6);
+    const { normals } = sceneMesh.mesh;
+    sceneMesh.bvh.order.forEach((source, i) => {
+      for (let k = 0; k < 3; k++) {
+        const at = source * 9 + k * 3;
+        const [u, v] = octEncode(
+          normals?.[at] ?? 0,
+          normals?.[at + 1] ?? 0,
+          normals?.[at + 2] ?? 0,
+        );
+        expect([
+          packed.shading[i * 6 + k * 2],
+          packed.shading[i * 6 + k * 2 + 1],
+        ]).toEqual([u, v]);
+      }
+    });
   });
 
   it("round-trips a unit normal through the octahedral coordinates", () => {

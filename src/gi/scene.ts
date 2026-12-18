@@ -297,6 +297,8 @@ export const sunMatters = (scene: Scene): boolean =>
 export const shapeCount = (scene: Scene): number =>
   scene.glassShapes.length + scene.diffuseSpheres.length;
 
+/** A storage binding may not be empty: an unused one keeps one vec4f. */
+const EMPTY_BINDING_BYTES = 16;
 export const QUAD_STRIDE_BYTES = 96;
 export const GLASS_SHAPE_STRIDE_BYTES = 48;
 export const LIGHT_STRIDE_BYTES = 16;
@@ -982,8 +984,14 @@ const clusterRecordCount = (scene: Scene): number =>
 export const sceneBindingBytes = (scene: Scene): SceneBindingBytes => ({
   small: Math.max(smallSceneLayout(scene).records, 1) * 16,
   clusters: Math.max(clusterRecordCount(scene), 1) * CLUSTER_STRIDE_BYTES,
-  positions: scene.mesh ? meshPositionBytes(scene.mesh) : 0,
-  shading: scene.mesh ? meshShadingBytes(scene.mesh) : 0,
+  positions: Math.max(
+    scene.mesh ? meshPositionBytes(scene.mesh) : 0,
+    EMPTY_BINDING_BYTES,
+  ),
+  shading: Math.max(
+    scene.mesh ? meshShadingBytes(scene.mesh) : 0,
+    EMPTY_BINDING_BYTES,
+  ),
 });
 
 export const meshSceneFitsDevice = (
@@ -1007,6 +1015,7 @@ export const meshSceneFitsDevice = (
   }
   if (
     clusterRecordCount(scene) >= MESH_RECORD_LIMIT ||
+    smallSceneLayout(scene).records >= MESH_RECORD_LIMIT ||
     triangleCount(scene.mesh.mesh) >= MESH_RECORD_LIMIT ||
     packedQuadCount(scene) >= MESH_RECORD_LIMIT
   ) {
@@ -1030,8 +1039,7 @@ const glassRecordCount = (scene: Scene): number => {
 export const packGlassShapes = (scene: Scene): ArrayBuffer => {
   const count = shapeCount(scene);
   const nodes = buildSphereBvh(scene.diffuseSpheres, scene.glassShapes.length);
-  const records =
-    nodes.length === 0 ? Math.max(count, 1) : count + 1 + nodes.length;
+  const records = Math.max(glassRecordCount(scene), 1);
   const buffer = new ArrayBuffer(records * GLASS_SHAPE_STRIDE_BYTES);
   const f32 = new Float32Array(buffer);
   scene.diffuseSpheres.forEach((sphere, index) => {
@@ -1151,8 +1159,8 @@ export const packSceneBuffers = (scene: Scene): SceneBuffers => {
       base + 4,
     );
   });
-  let positions = new ArrayBuffer(0);
-  let shading = new ArrayBuffer(0);
+  let positions = new ArrayBuffer(EMPTY_BINDING_BYTES);
+  let shading = new ArrayBuffer(EMPTY_BINDING_BYTES);
   if (scene.mesh) {
     const emitters = new Map<number, number>();
     for (const light of scene.lights) {
@@ -1161,15 +1169,12 @@ export const packSceneBuffers = (scene: Scene): SceneBuffers => {
       }
     }
     const packed = packMeshRegion(scene.mesh, clusterRecords, emitters);
-    f32.set(packed.rest, (clusterRecords * CLUSTER_STRIDE_BYTES) / 4);
-    ({ buffer: positions } = packed.positions);
-    ({ buffer: shading } = packed.shading);
+    f32.set(packed.clusterRecords, (clusterRecords * CLUSTER_STRIDE_BYTES) / 4);
+    if (packed.positions.byteLength > 0) positions = packed.positions.buffer;
+    if (packed.shading.byteLength > 0) shading = packed.shading.buffer;
   }
   return { small: packSmallScene(scene), clusters, positions, shading };
 };
-
-export const packClusters = (scene: Scene): ArrayBuffer =>
-  packSceneBuffers(scene).clusters;
 
 export const packLights = (scene: Scene): ArrayBuffer => {
   const buffer = new ArrayBuffer(

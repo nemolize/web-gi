@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { vec3 } from "@/gi/math";
 import type { MeshMaterial } from "@/gi/mesh";
 import { makeSceneMesh } from "@/gi/mesh";
-import { MESH_POSITION_BYTES } from "@/gi/mesh-pack";
+import {
+  MESH_POSITION_BYTES,
+  MESH_POSITION_VEC2S,
+  SHADING_NORMAL_VEC2S,
+} from "@/gi/mesh-pack";
 import type { MeshTexture } from "@/gi/mesh-texture";
 import type { Scene, SceneBindingBytes } from "@/gi/scene";
 import {
@@ -189,6 +193,21 @@ describe("the small binding", () => {
     expect(constant("QUAD_VEC4S") * 16).toBe(QUAD_STRIDE_BYTES);
     expect(constant("GLASS_SHAPE_VEC4S") * 16).toBe(GLASS_SHAPE_STRIDE_BYTES);
     expect(LIGHT_STRIDE_BYTES).toBe(16);
+  });
+
+  it("reads a triangle and its shading row with the strides the mesh packer writes", () => {
+    const constant = (path: string, name: string): number =>
+      Number(
+        new RegExp(`const ${name}: u32 = (\\d+)u;`).exec(
+          sources[path] ?? "",
+        )?.[1],
+      );
+    expect(constant("./shaders/scene-mesh.wgsl", "MESH_POSITION_VEC2S")).toBe(
+      MESH_POSITION_VEC2S,
+    );
+    expect(
+      constant("./shaders/scene-mesh-texture.wgsl", "MESH_SHADING_UV_OFFSET"),
+    ).toBe(SHADING_NORMAL_VEC2S);
   });
 });
 

@@ -179,12 +179,12 @@ describe("a textured mesh on the GPU side", () => {
         Array.from(uvs.subarray(source * 6, source * 6 + 6)),
       );
     });
-    expect(Array.from(packed.rest.subarray(4, 7))).toEqual([
+    expect(Array.from(packed.clusterRecords.subarray(4, 7))).toEqual([
       0,
       layout.atlas,
       4,
     ]);
-    expect(packed.rest[1]).toBe(stride);
+    expect(packed.clusterRecords[1]).toBe(stride);
     expect(layout.end).toBeGreaterThan(layout.atlas);
   });
 });
@@ -228,7 +228,7 @@ describe("the packed region the shader reads", () => {
   it("samples the same texels as the typed lookup", () => {
     const sceneMesh = makeSceneMesh(cardAndWall([255, 0, 128, 127]));
     const layout = meshLayout(sceneMesh, 0);
-    const packed = packMeshRegion(sceneMesh, 0).rest;
+    const packed = packMeshRegion(sceneMesh, 0).clusterRecords;
     const texture = sceneMesh.mesh.texture;
     const tile = texture?.tiles[0];
     if (texture === undefined || tile === undefined) throw new Error("texture");

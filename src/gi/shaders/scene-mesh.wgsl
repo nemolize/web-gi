@@ -16,8 +16,10 @@ struct MeshTriangle {
   material: f32, // material id; an emitter is -(packed surface index + 1)
 }
 
+const MESH_POSITION_VEC2S: u32 = 5u;
+
 fn loadMeshTriangle(tri: u32) -> MeshTriangle {
-  let base = tri * 5u;
+  let base = tri * MESH_POSITION_VEC2S;
   let a = meshPositions[base];
   let b = meshPositions[base + 1u];
   let c = meshPositions[base + 2u];

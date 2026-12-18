@@ -5,14 +5,18 @@
 @group(0) @binding(0) var<uniform> uni: Uniforms;
 // A header vec4f (x = first light, y = first glass shape, in vec4f), then quads,
 // lights and glass shapes in one binding, so the scene stays at four storage
-// buffers per pass (`packSmallScene`). The bases are not uniforms: reading a
-// further uniform here stalls the BDPT spatial pass.
+// buffers per pass (`packSmallScene`). The bases are not uniforms: a run that
+// read them from the uniforms did not finish in the BDPT spatial pass (ADR 0017).
 @group(0) @binding(1) var<storage, read> sceneSmall: array<vec4f>;
 // Occluder clusters, then the mesh header, BVH nodes, materials and atlas.
 @group(0) @binding(2) var<storage, read> clusters: array<Cluster>;
 
 const SMALL_HEADER_VEC4S: u32 = 1u;
 const QUAD_VEC4S: u32 = 6u;
+const QUAD_ORIGIN: u32 = 0u;
+const QUAD_U: u32 = 1u;
+const QUAD_V: u32 = 2u;
+const QUAD_NORMAL: u32 = 3u;
 const GLASS_SHAPE_VEC4S: u32 = 3u;
 
 fn quadVec(index: u32, field: u32) -> vec4f {
@@ -35,12 +39,15 @@ fn loadQuad(index: u32) -> Quad {
   );
 }
 
+fn smallGlassBase() -> u32 {
+  return u32(sceneSmall[0].y);
+}
+
 fn glassShapeAt(index: u32) -> GlassShape {
-  let base = u32(sceneSmall[0].y) + index * GLASS_SHAPE_VEC4S;
+  let base = smallGlassBase() + index * GLASS_SHAPE_VEC4S;
   return GlassShape(sceneSmall[base], sceneSmall[base + 1u], sceneSmall[base + 2u]);
 }
 
-/** `x` carries the quad index as a float, exact below 2^24 like the other integers here. */
 fn loadLight(index: u32) -> Light {
   let record = sceneSmall[smallLightBase() + index];
   return Light(u32(record.x), record.y, record.z, 0.0);
@@ -67,12 +74,12 @@ struct HitInfo {
  * preceding test has passed: a miss never touches `albedo` or `emission`.
  */
 fn intersectQuad(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
-  let normal = quadVec(index, 3u).xyz;
+  let normal = quadVec(index, QUAD_NORMAL).xyz;
   let denom = dot(normal, rd);
   if (abs(denom) < 1e-9) {
     return -1.0;
   }
-  let origin = quadVec(index, 0u).xyz;
+  let origin = quadVec(index, QUAD_ORIGIN).xyz;
   let t = dot(normal, origin - ro) / denom;
   if (t <= originOffset(ro) || t >= tMax) {
     return -1.0;
@@ -80,12 +87,12 @@ fn intersectQuad(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
   // `u.w` / `v.w` carry 1/|u|^2 and 1/|v|^2 from `packQuads`: recomputing them
   // here costs two dots and two divides on every quad of every ray.
   let p = ro + rd * t - origin;
-  let u = quadVec(index, 1u);
+  let u = quadVec(index, QUAD_U);
   let a = dot(p, u.xyz) * u.w;
   if (a < 0.0 || a > 1.0) {
     return -1.0;
   }
-  let v = quadVec(index, 2u);
+  let v = quadVec(index, QUAD_V);
   let b = dot(p, v.xyz) * v.w;
   if (b < 0.0 || b > 1.0) {
     return -1.0;
@@ -286,7 +293,7 @@ fn traceScenePrimary(ro: vec3f, rd: vec3f) -> HitInfo {
     let start = u32(cluster.lo.w);
     let end = start + u32(cluster.hi.w);
     for (var i = start; i < end; i = i + 1u) {
-      if (dot(quadVec(i, 3u).xyz, rd) > 0.0) {
+      if (dot(quadVec(i, QUAD_NORMAL).xyz, rd) > 0.0) {
         continue;
       }
       let t = intersectQuad(i, ro, rd, best.t);
@@ -477,7 +484,7 @@ fn pickLight(u: f32) -> u32 {
   var hi = uni.lightCount - 1u;
   while (lo < hi) {
     let mid = (lo + hi) / 2u;
-    if (u < sceneSmall[smallLightBase() + mid].y) {
+    if (u < loadLight(mid).cdf) {
       hi = mid;
     } else {
       lo = mid + 1u;

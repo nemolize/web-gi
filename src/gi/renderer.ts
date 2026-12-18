@@ -1340,12 +1340,10 @@ export class GiRenderer {
     const upload = (label: string, contents: ArrayBuffer): GPUBuffer => {
       const buffer = this.device.createBuffer({
         label,
-        size: Math.max(contents.byteLength, 16),
+        size: contents.byteLength,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
       });
-      if (contents.byteLength > 0) {
-        this.device.queue.writeBuffer(buffer, 0, contents);
-      }
+      this.device.queue.writeBuffer(buffer, 0, contents);
       return buffer;
     };
     const smallBuffer = upload("scene-small", data.small);

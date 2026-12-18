@@ -19,7 +19,6 @@ import {
   LIGHT_STRIDE_BYTES,
   makeBox,
   makeQuad,
-  packClusters,
   packGlassShapes,
   packLights,
   packQuads,
@@ -205,7 +204,7 @@ describe("buildScene", () => {
     expect(
       checksum([
         packQuads(scene),
-        packClusters(scene),
+        packSceneBuffers(scene).clusters,
         lights,
         packGlassShapes(scene),
       ]),
@@ -426,7 +425,7 @@ describe("GPU packing", () => {
 
   it("packs cluster bounds and runs at the offsets the shader reads", () => {
     const scene = buildScene("manyLights");
-    const view = new DataView(packClusters(scene));
+    const view = new DataView(packSceneBuffers(scene).clusters);
     expect(view.byteLength).toBe(scene.clusters.length * CLUSTER_STRIDE_BYTES);
     scene.clusters.forEach((cluster, i) => {
       const base = i * CLUSTER_STRIDE_BYTES;

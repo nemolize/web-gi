@@ -28,8 +28,9 @@ export const octEncode = (
 const GPU_SURFACE_WATER = 2 ** 18;
 
 export const MESH_POSITION_BYTES = 40;
+export const MESH_POSITION_VEC2S = MESH_POSITION_BYTES / 8;
 const POSITION_FLOATS = MESH_POSITION_BYTES / 4;
-const SHADING_NORMAL_VEC2S = 3;
+export const SHADING_NORMAL_VEC2S = 3;
 const SHADING_UV_VEC2S = 3;
 
 export const meshShadingStride = (sceneMesh: SceneMesh): number => {
@@ -68,7 +69,7 @@ export const meshLayout = (sceneMesh: SceneMesh, start: number): MeshLayout => {
 };
 
 export type PackedMesh = {
-  readonly rest: Float32Array<ArrayBuffer>;
+  readonly clusterRecords: Float32Array<ArrayBuffer>;
   readonly positions: Float32Array<ArrayBuffer>;
   readonly shading: Float32Array<ArrayBuffer>;
 };
@@ -152,5 +153,5 @@ export const packMeshRegion = (
   if (texture !== undefined) {
     rest.set(packAtlasBytes(texture.atlas), (layout.atlas - start) * 8);
   }
-  return { rest, positions, shading };
+  return { clusterRecords: rest, positions, shading };
 };
