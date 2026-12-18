@@ -22,4 +22,4 @@ ADR 0010 left one binding as the model-size ceiling: the `clusters` buffer held 
 ## Known limits
 
 - The textured ceiling is about 2.5x the old one, not the 2.96x first estimated: FP32 normals and UVs need 48 B per triangle.
-- Frame-time and memory effect on an Adreno 7xx phone: not measured when this was written.
+- Measured on a Galaxy Z Fold5 (Adreno 740): the whole-frame GPU time of the 1M-triangle street-trees fixture is within the run-to-run spread of `main`, and a 2.0M untextured and a 1.3M textured model load and render. A model near the new ceiling was not measured.
