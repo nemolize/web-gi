@@ -74,11 +74,22 @@ export type PackedMesh = {
   readonly shading: Float32Array<ArrayBuffer>;
 };
 
-/** Header: `lo` = nodes, shading stride, materials, normals flag; `hi` = 0, atlas, atlas side. */
+export type PrototypeOffsets = {
+  readonly triangle: number;
+  readonly shadingRow: number;
+};
+
+const FLAT_OFFSETS: PrototypeOffsets = { triangle: 0, shadingRow: 0 };
+
+/**
+ * Header: `lo` = nodes, shading stride, materials, normals flag; `hi` = first
+ * triangle, atlas, atlas side, first shading row.
+ */
 export const packMeshRegion = (
   sceneMesh: SceneMesh,
   start: number,
   emitters?: ReadonlyMap<number, number>,
+  offsets: PrototypeOffsets = FLAT_OFFSETS,
 ): PackedMesh => {
   const layout = meshLayout(sceneMesh, start);
   const { mesh, bvh } = sceneMesh;
@@ -91,10 +102,10 @@ export const packMeshRegion = (
       stride,
       layout.materials,
       normals ? 1 : 0,
-      0,
+      offsets.triangle,
       texture ? layout.atlas : 0,
       texture?.atlasSide ?? 0,
-      0,
+      offsets.shadingRow,
     ],
     0,
   );

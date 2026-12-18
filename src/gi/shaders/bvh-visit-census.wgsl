@@ -32,7 +32,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (primary.tri == MESH_NO_HIT) {
     return;
   }
-  let surface = resolveMeshHit(primary.tri, primary.t, ro, rd);
+  let surface = resolveMeshHit(primary, ro, rd);
   let origin = surface.pos + surface.normal * originOffset(surface.pos);
 
   let bounce = cosineSampleHemisphere(surface.normal, hash01(seed * 5u), hash01(seed * 5u + 1u));

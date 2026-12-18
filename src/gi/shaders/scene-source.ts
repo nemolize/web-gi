@@ -50,18 +50,32 @@ const withSphereTraversal = (): string => {
   return `${source}\n${sceneSphereBvhWgsl}`;
 };
 
-const NODE_READ = "    let record = clusters[nodeBase + node];\n";
+const NODE_READS = [
+  "    let record = clusters[nodeBase + node];\n",
+  "    let record = clusters[topBase + index];\n",
+] as const;
 
 const withNodeVisitCount = (mesh: string): string => {
+  for (const read of NODE_READS) {
+    if (mesh.split(read).length !== 3) {
+      throw new Error(
+        "scene-mesh.wgsl must read each kind of BVH node in exactly two loops",
+      );
+    }
+  }
   if (
-    mesh.split(NODE_READ).length !== 3 ||
-    mesh.split("clusters[nodeBase").length !== 3
+    mesh.split("clusters[nodeBase").length !== 3 ||
+    mesh.split("clusters[topBase").length !== 3
   ) {
     throw new Error(
-      "scene-mesh.wgsl must read a BVH node in exactly two loops",
+      "scene-mesh.wgsl reads a BVH node outside the counted loops",
     );
   }
-  return `var<private> nodeVisits: u32;\n${mesh.replaceAll(NODE_READ, `${NODE_READ}    nodeVisits = nodeVisits + 1u;\n`)}`;
+  return NODE_READS.reduce(
+    (source, read) =>
+      source.replaceAll(read, `${read}    nodeVisits = nodeVisits + 1u;\n`),
+    `var<private> nodeVisits: u32;\n${mesh}`,
+  );
 };
 
 /** Keep sparse scenes on the original shader to avoid extra work and BDPT compile stalls. */

@@ -2,7 +2,13 @@ import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import type { SceneMesh } from "@/gi/mesh";
 import { gatherByOrder, MESH_NODE_FLOATS } from "@/gi/mesh";
+import {
+  toLocalDirection,
+  toLocalPoint,
+  TOP_LEVEL_NODE_FLOATS,
+} from "@/gi/mesh-instances";
 import { MESH_ALPHA_OPAQUE, sampleMeshTexel } from "@/gi/mesh-texture";
+import type { MeshWorld } from "@/gi/mesh-world";
 
 export type MeshHit = {
   readonly triangle: number;
@@ -171,3 +177,85 @@ export const traceMeshOccluded = (
   rd: Vec3,
   tMax: number,
 ): boolean => walk(sceneMesh, ro, rd, MESH_RAY_EPS, tMax, true) !== undefined;
+
+export type WorldHit = {
+  readonly instance: number;
+  readonly triangle: number;
+  readonly t: number;
+};
+
+const slabTest = (
+  nodes: Float32Array,
+  base: number,
+  ro: Vec3,
+  rd: Vec3,
+  tMin: number,
+  tMax: number,
+): boolean =>
+  slabHits(
+    nodes,
+    base,
+    ro,
+    vec3(safeInverse(rd.x), safeInverse(rd.y), safeInverse(rd.z)),
+    tMin,
+    tMax,
+  );
+
+const walkWorld = (
+  world: MeshWorld,
+  ro: Vec3,
+  rd: Vec3,
+  tMaxStart: number,
+  anyHit: boolean,
+): WorldHit | undefined => {
+  const { nodes, nodeCount } = world.topLevel;
+  let best: WorldHit | undefined;
+  let tMax = tMaxStart;
+  let index = 0;
+  while (index < nodeCount) {
+    const base = index * TOP_LEVEL_NODE_FLOATS;
+    if (!slabTest(nodes, base, ro, rd, MESH_RAY_EPS, tMax)) {
+      index = nodes[base + 7] === 1 ? index + 1 : (nodes[base + 3] ?? 0);
+      continue;
+    }
+    if (nodes[base + 7] !== 1) {
+      index += 1;
+      continue;
+    }
+    const instance = nodes[base + 3] ?? 0;
+    const placed = world.instances[instance];
+    const prototype =
+      placed === undefined ? undefined : world.prototypes[placed.prototypeId];
+    if (placed !== undefined && prototype !== undefined) {
+      const hit = walk(
+        prototype,
+        toLocalPoint(placed.transform, ro),
+        toLocalDirection(placed.transform, rd),
+        MESH_RAY_EPS,
+        tMax,
+        anyHit,
+      );
+      if (hit !== undefined) {
+        best = { instance, triangle: hit.triangle, t: hit.t };
+        tMax = hit.t;
+        if (anyHit) return best;
+      }
+    }
+    index += 1;
+  }
+  return best;
+};
+
+export const traceWorldClosest = (
+  world: MeshWorld,
+  ro: Vec3,
+  rd: Vec3,
+  tMax = 1e20,
+): WorldHit | undefined => walkWorld(world, ro, rd, tMax, false);
+
+export const traceWorldOccluded = (
+  world: MeshWorld,
+  ro: Vec3,
+  rd: Vec3,
+  tMax: number,
+): boolean => walkWorld(world, ro, rd, tMax, true) !== undefined;

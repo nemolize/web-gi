@@ -6,16 +6,26 @@ const NEAR: f32 = 1e-4;
 struct VertexOutput {
   @builtin(position) position: vec4f,
   @location(0) @interpolate(flat) triangle: u32,
+  @location(1) @interpolate(flat) instance: u32,
 }
 
+/** `instance` is the world instance this draw places, from the instance-rate vertex buffer. */
 @vertex
-fn vs(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
-  let triangle = vertexIndex / 3u;
+fn vs(@builtin(vertex_index) vertexIndex: u32, @location(0) instance: u32) -> VertexOutput {
+  var header = clusters[uni.clusterCount];
+  var place: MeshPlacement;
+  let instanced = meshIsInstanced();
+  if (instanced) {
+    place = loadMeshPlacement(instance);
+    header = clusters[place.header];
+  }
+  let triangle = u32(header.hi.x) + vertexIndex / 3u;
   let corner = vertexIndex % 3u;
   let vertices = loadMeshTriangle(triangle);
   let cam = uni.cam;
   var out: VertexOutput;
   out.triangle = triangle + 1u;
+  out.instance = select(0u, instance + 1u, instanced);
   // One-sided for primary rays, as `intersectMeshTriangle` has it.
   let facing = dot(
     cross(vertices.p1 - vertices.p0, vertices.p2 - vertices.p0),
@@ -31,6 +41,9 @@ fn vs(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
   } else if (corner == 2u) {
     point = vertices.p2;
   }
+  if (instanced) {
+    point = meshWorldPoint(place, point);
+  }
   let offset = point - cam.pos.xyz;
   let tanHalfFov = camTanHalfFov(cam);
   out.position = vec4f(
@@ -43,10 +56,18 @@ fn vs(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
 }
 
 @fragment
-fn fs(in: VertexOutput) -> @location(0) u32 {
-  let rd = primaryRayDir(uni.cam, pixelNdc(vec2u(in.position.xy)));
-  if (!meshPrimaryOpaque(in.triangle - 1u, uni.cam.pos.xyz, rd)) {
+fn fs(in: VertexOutput) -> @location(0) vec2u {
+  var ro = uni.cam.pos.xyz;
+  var rd = primaryRayDir(uni.cam, pixelNdc(vec2u(in.position.xy)));
+  var header = clusters[uni.clusterCount];
+  if (in.instance != 0u) {
+    let place = loadMeshPlacement(in.instance - 1u);
+    header = clusters[place.header];
+    ro = meshLocalPoint(place, ro);
+    rd = meshLocalDirection(place, rd);
+  }
+  if (!meshPrimaryOpaque(header, in.triangle - 1u, ro, rd)) {
     discard;
   }
-  return in.triangle;
+  return vec2u(in.triangle, in.instance);
 }

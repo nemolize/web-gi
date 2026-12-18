@@ -56,7 +56,6 @@ import {
   type LightingSurfaces,
   type ReducedLightingTargets,
 } from "@/gi/lighting-targets";
-import { triangleCount } from "@/gi/mesh";
 import {
   describeMeshLoad,
   loadMeshModel,
@@ -69,10 +68,15 @@ import {
 } from "@/gi/mesh-models";
 import {
   createMeshRasterPipeline,
+  type MeshRasterDraw,
   type MeshRasterViews,
   recordMeshRaster,
 } from "@/gi/mesh-raster";
-import { requireFlatMesh } from "@/gi/mesh-world";
+import {
+  type MeshProbe,
+  type ProbeRay,
+  runMeshProbe,
+} from "@/gi/mesh-trace-probe";
 import type { GpuFrameSample } from "@/gi/performance";
 import type { RenderSize } from "@/gi/render-size";
 import {
@@ -95,6 +99,7 @@ import {
   packSceneBuffers,
   SCENE_LABELS,
   shapeCount,
+  storedTriangleCount,
   sunMatters,
 } from "@/gi/scene";
 import { createSceneBufferLedger } from "@/gi/scene-buffer-ledger";
@@ -829,6 +834,8 @@ export class GiRenderer {
   private clusterBuffer: GPUBuffer;
   private meshPositionBuffer: GPUBuffer;
   private meshShadingBuffer: GPUBuffer;
+  private meshRasterInstances: GPUBuffer;
+  private meshRasterDraws: readonly MeshRasterDraw[];
   private sceneBindGroup: GPUBindGroup;
   private meshRaster: {
     readonly pipeline: GPURenderPipeline;
@@ -1011,12 +1018,11 @@ export class GiRenderer {
         failure: this.sceneLoadFailure?.message ?? null,
         width: this.targets?.width ?? 0,
         height: this.targets?.height ?? 0,
-        storedTriangles: this.scene.mesh
-          ? triangleCount(this.scene.mesh.mesh)
-          : 0,
+        storedTriangles: storedTriangleCount(this.scene),
         ...this.sceneLedger.stats(),
       }),
       bvhVisitCensus: () => this.measureBvhVisits(),
+      meshProbe: (rays, pixels) => this.probeMesh(rays, pixels),
     });
     const startsOnMeshScene = isMeshScene(settings.scene);
     this.backdropOnly = startsOnMeshScene;
@@ -1028,6 +1034,8 @@ export class GiRenderer {
     this.clusterBuffer = uploaded.clusterBuffer;
     this.meshPositionBuffer = uploaded.meshPositionBuffer;
     this.meshShadingBuffer = uploaded.meshShadingBuffer;
+    this.meshRasterInstances = uploaded.meshRasterInstances;
+    this.meshRasterDraws = uploaded.meshRasterDraws;
     this.sceneBindGroup = uploaded.bindGroup;
     this.sceneBufferIds = uploaded.ledgerIds;
     if (startsOnMeshScene) void this.loadMeshScene(settings.scene);
@@ -1333,6 +1341,8 @@ export class GiRenderer {
     clusterBuffer: GPUBuffer;
     meshPositionBuffer: GPUBuffer;
     meshShadingBuffer: GPUBuffer;
+    meshRasterInstances: GPUBuffer;
+    meshRasterDraws: readonly MeshRasterDraw[];
     bindGroup: GPUBindGroup;
     ledgerIds: readonly number[];
   } {
@@ -1350,6 +1360,16 @@ export class GiRenderer {
     const clusterBuffer = upload("occluder-clusters", data.clusters);
     const meshPositionBuffer = upload("mesh-positions", data.positions);
     const meshShadingBuffer = upload("mesh-shading", data.shading);
+    const meshRasterInstances = this.device.createBuffer({
+      label: "mesh-raster-instances",
+      size: data.rasterInstanceIds.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    this.device.queue.writeBuffer(
+      meshRasterInstances,
+      0,
+      data.rasterInstanceIds,
+    );
     const bindGroup = createBindGroup(this.device, this.sceneLayoutFor(scene), [
       { buffer: this.uniformBuffer },
       { buffer: smallBuffer },
@@ -1362,6 +1382,8 @@ export class GiRenderer {
       clusterBuffer,
       meshPositionBuffer,
       meshShadingBuffer,
+      meshRasterInstances,
+      meshRasterDraws: data.rasterDraws,
       bindGroup,
       ledgerIds: [
         smallBuffer,
@@ -1535,8 +1557,10 @@ export class GiRenderer {
   }
 
   private requireFlatScene({ world, mesh }: Scene): void {
-    if (world !== undefined && requireFlatMesh(world) !== mesh) {
-      throw new RangeError("The scene's mesh is not its world's prototype");
+    if (world !== undefined && world.prototypes[0] !== mesh) {
+      throw new RangeError(
+        "The scene's mesh is not its world's first prototype",
+      );
     }
   }
 
@@ -1548,6 +1572,7 @@ export class GiRenderer {
       this.clusterBuffer,
       this.meshPositionBuffer,
       this.meshShadingBuffer,
+      this.meshRasterInstances,
     ];
     const retiredIds = this.sceneBufferIds;
     void this.device.queue.onSubmittedWorkDone().then(() => {
@@ -1561,6 +1586,8 @@ export class GiRenderer {
     this.clusterBuffer = uploaded.clusterBuffer;
     this.meshPositionBuffer = uploaded.meshPositionBuffer;
     this.meshShadingBuffer = uploaded.meshShadingBuffer;
+    this.meshRasterInstances = uploaded.meshRasterInstances;
+    this.meshRasterDraws = uploaded.meshRasterDraws;
     this.sceneBindGroup = uploaded.bindGroup;
     this.sceneBufferIds = uploaded.ledgerIds;
   }
@@ -1649,11 +1676,34 @@ export class GiRenderer {
       atrousVariant: this.atrousVariant,
       shownScene: this.shownScene,
       presentedScene: this.presentedScene,
-      meshTriangles: this.scene.mesh ? triangleCount(this.scene.mesh.mesh) : 0,
+      meshTriangles: storedTriangleCount(this.scene),
       meshBuildMs: this.scene.mesh?.buildMs ?? null,
       sceneLoadFailure: this.sceneLoadFailure,
       meteredExposure: this.exposureReadback.latest,
     };
+  }
+
+  private async probeMesh(
+    rays: readonly ProbeRay[],
+    pixels: readonly (readonly [number, number])[],
+  ): Promise<MeshProbe> {
+    const targets = this.targets;
+    const raster = this.meshRasterResources();
+    if (targets === null || raster === null) {
+      throw new Error("Render a mesh scene frame before probing.");
+    }
+    return runMeshProbe(this.device, {
+      sceneLayout: this.sceneLayoutFor(this.scene),
+      sceneBindGroup: this.sceneBindGroup,
+      rasterPipeline: raster.pipeline,
+      rasterGroup: raster.group,
+      rasterDraws: this.meshRasterDraws,
+      rasterInstances: this.meshRasterInstances,
+      size: targets,
+      withSphereBvh: usesSphereBvh(this.scene.diffuseSpheres.length),
+      rays,
+      pixels,
+    });
   }
 
   private async measureBvhVisits(): Promise<BvhVisitCensus> {
@@ -1910,7 +1960,7 @@ export class GiRenderer {
     const meshTriangle = device.createTexture({
       label: "mesh-triangle",
       size: { width, height },
-      format: "r32uint",
+      format: "rg32uint",
       usage:
         GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     });
@@ -2552,7 +2602,8 @@ export class GiRenderer {
         meshRaster.group,
         targets.meshRasterViews,
         targets,
-        triangleCount(this.scene.mesh.mesh),
+        this.meshRasterDraws,
+        this.meshRasterInstances,
         timestampWrites("meshRaster"),
       );
     }
@@ -3530,6 +3581,7 @@ export class GiRenderer {
     this.clusterBuffer.destroy();
     this.meshPositionBuffer.destroy();
     this.meshShadingBuffer.destroy();
+    this.meshRasterInstances.destroy();
     this.uniformBuffer.destroy();
     this.exposureBuffer.destroy();
     this.exposureReadback.destroy();

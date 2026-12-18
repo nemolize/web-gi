@@ -13,6 +13,7 @@ import {
   getAutoRun,
   type MeasurementHooks,
 } from "@/gi/measurement-hooks";
+import type { MeshProbe, ProbeRay } from "@/gi/mesh-trace-probe";
 import type { Scene, SelectableScene } from "@/gi/scene";
 import type { SceneBufferStats } from "@/gi/scene-buffer-ledger";
 import type { RenderSettings } from "@/gi/settings";
@@ -25,6 +26,10 @@ export type RendererTestControls = {
   readonly setCamera: (camera: OrbitCamera) => void;
   readonly sceneStats: () => RendererSceneStats;
   readonly bvhVisitCensus: () => Promise<BvhVisitCensus>;
+  readonly meshProbe: (
+    rays: readonly ProbeRay[],
+    pixels: readonly (readonly [number, number])[],
+  ) => Promise<MeshProbe>;
 };
 
 export type RendererSceneStats = SceneBufferStats & {

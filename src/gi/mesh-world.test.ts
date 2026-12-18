@@ -94,7 +94,12 @@ describe("identity world", () => {
     expect(world.instances).toEqual([
       { prototypeId: 0, transform: IDENTITY_TRANSFORM },
     ]);
-    expect(world.topLevel).toEqual({ kind: "leaf", instanceIds: [0] });
+    expect(world.topLevel.nodeCount).toBe(1);
+    expect(Array.from(world.topLevel.nodes.subarray(3, 8))).toEqual([
+      0,
+      ...Array.from(world.topLevel.nodes.subarray(4, 7)),
+      1,
+    ]);
     expect(requireFlatMesh(world)).toBe(mesh);
   });
 
@@ -199,7 +204,7 @@ describe("the flat renderer boundary", () => {
   const withTransform = (transform: InstanceTransform): MeshWorld => ({
     prototypes: [prototype(2)],
     instances: [{ prototypeId: 0, transform }],
-    topLevel: { kind: "leaf", instanceIds: [0] },
+    topLevel: identityMeshWorld(prototype(2)).topLevel,
   });
 
   const refused: [string, InstanceTransform][] = [
@@ -253,5 +258,43 @@ describe("the flat renderer boundary", () => {
         makeMeshWorld([prototype(1)], [{ prototypeId: 0, transform }]),
       ).toThrow(RangeError);
     }
+  });
+});
+
+describe("emissive prototypes", () => {
+  const emitter = (): SceneMesh =>
+    makeSceneMesh({
+      ...triangles(1),
+      materials: [{ albedo: vec3(0, 0, 0), emission: vec3(5, 5, 5) }],
+    });
+  const moved: InstanceTransform = {
+    ...IDENTITY_TRANSFORM,
+    translation: vec3(1, 0, 0),
+  };
+
+  it("are refused once the world places more than one identity instance", () => {
+    expect(() =>
+      makeMeshWorld(
+        [emitter()],
+        [
+          { prototypeId: 0, transform: IDENTITY_TRANSFORM },
+          { prototypeId: 0, transform: moved },
+        ],
+      ),
+    ).toThrow(/non-emissive/);
+    expect(() =>
+      makeMeshWorld([emitter()], [{ prototypeId: 0, transform: moved }]),
+    ).toThrow(/non-emissive/);
+    expect(() =>
+      makeMeshWorld(
+        [prototype(1), emitter()],
+        [{ prototypeId: 0, transform: IDENTITY_TRANSFORM }],
+      ),
+    ).toThrow(/non-emissive/);
+  });
+
+  it("stay allowed as the one identity instance of the flat path", () => {
+    const mesh = emitter();
+    expect(requireFlatMesh(identityMeshWorld(mesh))).toBe(mesh);
   });
 });

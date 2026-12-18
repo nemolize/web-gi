@@ -34,7 +34,9 @@ import {
 } from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
 import type { MeshWorld } from "@/gi/mesh-world";
-import { identityMeshWorld } from "@/gi/mesh-world";
+import { identityMeshWorld, isFlatWorld } from "@/gi/mesh-world";
+import type { PackedWorld } from "@/gi/mesh-world-pack";
+import { packMeshWorld, worldLayout } from "@/gi/mesh-world-pack";
 import { ROOFTOP_CITY_SCALE, ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { Location } from "@/gi/sky-model";
 import { solarAngles } from "@/gi/sky-model";
@@ -388,6 +390,7 @@ type SceneDefinition = {
   readonly sky?: Sky;
   readonly sun?: Sun;
   readonly mesh?: SceneMesh;
+  readonly world?: MeshWorld;
 };
 
 type WallMaterials = {
@@ -785,6 +788,7 @@ const assembleScene = ({
   sky = BLACK_SKY,
   sun = NO_SUN,
   mesh,
+  world,
 }: SceneDefinition): Scene => {
   const groups =
     closedWalls === undefined
@@ -810,7 +814,9 @@ const assembleScene = ({
     occluderCount: occluderGroups.flat().length,
     clusters,
     occluderClusterCount: occluderGroups.length,
-    ...(mesh === undefined ? {} : { mesh, world: identityMeshWorld(mesh) }),
+    ...(mesh === undefined
+      ? {}
+      : { mesh, world: world ?? identityMeshWorld(mesh) }),
   };
 };
 
@@ -856,6 +862,19 @@ export const buildMeshScene = (
       ? { occluderGroups, ...outdoorDaylight(scale), mesh }
       : { occluderGroups, closedWalls, mesh },
   );
+
+export const buildMeshWorldScene = (
+  world: MeshWorld,
+  scale: SceneScale = STAND_IN_SCALE,
+): Scene => {
+  const [mesh] = world.prototypes;
+  return assembleScene({
+    occluderGroups: [],
+    ...outdoorDaylight(scale),
+    ...(mesh === undefined ? {} : { mesh }),
+    world,
+  });
+};
 
 export const CORNELL_KNOT_PEDESTAL_TOP = 0.22;
 
@@ -976,20 +995,42 @@ export const smallSceneLayout = (
   };
 };
 
-const clusterRecordCount = (scene: Scene): number =>
-  scene.mesh
-    ? meshLayout(scene.mesh, scene.clusters.length).end
-    : scene.clusters.length;
+export const isInstancedScene = ({ world }: Pick<Scene, "world">): boolean =>
+  world !== undefined && !isFlatWorld(world.prototypes, world.instances);
+
+const clusterRecordCount = (scene: Scene): number => {
+  if (scene.mesh === undefined) return scene.clusters.length;
+  return scene.world !== undefined && isInstancedScene(scene)
+    ? worldLayout(scene.world, scene.clusters.length).end
+    : meshLayout(scene.mesh, scene.clusters.length).end;
+};
+
+export const storedTriangleCount = (scene: Scene): number =>
+  scene.world !== undefined && isInstancedScene(scene)
+    ? scene.world.prototypes.reduce(
+        (total, { mesh }) => total + triangleCount(mesh),
+        0,
+      )
+    : scene.mesh
+      ? triangleCount(scene.mesh.mesh)
+      : 0;
+
+const prototypesOf = (scene: Scene): readonly SceneMesh[] =>
+  scene.world !== undefined && isInstancedScene(scene)
+    ? scene.world.prototypes
+    : scene.mesh
+      ? [scene.mesh]
+      : [];
 
 export const sceneBindingBytes = (scene: Scene): SceneBindingBytes => ({
   small: Math.max(smallSceneLayout(scene).records, 1) * 16,
   clusters: Math.max(clusterRecordCount(scene), 1) * CLUSTER_STRIDE_BYTES,
   positions: Math.max(
-    scene.mesh ? meshPositionBytes(scene.mesh) : 0,
+    prototypesOf(scene).reduce((n, mesh) => n + meshPositionBytes(mesh), 0),
     EMPTY_BINDING_BYTES,
   ),
   shading: Math.max(
-    scene.mesh ? meshShadingBytes(scene.mesh) : 0,
+    prototypesOf(scene).reduce((n, mesh) => n + meshShadingBytes(mesh), 0),
     EMPTY_BINDING_BYTES,
   ),
 });
@@ -1016,7 +1057,11 @@ export const meshSceneFitsDevice = (
   if (
     clusterRecordCount(scene) >= MESH_RECORD_LIMIT ||
     smallSceneLayout(scene).records >= MESH_RECORD_LIMIT ||
-    triangleCount(scene.mesh.mesh) >= MESH_RECORD_LIMIT ||
+    storedTriangleCount(scene) >= MESH_RECORD_LIMIT ||
+    (scene.world !== undefined &&
+      isInstancedScene(scene) &&
+      worldLayout(scene.world, scene.clusters.length).shadingRows >=
+        MESH_RECORD_LIMIT) ||
     packedQuadCount(scene) >= MESH_RECORD_LIMIT
   ) {
     return "The model has more records than the shader can address.";
@@ -1119,6 +1164,8 @@ export type SceneBuffers = {
   readonly clusters: ArrayBuffer;
   readonly positions: ArrayBuffer;
   readonly shading: ArrayBuffer;
+  readonly rasterInstanceIds: Uint32Array<ArrayBuffer>;
+  readonly rasterDraws: PackedWorld["rasterDraws"];
 };
 
 const copyInto = (
@@ -1161,7 +1208,24 @@ export const packSceneBuffers = (scene: Scene): SceneBuffers => {
   });
   let positions = new ArrayBuffer(EMPTY_BINDING_BYTES);
   let shading = new ArrayBuffer(EMPTY_BINDING_BYTES);
-  if (scene.mesh) {
+  let rasterInstanceIds = Uint32Array.of(0);
+  let rasterDraws: PackedWorld["rasterDraws"] = scene.mesh
+    ? [
+        {
+          triangles: triangleCount(scene.mesh.mesh),
+          instances: 1,
+          firstInstance: 0,
+        },
+      ]
+    : [];
+  if (scene.mesh && scene.world !== undefined && isInstancedScene(scene)) {
+    const packed = packMeshWorld(scene.world, clusterRecords);
+    f32.set(packed.clusterRecords, (clusterRecords * CLUSTER_STRIDE_BYTES) / 4);
+    if (packed.positions.byteLength > 0) positions = packed.positions.buffer;
+    if (packed.shading.byteLength > 0) shading = packed.shading.buffer;
+    rasterInstanceIds = packed.rasterInstanceIds;
+    rasterDraws = packed.rasterDraws;
+  } else if (scene.mesh) {
     const emitters = new Map<number, number>();
     for (const light of scene.lights) {
       if (light.meshEmitter !== undefined) {
@@ -1173,7 +1237,14 @@ export const packSceneBuffers = (scene: Scene): SceneBuffers => {
     if (packed.positions.byteLength > 0) positions = packed.positions.buffer;
     if (packed.shading.byteLength > 0) shading = packed.shading.buffer;
   }
-  return { small: packSmallScene(scene), clusters, positions, shading };
+  return {
+    small: packSmallScene(scene),
+    clusters,
+    positions,
+    shading,
+    rasterInstanceIds,
+    rasterDraws,
+  };
 };
 
 export const packLights = (scene: Scene): ArrayBuffer => {

@@ -54,7 +54,7 @@ describe("composeScene", () => {
   it("counts BVH node reads in both mesh traversals only when asked", () => {
     expect(composeScene(true)).not.toContain("nodeVisits");
     const counted = composeScene(true, false, false, true);
-    expect(counted.match(/nodeVisits = nodeVisits \+ 1u;/g)).toHaveLength(2);
+    expect(counted.match(/nodeVisits = nodeVisits \+ 1u;/g)).toHaveLength(4);
     expect(counted.match(/var<private> nodeVisits: u32;/g)).toHaveLength(1);
     expect(composeScene(false, false, false, true)).toBe(sceneWgsl);
   });

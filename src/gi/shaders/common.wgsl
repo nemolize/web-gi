@@ -205,6 +205,7 @@ const FLAG_COMPOSITED: u32 = 16384u;
 const FLAG_PATH_TRACED: u32 = 32768u;
 const LIGHTING_DIVISOR_SHIFT: u32 = 16u;
 const FLAG_HAS_WATER: u32 = 524288u;
+const FLAG_INSTANCED: u32 = 1048576u;
 
 /** BDPT and TAA hand the later passes finished radiance rather than illumination to modulate. */
 fn colorIsComposited() -> bool {

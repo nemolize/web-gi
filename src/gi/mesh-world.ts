@@ -1,6 +1,9 @@
 import type { Vec3 } from "@/gi/math";
 import type { SceneMesh } from "@/gi/mesh";
 import { triangleCount } from "@/gi/mesh";
+import type { TopLevel } from "@/gi/mesh-instances";
+import { buildTopLevel, transformedBounds } from "@/gi/mesh-instances";
+import { hasEmissiveMaterial } from "@/gi/mesh-lights";
 import {
   assertSurfaceRange,
   MESH_ID_BASE,
@@ -19,11 +22,6 @@ export type InstanceTransform = {
 export type MeshInstance = {
   readonly prototypeId: number;
   readonly transform: InstanceTransform;
-};
-
-export type TopLevel = {
-  readonly kind: "leaf";
-  readonly instanceIds: readonly number[];
 };
 
 /**
@@ -88,6 +86,24 @@ export const surfaceBases = (world: MeshWorld): number[] => {
   return bases;
 };
 
+const rootBounds = ({ bvh }: SceneMesh) => {
+  const words = new Float32Array(bvh.nodes, 0, 8);
+  return {
+    min: { x: words[0] ?? 0, y: words[1] ?? 0, z: words[2] ?? 0 },
+    max: { x: words[4] ?? 0, y: words[5] ?? 0, z: words[6] ?? 0 },
+  };
+};
+
+export const isFlatWorld = (
+  prototypes: readonly SceneMesh[],
+  instances: readonly MeshInstance[],
+): boolean =>
+  prototypes.length === 1 &&
+  instances.length === 1 &&
+  instances[0]?.prototypeId === 0 &&
+  instances[0] !== undefined &&
+  isIdentityTransform(instances[0].transform);
+
 export const makeMeshWorld = (
   prototypes: readonly SceneMesh[],
   instances: readonly MeshInstance[],
@@ -100,11 +116,24 @@ export const makeMeshWorld = (
       throw new RangeError(`Instance ${index} has an invalid transform`);
     }
   });
-  const world: MeshWorld = {
-    prototypes,
-    instances,
-    topLevel: { kind: "leaf", instanceIds: instances.map((_, i) => i) },
-  };
+  if (
+    !isFlatWorld(prototypes, instances) &&
+    prototypes.some(({ mesh }) => hasEmissiveMaterial(mesh))
+  ) {
+    throw new RangeError(
+      "An instanced world takes non-emissive prototypes only",
+    );
+  }
+  const topLevel = buildTopLevel(
+    instances.map(({ prototypeId, transform }) => {
+      const prototype = prototypes[prototypeId];
+      if (prototype === undefined) {
+        throw new RangeError(`Instance names missing prototype ${prototypeId}`);
+      }
+      return transformedBounds(transform, rootBounds(prototype));
+    }),
+  );
+  const world: MeshWorld = { prototypes, instances, topLevel };
   surfaceBases(world);
   return world;
 };
@@ -112,20 +141,11 @@ export const makeMeshWorld = (
 export const identityMeshWorld = (mesh: SceneMesh): MeshWorld =>
   makeMeshWorld([mesh], [{ prototypeId: 0, transform: IDENTITY_TRANSFORM }]);
 
-/**
- * The mesh the flat renderer draws. Anything but one prototype with one
- * identity instance is refused: no shader places an instance yet.
- */
 export const requireFlatMesh = (world: MeshWorld): SceneMesh => {
-  const [instance] = world.instances;
   const [prototype] = world.prototypes;
   if (
-    world.instances.length !== 1 ||
-    world.prototypes.length !== 1 ||
-    instance === undefined ||
-    prototype === undefined ||
-    instance.prototypeId !== 0 ||
-    !isIdentityTransform(instance.transform)
+    !isFlatWorld(world.prototypes, world.instances) ||
+    prototype === undefined
   ) {
     throw new RangeError(
       "Flat rendering needs one prototype, one identity instance",
