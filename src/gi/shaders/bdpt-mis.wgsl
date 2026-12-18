@@ -18,8 +18,9 @@ struct BdptWorkspace {
 
 fn bdptEmitterPdfArea(quadIndex: u32) -> f32 {
   for (var index = 0u; index < uni.lightCount; index++) {
-    if (lights[index].quadIndex == quadIndex) {
-      return lights[index].selectPdf / quads[quadIndex].origin.w;
+    let light = loadLight(index);
+    if (light.quadIndex == quadIndex) {
+      return light.selectPdf / loadQuad(quadIndex).origin.w;
     }
   }
   return 0.0;
@@ -57,7 +58,7 @@ fn bdptBuildMisPath(camera: Camera, cameraVertices: u32, lightVertices: u32, wor
       return;
     }
     (*path).emitterPdfArea = bdptEmitterPdfArea(emitter.quadIndex);
-    (*path).vertices[count - 1u].normal = quads[emitter.quadIndex].normal.xyz;
+    (*path).vertices[count - 1u].normal = loadQuad(emitter.quadIndex).normal.xyz;
   }
 }
 

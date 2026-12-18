@@ -24,7 +24,7 @@ the pixel count matches but the framing differs.
 ## Metrics
 
 - **Stored triangles**: triangles in the uploaded mesh. **Logical triangles**: triangles a ray can hit, counting every instance.
-- **Resident bytes**: summed size of the scene's GPU buffers (`quads`, `lights`, clusters, glass shapes). **Peak bytes**: the largest simultaneous total from renderer start, a replaced scene's buffers counted until they are destroyed. Neither is physical VRAM.
+- **Resident bytes**: summed size of the scene's four GPU buffers (the small one holding quads, lights and glass shapes, the clusters, the mesh positions and the mesh shading). **Peak bytes**: the largest simultaneous total from renderer start, a replaced scene's buffers counted until they are destroyed. Neither is physical VRAM.
 - **GPU time per pass**: median of the three runs of `measurePerformance()` (`timestamp-query`). On the desktop `present` includes the wait for the display, so it is not GPU cost there.
 - **BVH node visits per ray**: one ray of each type per pixel of the fixed camera, run in a separate pipeline that counts every node read, AABB misses included. It is a census of the ray types, not the rays of one rendered frame. `finiteVisibility` is 0 where the scene has no emissive mesh. `primaryClosest` is the cost of a primary BVH traversal, which a ReSTIR frame without TAA gets from the raster pass instead.
 - **Frame time**: intervals between presented frames after warm-up, at least 300, nearest-rank percentiles. They are bound by the display refresh rate on the desktop, so read them as stalls rather than GPU cost.

@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import { checksum } from "@/gi/checksum.test-helper";
 import type { Vec3 } from "@/gi/math";
 import { add, dot, length, normalize, scale, sub, vec3 } from "@/gi/math";
-import { makeSceneMesh, MESH_TRIANGLE_RECORDS } from "@/gi/mesh";
-import { meshLayout } from "@/gi/mesh-pack";
+import { makeSceneMesh } from "@/gi/mesh";
 import { intersectQuad } from "@/gi/ray-quad.test-helper";
 import type { Quad, Scene } from "@/gi/scene";
 import {
@@ -20,10 +19,10 @@ import {
   LIGHT_STRIDE_BYTES,
   makeBox,
   makeQuad,
-  packClusters,
   packGlassShapes,
   packLights,
   packQuads,
+  packSceneBuffers,
   QUAD_STRIDE_BYTES,
   quadCorners,
   SCENE_LABELS,
@@ -193,11 +192,20 @@ describe("buildScene", () => {
     ["pillars", "125caad747fb68"],
   ] as const)("packs %s to byte-identical buffers", (variant, expected) => {
     const scene = buildScene(variant);
+    const lights = packLights(scene).slice(0);
+    const view = new DataView(lights);
+    scene.lights.forEach((_, i) =>
+      view.setUint32(
+        i * LIGHT_STRIDE_BYTES,
+        view.getFloat32(i * LIGHT_STRIDE_BYTES, true),
+        true,
+      ),
+    );
     expect(
       checksum([
         packQuads(scene),
-        packClusters(scene),
-        packLights(scene),
+        packSceneBuffers(scene).clusters,
+        lights,
         packGlassShapes(scene),
       ]),
     ).toBe(expected);
@@ -417,7 +425,7 @@ describe("GPU packing", () => {
 
   it("packs cluster bounds and runs at the offsets the shader reads", () => {
     const scene = buildScene("manyLights");
-    const view = new DataView(packClusters(scene));
+    const view = new DataView(packSceneBuffers(scene).clusters);
     expect(view.byteLength).toBe(scene.clusters.length * CLUSTER_STRIDE_BYTES);
     scene.clusters.forEach((cluster, i) => {
       const base = i * CLUSTER_STRIDE_BYTES;
@@ -428,9 +436,9 @@ describe("GPU packing", () => {
     });
   });
 
-  it("writes the light index as an unsigned integer", () => {
+  it("writes the light index as a float the shader converts back", () => {
     const view = new DataView(packLights(scene));
-    expect(view.getUint32(0, true)).toBe(requireAt(scene.lights, 0).quadIndex);
+    expect(view.getFloat32(0, true)).toBe(requireAt(scene.lights, 0).quadIndex);
     expect(view.getFloat32(4, true)).toBeCloseTo(1);
   });
 
@@ -496,22 +504,20 @@ describe("GPU packing", () => {
     expect(mixed.lights).toHaveLength(3);
     const lights = new DataView(packLights(mixed));
     const surfaces = new DataView(packQuads(mixed));
-    const clusters = new Float32Array(packClusters(mixed));
-    const { triangles } = meshLayout(mesh, mixed.clusters.length);
+    const positions = new Float32Array(packSceneBuffers(mixed).positions);
     expect(surfaces.byteLength).toBe(3 * QUAD_STRIDE_BYTES);
     expect(lights.getFloat32(8, true)).toBeCloseTo(1 / 9);
     expect(lights.getFloat32(2 * LIGHT_STRIDE_BYTES + 4, true)).toBe(1);
 
     mesh.bvh.order.forEach((source, index) => {
-      const material =
-        clusters[(triangles + index * MESH_TRIANGLE_RECORDS) * 8 + 3];
+      const material = positions[index * 10 + 9];
       if (source >= 2) {
         expect(material).toBe(source === 2 ? 0 : 2);
         return;
       }
       const packedIndex = source === 1 ? 1 : 2;
       expect(material).toBe(-(packedIndex + 1));
-      expect(lights.getUint32(packedIndex * LIGHT_STRIDE_BYTES, true)).toBe(
+      expect(lights.getFloat32(packedIndex * LIGHT_STRIDE_BYTES, true)).toBe(
         packedIndex,
       );
       expect(

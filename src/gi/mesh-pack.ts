@@ -1,14 +1,9 @@
 import type { SceneMesh } from "@/gi/mesh";
-import {
-  MESH_MATERIAL_RECORDS,
-  MESH_TRIANGLE_RECORDS,
-  triangleCount,
-} from "@/gi/mesh";
+import { MESH_MATERIAL_RECORDS, triangleCount } from "@/gi/mesh";
 import {
   atlasFloatCount,
   encodeTileOrigin,
   encodeTileShape,
-  MESH_UV_RECORDS,
   packAtlasBytes,
 } from "@/gi/mesh-texture";
 
@@ -32,74 +27,88 @@ export const octEncode = (
 // The low 18 bits of the packed material are reserved for texture size and flags.
 const GPU_SURFACE_WATER = 2 ** 18;
 
+export const MESH_POSITION_BYTES = 40;
+export const MESH_POSITION_VEC2S = MESH_POSITION_BYTES / 8;
+const POSITION_FLOATS = MESH_POSITION_BYTES / 4;
+export const SHADING_NORMAL_VEC2S = 3;
+const SHADING_UV_VEC2S = 3;
+
+export const meshShadingStride = (sceneMesh: SceneMesh): number => {
+  if (sceneMesh.mesh.texture !== undefined) {
+    return SHADING_NORMAL_VEC2S + SHADING_UV_VEC2S;
+  }
+  return sceneMesh.mesh.normals === undefined ? 0 : SHADING_NORMAL_VEC2S;
+};
+
 export type MeshLayout = {
   readonly header: number;
   readonly nodes: number;
-  readonly triangles: number;
   readonly materials: number;
-  readonly uvs: number;
   readonly atlas: number;
   readonly end: number;
 };
 
+export const meshPositionBytes = (sceneMesh: SceneMesh): number =>
+  triangleCount(sceneMesh.mesh) * MESH_POSITION_BYTES;
+
+export const meshShadingBytes = (sceneMesh: SceneMesh): number =>
+  triangleCount(sceneMesh.mesh) * meshShadingStride(sceneMesh) * 8;
+
 export const meshLayout = (sceneMesh: SceneMesh, start: number): MeshLayout => {
   const header = start;
   const nodes = header + 1;
-  const triangles = nodes + sceneMesh.bvh.nodeCount;
-  const materials =
-    triangles + triangleCount(sceneMesh.mesh) * MESH_TRIANGLE_RECORDS;
-  const uvs =
+  const materials = nodes + sceneMesh.bvh.nodeCount;
+  const atlas =
     materials + sceneMesh.mesh.materials.length * MESH_MATERIAL_RECORDS;
   const { texture } = sceneMesh.mesh;
-  const atlas =
-    texture === undefined
-      ? uvs
-      : uvs + triangleCount(sceneMesh.mesh) * MESH_UV_RECORDS;
   const end =
     texture === undefined
       ? atlas
       : atlas + Math.ceil(atlasFloatCount(texture.atlas.length) / 8);
-  return { header, nodes, triangles, materials, uvs, atlas, end };
+  return { header, nodes, materials, atlas, end };
 };
 
-/**
- * Records after the clusters: header (offsets), nodes, triangles, materials, then
- * with a texture UVs and atlas (`MeshTexture`; header `hi` = their offsets, atlas side).
- * Triangle = `p0.xyz, mat, p1.xyz, n0.u, p2.xyz, n0.v, n1.uv, n2.uv` (oct normals).
- * Emissive triangles encode their packed surface index as `-(index + 1)` in mat.
- */
+export type PackedMesh = {
+  readonly clusterRecords: Float32Array<ArrayBuffer>;
+  readonly positions: Float32Array<ArrayBuffer>;
+  readonly shading: Float32Array<ArrayBuffer>;
+};
+
+/** Header: `lo` = nodes, shading stride, materials, normals flag; `hi` = 0, atlas, atlas side. */
 export const packMeshRegion = (
   sceneMesh: SceneMesh,
   start: number,
   emitters?: ReadonlyMap<number, number>,
-): Float32Array => {
+): PackedMesh => {
   const layout = meshLayout(sceneMesh, start);
-  const out = new Float32Array((layout.end - start) * 8);
-  out.set(
+  const { mesh, bvh } = sceneMesh;
+  const { normals, texture } = mesh;
+  const stride = meshShadingStride(sceneMesh);
+  const rest = new Float32Array((layout.end - start) * 8);
+  rest.set(
     [
       layout.nodes,
-      layout.triangles,
+      stride,
       layout.materials,
-      sceneMesh.mesh.normals ? 1 : 0,
-      sceneMesh.mesh.texture ? layout.uvs : 0,
-      sceneMesh.mesh.texture ? layout.atlas : 0,
-      sceneMesh.mesh.texture?.atlasSide ?? 0,
+      normals ? 1 : 0,
+      0,
+      texture ? layout.atlas : 0,
+      texture?.atlasSide ?? 0,
       0,
     ],
     0,
   );
-  out.set(new Float32Array(sceneMesh.bvh.nodes), (layout.nodes - start) * 8);
-  const { mesh, bvh } = sceneMesh;
-  const { normals } = mesh;
+  rest.set(new Float32Array(bvh.nodes), (layout.nodes - start) * 8);
+  const positions = new Float32Array(bvh.order.length * POSITION_FLOATS);
+  const shading = new Float32Array(bvh.order.length * stride * 2);
   bvh.order.forEach((source, i) => {
-    const base = (layout.triangles - start + i * MESH_TRIANGLE_RECORDS) * 8;
     const p = source * 9;
-    out.set(mesh.positions.subarray(p, p + 3), base);
+    const base = i * POSITION_FLOATS;
+    positions.set(mesh.positions.subarray(p, p + 9), base);
     const emitter = emitters?.get(i);
-    out[base + 3] =
+    positions[base + 9] =
       emitter === undefined ? (mesh.materialIds[source] ?? 0) : -(emitter + 1);
-    out.set(mesh.positions.subarray(p + 3, p + 6), base + 4);
-    out.set(mesh.positions.subarray(p + 6, p + 9), base + 8);
+    const row = i * stride * 2;
     if (normals !== undefined) {
       for (let k = 0; k < 3; k++) {
         const [u, v] = octEncode(
@@ -107,22 +116,21 @@ export const packMeshRegion = (
           normals[p + k * 3 + 1] ?? 0,
           normals[p + k * 3 + 2] ?? 0,
         );
-        const slots = [
-          [base + 7, base + 11],
-          [base + 12, base + 13],
-          [base + 14, base + 15],
-        ][k];
-        if (slots !== undefined) {
-          out[slots[0] ?? 0] = u;
-          out[slots[1] ?? 0] = v;
-        }
+        shading[row + k * 2] = u;
+        shading[row + k * 2 + 1] = v;
       }
+    }
+    if (texture !== undefined) {
+      shading.set(
+        texture.uvs.subarray(source * 6, source * 6 + 6),
+        row + SHADING_NORMAL_VEC2S * 2,
+      );
     }
   });
   mesh.materials.forEach((material, i) => {
     const base = (layout.materials - start + i * MESH_MATERIAL_RECORDS) * 8;
-    const tile = mesh.texture?.tiles[i];
-    out.set(
+    const tile = texture?.tiles[i];
+    rest.set(
       [
         material.albedo.x,
         material.albedo.y,
@@ -131,7 +139,7 @@ export const packMeshRegion = (
       ],
       base,
     );
-    out.set(
+    rest.set(
       [
         material.emission.x,
         material.emission.y,
@@ -142,15 +150,8 @@ export const packMeshRegion = (
       base + 4,
     );
   });
-  const { texture } = mesh;
   if (texture !== undefined) {
-    bvh.order.forEach((source, i) => {
-      out.set(
-        texture.uvs.subarray(source * 6, source * 6 + 6),
-        (layout.uvs - start + i * MESH_UV_RECORDS) * 8,
-      );
-    });
-    out.set(packAtlasBytes(texture.atlas), (layout.atlas - start) * 8);
+    rest.set(packAtlasBytes(texture.atlas), (layout.atlas - start) * 8);
   }
-  return out;
+  return { clusterRecords: rest, positions, shading };
 };

@@ -30,9 +30,12 @@ fn meshTexelOffset(headerRecord: Cluster, material: Cluster, uv: vec2f) -> u32 {
   return (y * u32(headerRecord.hi.z) + x) * 4u;
 }
 
+// A textured mesh's `meshShading` row is three oct normals, then three UVs.
+const MESH_SHADING_UV_OFFSET: u32 = 3u;
+
 fn meshTriangleUv(headerRecord: Cluster, tri: u32, b1: f32, b2: f32) -> vec2f {
-  let record = clusters[u32(headerRecord.hi.x) + tri];
-  return record.lo.xy * (1.0 - b1 - b2) + record.lo.zw * b1 + record.hi.xy * b2;
+  let row = meshShadingBase(headerRecord.lo, tri) + MESH_SHADING_UV_OFFSET;
+  return meshShading[row] * (1.0 - b1 - b2) + meshShading[row + 1u] * b1 + meshShading[row + 2u] * b2;
 }
 
 fn meshOpaqueAt(tri: u32, materialId: u32, b1: f32, b2: f32) -> bool {

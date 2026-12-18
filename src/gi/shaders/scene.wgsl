@@ -3,10 +3,55 @@
 // group layout can be reused.
 
 @group(0) @binding(0) var<uniform> uni: Uniforms;
-@group(0) @binding(1) var<storage, read> quads: array<Quad>;
-@group(0) @binding(2) var<storage, read> lights: array<Light>;
-@group(0) @binding(3) var<storage, read> clusters: array<Cluster>;
-@group(0) @binding(4) var<storage, read> glassShapes: array<GlassShape>;
+// A header vec4f (x = first light, y = first glass shape, in vec4f), then quads,
+// lights and glass shapes in one binding, so the scene stays at four storage
+// buffers per pass (`packSmallScene`). The bases are not uniforms: a run that
+// read them from the uniforms did not finish in the BDPT spatial pass (ADR 0017).
+@group(0) @binding(1) var<storage, read> sceneSmall: array<vec4f>;
+// Occluder clusters, then the mesh header, BVH nodes, materials and atlas.
+@group(0) @binding(2) var<storage, read> clusters: array<Cluster>;
+
+const SMALL_HEADER_VEC4S: u32 = 1u;
+const QUAD_VEC4S: u32 = 6u;
+const QUAD_ORIGIN: u32 = 0u;
+const QUAD_U: u32 = 1u;
+const QUAD_V: u32 = 2u;
+const QUAD_NORMAL: u32 = 3u;
+const GLASS_SHAPE_VEC4S: u32 = 3u;
+
+fn quadVec(index: u32, field: u32) -> vec4f {
+  return sceneSmall[SMALL_HEADER_VEC4S + index * QUAD_VEC4S + field];
+}
+
+fn smallLightBase() -> u32 {
+  return u32(sceneSmall[0].x);
+}
+
+fn loadQuad(index: u32) -> Quad {
+  let base = SMALL_HEADER_VEC4S + index * QUAD_VEC4S;
+  return Quad(
+    sceneSmall[base],
+    sceneSmall[base + 1u],
+    sceneSmall[base + 2u],
+    sceneSmall[base + 3u],
+    sceneSmall[base + 4u],
+    sceneSmall[base + 5u],
+  );
+}
+
+fn smallGlassBase() -> u32 {
+  return u32(sceneSmall[0].y);
+}
+
+fn glassShapeAt(index: u32) -> GlassShape {
+  let base = smallGlassBase() + index * GLASS_SHAPE_VEC4S;
+  return GlassShape(sceneSmall[base], sceneSmall[base + 1u], sceneSmall[base + 2u]);
+}
+
+fn loadLight(index: u32) -> Light {
+  let record = sceneSmall[smallLightBase() + index];
+  return Light(u32(record.x), record.y, record.z, 0.0);
+}
 
 struct HitInfo {
   hit: bool,
@@ -29,12 +74,12 @@ struct HitInfo {
  * preceding test has passed: a miss never touches `albedo` or `emission`.
  */
 fn intersectQuad(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
-  let normal = quads[index].normal.xyz;
+  let normal = quadVec(index, QUAD_NORMAL).xyz;
   let denom = dot(normal, rd);
   if (abs(denom) < 1e-9) {
     return -1.0;
   }
-  let origin = quads[index].origin.xyz;
+  let origin = quadVec(index, QUAD_ORIGIN).xyz;
   let t = dot(normal, origin - ro) / denom;
   if (t <= originOffset(ro) || t >= tMax) {
     return -1.0;
@@ -42,12 +87,12 @@ fn intersectQuad(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
   // `u.w` / `v.w` carry 1/|u|^2 and 1/|v|^2 from `packQuads`: recomputing them
   // here costs two dots and two divides on every quad of every ray.
   let p = ro + rd * t - origin;
-  let u = quads[index].u;
+  let u = quadVec(index, QUAD_U);
   let a = dot(p, u.xyz) * u.w;
   if (a < 0.0 || a > 1.0) {
     return -1.0;
   }
-  let v = quads[index].v;
+  let v = quadVec(index, QUAD_V);
   let b = dot(p, v.xyz) * v.w;
   if (b < 0.0 || b > 1.0) {
     return -1.0;
@@ -56,7 +101,7 @@ fn intersectQuad(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
 }
 
 fn intersectSphere(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
-  let shape = glassShapes[index];
+  let shape = glassShapeAt(index);
   let offset = ro - shape.centerKind.xyz;
   let halfB = dot(offset, rd);
   let c = dot(offset, offset) - shape.extentRadius.w * shape.extentRadius.w;
@@ -75,7 +120,7 @@ fn intersectSphere(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
 }
 
 fn intersectBox(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
-  let shape = glassShapes[index];
+  let shape = glassShapeAt(index);
   let lo = shape.centerKind.xyz - shape.extentRadius.xyz;
   let hi = shape.centerKind.xyz + shape.extentRadius.xyz;
   let inverseDirection = vec3f(safeInverse(rd.x), safeInverse(rd.y), safeInverse(rd.z));
@@ -94,7 +139,7 @@ fn intersectBox(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
 }
 
 fn intersectGlassShape(index: u32, ro: vec3f, rd: vec3f, tMax: f32) -> f32 {
-  if (glassShapes[index].centerKind.w > 0.5) {
+  if (glassShapeAt(index).centerKind.w > 0.5) {
     return intersectBox(index, ro, rd, tMax);
   }
   return intersectSphere(index, ro, rd, tMax);
@@ -119,14 +164,14 @@ fn resolveHitSurface(hit: HitInfo, ro: vec3f, rd: vec3f) -> HitInfo {
   var resolved = hit;
   resolved.pos = ro + rd * resolved.t;
   if (resolved.materialIndex == 0u) {
-    let q = quads[resolved.quadIndex];
+    let q = loadQuad(resolved.quadIndex);
     resolved.normal = select(q.normal.xyz, -q.normal.xyz, dot(q.normal.xyz, rd) > 0.0);
     resolved.albedo = q.albedo.xyz;
     resolved.emission = q.emission.xyz;
     resolved.frontFace = dot(q.normal.xyz, rd) <= 0.0;
     return resolved;
   }
-  let shape = glassShapes[resolved.materialIndex - 1u];
+  let shape = glassShapeAt(resolved.materialIndex - 1u);
   var outwardNormal = normalize(resolved.pos - shape.centerKind.xyz);
   if (shape.centerKind.w > 0.5) {
     outwardNormal = boxOutwardNormal(shape, resolved.pos);
@@ -150,7 +195,7 @@ fn materialAlbedo(materialIndex: u32) -> vec3f {
   if (materialIndex == 0u) {
     return vec3f(1.0);
   }
-  return glassShapes[materialIndex - 1u].tintIor.xyz;
+  return glassShapeAt(materialIndex - 1u).tintIor.xyz;
 }
 
 /**
@@ -248,7 +293,7 @@ fn traceScenePrimary(ro: vec3f, rd: vec3f) -> HitInfo {
     let start = u32(cluster.lo.w);
     let end = start + u32(cluster.hi.w);
     for (var i = start; i < end; i = i + 1u) {
-      if (dot(quads[i].normal.xyz, rd) > 0.0) {
+      if (dot(quadVec(i, QUAD_NORMAL).xyz, rd) > 0.0) {
         continue;
       }
       let t = intersectQuad(i, ro, rd, best.t);
@@ -439,7 +484,7 @@ fn pickLight(u: f32) -> u32 {
   var hi = uni.lightCount - 1u;
   while (lo < hi) {
     let mid = (lo + hi) / 2u;
-    if (u < lights[mid].cdf) {
+    if (u < loadLight(mid).cdf) {
       hi = mid;
     } else {
       lo = mid + 1u;
@@ -450,8 +495,8 @@ fn pickLight(u: f32) -> u32 {
 
 fn sampleLight(u0: f32, u1: f32, u2: f32) -> LightSample {
   var s: LightSample;
-  let light = lights[pickLight(u0)];
-  let q = quads[light.quadIndex];
+  let light = loadLight(pickLight(u0));
+  let q = loadQuad(light.quadIndex);
   s.pos = q.origin.xyz + q.u.xyz * u1 + q.v.xyz * u2;
   s.normal = q.normal.xyz;
   s.emission = q.emission.xyz;
@@ -472,7 +517,7 @@ fn directContribution(
   lightPos: vec3f,
   lightQuad: u32,
 ) -> vec3f {
-  let q = quads[lightQuad];
+  let q = loadQuad(lightQuad);
   let d = lightPos - x;
   let dist2 = max(dot(d, d), 1e-9);
   let wi = d * inverseSqrt(dist2);
@@ -497,7 +542,7 @@ fn diTargetPdf(x: vec3f, n: vec3f, albedo: vec3f, lightPos: vec3f, lightQuad: u3
  * change the answer. The unnormalised `d` therefore settles both signs.
  */
 fn diSupported(x: vec3f, n: vec3f, albedo: vec3f, lightPos: vec3f, lightQuad: u32) -> bool {
-  let q = quads[lightQuad];
+  let q = loadQuad(lightQuad);
   let d = lightPos - x;
   return dot(n, d) > 0.0
     && dot(q.normal.xyz, -d) > 0.0
@@ -633,7 +678,7 @@ fn tracePath(
     var dir = vec3f(0.0);
     let deltaScatter = materialIndex > 0u;
     if (deltaScatter) {
-      let shape = glassShapes[materialIndex - 1u];
+      let shape = glassShapeAt(materialIndex - 1u);
       let ior = shape.tintIor.w;
       let eta = select(ior, 1.0 / ior, frontFace);
       let cosTheta = min(dot(-incoming, normal), 1.0);

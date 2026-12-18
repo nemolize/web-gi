@@ -29,7 +29,6 @@ export const runBdptProbe = async (page, code, stride, includeWall = false) => {
         u[45] = 1;
         u[46] = 1;
         u[47] = 1;
-        const uniform = buffer(uniforms, GPUBufferUsage.UNIFORM);
         const quadData = new Float32Array([
           -10,
           0,
@@ -86,11 +85,17 @@ export const runBdptProbe = async (page, code, stride, includeWall = false) => {
               0.3, 0.2, 0, 0, 0, 0, 0,
             ]
           : [];
-        const quads = buffer(new Float32Array([...quadData, ...wall]));
-        const lightData = new ArrayBuffer(16);
-        new Uint32Array(lightData)[0] = 1;
-        new Float32Array(lightData).set([1, 1], 1);
-        const lights = buffer(lightData);
+        const quadFloats = [...quadData, ...wall];
+        const glassFloats = [0, 1, 0, 0, 0, 0, 0, 0.4, 0.8, 0.9, 1, 1.5];
+        const uniform = buffer(uniforms, GPUBufferUsage.UNIFORM);
+        const small = buffer(
+          new Float32Array([
+            ...[quadFloats.length / 4 + 1, quadFloats.length / 4 + 2, 0, 0],
+            ...quadFloats,
+            ...[1, 1, 1, 0],
+            ...glassFloats,
+          ]),
+        );
         const clusters = buffer(
           new Float32Array([
             -10,
@@ -103,9 +108,6 @@ export const runBdptProbe = async (page, code, stride, includeWall = false) => {
             includeWall ? 3 : 2,
           ]),
         );
-        const glass = buffer(
-          new Float32Array([0, 1, 0, 0, 0, 0, 0, 0.4, 0.8, 0.9, 1, 1.5]),
-        );
         const module = device.createShaderModule({ code });
         const diagnostics = await module.getCompilationInfo();
         errors.push(
@@ -115,7 +117,7 @@ export const runBdptProbe = async (page, code, stride, includeWall = false) => {
         );
         if (errors.length) throw new Error(errors.join("\n"));
         const sceneLayout = device.createBindGroupLayout({
-          entries: Array.from({ length: 5 }, (_, binding) => ({
+          entries: Array.from({ length: 3 }, (_, binding) => ({
             binding,
             visibility: GPUShaderStage.COMPUTE,
             buffer: { type: binding === 0 ? "uniform" : "read-only-storage" },
@@ -147,12 +149,10 @@ export const runBdptProbe = async (page, code, stride, includeWall = false) => {
         });
         const scene = device.createBindGroup({
           layout: pipeline.getBindGroupLayout(0),
-          entries: [uniform, quads, lights, clusters, glass].map(
-            (resource, binding) => ({
-              binding,
-              resource: { buffer: resource },
-            }),
-          ),
+          entries: [uniform, small, clusters].map((resource, binding) => ({
+            binding,
+            resource: { buffer: resource },
+          })),
         });
         const group = device.createBindGroup({
           layout: pipeline.getBindGroupLayout(1),

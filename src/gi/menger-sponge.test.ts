@@ -7,7 +7,7 @@ import {
   buildMengerSpongeScene,
   makeMengerSpongeMesh,
   meshSceneFitsDevice,
-  packClusters,
+  sceneBindingBytes,
 } from "@/gi/scene";
 
 it("creates the level-three boundary with finite positions and full cube bounds", () => {
@@ -58,7 +58,7 @@ it("creates the level-three boundary with finite positions and full cube bounds"
 
 it("fits the default WebGPU device and checks both buffer limits before upload", () => {
   const scene = buildMengerSpongeScene(makeSceneMesh(makeMengerSpongeMesh()));
-  const bytes = packClusters(scene).byteLength;
+  const bytes = Math.max(...Object.values(sceneBindingBytes(scene)));
   const limits = {
     maxStorageBufferBindingSize: 128 * 2 ** 20,
     maxBufferSize: 256 * 2 ** 20,

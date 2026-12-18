@@ -44,8 +44,13 @@ them and one explicit bind group layout is reused. The kernel comes from
 traversal of `scene-mesh.wgsl`, which wraps the tracers and costs a flag check
 on a scene without a mesh. BDPT compiles `scene.wgsl` unchanged for a scene
 without a mesh (its spatial pass stalls when the source grows) and uses a second
-layout with the same entries, `sceneMesh`, for a scene with one. Mesh data sits
-after the clusters in the cluster buffer. The exception is the resolve,
+layout with the same entries, `sceneMesh`, for a scene with one. Group 0 holds
+four storage buffers, so a pass that adds four of its own stays at the default
+limit of 8 (ADR 0017): the quads, lights and glass shapes in one buffer, the
+occluder clusters with the mesh header, BVH nodes, materials and atlas, and for
+a mesh the triangle positions with the material id, and the normals with the
+UVs. Traversal reads only the positions; the normals and UVs are read on a hit.
+The exception is the resolve,
 which is a **render** pass (`present.wgsl`, `common.wgsl` only) with its own
 group 0 — it tone-maps the filtered illumination into the swap-chain. Just before it,
 one compute pass (`glare.ts`) builds the glare halos and the flare's sun position from the
@@ -109,7 +114,7 @@ BDPT bypass TAA and the display filters.
 ## Mesh primary visibility
 
 In a scene with a triangle mesh, a render pass (`mesh-raster.wgsl`) draws the
-mesh once, pulling vertices from the `clusters` buffer, into a triangle-index
+mesh once, pulling vertices from the mesh positions buffer, into a triangle-index
 target and a reverse-Z depth buffer. The G-buffer pass then reads that index
 instead of tracing primary rays through the BVH: it intersects the ray with the
 named triangle's plane, still traces the analytic shapes, and keeps the nearer

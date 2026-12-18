@@ -4,7 +4,6 @@ const TILE_ORIGIN_STRIDE = 4096;
 const TILE_SHAPE_STRIDE = MESH_TILE_MAX;
 // Mirrored by `MESH_ALPHA_OPAQUE` in `scene-mesh-texture.wgsl`.
 export const MESH_ALPHA_OPAQUE = 128;
-export const MESH_UV_RECORDS = 1;
 
 const GPU_TILE_TEXTURED = 1 << 16;
 const GPU_TILE_MASKED = 1 << 17;

@@ -78,7 +78,6 @@ describe("WGSL host-shared struct layout", () => {
         "Camera",
         "DiReservoir",
         "GiReservoir",
-        "Quad",
         "Uniforms",
       ]),
     );

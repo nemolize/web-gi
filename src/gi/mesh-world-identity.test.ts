@@ -22,10 +22,7 @@ import {
   CORNELL_KNOT_PEDESTAL_TOP,
   makeMengerSpongeMesh,
   MESH_SCENE_VARIANTS,
-  packClusters,
-  packGlassShapes,
-  packLights,
-  packQuads,
+  packSceneBuffers,
   SCENE_VARIANTS,
 } from "@/gi/scene";
 import { makeStreetLowOccludersMesh } from "@/gi/street-low-occluders";
@@ -38,8 +35,14 @@ const hex = (bytes: ArrayBuffer): string =>
 
 const digest = async (scene: Scene): Promise<string> => {
   const parts: Uint8Array[] = [];
-  for (const pack of [packQuads, packClusters, packLights, packGlassShapes]) {
-    const bytes = new Uint8Array(pack(scene));
+  const packed = packSceneBuffers(scene);
+  for (const buffer of [
+    packed.small,
+    packed.clusters,
+    packed.positions,
+    packed.shading,
+  ]) {
+    const bytes = new Uint8Array(buffer);
     parts.push(new TextEncoder().encode(`${bytes.length}:`), bytes);
   }
   const all = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
@@ -51,39 +54,39 @@ const digest = async (scene: Scene): Promise<string> => {
   return hex(await crypto.subtle.digest("SHA-256", all));
 };
 
-/** Recorded at 79df98f, before MeshWorld: the scenes that build without a download. */
+/** Recorded buffers MeshWorld must not move: the scenes that build without a download. */
 const BEFORE: Record<string, string> = {
-  classic: "a136e9ffe53ed67b87d4f81dcaaa95e80c56bc49d5b04568d72bd1b8c946f247",
+  classic: "be4e2d63e0a727d23c2d4b5d3b92f551921ebe42d5bed721c8369e288845431f",
   glassShapes:
-    "ca2cde4872dba459eaff756a2e8c4ec8f2657c74b7adaf4726f722615b48757e",
+    "427cfb7b968df75cdaa648a0bec5b5081ebeb166809b33a59f61e6f2a44ec5b1",
   manyLights:
-    "c0c4f0334aded4ca1030b0f1f55dbf0a944ca7bfdfe8d431e2a8f5f091d34e88",
-  doorway: "abaf3180f981e5effa2262f389cde7ef6d385e62a39187526e895428058c595b",
-  cove: "3d187b16cbda1b181fd468476a19ddca915c0aa12201b0f5ffc4443d6b915814",
-  pillars: "e11219ffa6bab1fa3da80ea6a411202b9aa8a190854a18a6245b16d190ae30e2",
+    "5687833f9f87ecf6265cad6843779710716d0169bdddad54302bce81794cf049",
+  doorway: "2fd756291d98034996f229fed0a66f8d22a1a1ea3cd01ab2093addb044f67b17",
+  cove: "51f2c46ea7ec53b0e08e83a8693596ef2e6702b656a8239ec9b675665307f260",
+  pillars: "e2ecfd308bdc0087c4004e3b889006cde70260c9e711d693f37d3366623c1e4d",
   windowRoom:
-    "a0809968ec6ea8fbb31ed8a1b93e975323233fad53202d5b0ac9af4b1633b676",
-  outdoor: "3cdbe8f07519eb6b0be9d35e3181c627b4c2a6802c6a68c93bd77765ae751db1",
+    "2fefcde49d44df37e725a3e05a6f23125996eefc0a7d098162a7cc77b4c8d756",
+  outdoor: "f3b0f4b3133ab9d0c9d0edfffa5b345d410d761847d44b68155d83b4d030ba22",
   sphereField:
-    "f272671148bd75348cc3895198a0289ac4a8261c0d1da952ccf615a9390d9067",
+    "b532190f2d5ba94a341b634ac233e4b1967d835e3158421e90d5c46cef6592da",
   whiteFurnace:
-    "373c18de0ed1476807f56aab0b9662077065e060ef9d1fd510d213abb6e9e20e",
+    "22478645c8c229417a984c8d977e55854d8aba3604f8c5f11b897d13826bc398",
   cornellKnot:
-    "e7d9408220893f3888676bf1d46a58baecd96b3964f32ab4dc029080cba82522",
+    "f16c087487ef0571e00970899c0692221ed506ada6d8e4300414cf18cd8d1b9b",
   mengerSponge:
-    "d9ef1fbe912c1322bf89ef934d68b81b902b6b9d028b8c853c64be0744710e4c",
+    "dcedba1b52c73421d614f3c389e375ddba047be733929ed0a6c18067c2f5528c",
   sunsetDunes:
-    "fa485f2bf7f078fb39a5b481469ea85e5d989eca3cb104daf947588c7e734455",
+    "f4d03f90c5ae1cbda03b07e59c96ef30246c0383fc7c15de879d3eaca09a0fef",
   generatedTerrain:
-    "9d42c7621f886c38262604c0cde4781a9fec9cd1823ffa23932778c98c946de1",
+    "ae6ebe95a397976458dd47b9e4cf3b89a3ca26b906d75285595afb96bddc56a0",
   rooftopCity:
-    "6e00e4e9e91b633ee7bd90654f210ce070a2d70a6b9b355191e07beabfcfd23e",
+    "3d6be210854bebfd19b8282186c4748b24b338739c4c999d1f88a34b2a301572",
   streetLowOccluders:
-    "7173b17fc86304804ee60cad6158f52361f8a8964deea6fac9fbfdfddccae35f",
+    "e405b1e02692198328d862545e4bdbd4a6e2e773c4bf2b2ef226a9f0e89a25be",
   instancingVending:
-    "78e7ac410a671f641f7e56e4129adb0aa68dd8bbb6bc9bde05db62080b154280",
+    "493f121260bd437f13430325cebccf9fa94b9a26bfb011acda349ab4b691d835",
   instancingTrees:
-    "c8e5050c48f383731e911a27eafedab9dd0a1c1b1a9af3ff2e841076091fbf80",
+    "d4be0160f2075ad50cbfa0c99bd28fc44637ecf9de600be31f862c1d0729b0ab",
 };
 
 const SCENES: Record<string, () => Scene> = {
@@ -112,7 +115,7 @@ const SCENES: Record<string, () => Scene> = {
 
 describe("GPU buffers of a scene with a mesh world", () => {
   it.each(Object.entries(BEFORE))(
-    "%s packs byte-identically to 79df98f",
+    "%s packs byte-identically to the recorded buffers",
     async (name, expected) => {
       const make = SCENES[name];
       if (make === undefined) throw new Error(`No builder for ${name}`);

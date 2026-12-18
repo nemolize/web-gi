@@ -4,7 +4,7 @@ import { vec3 } from "@/gi/math";
 import type { TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh } from "@/gi/mesh";
 import { decodeMesh, encodeMesh, MeshFileError } from "@/gi/mesh-file";
-import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
+import { meshLayout, meshShadingStride, packMeshRegion } from "@/gi/mesh-pack";
 import type { MeshTexture } from "@/gi/mesh-texture";
 import {
   atlasFloatCount,
@@ -171,17 +171,20 @@ describe("a textured mesh on the GPU side", () => {
     );
     const layout = meshLayout(sceneMesh, 0);
     const packed = packMeshRegion(sceneMesh, 0);
+    const stride = meshShadingStride(sceneMesh);
+    expect(stride).toBe(6);
     sceneMesh.bvh.order.forEach((source, i) => {
-      const at = (layout.uvs + i) * 8;
-      expect(Array.from(packed.subarray(at, at + 6))).toEqual(
+      const at = i * stride * 2 + 6;
+      expect(Array.from(packed.shading.subarray(at, at + 6))).toEqual(
         Array.from(uvs.subarray(source * 6, source * 6 + 6)),
       );
     });
-    expect(Array.from(packed.subarray(4, 7))).toEqual([
-      layout.uvs,
+    expect(Array.from(packed.clusterRecords.subarray(4, 7))).toEqual([
+      0,
       layout.atlas,
       4,
     ]);
+    expect(packed.clusterRecords[1]).toBe(stride);
     expect(layout.end).toBeGreaterThan(layout.atlas);
   });
 });
@@ -225,7 +228,7 @@ describe("the packed region the shader reads", () => {
   it("samples the same texels as the typed lookup", () => {
     const sceneMesh = makeSceneMesh(cardAndWall([255, 0, 128, 127]));
     const layout = meshLayout(sceneMesh, 0);
-    const packed = packMeshRegion(sceneMesh, 0);
+    const packed = packMeshRegion(sceneMesh, 0).clusterRecords;
     const texture = sceneMesh.mesh.texture;
     const tile = texture?.tiles[0];
     if (texture === undefined || tile === undefined) throw new Error("texture");

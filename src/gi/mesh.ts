@@ -15,7 +15,6 @@ export type TriangleMesh = {
 };
 
 export const MESH_NODE_FLOATS = 8;
-export const MESH_TRIANGLE_RECORDS = 2;
 export const MESH_MATERIAL_RECORDS = 1;
 export const MESH_STACK_DEPTH = 32;
 export const MAX_LEAF_TRIANGLES = 4;

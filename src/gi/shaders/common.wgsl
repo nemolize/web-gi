@@ -110,7 +110,7 @@ struct Cluster {
 }
 
 // Direct-lighting reservoir. The chosen sample is a point on an emissive quad;
-// its normal and radiance are re-read from `quads[lightQuad]` on demand rather
+// its normal and radiance are re-read from `loadQuad(lightQuad)` on demand rather
 // than stored, which keeps the per-pixel footprint at 32 bytes.
 struct DiReservoir {
   lightPos: vec4f, // xyz = point on the emissive quad

@@ -89,17 +89,10 @@ import type { MeshSceneVariant, Scene, SelectableScene } from "@/gi/scene";
 import {
   buildMeshScene,
   buildScene,
-  CLUSTER_STRIDE_BYTES,
-  GLASS_SHAPE_STRIDE_BYTES,
   isMeshScene,
-  LIGHT_STRIDE_BYTES,
   MESH_SCENE_BACKDROP,
   meshSceneFitsDevice,
-  packClusters,
-  packGlassShapes,
-  packLights,
-  packQuads,
-  QUAD_STRIDE_BYTES,
+  packSceneBuffers,
   SCENE_LABELS,
   shapeCount,
   sunMatters,
@@ -832,10 +825,10 @@ export class GiRenderer {
   private sceneBufferIds: readonly number[] = [];
   private readonly capturePipelines = new Map<boolean, CapturePipelines>();
   private captureInProgress = false;
-  private quadBuffer: GPUBuffer;
-  private lightBuffer: GPUBuffer;
+  private smallBuffer: GPUBuffer;
   private clusterBuffer: GPUBuffer;
-  private glassShapeBuffer: GPUBuffer;
+  private meshPositionBuffer: GPUBuffer;
+  private meshShadingBuffer: GPUBuffer;
   private sceneBindGroup: GPUBindGroup;
   private meshRaster: {
     readonly pipeline: GPURenderPipeline;
@@ -1031,10 +1024,10 @@ export class GiRenderer {
     this.scene = buildScene(this.shownScene);
     this.sceneFeatureFlags = sceneFlags(this.scene);
     const uploaded = this.uploadScene(this.scene);
-    this.quadBuffer = uploaded.quadBuffer;
-    this.lightBuffer = uploaded.lightBuffer;
+    this.smallBuffer = uploaded.smallBuffer;
     this.clusterBuffer = uploaded.clusterBuffer;
-    this.glassShapeBuffer = uploaded.glassShapeBuffer;
+    this.meshPositionBuffer = uploaded.meshPositionBuffer;
+    this.meshShadingBuffer = uploaded.meshShadingBuffer;
     this.sceneBindGroup = uploaded.bindGroup;
     this.sceneBufferIds = uploaded.ledgerIds;
     if (startsOnMeshScene) void this.loadMeshScene(settings.scene);
@@ -1325,10 +1318,10 @@ export class GiRenderer {
         groupFor: this.clusterBuffer,
         group: createBindGroup(device, this.layouts.meshRaster, [
           { buffer: this.uniformBuffer },
-          { buffer: this.quadBuffer },
-          { buffer: this.lightBuffer },
+          { buffer: this.smallBuffer },
           { buffer: this.clusterBuffer },
-          { buffer: this.glassShapeBuffer },
+          { buffer: this.meshPositionBuffer },
+          { buffer: this.meshShadingBuffer },
         ]),
       };
     }
@@ -1336,57 +1329,46 @@ export class GiRenderer {
   }
 
   private uploadScene(scene: Scene): {
-    quadBuffer: GPUBuffer;
-    lightBuffer: GPUBuffer;
+    smallBuffer: GPUBuffer;
     clusterBuffer: GPUBuffer;
-    glassShapeBuffer: GPUBuffer;
+    meshPositionBuffer: GPUBuffer;
+    meshShadingBuffer: GPUBuffer;
     bindGroup: GPUBindGroup;
     ledgerIds: readonly number[];
   } {
-    const quadData = packQuads(scene);
-    const lightData = packLights(scene);
-    const quadBuffer = this.device.createBuffer({
-      label: "quads",
-      size: Math.max(quadData.byteLength, QUAD_STRIDE_BYTES),
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
-    const lightBuffer = this.device.createBuffer({
-      label: "lights",
-      size: Math.max(lightData.byteLength, LIGHT_STRIDE_BYTES),
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
-    const clusterData = packClusters(scene);
-    const clusterBuffer = this.device.createBuffer({
-      label: "occluder-clusters",
-      size: Math.max(clusterData.byteLength, CLUSTER_STRIDE_BYTES),
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
-    const glassShapeData = packGlassShapes(scene);
-    const glassShapeBuffer = this.device.createBuffer({
-      label: "glass-shapes",
-      size: Math.max(glassShapeData.byteLength, GLASS_SHAPE_STRIDE_BYTES),
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
-    this.device.queue.writeBuffer(quadBuffer, 0, quadData);
-    this.device.queue.writeBuffer(lightBuffer, 0, lightData);
-    this.device.queue.writeBuffer(clusterBuffer, 0, clusterData);
-    this.device.queue.writeBuffer(glassShapeBuffer, 0, glassShapeData);
+    const data = packSceneBuffers(scene);
+    const upload = (label: string, contents: ArrayBuffer): GPUBuffer => {
+      const buffer = this.device.createBuffer({
+        label,
+        size: contents.byteLength,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      });
+      this.device.queue.writeBuffer(buffer, 0, contents);
+      return buffer;
+    };
+    const smallBuffer = upload("scene-small", data.small);
+    const clusterBuffer = upload("occluder-clusters", data.clusters);
+    const meshPositionBuffer = upload("mesh-positions", data.positions);
+    const meshShadingBuffer = upload("mesh-shading", data.shading);
     const bindGroup = createBindGroup(this.device, this.sceneLayoutFor(scene), [
       { buffer: this.uniformBuffer },
-      { buffer: quadBuffer },
-      { buffer: lightBuffer },
+      { buffer: smallBuffer },
       { buffer: clusterBuffer },
-      { buffer: glassShapeBuffer },
+      { buffer: meshPositionBuffer },
+      { buffer: meshShadingBuffer },
     ]);
     return {
-      quadBuffer,
-      lightBuffer,
+      smallBuffer,
       clusterBuffer,
-      glassShapeBuffer,
+      meshPositionBuffer,
+      meshShadingBuffer,
       bindGroup,
-      ledgerIds: [quadBuffer, lightBuffer, clusterBuffer, glassShapeBuffer].map(
-        (buffer) => this.sceneLedger.allocate(buffer.size),
-      ),
+      ledgerIds: [
+        smallBuffer,
+        clusterBuffer,
+        meshPositionBuffer,
+        meshShadingBuffer,
+      ].map((buffer) => this.sceneLedger.allocate(buffer.size)),
     };
   }
 
@@ -1562,10 +1544,10 @@ export class GiRenderer {
     this.requireFlatScene(scene);
     this.backdropOnly = false;
     const retired = [
-      this.quadBuffer,
-      this.lightBuffer,
+      this.smallBuffer,
       this.clusterBuffer,
-      this.glassShapeBuffer,
+      this.meshPositionBuffer,
+      this.meshShadingBuffer,
     ];
     const retiredIds = this.sceneBufferIds;
     void this.device.queue.onSubmittedWorkDone().then(() => {
@@ -1575,10 +1557,10 @@ export class GiRenderer {
     this.scene = scene;
     this.sceneFeatureFlags = sceneFlags(scene);
     const uploaded = this.uploadScene(this.scene);
-    this.quadBuffer = uploaded.quadBuffer;
-    this.lightBuffer = uploaded.lightBuffer;
+    this.smallBuffer = uploaded.smallBuffer;
     this.clusterBuffer = uploaded.clusterBuffer;
-    this.glassShapeBuffer = uploaded.glassShapeBuffer;
+    this.meshPositionBuffer = uploaded.meshPositionBuffer;
+    this.meshShadingBuffer = uploaded.meshShadingBuffer;
     this.sceneBindGroup = uploaded.bindGroup;
     this.sceneBufferIds = uploaded.ledgerIds;
   }
@@ -3544,10 +3526,10 @@ export class GiRenderer {
     this.destroyed = true;
     this.sceneLoad?.controller.abort();
     this.releaseTargets();
-    this.quadBuffer.destroy();
-    this.lightBuffer.destroy();
+    this.smallBuffer.destroy();
     this.clusterBuffer.destroy();
-    this.glassShapeBuffer.destroy();
+    this.meshPositionBuffer.destroy();
+    this.meshShadingBuffer.destroy();
     this.uniformBuffer.destroy();
     this.exposureBuffer.destroy();
     this.exposureReadback.destroy();

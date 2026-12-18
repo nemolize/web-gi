@@ -47,13 +47,16 @@ test("DI temporal reuse reads the previous frame's reservoir at its own size", a
           ...[1, 1, 1, 0],
           ...[1, 1, 1, 0],
         ]);
-        const light = new ArrayBuffer(16);
-        new Uint32Array(light)[0] = 0;
-        new Float32Array(light).set([1, 1], 1);
-        const quads = sized(quad, GPUBufferUsage.STORAGE);
-        const lights = sized(new Uint8Array(light), GPUBufferUsage.STORAGE);
+        const small = sized(
+          new Float32Array([
+            ...[7, 8, 0, 0],
+            ...quad,
+            ...[0, 1, 1, 0],
+            ...new Array(12).fill(0),
+          ]),
+          GPUBufferUsage.STORAGE,
+        );
         const clusters = sized(new Float32Array(8), GPUBufferUsage.STORAGE);
-        const glass = sized(new Float32Array(12), GPUBufferUsage.STORAGE);
 
         const texture = (pixel) => {
           const resource = device.createTexture({
@@ -84,7 +87,7 @@ test("DI temporal reuse reads the previous frame's reservoir at its own size", a
         const layout0 = device.createBindGroupLayout({
           entries: [
             entry(0, { buffer: { type: "uniform" } }),
-            ...[1, 2, 3, 4].map((binding) =>
+            ...[1, 2].map((binding) =>
               entry(binding, { buffer: { type: "read-only-storage" } }),
             ),
           ],
@@ -150,12 +153,10 @@ test("DI temporal reuse reads the previous frame's reservoir at its own size", a
           ].map((resource) => resource.createView());
           const group0 = device.createBindGroup({
             layout: layout0,
-            entries: [uniform, quads, lights, clusters, glass].map(
-              (resource, binding) => ({
-                binding,
-                resource: { buffer: resource },
-              }),
-            ),
+            entries: [uniform, small, clusters].map((resource, binding) => ({
+              binding,
+              resource: { buffer: resource },
+            })),
           });
           const group1 = device.createBindGroup({
             layout: layout1,

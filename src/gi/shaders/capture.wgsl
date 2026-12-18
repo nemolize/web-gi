@@ -13,7 +13,7 @@ fn glassDiagnostic(ro: vec3f, rd: vec3f) -> f32 {
   if (!entry.hit || entry.materialIndex == 0u) {
     return 0.0;
   }
-  let shape = glassShapes[entry.materialIndex - 1u];
+  let shape = glassShapeAt(entry.materialIndex - 1u);
   let entryEta = select(shape.tintIor.w, 1.0 / shape.tintIor.w, entry.frontFace);
   let insideDirection = glassScatterDirection(rd, entry.normal, entryEta, false);
   if (dot(insideDirection, insideDirection) == 0.0) {

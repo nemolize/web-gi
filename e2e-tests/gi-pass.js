@@ -47,14 +47,23 @@ export const runGiPass = (page, options) =>
           device.queue.writeBuffer(resource, 0, data);
           return resource;
         };
-        const sceneBuffers = [
-          scene.quads ?? 64,
-          8,
-          scene.clusters ?? 16,
-          32,
-        ].map((contents) =>
-          sized(new Float32Array(contents), GPUBufferUsage.STORAGE),
+        const quadFloats = new Float32Array(scene.quads ?? 64);
+        const lightFloats = 8;
+        const small = new Float32Array(
+          4 + quadFloats.length + lightFloats + 24,
         );
+        small.set(
+          [
+            1 + quadFloats.length / 4,
+            1 + (quadFloats.length + lightFloats) / 4,
+          ],
+          0,
+        );
+        small.set(quadFloats, 4);
+        const sceneBuffers = [
+          small,
+          new Float32Array(scene.clusters ?? 16),
+        ].map((contents) => sized(contents, GPUBufferUsage.STORAGE));
         const views = textures.map((data) => {
           const resource = device.createTexture({
             size: [capacity, capacity],
@@ -78,7 +87,7 @@ export const runGiPass = (page, options) =>
         const layout0 = device.createBindGroupLayout({
           entries: [
             entry(0, { buffer: { type: "uniform" } }),
-            ...[1, 2, 3, 4].map((binding) => entry(binding, readOnly)),
+            ...[1, 2].map((binding) => entry(binding, readOnly)),
           ],
         });
         const layout1 = device.createBindGroupLayout({
