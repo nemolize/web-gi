@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 
+import { makeGeneratedTerrainMesh } from "@/gi/generated-terrain";
 import {
   makeStreetTreesMesh,
   makeVendingMachinesMesh,
 } from "@/gi/instancing-fixtures";
 import { makeSceneMesh } from "@/gi/mesh";
+import { meshSceneSource } from "@/gi/mesh-models";
 import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
 import { makeRooftopCityMesh } from "@/gi/rooftop-city";
 import type { Scene } from "@/gi/scene";
 import {
   buildCornellKnotScene,
+  buildGeneratedTerrainScene,
   buildInstancingFixtureScene,
   buildMengerSpongeScene,
   buildRooftopCityScene,
@@ -18,6 +21,7 @@ import {
   buildSunsetDunesScene,
   CORNELL_KNOT_PEDESTAL_TOP,
   makeMengerSpongeMesh,
+  MESH_SCENE_VARIANTS,
   packClusters,
   packGlassShapes,
   packLights,
@@ -70,6 +74,8 @@ const BEFORE: Record<string, string> = {
     "d9ef1fbe912c1322bf89ef934d68b81b902b6b9d028b8c853c64be0744710e4c",
   sunsetDunes:
     "fa485f2bf7f078fb39a5b481469ea85e5d989eca3cb104daf947588c7e734455",
+  generatedTerrain:
+    "9d42c7621f886c38262604c0cde4781a9fec9cd1823ffa23932778c98c946de1",
   rooftopCity:
     "6e00e4e9e91b633ee7bd90654f210ce070a2d70a6b9b355191e07beabfcfd23e",
   streetLowOccluders:
@@ -100,11 +106,13 @@ const SCENES: Record<string, () => Scene> = {
     buildInstancingFixtureScene(makeSceneMesh(makeVendingMachinesMesh())),
   instancingTrees: () =>
     buildInstancingFixtureScene(makeSceneMesh(makeStreetTreesMesh())),
+  generatedTerrain: () =>
+    buildGeneratedTerrainScene(makeSceneMesh(makeGeneratedTerrainMesh())),
 };
 
 describe("GPU buffers of a scene with a mesh world", () => {
   it.each(Object.entries(BEFORE))(
-    "%s packs to the bytes it packed to before MeshWorld",
+    "%s packs byte-identically to 79df98f",
     async (name, expected) => {
       const make = SCENES[name];
       if (make === undefined) throw new Error(`No builder for ${name}`);
@@ -114,6 +122,12 @@ describe("GPU buffers of a scene with a mesh world", () => {
   );
 
   it("covers every scene that builds without a download", () => {
-    expect(Object.keys(SCENES).sort()).toEqual(Object.keys(BEFORE).sort());
+    const offlineMesh = MESH_SCENE_VARIANTS.filter((variant) => {
+      const source = meshSceneSource(variant);
+      return source !== undefined && "build" in source;
+    });
+    const offline = [...SCENE_VARIANTS, ...offlineMesh];
+    expect(Object.keys(SCENES).sort()).toEqual([...offline].sort());
+    expect(Object.keys(BEFORE).sort()).toEqual([...offline].sort());
   });
 });

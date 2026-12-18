@@ -13,7 +13,7 @@ import {
   surfaceBases,
   worldSurfaceId,
 } from "@/gi/mesh-world";
-import { buildMeshScene } from "@/gi/scene";
+import { buildMeshScene, buildScene } from "@/gi/scene";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
 import {
@@ -111,6 +111,7 @@ describe("identity world", () => {
     expect(scene.mesh).toBe(mesh);
     if (scene.world === undefined) throw new Error("scene has no world");
     expect(requireFlatMesh(scene.world)).toBe(mesh);
+    expect(buildScene("classic").world).toBeUndefined();
   });
 });
 
@@ -149,10 +150,25 @@ describe("surface ids across instances", () => {
     expect(decodeSurfaceId(world, MESH_ID_BASE - 1)).toBeUndefined();
   });
 
-  it("does not depend on where a prototype is packed", () => {
-    const a = two();
-    const b = makeMeshWorld(a.prototypes, a.instances);
-    expect(worldSurfaceId(a, 2, 1)).toBe(worldSurfaceId(b, 2, 1));
+  it("does not depend on where a prototype is stored", () => {
+    const [small, large] = [prototype(3), prototype(4)];
+    const place = (prototypeId: number) => ({
+      prototypeId,
+      transform: IDENTITY_TRANSFORM,
+    });
+    const a = makeMeshWorld([small, large], [place(0), place(1), place(0)]);
+    const b = makeMeshWorld([large, small], [place(1), place(0), place(1)]);
+    for (const [instance, count] of [
+      [0, 3],
+      [1, 4],
+      [2, 3],
+    ] as const) {
+      for (let local = 0; local < count; local++) {
+        expect(worldSurfaceId(b, instance, local)).toBe(
+          worldSurfaceId(a, instance, local),
+        );
+      }
+    }
   });
 
   it("refuses an out-of-range local triangle", () => {

@@ -1,15 +1,45 @@
 import { expect, test, vi } from "vitest";
 
+import { vec3 } from "@/gi/math";
+import { makeSceneMesh } from "@/gi/mesh";
+import { IDENTITY_TRANSFORM } from "@/gi/mesh-world";
 import { GiRenderer } from "@/gi/renderer";
+import { buildMeshScene } from "@/gi/scene";
+
+const movedWorldScene = () => {
+  const scene = buildMeshScene(
+    makeSceneMesh({
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      materialIds: new Uint32Array(1),
+      materials: [{ albedo: vec3(0.5, 0.5, 0.5), emission: vec3(0, 0, 0) }],
+    }),
+  );
+  const [instance] = scene.world.instances;
+  return {
+    ...scene,
+    world: {
+      ...scene.world,
+      instances: [
+        {
+          ...instance,
+          transform: { ...IDENTITY_TRANSFORM, translation: vec3(0, 3, 0) },
+        },
+      ],
+    },
+  };
+};
 
 vi.mock("@/gi/mesh-models", async (importOriginal) => ({
   ...(await importOriginal()),
-  meshSceneSource: (variant) =>
-    variant === "sponza"
-      ? {
-          build: () => Promise.reject(new Error("download failed")),
-        }
-      : undefined,
+  meshSceneSource: (variant) => {
+    if (variant === "sponza") {
+      return { build: () => Promise.reject(new Error("download failed")) };
+    }
+    if (variant === "shibuya") {
+      return { build: () => Promise.resolve(movedWorldScene()) };
+    }
+    return undefined;
+  },
 }));
 
 const startupRenderer = () => {
@@ -71,4 +101,20 @@ test("a startup scene whose load fails releases the hold", async () => {
   await renderer.loadMeshScene("sponza");
   expect(renderer.sceneLoadFailure?.message).toBe("download failed");
   expect(renderer.backdropOnly).toBe(false);
+});
+
+test("a scene whose world is not one identity instance is refused and the old scene stays", async () => {
+  const renderer = startupRenderer();
+  const shown = { quads: [] };
+  Object.assign(renderer, {
+    settings: {},
+    report: undefined,
+    device: { limits: {} },
+    scene: shown,
+    installScene: vi.fn(),
+  });
+  await renderer.loadMeshScene("shibuya");
+  expect(renderer.sceneLoadFailure?.message).toMatch(/identity instance/);
+  expect(renderer.installScene).not.toHaveBeenCalled();
+  expect(renderer.scene).toBe(shown);
 });
