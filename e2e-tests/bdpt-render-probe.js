@@ -89,7 +89,7 @@ export const runBdptRenderProbe = async (
         if (unlit) {
           const dark = new Float32Array(packed.small);
           for (let index = 0; index < scene.quads.length; index++)
-            dark.fill(0, index * 24 + 20, index * 24 + 23);
+            dark.fill(0, 4 + index * 24 + 20, 4 + index * 24 + 23);
           integers[37] = 0;
           device.queue.writeBuffer(uniform, 0, data);
         }
@@ -325,7 +325,7 @@ export const runBdptRenderProbe = async (
         passes.resetHistory?.();
         const dark = new Float32Array(packed.small);
         for (let index = 0; index < scene.quads.length; index++)
-          dark.fill(0, index * 24 + 20, index * 24 + 23);
+          dark.fill(0, 4 + index * 24 + 20, 4 + index * 24 + 23);
         device.queue.writeBuffer(smallBuffer, 0, packed.small);
         integers[37] = 0;
         let darkCleared = true;
