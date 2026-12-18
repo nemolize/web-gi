@@ -11,10 +11,14 @@ import transport from "@/gi/shaders/bdpt-transport.wgsl?raw";
 import common from "@/gi/shaders/common.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
 
-const shaderPrefix = (withMesh: boolean, withSphereBvh = false): string =>
+const shaderPrefix = (
+  withMesh: boolean,
+  withSphereBvh = false,
+  instanced = false,
+): string =>
   [
     common,
-    composeScene(withMesh, withSphereBvh, true),
+    composeScene(withMesh, withSphereBvh, true, false, instanced),
     resampling,
     transport,
     subpath,
@@ -31,15 +35,16 @@ export const bdptShaderPrefix = shaderPrefix(false);
 
 const tracedSceneOptions = new WeakMap<
   GPUBindGroupLayout,
-  { withMesh: boolean; withSphereBvh: boolean }
+  { withMesh: boolean; withSphereBvh: boolean; instanced: boolean }
 >();
 
 export const markTracedSceneLayout = (
   layout: GPUBindGroupLayout,
   withMesh: boolean,
   withSphereBvh: boolean,
+  instanced = false,
 ): GPUBindGroupLayout => {
-  tracedSceneOptions.set(layout, { withMesh, withSphereBvh });
+  tracedSceneOptions.set(layout, { withMesh, withSphereBvh, instanced });
   return layout;
 };
 
@@ -378,6 +383,7 @@ const compileBdptPipeline = async (
   const prefix = shaderPrefix(
     scene?.withMesh ?? false,
     scene?.withSphereBvh,
+    scene?.instanced,
   ).replace(
     "const BDPT_MAX_VERTICES: u32 = 32u;",
     `const BDPT_MAX_VERTICES: u32 = ${String(maxVertices)}u;`,

@@ -38,7 +38,8 @@ fn meshTriangleUv(headerRecord: Cluster, tri: u32, b1: f32, b2: f32) -> vec2f {
   return meshShading[row] * (1.0 - b1 - b2) + meshShading[row + 1u] * b1 + meshShading[row + 2u] * b2;
 }
 
-fn meshOpaqueAt(headerRecord: Cluster, tri: u32, materialId: u32, b1: f32, b2: f32) -> bool {
+fn meshOpaqueAt(headerIndex: u32, tri: u32, materialId: u32, b1: f32, b2: f32) -> bool {
+  let headerRecord = clusters[headerIndex];
   let material = clusters[u32(headerRecord.lo.z) + materialId];
   if ((u32(material.hi.w) & MESH_TILE_MASKED) == 0u) {
     return true;

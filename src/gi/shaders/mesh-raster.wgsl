@@ -12,14 +12,13 @@ struct VertexOutput {
 /** `instance` is the world instance this draw places, from the instance-rate vertex buffer. */
 @vertex
 fn vs(@builtin(vertex_index) vertexIndex: u32, @location(0) instance: u32) -> VertexOutput {
-  var header = clusters[uni.clusterCount];
   var place: MeshPlacement;
+  var triangle = vertexIndex / 3u;
   let instanced = meshIsInstanced();
   if (instanced) {
     place = loadMeshPlacement(instance);
-    header = clusters[place.header];
+    triangle = triangle + u32(clusters[place.header].hi.x);
   }
-  let triangle = u32(header.hi.x) + vertexIndex / 3u;
   let corner = vertexIndex % 3u;
   let vertices = loadMeshTriangle(triangle);
   let cam = uni.cam;
@@ -59,14 +58,14 @@ fn vs(@builtin(vertex_index) vertexIndex: u32, @location(0) instance: u32) -> Ve
 fn fs(in: VertexOutput) -> @location(0) vec2u {
   var ro = uni.cam.pos.xyz;
   var rd = primaryRayDir(uni.cam, pixelNdc(vec2u(in.position.xy)));
-  var header = clusters[uni.clusterCount];
+  var headerIndex = uni.clusterCount;
   if (in.instance != 0u) {
     let place = loadMeshPlacement(in.instance - 1u);
-    header = clusters[place.header];
+    headerIndex = place.header;
     ro = meshLocalPoint(place, ro);
     rd = meshLocalDirection(place, rd);
   }
-  if (!meshPrimaryOpaque(header, in.triangle - 1u, ro, rd)) {
+  if (!meshPrimaryOpaque(headerIndex, in.triangle - 1u, ro, rd)) {
     discard;
   }
   return vec2u(in.triangle, in.instance);

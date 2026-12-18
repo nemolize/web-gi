@@ -134,3 +134,18 @@ costs more than the ReSTIR frame times above: `city` did not finish 512 either.
 Those two rows use a shorter reference (the frame count is in the cell), so
 their image difference is measured against a noisier reference than the other
 rows and is not directly comparable with them.
+
+## A two-level world with one identity instance (#640)
+
+The flat path after the two-level traversal (#640), against `main` before it, on the same desktop (Apple Metal 3, Chrome, headed, 1,280 x 720), alternating the two checkouts. `main` ran three times and the branch twice; the BVH node visits are identical in every run.
+
+| Fixture | Pass              | `main`           | #640 branch |
+| ------- | ----------------- | ---------------- | ----------- |
+| `city`  | `gi` (ms)         | 7.27, 7.28, 7.47 | 7.12, 7.12  |
+| `city`  | `shade` (ms)      | 2.04, 2.04, 2.05 | 1.82, 1.82  |
+| `city`  | `meshRaster` (ms) | 0.20, 0.20, 0.20 | 0.23, 0.23  |
+| `walk`  | `gi` (ms)         | 4.98, 4.98, 4.99 | 4.84, 4.82  |
+| `walk`  | `shade` (ms)      | 1.71, 1.71, 1.71 | 1.56, 1.56  |
+| `walk`  | `meshRaster` (ms) | 0.22, 0.22, 0.22 | 0.24, 0.24  |
+
+The Fold5 (Adreno) was not measured for #640.

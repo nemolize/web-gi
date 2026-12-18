@@ -53,6 +53,7 @@ export type MeshProbeInputs = {
   readonly rasterInstances: GPUBuffer;
   readonly size: { readonly width: number; readonly height: number };
   readonly withSphereBvh: boolean;
+  readonly instanced: boolean;
   readonly rays: readonly ProbeRay[];
   readonly pixels: readonly (readonly [number, number])[];
 };
@@ -66,7 +67,7 @@ export const runMeshProbe = async (
   const { size, rays } = inputs;
   const module = device.createShaderModule({
     label: "mesh-trace-probe",
-    code: `${commonWgsl}\n${composeScene(true, inputs.withSphereBvh)}\n${probeWgsl}`,
+    code: `${commonWgsl}\n${composeScene(true, inputs.withSphereBvh, false, false, inputs.instanced)}\n${probeWgsl}`,
   });
   const layout = device.createBindGroupLayout({
     entries: [

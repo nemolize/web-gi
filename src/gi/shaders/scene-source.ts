@@ -78,12 +78,22 @@ const withNodeVisitCount = (mesh: string): string => {
   );
 };
 
+const INSTANCED_READ = "return (uni.flags & FLAG_INSTANCED) != 0u;";
+
+const withInstancing = (mesh: string, instanced: boolean): string => {
+  if (mesh.split(INSTANCED_READ).length !== 2) {
+    throw new Error("scene-mesh.wgsl must test FLAG_INSTANCED exactly once");
+  }
+  return mesh.replace(INSTANCED_READ, `return ${instanced};`);
+};
+
 /** Keep sparse scenes on the original shader to avoid extra work and BDPT compile stalls. */
 export const composeScene = (
   withMesh: boolean,
   withSphereBvh = false,
   geometricEmitterNormals = false,
   countNodeVisits = false,
+  instanced = false,
 ): string => {
   let source = withSphereBvh ? withSphereTraversal() : sceneWgsl;
   if (!withMesh) return source;
@@ -98,5 +108,6 @@ export const composeScene = (
     }
     source = source.replace(declaration, `fn ${name}Analytic(`);
   }
-  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\n${sceneMeshTextureWgsl}\n${countNodeVisits ? withNodeVisitCount(sceneMeshWgsl) : sceneMeshWgsl}`;
+  const mesh = withInstancing(sceneMeshWgsl, instanced);
+  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\n${sceneMeshTextureWgsl}\n${countNodeVisits ? withNodeVisitCount(mesh) : mesh}`;
 };
