@@ -44,7 +44,7 @@ describe("daylight scenes state their scale", () => {
   const CONVERTED: Record<string, SceneScale> = {
     tokyoStation: { metresPerUnit: 500, referenceHeight: 0.2 },
     shibuya: { metresPerUnit: 500, referenceHeight: 0.2 },
-    shinjuku: { metresPerUnit: 500, referenceHeight: 0.2 },
+    shinjuku: { metresPerUnit: 1000, referenceHeight: 0.2 },
     london: { metresPerUnit: 500, referenceHeight: 0.2 },
     newYork: { metresPerUnit: 1000, referenceHeight: 0.2 },
     sanFrancisco: { metresPerUnit: 1000, referenceHeight: 0.2 },

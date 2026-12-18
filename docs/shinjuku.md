@@ -1,9 +1,10 @@
 # Shinjuku scene
 
-`Shinjuku` covers about one kilometre square around the west side of Shinjuku
-Station. It includes the Tokyo Metropolitan Government Building and the
-high-rise district, with low-rise blocks to the north. The crop is centred at
-35.6910° N, 139.6955° E (east −12,475 m and north −34,273 m in EPSG:6677).
+`Shinjuku` covers a two-kilometre square around Shinjuku Station. It reaches
+from the Tokyo Metropolitan Government Building in the west to the east side
+of the station, including Kabukicho to the north and the NTT Docomo Yoyogi
+Building to the south. The crop is centred at 35.6910° N, 139.7010° E
+(east −11,975 m and north −34,273 m in EPSG:6677).
 Buildings are kept whole when their footprint centre is inside the crop. The
 terrain, roads, and bridges extend another 100 m on each side.
 
@@ -14,12 +15,14 @@ uses the same OBJ archive as [Shibuya](shibuya.md) under the
 with [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Keep the
 credit with copies. The conversion crops and rescales the geometry, adjusts
 roads and terrain at building footings, opens the West Exit rotary, and
-replaces textures with flat colours.
+replaces textures with flat colours. Kabukicho shows the streets and buildings
+from the 2020 dataset, before the Tokyu Kabukicho Tower opened.
 
-The model has 229,743 triangles and is 22,751,084 bytes (21.7 MiB). It passes
-the converter's check of the default WebGPU buffer sizes. The converter uses LOD2 wherever the source provides it and LOD1
-elsewhere, without shrinking the LOD2 area. The triangle counts are 148,313
-for buildings, 22,232 for terrain, 48,947 for roads, and 10,251 for bridges.
+The expanded model has 745,336 triangles and is 73,837,912 bytes (70.4 MiB).
+It passes the converter's check of the default WebGPU buffer sizes. The
+converter uses LOD2 wherever this archive provides it and LOD1 elsewhere. The
+triangle counts are 499,561 for buildings, 83,281 for terrain, 148,154 for
+roads, and 14,340 for bridges.
 
 ## Rebuild
 
@@ -32,10 +35,10 @@ node --max-old-space-size=8192 scripts/run-ts.mjs scripts/convert-shinjuku.ts \
   shinjuku.wgmb
 ```
 
-The converter reads building and terrain tiles `53394525`, `53394526`,
-`53394535`, and `53394536`, and road mesh `533945`. The archive has no bridge
-OBJ for tile `53394536`, so the config reads bridge geometry from the other
-three tiles. A missing configured OBJ stops the conversion.
+The converter reads LOD1 buildings and terrain from twelve tiles in road mesh
+`533945` (rows 1–4, columns 5–7). The config lists the seven tiles with LOD2
+building OBJs and the five with bridge OBJs. A missing configured OBJ stops
+the conversion.
 
 The 2020 terrain model records the depression at the West Exit rotary and the
 bridge layer contains its spiral vehicle ramps. The road layer has a surface
