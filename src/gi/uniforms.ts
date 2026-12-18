@@ -17,8 +17,6 @@ import { SKY_LUT_TEXELS, skyTable } from "@/gi/sky-table";
 
 export const RESERVOIR_STRIDE_OFFSET = 288;
 export const WATER_PHASE_OFFSET = 292;
-export const SMALL_LIGHT_BASE_OFFSET = 296;
-export const SMALL_GLASS_BASE_OFFSET = 300;
 export const SKY_LUT_OFFSET = 304;
 
 export const UNIFORM_BYTES = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;

@@ -26,11 +26,7 @@ test("matches linear traversal for primary, closest and bounded visibility rays"
         GLASS_SHAPE_STRIDE_BYTES,
         shapeCount,
       } = await import("/src/gi/scene.ts");
-      const {
-        createUniformData,
-        SMALL_GLASS_BASE_OFFSET,
-        SMALL_LIGHT_BASE_OFFSET,
-      } = await import("/src/gi/uniforms.ts");
+      const { createUniformData } = await import("/src/gi/uniforms.ts");
       const { composeScene } = await import("/src/gi/shaders/scene-source.ts");
       const field = buildScene("sphereField");
       const landmark = field.diffuseSpheres[0];
@@ -52,8 +48,6 @@ test("matches linear traversal for primary, closest and bounded visibility rays"
         [scene.clusters.length, scene.occluderClusterCount, shapeCount(scene)],
         45,
       );
-      words[SMALL_LIGHT_BASE_OFFSET / 4] = layout.lightBase;
-      words[SMALL_GLASS_BASE_OFFSET / 4] = layout.glassBase;
       const side = 64;
       const explicitRays = 9;
       const rayCount = explicitRays + side * side * 2;

@@ -4,8 +4,7 @@ export const runBatchedProbe = (page, workgroupSize, cap) =>
       const { createBdptRuntime } = await import("/src/gi/bdpt/runtime.ts");
       const { cameraBasis, DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
       const { createUniformData } = await import("/src/gi/uniforms.ts");
-      const { buildScene, packSceneBuffers, smallSceneLayout } =
-        await import("/src/gi/scene.ts");
+      const { buildScene, packSceneBuffers } = await import("/src/gi/scene.ts");
       const device = await (
         await navigator.gpu.requestAdapter()
       ).requestDevice();
@@ -76,8 +75,6 @@ export const runBatchedProbe = (page, workgroupSize, cap) =>
           45,
         );
         words.set([width, height], 50);
-        const small = smallSceneLayout(scene);
-        words.set([small.lightBase, small.glassBase], 74);
         const packed = packSceneBuffers(scene);
         const resources = [
           data,

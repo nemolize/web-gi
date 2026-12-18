@@ -74,8 +74,6 @@ struct Uniforms {
   sunIrradiance: vec4f, // xyz = irradiance on a surface facing the sun; w = share of the disc above the horizon (1 when no atmosphere)
   reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
   waterPhase: f32,      // fraction of a ripple cycle; negative fixes the phase at zero
-  smallLightBase: u32,  // first light record in `sceneSmall`, in vec4f
-  smallGlassBase: u32,  // first glass shape record in `sceneSmall`, in vec4f
   skyTable: array<vec4f, SKY_LUT_TEXELS>, // xyz = atmosphere radiance by view elevation row and sun-relative azimuth column
 }
 

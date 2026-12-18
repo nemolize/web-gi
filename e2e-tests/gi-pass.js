@@ -37,12 +37,8 @@ export const runGiPass = (page, options) =>
       );
       try {
         device.pushErrorScope("validation");
-        const {
-          createUniformData,
-          RESERVOIR_STRIDE_OFFSET,
-          SMALL_GLASS_BASE_OFFSET,
-          SMALL_LIGHT_BASE_OFFSET,
-        } = await import("/src/gi/uniforms.ts");
+        const { createUniformData, RESERVOIR_STRIDE_OFFSET } =
+          await import("/src/gi/uniforms.ts");
         const sized = (data, usage) => {
           const resource = device.createBuffer({
             size: Math.max(16, data.byteLength),
@@ -53,8 +49,17 @@ export const runGiPass = (page, options) =>
         };
         const quadFloats = new Float32Array(scene.quads ?? 64);
         const lightFloats = 8;
-        const small = new Float32Array(quadFloats.length + lightFloats + 24);
-        small.set(quadFloats);
+        const small = new Float32Array(
+          4 + quadFloats.length + lightFloats + 24,
+        );
+        small.set(
+          [
+            1 + quadFloats.length / 4,
+            1 + (quadFloats.length + lightFloats) / 4,
+          ],
+          0,
+        );
+        small.set(quadFloats, 4);
         const sceneBuffers = [
           small,
           new Float32Array(scene.clusters ?? 16),
@@ -116,9 +121,6 @@ export const runGiPass = (page, options) =>
         for (const [word, values] of floats) asFloats.set(values, word);
         for (const [word, values] of integers) asIntegers.set(values, word);
         asIntegers[RESERVOIR_STRIDE_OFFSET / 4] = capacity;
-        asIntegers[SMALL_LIGHT_BASE_OFFSET / 4] = quadFloats.length / 4;
-        asIntegers[SMALL_GLASS_BASE_OFFSET / 4] =
-          (quadFloats.length + lightFloats) / 4;
 
         const input = new Float32Array(reservoirs);
         const output = device.createBuffer({

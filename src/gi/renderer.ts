@@ -95,7 +95,6 @@ import {
   packSceneBuffers,
   SCENE_LABELS,
   shapeCount,
-  smallSceneLayout,
   sunMatters,
 } from "@/gi/scene";
 import { createSceneBufferLedger } from "@/gi/scene-buffer-ledger";
@@ -152,8 +151,6 @@ import {
   createUniformData,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
-  SMALL_GLASS_BASE_OFFSET,
-  SMALL_LIGHT_BASE_OFFSET,
   UNIFORM_BYTES,
   WATER_PHASE_OFFSET,
   writeSkyAndSun,
@@ -2429,9 +2426,6 @@ export class GiRenderer {
         ? (started % WATER_CYCLE_MS) / WATER_CYCLE_MS
         : -1;
     view.setFloat32(WATER_PHASE_OFFSET, waterPhase, true);
-    const small = smallSceneLayout(this.scene);
-    view.setUint32(SMALL_LIGHT_BASE_OFFSET, small.lightBase, true);
-    view.setUint32(SMALL_GLASS_BASE_OFFSET, small.glassBase, true);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
   }
 

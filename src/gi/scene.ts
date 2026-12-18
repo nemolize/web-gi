@@ -964,7 +964,7 @@ export type SceneBindingBytes = {
 export const smallSceneLayout = (
   scene: Scene,
 ): { lightBase: number; glassBase: number; records: number } => {
-  const lightBase = (packedQuadCount(scene) * QUAD_STRIDE_BYTES) / 16;
+  const lightBase = 1 + (packedQuadCount(scene) * QUAD_STRIDE_BYTES) / 16;
   const glassBase = lightBase + scene.lights.length;
   const glassRecords = glassRecordCount(scene);
   return {
@@ -1125,8 +1125,9 @@ const copyInto = (
 const packSmallScene = (scene: Scene): ArrayBuffer => {
   const { lightBase, glassBase, records } = smallSceneLayout(scene);
   const out = new Uint8Array(Math.max(records, 1) * 16);
+  new Float32Array(out.buffer, 0, 2).set([lightBase, glassBase]);
   const quads = packQuads(scene);
-  copyInto(out, quads, 0, quads.byteLength);
+  copyInto(out, quads, 16, quads.byteLength);
   copyInto(out, packLights(scene), lightBase * 16, scene.lights.length * 16);
   if (shapeCount(scene) > 0) {
     const glass = packGlassShapes(scene);

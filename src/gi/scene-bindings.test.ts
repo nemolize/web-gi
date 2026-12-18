@@ -156,12 +156,18 @@ describe("meshSceneFitsDevice judges each binding on its own", () => {
 });
 
 describe("the small binding", () => {
-  it("holds quads, then lights, then glass shapes at the bases the shader is given", () => {
+  it("holds a header, then quads, lights and glass shapes, at the bases the header gives", () => {
     const scene = buildScene("glassShapes");
     const layout = smallSceneLayout(scene);
     const { small } = packSceneBuffers(scene);
     const floats = new Float32Array(small);
-    expect(layout.lightBase * 16).toBe(scene.quads.length * QUAD_STRIDE_BYTES);
+    expect(Array.from(floats.subarray(0, 2))).toEqual([
+      layout.lightBase,
+      layout.glassBase,
+    ]);
+    expect(layout.lightBase * 16).toBe(
+      16 + scene.quads.length * QUAD_STRIDE_BYTES,
+    );
     expect(layout.glassBase * 16).toBe(
       layout.lightBase * 16 + scene.lights.length * LIGHT_STRIDE_BYTES,
     );
@@ -179,6 +185,7 @@ describe("the small binding", () => {
   it("is read with the strides the packers write", () => {
     const constant = (name: string): number =>
       Number(new RegExp(`const ${name}: u32 = (\\d+)u;`).exec(sceneWgsl)?.[1]);
+    expect(constant("SMALL_HEADER_VEC4S")).toBe(1);
     expect(constant("QUAD_VEC4S") * 16).toBe(QUAD_STRIDE_BYTES);
     expect(constant("GLASS_SHAPE_VEC4S") * 16).toBe(GLASS_SHAPE_STRIDE_BYTES);
     expect(LIGHT_STRIDE_BYTES).toBe(16);

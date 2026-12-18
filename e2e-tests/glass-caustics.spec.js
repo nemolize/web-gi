@@ -36,11 +36,7 @@ test("ReSTIR resolves glass-first diffuse paths without direct-light reservoirs"
         device.queue.writeBuffer(resource, 0, data);
         return resource;
       };
-      const {
-        createUniformData,
-        SMALL_GLASS_BASE_OFFSET,
-        SMALL_LIGHT_BASE_OFFSET,
-      } = await import("/src/gi/uniforms.ts");
+      const { createUniformData } = await import("/src/gi/uniforms.ts");
       const uniforms = createUniformData();
       const floats = new Float32Array(uniforms);
       const integers = new Uint32Array(uniforms);
@@ -80,13 +76,12 @@ test("ReSTIR resolves glass-first diffuse paths without direct-light reservoirs"
         4,
         0,
       ]);
-      integers[SMALL_LIGHT_BASE_OFFSET / 4] = quadFloats.length / 4;
-      integers[SMALL_GLASS_BASE_OFFSET / 4] = quadFloats.length / 4 + 1;
       const clusters = buffer(
         new Float32Array([-10, 1.999, -10, 0, 10, 2.001, 10, 1]),
       );
       const small = buffer(
         new Float32Array([
+          ...[quadFloats.length / 4 + 1, quadFloats.length / 4 + 2, 0, 0],
           ...quadFloats,
           ...[0, 0, 0, 0],
           ...[0, 0.6, 0, 0, 0, 0, 0, 0.4, 0.8, 0.9, 1, 1.52],

@@ -18,11 +18,7 @@ export const runBdptProbe = async (page, code, stride, includeWall = false) => {
           device.queue.writeBuffer(resource, 0, data);
           return resource;
         };
-        const {
-          createUniformData,
-          SMALL_GLASS_BASE_OFFSET,
-          SMALL_LIGHT_BASE_OFFSET,
-        } = await import("/src/gi/uniforms.ts");
+        const { createUniformData } = await import("/src/gi/uniforms.ts");
         const uniforms = createUniformData();
         new Float32Array(uniforms).set([
           0, 1.9, 0, 0.5, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0,
@@ -91,11 +87,14 @@ export const runBdptProbe = async (page, code, stride, includeWall = false) => {
           : [];
         const quadFloats = [...quadData, ...wall];
         const glassFloats = [0, 1, 0, 0, 0, 0, 0, 0.4, 0.8, 0.9, 1, 1.5];
-        u[SMALL_LIGHT_BASE_OFFSET / 4] = quadFloats.length / 4;
-        u[SMALL_GLASS_BASE_OFFSET / 4] = quadFloats.length / 4 + 1;
         const uniform = buffer(uniforms, GPUBufferUsage.UNIFORM);
         const small = buffer(
-          new Float32Array([...quadFloats, 1, 1, 1, 0, ...glassFloats]),
+          new Float32Array([
+            ...[quadFloats.length / 4 + 1, quadFloats.length / 4 + 2, 0, 0],
+            ...quadFloats,
+            ...[1, 1, 1, 0],
+            ...glassFloats,
+          ]),
         );
         const clusters = buffer(
           new Float32Array([

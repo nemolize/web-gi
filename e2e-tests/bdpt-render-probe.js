@@ -29,8 +29,7 @@ export const runBdptRenderProbe = async (
       );
       const { createBdptInitialPasses } =
         await import("/src/gi/bdpt/initial-passes.ts");
-      const { buildScene, packSceneBuffers, smallSceneLayout } =
-        await import("/src/gi/scene.ts");
+      const { buildScene, packSceneBuffers } = await import("/src/gi/scene.ts");
       const { cameraBasis, DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
       const { createUniformData } = await import("/src/gi/uniforms.ts");
       const createPasses = reuse
@@ -76,8 +75,6 @@ export const runBdptRenderProbe = async (
           ],
           45,
         );
-        const small = smallSceneLayout(scene);
-        integers.set([small.lightBase, small.glassBase], 74);
         const upload = (label, data, usage = GPUBufferUsage.STORAGE) => {
           const buffer = device.createBuffer({
             label,

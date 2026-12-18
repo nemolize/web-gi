@@ -38,8 +38,6 @@ import {
   sceneFlags,
   SKY_LANES_OFFSET,
   SKY_LUT_OFFSET,
-  SMALL_GLASS_BASE_OFFSET,
-  SMALL_LIGHT_BASE_OFFSET,
   UNIFORM_BYTES,
   WATER_PHASE_OFFSET,
   writeSkyAndSun,
@@ -119,15 +117,6 @@ describe("Uniforms buffer", () => {
 
   it("writes the water phase where the WGSL struct declares it", () => {
     expect(uniformLayout().offsets["waterPhase"]).toBe(WATER_PHASE_OFFSET);
-  });
-
-  it("writes the small-binding bases where the WGSL struct declares them", () => {
-    expect(uniformLayout().offsets["smallLightBase"]).toBe(
-      SMALL_LIGHT_BASE_OFFSET,
-    );
-    expect(uniformLayout().offsets["smallGlassBase"]).toBe(
-      SMALL_GLASS_BASE_OFFSET,
-    );
   });
 
   it("writes the sky table where the WGSL struct declares it, as many texels as the shader reads", () => {
