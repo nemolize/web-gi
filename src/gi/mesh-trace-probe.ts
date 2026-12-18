@@ -1,9 +1,8 @@
+import { recordMeshRaster } from "@/gi/mesh-raster";
+import type { MeshRasterDraw } from "@/gi/mesh-world-pack";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import probeWgsl from "@/gi/shaders/mesh-trace-probe.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
-
-import type { MeshRasterDraw } from "./mesh-raster";
-import { recordMeshRaster } from "./mesh-raster";
 
 const NO_ID = 0xffffffff;
 const RAY_ANSWER_BYTES = 32;
@@ -59,6 +58,63 @@ export type MeshProbeInputs = {
 };
 
 const id = (value: number): number | null => (value === NO_ID ? null : value);
+
+export const decodeMeshProbe = (
+  rayWords: Uint32Array,
+  pixelWords: Uint32Array,
+  rayCount: number,
+  pixels: readonly (readonly [number, number])[],
+  width: number,
+): MeshProbe => {
+  const rayFloats = new Float32Array(rayWords.buffer);
+  const pixelFloats = new Float32Array(pixelWords.buffer);
+  const surface = (base: number, normalAt: number) => {
+    const t = pixelFloats[base + 2] ?? -1;
+    return {
+      instance: id(pixelWords[base] ?? NO_ID),
+      triangle: id(pixelWords[base + 1] ?? NO_ID),
+      t: t > 0 ? t : null,
+      surfaceId: pixelWords[base + 3] ?? 0,
+      normal: [
+        pixelFloats[normalAt] ?? 0,
+        pixelFloats[normalAt + 1] ?? 0,
+        pixelFloats[normalAt + 2] ?? 0,
+      ] as const,
+    };
+  };
+  return {
+    rays: Array.from({ length: rayCount }, (_, index) => {
+      const base = index * RAY_ANSWER_WORDS;
+      const t = rayFloats[base + 2] ?? -1;
+      return {
+        instance: id(rayWords[base] ?? NO_ID),
+        triangle: id(rayWords[base + 1] ?? NO_ID),
+        t: t > 0 ? t : null,
+        occluded: rayWords[base + 3] === 1,
+        normal: [
+          rayFloats[base + 4] ?? 0,
+          rayFloats[base + 5] ?? 0,
+          rayFloats[base + 6] ?? 0,
+        ] as const,
+      };
+    }),
+    pixels: pixels.map(([x, y]) => {
+      const base = (y * width + x) * PIXEL_ANSWER_WORDS;
+      const rasterBase = base + 4;
+      const rasterTriangle = pixelWords[rasterBase] ?? 0;
+      const rasterInstance = pixelWords[rasterBase + 1] ?? 0;
+      return {
+        pixel: [x, y] as const,
+        traced: surface(base, base + 8),
+        raster: {
+          ...surface(rasterBase, base + 12),
+          instance: rasterInstance === 0 ? null : rasterInstance - 1,
+          triangle: rasterTriangle === 0 ? null : rasterTriangle - 1,
+        },
+      };
+    }),
+  };
+};
 
 export const runMeshProbe = async (
   device: GPUDevice,
@@ -211,57 +267,16 @@ export const runMeshProbe = async (
       pixelStaging.mapAsync(GPUMapMode.READ),
     ]);
     const rayWords = new Uint32Array(rayStaging.getMappedRange().slice(0));
-    const rayFloats = new Float32Array(rayWords.buffer);
     const pixelWords = new Uint32Array(pixelStaging.getMappedRange().slice(0));
-    const pixelFloats = new Float32Array(pixelWords.buffer);
     rayStaging.unmap();
     pixelStaging.unmap();
-    const surface = (base: number, normalAt: number) => {
-      const t = pixelFloats[base + 2] ?? -1;
-      return {
-        instance: id(pixelWords[base] ?? NO_ID),
-        triangle: id(pixelWords[base + 1] ?? NO_ID),
-        t: t > 0 ? t : null,
-        surfaceId: pixelWords[base + 3] ?? 0,
-        normal: [
-          pixelFloats[normalAt] ?? 0,
-          pixelFloats[normalAt + 1] ?? 0,
-          pixelFloats[normalAt + 2] ?? 0,
-        ] as const,
-      };
-    };
-    return {
-      rays: rays.map((_, index) => {
-        const base = index * RAY_ANSWER_WORDS;
-        const t = rayFloats[base + 2] ?? -1;
-        return {
-          instance: id(rayWords[base] ?? NO_ID),
-          triangle: id(rayWords[base + 1] ?? NO_ID),
-          t: t > 0 && t < 1e19 ? t : null,
-          occluded: rayWords[base + 3] === 1,
-          normal: [
-            rayFloats[base + 4] ?? 0,
-            rayFloats[base + 5] ?? 0,
-            rayFloats[base + 6] ?? 0,
-          ] as const,
-        };
-      }),
-      pixels: inputs.pixels.map(([x, y]) => {
-        const base = (y * size.width + x) * PIXEL_ANSWER_WORDS;
-        const rasterBase = base + 4;
-        const rasterTriangle = pixelWords[rasterBase] ?? 0;
-        const rasterInstance = pixelWords[rasterBase + 1] ?? 0;
-        return {
-          pixel: [x, y] as const,
-          traced: surface(base, base + 8),
-          raster: {
-            ...surface(rasterBase, base + 12),
-            instance: rasterInstance === 0 ? null : rasterInstance - 1,
-            triangle: rasterTriangle === 0 ? null : rasterTriangle - 1,
-          },
-        };
-      }),
-    };
+    return decodeMeshProbe(
+      rayWords,
+      pixelWords,
+      rays.length,
+      inputs.pixels,
+      size.width,
+    );
   } finally {
     for (const resource of owned) resource.destroy();
   }

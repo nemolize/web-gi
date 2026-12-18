@@ -146,23 +146,27 @@ describe("visible water", () => {
   it("advertises water only when a mesh material declares it", () => {
     const scene = buildFurnaceMeshScene(vec3(1, 1, 1), vec3(0, 0, 0));
     expect(sceneFlags(scene)).toBe(FLAG_HAS_MESH);
-    if (scene.mesh === undefined) throw new Error("Expected the test mesh");
+    if (scene.mesh === undefined || scene.world === undefined) {
+      throw new Error("Expected the test mesh");
+    }
+    const water = {
+      ...scene.mesh,
+      mesh: {
+        ...scene.mesh.mesh,
+        materials: [
+          {
+            albedo: vec3(1, 1, 1),
+            emission: vec3(0, 0, 0),
+            surface: "water" as const,
+          },
+        ],
+      },
+    };
     expect(
       sceneFlags({
         ...scene,
-        mesh: {
-          ...scene.mesh,
-          mesh: {
-            ...scene.mesh.mesh,
-            materials: [
-              {
-                albedo: vec3(1, 1, 1),
-                emission: vec3(0, 0, 0),
-                surface: "water",
-              },
-            ],
-          },
-        },
+        mesh: water,
+        world: { ...scene.world, prototypes: [water] },
       }),
     ).toBe(FLAG_HAS_MESH | FLAG_HAS_WATER);
   });

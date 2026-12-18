@@ -8,8 +8,8 @@ import {
   decodeSurfaceId,
   IDENTITY_TRANSFORM,
   identityMeshWorld,
+  isFlatWorld,
   makeMeshWorld,
-  requireFlatMesh,
   surfaceBases,
   worldSurfaceId,
 } from "@/gi/mesh-world";
@@ -100,7 +100,7 @@ describe("identity world", () => {
       ...Array.from(world.topLevel.nodes.subarray(4, 7)),
       1,
     ]);
-    expect(requireFlatMesh(world)).toBe(mesh);
+    expect(isFlatWorld(world.prototypes, world.instances)).toBe(true);
   });
 
   it("gives surface ids equal to MESH_ID_BASE + tri", () => {
@@ -115,7 +115,9 @@ describe("identity world", () => {
     const scene = buildMeshScene(mesh);
     expect(scene.mesh).toBe(mesh);
     if (scene.world === undefined) throw new Error("scene has no world");
-    expect(requireFlatMesh(scene.world)).toBe(mesh);
+    expect(isFlatWorld(scene.world.prototypes, scene.world.instances)).toBe(
+      true,
+    );
     expect(buildScene("classic").world).toBeUndefined();
   });
 });
@@ -200,7 +202,7 @@ describe("construction", () => {
   });
 });
 
-describe("the flat renderer boundary", () => {
+describe("what makes a world flat", () => {
   const withTransform = (transform: InstanceTransform): MeshWorld => ({
     prototypes: [prototype(2)],
     instances: [{ prototypeId: 0, transform }],
@@ -219,11 +221,12 @@ describe("the flat renderer boundary", () => {
     ["scale NaN", { ...IDENTITY_TRANSFORM, scale: Number.NaN }],
   ];
 
-  it.each(refused)("refuses %s", (_, transform) => {
-    expect(() => requireFlatMesh(withTransform(transform))).toThrow(RangeError);
+  it.each(refused)("is not flat with %s", (_, transform) => {
+    const world = withTransform(transform);
+    expect(isFlatWorld(world.prototypes, world.instances)).toBe(false);
   });
 
-  it("refuses two instances", () => {
+  it("is not flat with two instances", () => {
     const world = makeMeshWorld(
       [prototype(2)],
       [
@@ -231,10 +234,10 @@ describe("the flat renderer boundary", () => {
         { prototypeId: 0, transform: IDENTITY_TRANSFORM },
       ],
     );
-    expect(() => requireFlatMesh(world)).toThrow(RangeError);
+    expect(isFlatWorld(world.prototypes, world.instances)).toBe(false);
   });
 
-  it("refuses an instance whose data model it would otherwise accept", () => {
+  it("is not flat with a valid but moved instance", () => {
     const moved = makeMeshWorld(
       [prototype(2)],
       [
@@ -244,7 +247,7 @@ describe("the flat renderer boundary", () => {
         },
       ],
     );
-    expect(() => requireFlatMesh(moved)).toThrow(RangeError);
+    expect(isFlatWorld(moved.prototypes, moved.instances)).toBe(false);
   });
 
   it("makeMeshWorld rejects a non-positive or non-finite scale and a non-unit rotation", () => {
@@ -293,8 +296,28 @@ describe("emissive prototypes", () => {
     ).toThrow(/non-emissive/);
   });
 
+  it("are refused only when a triangle uses the emissive material", () => {
+    const unused = makeSceneMesh({
+      ...triangles(1),
+      materials: [
+        { albedo: vec3(1, 1, 1), emission: vec3(0, 0, 0) },
+        { albedo: vec3(0, 0, 0), emission: vec3(5, 5, 5) },
+      ],
+    });
+    expect(() =>
+      makeMeshWorld(
+        [unused],
+        [
+          { prototypeId: 0, transform: IDENTITY_TRANSFORM },
+          { prototypeId: 0, transform: moved },
+        ],
+      ),
+    ).not.toThrow();
+  });
+
   it("stay allowed as the one identity instance of the flat path", () => {
     const mesh = emitter();
-    expect(requireFlatMesh(identityMeshWorld(mesh))).toBe(mesh);
+    const flat = identityMeshWorld(mesh);
+    expect(isFlatWorld(flat.prototypes, flat.instances)).toBe(true);
   });
 });

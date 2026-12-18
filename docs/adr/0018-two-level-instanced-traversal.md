@@ -14,11 +14,11 @@
 - **Ray transform.** `ro' = R^T (ro - T) / s`, `rd' = R^T rd / s`, no normalisation, so `t` is the world distance and the origin offset is computed once from the world origin. Normals map back with `R`. Positive uniform scale only, which `makeMeshWorld` already enforces.
 - **Surface ids.** `MESH_ID_BASE + first surface id + prototype-local triangle`, the id `worldSurfaceId` computes. The raster pass writes `rg32uint`: the shared triangle index and the instance, plus one (0 for none or a flat scene); one draw per prototype with the instance ids as an instance-rate vertex attribute.
 - **Emissive prototypes are refused** by `makeMeshWorld` unless the world is the one identity instance the flat path draws. Per-instance emitter indices are #641.
-- **Specialisation.** `composeScene(..., instanced)` replaces the `FLAG_INSTANCED` test with a constant, and the renderer builds a second pipeline set (and BDPT layout) the first time an instanced scene is installed.
+- **Specialisation.** `composeScene(..., instanced)` emits a `MESH_INSTANCED` constant that the shaders read, and the renderer builds a second pipeline set (and BDPT layout) the first time an instanced scene is installed.
 
 ## Rejected
 
-- **One shader that tests `FLAG_INSTANCED` at run time.** The flat scenes then compile the instanced loop too. Measured on the desktop (Apple, Metal) `city` and `walk` fixtures, the `gi` pass cost 6-8% more than on `main` with the same node visits; folding the test to `false` gave it back.
+- **One shader that tests an instanced flag in the uniforms at run time.** The flat scenes then compile the instanced loop too. Measured on the desktop (Apple, Metal) `city` and `walk` fixtures, the `gi` pass cost 6-8% more than on `main` with the same node visits; folding the test to `false` gave it back.
 - **Instance records sorted by prototype.** The raster draws need contiguous instance runs, but sorting would renumber the world's instance ids; a vertex buffer of ids keeps them.
 
 ## Known limits

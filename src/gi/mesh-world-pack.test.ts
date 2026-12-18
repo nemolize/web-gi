@@ -8,10 +8,11 @@ import { packMeshWorld, worldLayout } from "@/gi/mesh-world-pack";
 import { maskedCardWorld } from "@/gi/mesh-world-raster-fixture.test-helper";
 import {
   buildMeshWorldScene,
+  isInstancedScene,
   packSceneBuffers,
   sceneBindingBytes,
 } from "@/gi/scene";
-import { FLAG_INSTANCED } from "@/gi/settings";
+import { FLAG_HAS_WATER } from "@/gi/settings";
 import { sceneFlags } from "@/gi/uniforms";
 
 const RECORD = 8;
@@ -42,7 +43,7 @@ describe("packing a world", () => {
       expect(at(prototype.header, 7)).toBe(layout.shadingRowBases[p]);
     });
     expect(layout.shadingRowBases[1]).toBe(triangleCount(card.mesh) * 3 * 2);
-    expect(at(layout.prototypes[1]?.header ?? 0, 1)).toBe(0);
+    expect(at(layout.prototypes[1]?.header ?? 0, 1)).toBe(3);
   });
 
   it("points every instance at its prototype's header and its first surface id", () => {
@@ -69,7 +70,33 @@ describe("packing a world", () => {
     expect(buffers.clusters.byteLength).toBe(bytes.clusters);
     expect(buffers.positions.byteLength).toBe(bytes.positions);
     expect(buffers.shading.byteLength).toBe(bytes.shading);
-    expect(sceneFlags(scene) & FLAG_INSTANCED).toBe(FLAG_INSTANCED);
+    expect(isInstancedScene(scene)).toBe(true);
+  });
+
+  it("flags water on a prototype other than the first", () => {
+    const plain = makeSceneMesh({
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+      materialIds: new Uint32Array(1),
+      materials: [{ albedo: vec3(1, 1, 1), emission: vec3(0, 0, 0) }],
+    });
+    const water = makeSceneMesh({
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+      materialIds: new Uint32Array(1),
+      materials: [
+        { albedo: vec3(0, 0, 1), emission: vec3(0, 0, 0), surface: "water" },
+      ],
+    });
+    const worldWithWater = makeMeshWorld(
+      [plain, water],
+      [0, 1].map((prototypeId, i) => ({
+        prototypeId,
+        transform: { ...IDENTITY_TRANSFORM, translation: vec3(i, 0, 0) },
+      })),
+    );
+    expect(
+      sceneFlags(buildMeshWorldScene(worldWithWater)) & FLAG_HAS_WATER,
+    ).toBe(FLAG_HAS_WATER);
+    expect(sceneFlags(buildMeshWorldScene(world)) & FLAG_HAS_WATER).toBe(0);
   });
 
   it("groups instances by prototype when the world interleaves them", () => {

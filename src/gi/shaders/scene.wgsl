@@ -210,14 +210,18 @@ fn safeInverse(v: f32) -> f32 {
   return 1.0 / v;
 }
 
-fn segmentHitsBounds(lo: vec3f, hi: vec3f, ro: vec3f, invRd: vec3f, tMax: f32) -> bool {
+fn segmentHitsBoundsBetween(lo: vec3f, hi: vec3f, ro: vec3f, invRd: vec3f, tMin: f32, tMax: f32) -> bool {
   let a = (lo - ro) * invRd;
   let b = (hi - ro) * invRd;
   let near = min(a, b);
   let far = max(a, b);
-  let enter = max(max(near.x, near.y), max(near.z, originOffset(ro)));
+  let enter = max(max(near.x, near.y), max(near.z, tMin));
   let exit = min(min(far.x, far.y), min(far.z, tMax));
   return enter <= exit;
+}
+
+fn segmentHitsBounds(lo: vec3f, hi: vec3f, ro: vec3f, invRd: vec3f, tMax: f32) -> bool {
+  return segmentHitsBoundsBetween(lo, hi, ro, invRd, originOffset(ro), tMax);
 }
 
 /**

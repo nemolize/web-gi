@@ -2,12 +2,9 @@ import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import type { SceneMesh } from "@/gi/mesh";
 import { gatherByOrder, MESH_NODE_FLOATS } from "@/gi/mesh";
-import {
-  toLocalDirection,
-  toLocalPoint,
-  TOP_LEVEL_NODE_FLOATS,
-} from "@/gi/mesh-instances";
+import { toLocalDirection, toLocalPoint } from "@/gi/mesh-instances";
 import { MESH_ALPHA_OPAQUE, sampleMeshTexel } from "@/gi/mesh-texture";
+import { TOP_LEVEL_NODE_FLOATS } from "@/gi/mesh-top-level";
 import type { MeshWorld } from "@/gi/mesh-world";
 
 export type MeshHit = {

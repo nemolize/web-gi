@@ -47,7 +47,9 @@ fn traceRays(@builtin(global_invocation_id) gid: vec3u) {
     normal = vec4f(resolveMeshHit(hit, ray.origin.xyz, rd).normal, 0.0);
   }
   rayAnswers[gid.x].closest = vec4u(
-    hit.instance, localTriangle(hit), bitcast<u32>(hit.t), select(0u, 1u, occluded),
+    hit.instance, localTriangle(hit),
+    bitcast<u32>(select(-1.0, hit.t, hit.tri != MESH_NO_HIT)),
+    select(0u, 1u, occluded),
   );
   rayAnswers[gid.x].normal = normal;
 }

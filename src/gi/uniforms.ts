@@ -4,7 +4,7 @@ import {
   sunVisibleFraction,
 } from "@/gi/atmosphere";
 import type { Scene } from "@/gi/scene";
-import { isInstancedScene, sunDirection } from "@/gi/scene";
+import { scenePrototypes, sunDirection } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 import {
   clampSunAzimuth,
@@ -12,7 +12,6 @@ import {
   FLAG_HAS_GLASS,
   FLAG_HAS_MESH,
   FLAG_HAS_WATER,
-  FLAG_INSTANCED,
 } from "@/gi/settings";
 import { SKY_LUT_TEXELS, skyTable } from "@/gi/sky-table";
 
@@ -32,9 +31,9 @@ export const sceneFlags = (
 ): number =>
   (scene.glassShapes.length > 0 ? FLAG_HAS_GLASS : 0) |
   (scene.mesh === undefined ? 0 : FLAG_HAS_MESH) |
-  (isInstancedScene(scene) ? FLAG_INSTANCED : 0) |
-  (scene.mesh?.mesh.materials.some(({ surface }) => surface === "water") ===
-  true
+  (scenePrototypes(scene).some(({ mesh }) =>
+    mesh.materials.some(({ surface }) => surface === "water"),
+  )
     ? FLAG_HAS_WATER
     : 0);
 

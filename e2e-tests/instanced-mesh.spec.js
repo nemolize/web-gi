@@ -151,7 +151,7 @@ test("raster and traced primary hits agree on instance, triangle, depth and norm
     async ({ renderer, size }) => {
       const { buildMeshWorldScene } = await import("/src/gi/scene.ts");
       const { worldSurfaceId } = await import("/src/gi/mesh-world.ts");
-      const { maskedCardWorld, MASKED_CARD_CAMERA } =
+      const { maskedCardWorld, MASKED_CARD_CAMERA, WALL_NORMAL } =
         await import("/src/gi/mesh-world-raster-fixture.test-helper.ts");
       const world = maskedCardWorld();
       globalThis.__gi.useScene(buildMeshWorldScene(world));
@@ -176,7 +176,27 @@ test("raster and traced primary hits agree on instance, triangle, depth and norm
             worldSurfaceId(world, traced.instance, traced.triangle) &&
           Math.abs(traced.t - raster.t) <= 1e-4 * traced.t &&
           dot(traced.normal, raster.normal) >= 1 - 1e-4;
-        if (!same) bad.push({ pixel, traced, raster });
+        const rotate = ([x, y, z], [qx, qy, qz, qw]) => {
+          const t = [
+            2 * (qy * z - qz * y),
+            2 * (qz * x - qx * z),
+            2 * (qx * y - qy * x),
+          ];
+          return [
+            x + qw * t[0] + (qy * t[2] - qz * t[1]),
+            y + qw * t[1] + (qz * t[0] - qx * t[2]),
+            z + qw * t[2] + (qx * t[1] - qy * t[0]),
+          ];
+        };
+        // The walls shade with one fixed normal, read after the card's shading rows.
+        const placed = world.instances[traced.instance];
+        const wallNormalOff =
+          placed?.prototypeId === 1 &&
+          Math.abs(
+            dot(traced.normal, rotate(WALL_NORMAL, placed.transform.rotation)),
+          ) <
+            1 - 1e-4;
+        if (!same || wallNormalOff) bad.push({ pixel, traced, raster });
       }
       return {
         hit,

@@ -44,8 +44,13 @@ const maskedCard = (): TriangleMesh => {
   };
 };
 
+export const WALL_NORMAL = [0, 0.6, 0.8] as const;
+
 const wall = (): TriangleMesh => ({
   positions: Float32Array.from(square(1)),
+  normals: Float32Array.from(
+    Array.from({ length: 6 }, () => [...WALL_NORMAL]).flat(),
+  ),
   materialIds: new Uint32Array(2),
   materials: [MATERIAL],
 });

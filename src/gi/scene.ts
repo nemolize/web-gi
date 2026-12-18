@@ -35,7 +35,7 @@ import {
 import { icosphere } from "@/gi/mesh-shapes";
 import type { MeshWorld } from "@/gi/mesh-world";
 import { identityMeshWorld, isFlatWorld } from "@/gi/mesh-world";
-import type { PackedWorld } from "@/gi/mesh-world-pack";
+import type { MeshRasterDraw } from "@/gi/mesh-world-pack";
 import { packMeshWorld, worldLayout } from "@/gi/mesh-world-pack";
 import { ROOFTOP_CITY_SCALE, ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { Location } from "@/gi/sky-model";
@@ -995,42 +995,47 @@ export const smallSceneLayout = (
   };
 };
 
-export const isInstancedScene = ({ world }: Pick<Scene, "world">): boolean =>
-  world !== undefined && !isFlatWorld(world.prototypes, world.instances);
+export const isInstancedScene = <S extends Pick<Scene, "world">>(
+  scene: S,
+): scene is S & { readonly world: MeshWorld } =>
+  scene.world !== undefined &&
+  !isFlatWorld(scene.world.prototypes, scene.world.instances);
+
+export const scenePrototypes = (
+  scene: Pick<Scene, "mesh" | "world">,
+): readonly SceneMesh[] =>
+  scene.world?.prototypes ?? (scene.mesh ? [scene.mesh] : []);
 
 const clusterRecordCount = (scene: Scene): number => {
   if (scene.mesh === undefined) return scene.clusters.length;
-  return scene.world !== undefined && isInstancedScene(scene)
+  return isInstancedScene(scene)
     ? worldLayout(scene.world, scene.clusters.length).end
     : meshLayout(scene.mesh, scene.clusters.length).end;
 };
 
 export const storedTriangleCount = (scene: Scene): number =>
-  scene.world !== undefined && isInstancedScene(scene)
-    ? scene.world.prototypes.reduce(
-        (total, { mesh }) => total + triangleCount(mesh),
-        0,
-      )
-    : scene.mesh
-      ? triangleCount(scene.mesh.mesh)
-      : 0;
+  scenePrototypes(scene).reduce(
+    (total, { mesh }) => total + triangleCount(mesh),
+    0,
+  );
 
-const prototypesOf = (scene: Scene): readonly SceneMesh[] =>
-  scene.world !== undefined && isInstancedScene(scene)
-    ? scene.world.prototypes
-    : scene.mesh
-      ? [scene.mesh]
-      : [];
+const logicalTriangleCount = ({ world }: Scene): number =>
+  world?.instances.reduce((total, { prototypeId }) => {
+    const prototype = world.prototypes[prototypeId];
+    return (
+      total + (prototype === undefined ? 0 : triangleCount(prototype.mesh))
+    );
+  }, 0) ?? 0;
 
 export const sceneBindingBytes = (scene: Scene): SceneBindingBytes => ({
   small: Math.max(smallSceneLayout(scene).records, 1) * 16,
   clusters: Math.max(clusterRecordCount(scene), 1) * CLUSTER_STRIDE_BYTES,
   positions: Math.max(
-    prototypesOf(scene).reduce((n, mesh) => n + meshPositionBytes(mesh), 0),
+    scenePrototypes(scene).reduce((n, mesh) => n + meshPositionBytes(mesh), 0),
     EMPTY_BINDING_BYTES,
   ),
   shading: Math.max(
-    prototypesOf(scene).reduce((n, mesh) => n + meshShadingBytes(mesh), 0),
+    scenePrototypes(scene).reduce((n, mesh) => n + meshShadingBytes(mesh), 0),
     EMPTY_BINDING_BYTES,
   ),
 });
@@ -1058,8 +1063,8 @@ export const meshSceneFitsDevice = (
     clusterRecordCount(scene) >= MESH_RECORD_LIMIT ||
     smallSceneLayout(scene).records >= MESH_RECORD_LIMIT ||
     storedTriangleCount(scene) >= MESH_RECORD_LIMIT ||
-    (scene.world !== undefined &&
-      isInstancedScene(scene) &&
+    logicalTriangleCount(scene) >= MESH_RECORD_LIMIT ||
+    (isInstancedScene(scene) &&
       worldLayout(scene.world, scene.clusters.length).shadingRows >=
         MESH_RECORD_LIMIT) ||
     packedQuadCount(scene) >= MESH_RECORD_LIMIT
@@ -1165,7 +1170,7 @@ export type SceneBuffers = {
   readonly positions: ArrayBuffer;
   readonly shading: ArrayBuffer;
   readonly rasterInstanceIds: Uint32Array<ArrayBuffer>;
-  readonly rasterDraws: PackedWorld["rasterDraws"];
+  readonly rasterDraws: readonly MeshRasterDraw[];
 };
 
 const copyInto = (
@@ -1209,7 +1214,7 @@ export const packSceneBuffers = (scene: Scene): SceneBuffers => {
   let positions = new ArrayBuffer(EMPTY_BINDING_BYTES);
   let shading = new ArrayBuffer(EMPTY_BINDING_BYTES);
   let rasterInstanceIds = Uint32Array.of(0);
-  let rasterDraws: PackedWorld["rasterDraws"] = scene.mesh
+  let rasterDraws: readonly MeshRasterDraw[] = scene.mesh
     ? [
         {
           triangles: triangleCount(scene.mesh.mesh),
@@ -1218,7 +1223,7 @@ export const packSceneBuffers = (scene: Scene): SceneBuffers => {
         },
       ]
     : [];
-  if (scene.mesh && scene.world !== undefined && isInstancedScene(scene)) {
+  if (scene.mesh && isInstancedScene(scene)) {
     const packed = packMeshWorld(scene.world, clusterRecords);
     f32.set(packed.clusterRecords, (clusterRecords * CLUSTER_STRIDE_BYTES) / 4);
     if (packed.positions.byteLength > 0) positions = packed.positions.buffer;

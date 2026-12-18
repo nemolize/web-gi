@@ -1,9 +1,10 @@
 import type { Vec3 } from "@/gi/math";
 import type { SceneMesh } from "@/gi/mesh";
 import { triangleCount } from "@/gi/mesh";
-import type { TopLevel } from "@/gi/mesh-instances";
-import { buildTopLevel, transformedBounds } from "@/gi/mesh-instances";
-import { hasEmissiveMaterial } from "@/gi/mesh-lights";
+import { transformedBounds } from "@/gi/mesh-instances";
+import { hasEmitter } from "@/gi/mesh-lights";
+import type { TopLevel } from "@/gi/mesh-top-level";
+import { buildTopLevel } from "@/gi/mesh-top-level";
 import {
   assertSurfaceRange,
   MESH_ID_BASE,
@@ -118,7 +119,7 @@ export const makeMeshWorld = (
   });
   if (
     !isFlatWorld(prototypes, instances) &&
-    prototypes.some(({ mesh }) => hasEmissiveMaterial(mesh))
+    prototypes.some(({ mesh }) => hasEmitter(mesh))
   ) {
     throw new RangeError(
       "An instanced world takes non-emissive prototypes only",
@@ -140,19 +141,6 @@ export const makeMeshWorld = (
 
 export const identityMeshWorld = (mesh: SceneMesh): MeshWorld =>
   makeMeshWorld([mesh], [{ prototypeId: 0, transform: IDENTITY_TRANSFORM }]);
-
-export const requireFlatMesh = (world: MeshWorld): SceneMesh => {
-  const [prototype] = world.prototypes;
-  if (
-    !isFlatWorld(world.prototypes, world.instances) ||
-    prototype === undefined
-  ) {
-    throw new RangeError(
-      "Flat rendering needs one prototype, one identity instance",
-    );
-  }
-  return prototype;
-};
 
 export const worldSurfaceId = (
   world: MeshWorld,

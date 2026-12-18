@@ -490,8 +490,6 @@ export const FLAG_PATH_TRACED = 1 << 15;
 /** The lighting divisor sits in the three bits from here up; zero reads as 1. */
 export const LIGHTING_DIVISOR_SHIFT = 16;
 export const FLAG_HAS_WATER = 1 << 19;
-/** Set from the scene: its mesh is several prototypes placed by instances. */
-export const FLAG_INSTANCED = 1 << 20;
 export const LIGHTING_DIVISORS = [1, 2, 3, 4] as const;
 export type LightingDivisor = (typeof LIGHTING_DIVISORS)[number];
 

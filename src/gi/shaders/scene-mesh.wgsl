@@ -4,15 +4,9 @@
 // the header, BVH nodes, materials and atlas after the clusters in `clusters`.
 // Integers ride as floats, exact below 2^24, like the cluster counts.
 //
-// An instanced scene (FLAG_INSTANCED) has several such regions, one per prototype,
-// each header holding in `hi.x` the prototype's first triangle in `meshPositions`
-// and in `hi.w` its first row in `meshShading`. The record at `uni.clusterCount`
-// is then the world header: `lo` = first instance record, instance count, first
-// top-level node, top-level node count. An instance is two records: `lo.xyz | hi.xyz`
-// of the first are rotation rows 0 and 1 with translation x and y in their `w`;
-// the second holds row 2 and translation z, then scale, the prototype's header
-// record and the instance's first surface id. A top-level node is `min.xyz, link,
-// max.xyz, leaf` in preorder (`mesh-instances.ts`).
+// An instanced scene has one such region per prototype (`scene-mesh-instances.wgsl`);
+// each header holds in `hi.x` the prototype's first triangle in `meshPositions` and in
+// `hi.w` its first row in `meshShading`.
 
 // Per triangle, five vec2f: p0.xy, p0.z p1.x, p1.yz, p2.xy, p2.z material.
 @group(0) @binding(3) var<storage, read> meshPositions: array<vec2f>;
@@ -38,53 +32,9 @@ fn loadMeshTriangle(tri: u32) -> MeshTriangle {
   return MeshTriangle(vec3f(a, b.x), vec3f(b.y, c.x, c.y), vec3f(d, e.x), e.y);
 }
 
-/** Header `lo.y`: vec2f per triangle in `meshShading`, from the prototype's own first row. */
+/** Header `lo.y`: vec2f per triangle in `meshShading`. */
 fn meshShadingBase(header: Cluster, tri: u32) -> u32 {
   return u32(header.hi.w) + (tri - u32(header.hi.x)) * u32(header.lo.y);
-}
-
-fn meshIsInstanced() -> bool {
-  return (uni.flags & FLAG_INSTANCED) != 0u;
-}
-
-struct MeshPlacement {
-  r0: vec3f,
-  r1: vec3f,
-  r2: vec3f,
-  translation: vec3f,
-  scale: f32,
-  header: u32,
-  surfaceBase: u32,
-}
-
-fn loadMeshPlacement(instance: u32) -> MeshPlacement {
-  let world = clusters[uni.clusterCount];
-  let base = u32(world.lo.x) + instance * 2u;
-  let a = clusters[base];
-  let b = clusters[base + 1u];
-  return MeshPlacement(
-    a.lo.xyz, a.hi.xyz, b.lo.xyz,
-    vec3f(a.lo.w, a.hi.w, b.lo.w),
-    b.hi.x, u32(b.hi.y), u32(b.hi.z),
-  );
-}
-
-/** World to prototype space: `R^T (p - T) / scale`; a direction skips the translation, so `t` is shared. */
-fn meshLocalPoint(place: MeshPlacement, p: vec3f) -> vec3f {
-  return meshLocalDirection(place, p - place.translation);
-}
-
-fn meshLocalDirection(place: MeshPlacement, d: vec3f) -> vec3f {
-  return (place.r0 * d.x + place.r1 * d.y + place.r2 * d.z) / place.scale;
-}
-
-fn meshWorldNormal(place: MeshPlacement, n: vec3f) -> vec3f {
-  return normalize(vec3f(dot(place.r0, n), dot(place.r1, n), dot(place.r2, n)));
-}
-
-fn meshWorldPoint(place: MeshPlacement, p: vec3f) -> vec3f {
-  return place.translation
-    + place.scale * vec3f(dot(place.r0, p), dot(place.r1, p), dot(place.r2, p));
 }
 
 /** Non-emissive mesh hits use this plus their triangle index. */
@@ -111,17 +61,6 @@ fn hasMesh() -> bool {
  * triangles, so each accepts a sliver beyond its edge; the closest wins.
  */
 const MESH_EDGE_SLACK: f32 = 1e-5;
-
-/** `segmentHitsBounds` with the origin offset taken in world space, whatever frame `ro` is in. */
-fn segmentHitsBoundsFrom(lo: vec3f, hi: vec3f, ro: vec3f, invRd: vec3f, tMin: f32, tMax: f32) -> bool {
-  let a = (lo - ro) * invRd;
-  let b = (hi - ro) * invRd;
-  let near = min(a, b);
-  let far = max(a, b);
-  let enter = max(max(near.x, near.y), max(near.z, tMin));
-  let exit = min(min(far.x, far.y), min(far.z, tMax));
-  return enter <= exit;
-}
 
 /** Moller-Trumbore with the analytic primary-ray culling rule on emitters. */
 fn intersectMeshTriangle(headerIndex: u32, tri: u32, ro: vec3f, rd: vec3f, tMin: f32, tMax: f32, primary: bool) -> f32 {
@@ -156,7 +95,7 @@ fn intersectMeshTriangle(headerIndex: u32, tri: u32, ro: vec3f, rd: vec3f, tMin:
 }
 
 /** One prototype's BVH: `ro`, `rd` in its space, `tMin` and `start.t` the world-space distances. */
-fn traceProtoClosest(headerIndex: u32, ro: vec3f, rd: vec3f, tMin: f32, start: MeshHit, primary: bool) -> MeshHit {
+fn traceMeshPrototypeClosest(headerIndex: u32, ro: vec3f, rd: vec3f, tMin: f32, start: MeshHit, primary: bool) -> MeshHit {
   var best = start;
   let header = clusters[headerIndex];
   let nodeBase = u32(header.lo.x);
@@ -167,7 +106,7 @@ fn traceProtoClosest(headerIndex: u32, ro: vec3f, rd: vec3f, tMin: f32, start: M
   var node = 0u;
   loop {
     let record = clusters[nodeBase + node];
-    if (segmentHitsBoundsFrom(record.lo.xyz, record.hi.xyz, ro, invRd, tMin, best.t)) {
+    if (segmentHitsBoundsBetween(record.lo.xyz, record.hi.xyz, ro, invRd, tMin, best.t)) {
       let count = u32(record.hi.w);
       let first = u32(record.lo.w);
       if (count == 0u) {
@@ -193,7 +132,7 @@ fn traceProtoClosest(headerIndex: u32, ro: vec3f, rd: vec3f, tMin: f32, start: M
   return best;
 }
 
-fn traceProtoOccluded(headerIndex: u32, ro: vec3f, rd: vec3f, tMin: f32, tMax: f32) -> bool {
+fn traceMeshPrototypeOccluded(headerIndex: u32, ro: vec3f, rd: vec3f, tMin: f32, tMax: f32) -> bool {
   let header = clusters[headerIndex];
   let nodeBase = u32(header.lo.x);
   let triBase = u32(header.hi.x);
@@ -203,7 +142,7 @@ fn traceProtoOccluded(headerIndex: u32, ro: vec3f, rd: vec3f, tMin: f32, tMax: f
   var node = 0u;
   loop {
     let record = clusters[nodeBase + node];
-    if (segmentHitsBoundsFrom(record.lo.xyz, record.hi.xyz, ro, invRd, tMin, tMax)) {
+    if (segmentHitsBoundsBetween(record.lo.xyz, record.hi.xyz, ro, invRd, tMin, tMax)) {
       let count = u32(record.hi.w);
       let first = u32(record.lo.w);
       if (count == 0u) {
@@ -234,7 +173,7 @@ fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32, primary: bool) -> MeshHit
   best.instance = MESH_NO_INSTANCE;
   let tMin = originOffset(ro);
   if (!meshIsInstanced()) {
-    return traceProtoClosest(uni.clusterCount, ro, rd, tMin, best, primary);
+    return traceMeshPrototypeClosest(uni.clusterCount, ro, rd, tMin, best, primary);
   }
   let world = clusters[uni.clusterCount];
   let topBase = u32(world.lo.z);
@@ -247,14 +186,14 @@ fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32, primary: bool) -> MeshHit
     }
     let record = clusters[topBase + index];
     let leaf = record.hi.w > 0.5;
-    if (!segmentHitsBoundsFrom(record.lo.xyz, record.hi.xyz, ro, invRd, tMin, best.t)) {
+    if (!segmentHitsBoundsBetween(record.lo.xyz, record.hi.xyz, ro, invRd, tMin, best.t)) {
       index = select(u32(record.lo.w), index + 1u, leaf);
       continue;
     }
     if (leaf) {
       let instance = u32(record.lo.w);
       let place = loadMeshPlacement(instance);
-      let hit = traceProtoClosest(
+      let hit = traceMeshPrototypeClosest(
         place.header, meshLocalPoint(place, ro), meshLocalDirection(place, rd),
         tMin, best, primary,
       );
@@ -271,7 +210,7 @@ fn traceMeshClosest(ro: vec3f, rd: vec3f, tMaxIn: f32, primary: bool) -> MeshHit
 fn traceMeshOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
   let tMin = originOffset(ro);
   if (!meshIsInstanced()) {
-    return traceProtoOccluded(uni.clusterCount, ro, rd, tMin, tMax);
+    return traceMeshPrototypeOccluded(uni.clusterCount, ro, rd, tMin, tMax);
   }
   let world = clusters[uni.clusterCount];
   let topBase = u32(world.lo.z);
@@ -284,13 +223,13 @@ fn traceMeshOccluded(ro: vec3f, rd: vec3f, tMax: f32) -> bool {
     }
     let record = clusters[topBase + index];
     let leaf = record.hi.w > 0.5;
-    if (!segmentHitsBoundsFrom(record.lo.xyz, record.hi.xyz, ro, invRd, tMin, tMax)) {
+    if (!segmentHitsBoundsBetween(record.lo.xyz, record.hi.xyz, ro, invRd, tMin, tMax)) {
       index = select(u32(record.lo.w), index + 1u, leaf);
       continue;
     }
     if (leaf) {
       let place = loadMeshPlacement(u32(record.lo.w));
-      if (traceProtoOccluded(
+      if (traceMeshPrototypeOccluded(
         place.header, meshLocalPoint(place, ro), meshLocalDirection(place, rd), tMin, tMax,
       )) {
         return true;
@@ -381,7 +320,6 @@ fn resolveMeshTriangle(headerIndex: u32, tri: u32, surfaceBase: u32, t: f32, ro:
   return hit;
 }
 
-/** The hit in world space; an instanced one is resolved in its prototype's space and mapped back. */
 fn resolveMeshHit(hit: MeshHit, ro: vec3f, rd: vec3f) -> HitInfo {
   if (hit.instance == MESH_NO_INSTANCE) {
     return resolveMeshTriangle(uni.clusterCount, hit.tri, 0u, hit.t, ro, rd);

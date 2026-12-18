@@ -1,7 +1,5 @@
 import type { MeshRasterDraw } from "@/gi/mesh-world-pack";
 
-export type { MeshRasterDraw };
-
 const INSTANCE_ID_BYTES = 4;
 
 export type MeshRasterViews = {

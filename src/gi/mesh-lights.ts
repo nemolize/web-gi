@@ -16,8 +16,10 @@ export const emittedPower = (surface: PlanarSurface): number =>
 const emitsLight = ({ emission }: { readonly emission: Vec3 }): boolean =>
   dot(emission, LUMINANCE) > 0;
 
-export const hasEmissiveMaterial = (mesh: TriangleMesh): boolean =>
-  mesh.materials.some(emitsLight);
+export const hasEmitter = (mesh: TriangleMesh): boolean =>
+  mesh.materialIds.some(
+    (id) => mesh.materials[id] !== undefined && emitsLight(mesh.materials[id]),
+  );
 
 export const collectMeshEmitters = ({
   mesh,
