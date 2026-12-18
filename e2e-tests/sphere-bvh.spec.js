@@ -21,13 +21,16 @@ test("matches linear traversal for primary, closest and bounded visibility rays"
     try {
       const {
         buildScene,
-        packClusters,
-        packGlassShapes,
-        packQuads,
+        packSceneBuffers,
+        smallSceneLayout,
         GLASS_SHAPE_STRIDE_BYTES,
         shapeCount,
       } = await import("/src/gi/scene.ts");
-      const { createUniformData } = await import("/src/gi/uniforms.ts");
+      const {
+        createUniformData,
+        SMALL_GLASS_BASE_OFFSET,
+        SMALL_LIGHT_BASE_OFFSET,
+      } = await import("/src/gi/uniforms.ts");
       const { composeScene } = await import("/src/gi/shaders/scene-source.ts");
       const field = buildScene("sphereField");
       const landmark = field.diffuseSpheres[0];
@@ -38,13 +41,19 @@ test("matches linear traversal for primary, closest and bounded visibility rays"
           { ...landmark, albedo: { x: 1, y: 1, z: 1 } },
         ],
       };
-      const shapeData = packGlassShapes(scene);
+      const packed = packSceneBuffers(scene);
+      const layout = smallSceneLayout(scene);
+      const glassOffset = layout.glassBase * 16;
+      const shapeBytes = packed.small.byteLength - glassOffset;
       const linearBytes = shapeCount(scene) * GLASS_SHAPE_STRIDE_BYTES;
       const uniform = createUniformData();
-      new Uint32Array(uniform).set(
+      const words = new Uint32Array(uniform);
+      words.set(
         [scene.clusters.length, scene.occluderClusterCount, shapeCount(scene)],
         45,
       );
+      words[SMALL_LIGHT_BASE_OFFSET / 4] = layout.lightBase;
+      words[SMALL_GLASS_BASE_OFFSET / 4] = layout.glassBase;
       const side = 64;
       const explicitRays = 9;
       const rayCount = explicitRays + side * side * 2;
@@ -59,10 +68,9 @@ test("matches linear traversal for primary, closest and bounded visibility rays"
       };
       const sceneResources = [
         [0, buffer(uniform, GPUBufferUsage.UNIFORM)],
-        [1, buffer(packQuads(scene), GPUBufferUsage.STORAGE)],
-        [3, buffer(packClusters(scene), GPUBufferUsage.STORAGE)],
+        [2, buffer(packed.clusters, GPUBufferUsage.STORAGE)],
       ];
-      const shapes = buffer(shapeData, GPUBufferUsage.STORAGE);
+      const small = buffer(packed.small, GPUBufferUsage.STORAGE);
       const output = device.createBuffer({
         size: byteCount,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
@@ -90,10 +98,10 @@ test("matches linear traversal for primary, closest and bounded visibility rays"
             rd = normalize(vec3f(-0.8, 0.06, 0.5));
           }
           if (n < 2u) {
-            ro = glassShapes[0].centerKind.xyz + vec3f(0.0, select(0.0, 0.5, n == 0u), 0.0);
+            ro = glassShapeAt(0u).centerKind.xyz + vec3f(0.0, select(0.0, 0.5, n == 0u), 0.0);
             rd = vec3f(0.0, select(1.0, -1.0, n == 0u), 0.0);
           } else if (n < ${explicitRays}u) {
-            let sphere = glassShapes[2];
+            let sphere = glassShapeAt(2u);
             let tangent = sphere.extentRadius.w * (0.999 + 0.001 * f32((n - 3u) % 3u));
             let dx = select(tangent, 0.0, n == 2u);
             let height = select(0.5, 20.0, n >= 6u);
@@ -134,7 +142,10 @@ test("matches linear traversal for primary, closest and bounded visibility rays"
               binding,
               resource: { buffer: resource },
             })),
-            { binding: 4, resource: { buffer: shapes, size } },
+            {
+              binding: 1,
+              resource: { buffer: small, size: glassOffset + size },
+            },
           ],
         });
         const encoder = device.createCommandEncoder();
@@ -152,9 +163,9 @@ test("matches linear traversal for primary, closest and bounded visibility rays"
         return values;
       };
       const linear = await run(false, linearBytes);
-      const accelerated = await run(true, shapeData.byteLength);
+      const accelerated = await run(true, shapeBytes);
       return {
-        hasTree: shapeData.byteLength > linearBytes,
+        hasTree: shapeBytes > linearBytes,
         mismatch: accelerated.findIndex(
           (word, index) => word !== linear[index],
         ),

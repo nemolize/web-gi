@@ -24,7 +24,7 @@ fn bdptSampleScatter(hit: HitInfo, incoming: vec3f, radianceTransport: bool, ran
     return scatter;
   }
   scatter.delta = true;
-  let ior = glassShapes[hit.materialIndex - 1u].tintIor.w;
+  let ior = glassShapeAt(hit.materialIndex - 1u).tintIor.w;
   let eta = select(ior, 1.0 / ior, hit.frontFace);
   let reflectance = fresnelReflectance(cosIncident, eta);
   if (random.z < reflectance || reflectance >= 1.0) {

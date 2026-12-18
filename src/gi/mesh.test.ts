@@ -275,14 +275,15 @@ describe("packMeshRegion", () => {
   };
   const sceneMesh: SceneMesh = makeSceneMesh(mesh);
 
-  it("lays the header, nodes, triangles and materials out as the header says", () => {
+  it("lays the header, nodes and materials out as the header says", () => {
     const start = 9;
-    const out = packMeshRegion(sceneMesh, start);
+    const packed = packMeshRegion(sceneMesh, start);
+    const out = packed.rest;
     const layout = meshLayout(sceneMesh, start);
     expect(out.length).toBe((layout.end - start) * 8);
     expect([out[0], out[1], out[2], out[3]]).toEqual([
       layout.nodes,
-      layout.triangles,
+      3,
       layout.materials,
       1,
     ]);
@@ -291,9 +292,15 @@ describe("packMeshRegion", () => {
       1, 2, 4,
     ]);
     const ordered = orderedPositions(sceneMesh);
-    const triangle0 = (layout.triangles - start) * 8;
-    expect(out[triangle0]).toBe(ordered[0]);
-    expect(out[triangle0 + 3]).toBe(sceneMesh.bvh.order[0]);
+    const { positions } = packed;
+    expect(positions.length).toBe(sceneMesh.bvh.order.length * 10);
+    expect(Array.from(positions.subarray(0, 9))).toEqual(
+      Array.from(ordered.subarray(0, 9)),
+    );
+    expect(positions[9]).toBe(
+      sceneMesh.mesh.materialIds[sceneMesh.bvh.order[0] ?? 0],
+    );
+    expect(packed.shading.length).toBe(sceneMesh.bvh.order.length * 6);
   });
 
   it("round-trips a unit normal through the octahedral coordinates", () => {

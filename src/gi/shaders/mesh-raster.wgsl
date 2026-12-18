@@ -12,26 +12,24 @@ struct VertexOutput {
 fn vs(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
   let triangle = vertexIndex / 3u;
   let corner = vertexIndex % 3u;
-  let record = u32(clusters[uni.clusterCount].lo.y) + triangle * 2u;
-  let first = clusters[record];
-  let second = clusters[record + 1u];
+  let vertices = loadMeshTriangle(triangle);
   let cam = uni.cam;
   var out: VertexOutput;
   out.triangle = triangle + 1u;
   // One-sided for primary rays, as `intersectMeshTriangle` has it.
   let facing = dot(
-    cross(first.hi.xyz - first.lo.xyz, second.lo.xyz - first.lo.xyz),
-    first.lo.xyz - cam.pos.xyz,
+    cross(vertices.p1 - vertices.p0, vertices.p2 - vertices.p0),
+    vertices.p0 - cam.pos.xyz,
   );
-  if (first.lo.w < 0.0 && facing > 0.0) {
+  if (vertices.material < 0.0 && facing > 0.0) {
     out.position = vec4f(0.0, 0.0, 0.0, 1.0);
     return out;
   }
-  var point = first.lo.xyz;
+  var point = vertices.p0;
   if (corner == 1u) {
-    point = first.hi.xyz;
+    point = vertices.p1;
   } else if (corner == 2u) {
-    point = second.lo.xyz;
+    point = vertices.p2;
   }
   let offset = point - cam.pos.xyz;
   let tanHalfFov = camTanHalfFov(cam);

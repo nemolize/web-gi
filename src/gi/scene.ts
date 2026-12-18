@@ -23,10 +23,15 @@ import {
 import type { SceneScale } from "@/gi/medium";
 import { mengerSponge } from "@/gi/menger-sponge";
 import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
-import { makeSceneMesh, MESH_RECORD_LIMIT } from "@/gi/mesh";
+import { makeSceneMesh, MESH_RECORD_LIMIT, triangleCount } from "@/gi/mesh";
 import type { MeshEmitter } from "@/gi/mesh-lights";
 import { collectMeshEmitters, emittedPower } from "@/gi/mesh-lights";
-import { meshLayout, packMeshRegion } from "@/gi/mesh-pack";
+import {
+  meshLayout,
+  meshPositionBytes,
+  meshShadingBytes,
+  packMeshRegion,
+} from "@/gi/mesh-pack";
 import { icosphere } from "@/gi/mesh-shapes";
 import type { MeshWorld } from "@/gi/mesh-world";
 import { identityMeshWorld } from "@/gi/mesh-world";
@@ -948,26 +953,63 @@ export const buildGeneratedTerrainScene = (mesh: SceneMesh): Scene =>
 const packedQuadCount = (scene: Scene): number =>
   scene.quads.length + scene.lights.filter((light) => light.meshEmitter).length;
 
+/** Bytes per storage binding: quads + lights + glass, clusters + mesh header, positions, shading. */
+export type SceneBindingBytes = {
+  readonly small: number;
+  readonly clusters: number;
+  readonly positions: number;
+  readonly shading: number;
+};
+
+export const smallSceneLayout = (
+  scene: Scene,
+): { lightBase: number; glassBase: number; records: number } => {
+  const lightBase = (packedQuadCount(scene) * QUAD_STRIDE_BYTES) / 16;
+  const glassBase = lightBase + scene.lights.length;
+  const glassRecords = glassRecordCount(scene);
+  return {
+    lightBase,
+    glassBase,
+    records: glassBase + (glassRecords * GLASS_SHAPE_STRIDE_BYTES) / 16,
+  };
+};
+
+const clusterRecordCount = (scene: Scene): number =>
+  scene.mesh
+    ? meshLayout(scene.mesh, scene.clusters.length).end
+    : scene.clusters.length;
+
+export const sceneBindingBytes = (scene: Scene): SceneBindingBytes => ({
+  small: Math.max(smallSceneLayout(scene).records, 1) * 16,
+  clusters: Math.max(clusterRecordCount(scene), 1) * CLUSTER_STRIDE_BYTES,
+  positions: scene.mesh ? meshPositionBytes(scene.mesh) : 0,
+  shading: scene.mesh ? meshShadingBytes(scene.mesh) : 0,
+});
+
 export const meshSceneFitsDevice = (
   scene: Scene,
   limits: { maxStorageBufferBindingSize: number; maxBufferSize: number },
 ): string | null => {
   if (scene.mesh === undefined) return null;
-  const records = meshLayout(scene.mesh, scene.clusters.length).end;
-  const quads = packedQuadCount(scene);
-  const bytes = Math.max(
-    records * CLUSTER_STRIDE_BYTES,
-    quads * QUAD_STRIDE_BYTES,
-    scene.lights.length * LIGHT_STRIDE_BYTES,
+  const bytes = sceneBindingBytes(scene);
+  const largest = Math.max(
+    bytes.small,
+    bytes.clusters,
+    bytes.positions,
+    bytes.shading,
   );
   const limit = Math.min(
     limits.maxStorageBufferBindingSize,
     limits.maxBufferSize,
   );
-  if (bytes > limit) {
-    return `The model needs ${(bytes / 1048576).toFixed(0)} MiB of GPU buffer; this device allows ${(limit / 1048576).toFixed(0)} MiB.`;
+  if (largest > limit) {
+    return `The model needs ${(largest / 1048576).toFixed(0)} MiB in its largest GPU buffer; this device allows ${(limit / 1048576).toFixed(0)} MiB per buffer.`;
   }
-  if (records >= MESH_RECORD_LIMIT || quads >= MESH_RECORD_LIMIT) {
+  if (
+    clusterRecordCount(scene) >= MESH_RECORD_LIMIT ||
+    triangleCount(scene.mesh.mesh) >= MESH_RECORD_LIMIT ||
+    packedQuadCount(scene) >= MESH_RECORD_LIMIT
+  ) {
     return "The model has more records than the shader can address.";
   }
   return null;
@@ -975,6 +1017,15 @@ export const meshSceneFitsDevice = (
 
 export const buildScene = (variant: SceneVariant): Scene =>
   assembleScene(SCENE_DEFINITIONS[variant]());
+
+const glassRecordCount = (scene: Scene): number => {
+  const count = shapeCount(scene);
+  const { length } = buildSphereBvh(
+    scene.diffuseSpheres,
+    scene.glassShapes.length,
+  );
+  return length === 0 ? count : count + 1 + length;
+};
 
 export const packGlassShapes = (scene: Scene): ArrayBuffer => {
   const count = shapeCount(scene);
@@ -1055,13 +1106,40 @@ export const packQuads = (scene: Scene): ArrayBuffer => {
   return buffer;
 };
 
-export const packClusters = (scene: Scene): ArrayBuffer => {
+export type SceneBuffers = {
+  readonly small: ArrayBuffer;
+  readonly clusters: ArrayBuffer;
+  readonly positions: ArrayBuffer;
+  readonly shading: ArrayBuffer;
+};
+
+const copyInto = (
+  target: Uint8Array,
+  source: ArrayBuffer,
+  offset: number,
+  bytes: number,
+): void => {
+  target.set(new Uint8Array(source, 0, bytes), offset);
+};
+
+const packSmallScene = (scene: Scene): ArrayBuffer => {
+  const { lightBase, glassBase, records } = smallSceneLayout(scene);
+  const out = new Uint8Array(Math.max(records, 1) * 16);
+  const quads = packQuads(scene);
+  copyInto(out, quads, 0, quads.byteLength);
+  copyInto(out, packLights(scene), lightBase * 16, scene.lights.length * 16);
+  if (shapeCount(scene) > 0) {
+    const glass = packGlassShapes(scene);
+    copyInto(out, glass, glassBase * 16, glass.byteLength);
+  }
+  return out.buffer;
+};
+
+export const packSceneBuffers = (scene: Scene): SceneBuffers => {
   const clusterRecords = scene.clusters.length;
-  const records = scene.mesh
-    ? meshLayout(scene.mesh, clusterRecords).end
-    : clusterRecords;
-  const buffer = new ArrayBuffer(Math.max(records, 1) * CLUSTER_STRIDE_BYTES);
-  const f32 = new Float32Array(buffer);
+  const records = clusterRecordCount(scene);
+  const clusters = new ArrayBuffer(Math.max(records, 1) * CLUSTER_STRIDE_BYTES);
+  const f32 = new Float32Array(clusters);
   scene.clusters.forEach((cluster, i) => {
     const base = (i * CLUSTER_STRIDE_BYTES) / 4;
     // Counts ride in the w lanes as floats: small integers are exact, and the
@@ -1072,6 +1150,8 @@ export const packClusters = (scene: Scene): ArrayBuffer => {
       base + 4,
     );
   });
+  let positions = new ArrayBuffer(0);
+  let shading = new ArrayBuffer(0);
   if (scene.mesh) {
     const emitters = new Map<number, number>();
     for (const light of scene.lights) {
@@ -1079,13 +1159,16 @@ export const packClusters = (scene: Scene): ArrayBuffer => {
         emitters.set(light.meshEmitter.triangleIndex, light.quadIndex);
       }
     }
-    f32.set(
-      packMeshRegion(scene.mesh, clusterRecords, emitters),
-      (clusterRecords * CLUSTER_STRIDE_BYTES) / 4,
-    );
+    const packed = packMeshRegion(scene.mesh, clusterRecords, emitters);
+    f32.set(packed.rest, (clusterRecords * CLUSTER_STRIDE_BYTES) / 4);
+    ({ buffer: positions } = packed.positions);
+    ({ buffer: shading } = packed.shading);
   }
-  return buffer;
+  return { small: packSmallScene(scene), clusters, positions, shading };
 };
+
+export const packClusters = (scene: Scene): ArrayBuffer =>
+  packSceneBuffers(scene).clusters;
 
 export const packLights = (scene: Scene): ArrayBuffer => {
   const buffer = new ArrayBuffer(
@@ -1094,7 +1177,7 @@ export const packLights = (scene: Scene): ArrayBuffer => {
   const view = new DataView(buffer);
   scene.lights.forEach((light, i) => {
     const base = i * LIGHT_STRIDE_BYTES;
-    view.setUint32(base, light.quadIndex, true);
+    view.setFloat32(base, light.quadIndex, true);
     view.setFloat32(base + 4, light.cdf, true);
     view.setFloat32(base + 8, light.selectPdf, true);
   });

@@ -29,13 +29,8 @@ export const runBdptRenderProbe = async (
       );
       const { createBdptInitialPasses } =
         await import("/src/gi/bdpt/initial-passes.ts");
-      const {
-        buildScene,
-        packQuads,
-        packLights,
-        packClusters,
-        packGlassShapes,
-      } = await import("/src/gi/scene.ts");
+      const { buildScene, packSceneBuffers, smallSceneLayout } =
+        await import("/src/gi/scene.ts");
       const { cameraBasis, DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
       const { createUniformData } = await import("/src/gi/uniforms.ts");
       const createPasses = reuse
@@ -81,31 +76,33 @@ export const runBdptRenderProbe = async (
           ],
           45,
         );
+        const small = smallSceneLayout(scene);
+        integers.set([small.lightBase, small.glassBase], 74);
         const upload = (label, data, usage = GPUBufferUsage.STORAGE) => {
           const buffer = device.createBuffer({
             label,
-            size: data.byteLength,
+            size: Math.max(data.byteLength, 16),
             usage: usage | GPUBufferUsage.COPY_DST,
           });
-          device.queue.writeBuffer(buffer, 0, data);
+          if (data.byteLength > 0) device.queue.writeBuffer(buffer, 0, data);
           return buffer;
         };
         const uniform = upload("uniforms", data, GPUBufferUsage.UNIFORM);
-        const quadData = packQuads(scene);
+        const packed = packSceneBuffers(scene);
         if (unlit) {
-          const dark = new Float32Array(quadData);
+          const dark = new Float32Array(packed.small);
           for (let index = 0; index < scene.quads.length; index++)
             dark.fill(0, index * 24 + 20, index * 24 + 23);
           integers[37] = 0;
           device.queue.writeBuffer(uniform, 0, data);
         }
-        const quads = upload("quads", quadData);
+        const smallBuffer = upload("small", packed.small);
         const resources = [
           uniform,
-          quads,
-          upload("lights", packLights(scene)),
-          upload("clusters", packClusters(scene)),
-          upload("glass", packGlassShapes(scene)),
+          smallBuffer,
+          upload("clusters", packed.clusters),
+          upload("mesh-positions", packed.positions),
+          upload("mesh-shading", packed.shading),
         ];
         const layout = device.createBindGroupLayout({
           entries: resources.map((_, binding) => ({
@@ -329,10 +326,10 @@ export const runBdptRenderProbe = async (
         const bdptMean =
           image.reduce((sum, value) => sum + value, 0) / (pixels * 3);
         passes.resetHistory?.();
-        const dark = new Float32Array(quadData);
+        const dark = new Float32Array(packed.small);
         for (let index = 0; index < scene.quads.length; index++)
           dark.fill(0, index * 24 + 20, index * 24 + 23);
-        device.queue.writeBuffer(quads, 0, quadData);
+        device.queue.writeBuffer(smallBuffer, 0, packed.small);
         integers[37] = 0;
         let darkCleared = true;
         for (let frame = frames; frame < frames + 2; frame++) {

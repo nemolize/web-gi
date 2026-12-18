@@ -2,15 +2,14 @@ import type { BdptCheckpoint } from "@/gi/bdpt/pipeline";
 import { createBdptRuntime } from "@/gi/bdpt/runtime";
 import { cameraBasis, DEFAULT_CAMERA } from "@/gi/camera";
 import type { DiagnosticSuite } from "@/gi/diagnostics/runner";
-import {
-  buildScene,
-  packClusters,
-  packGlassShapes,
-  packLights,
-  packQuads,
-} from "@/gi/scene";
+import { buildScene, packSceneBuffers, smallSceneLayout } from "@/gi/scene";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
-import { createUniformData, writeSkyAndSun } from "@/gi/uniforms";
+import {
+  createUniformData,
+  SMALL_GLASS_BASE_OFFSET,
+  SMALL_LIGHT_BASE_OFFSET,
+  writeSkyAndSun,
+} from "@/gi/uniforms";
 
 const run = async (
   device: GPUDevice,
@@ -77,20 +76,24 @@ const run = async (
     );
     u[50] = width;
     u[51] = height;
+    const small = smallSceneLayout(scene);
+    u[SMALL_LIGHT_BASE_OFFSET / 4] = small.lightBase;
+    u[SMALL_GLASS_BASE_OFFSET / 4] = small.glassBase;
     writeSkyAndSun(new DataView(data), scene, DEFAULT_SETTINGS);
+    const packed = packSceneBuffers(scene);
     const resources = [
       data,
-      packQuads(scene),
-      packLights(scene),
-      packClusters(scene),
-      packGlassShapes(scene),
+      packed.small,
+      packed.clusters,
+      packed.positions,
+      packed.shading,
     ].map((value, index) => {
       const result = buffer(
-        value.byteLength,
+        Math.max(value.byteLength, 16),
         GPUBufferUsage.COPY_DST |
           (index === 0 ? GPUBufferUsage.UNIFORM : GPUBufferUsage.STORAGE),
       );
-      device.queue.writeBuffer(result, 0, value);
+      if (value.byteLength > 0) device.queue.writeBuffer(result, 0, value);
       return result;
     });
     const uniform = resources[0];

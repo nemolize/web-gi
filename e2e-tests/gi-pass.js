@@ -37,8 +37,12 @@ export const runGiPass = (page, options) =>
       );
       try {
         device.pushErrorScope("validation");
-        const { createUniformData, RESERVOIR_STRIDE_OFFSET } =
-          await import("/src/gi/uniforms.ts");
+        const {
+          createUniformData,
+          RESERVOIR_STRIDE_OFFSET,
+          SMALL_GLASS_BASE_OFFSET,
+          SMALL_LIGHT_BASE_OFFSET,
+        } = await import("/src/gi/uniforms.ts");
         const sized = (data, usage) => {
           const resource = device.createBuffer({
             size: Math.max(16, data.byteLength),
@@ -47,14 +51,14 @@ export const runGiPass = (page, options) =>
           device.queue.writeBuffer(resource, 0, data);
           return resource;
         };
+        const quadFloats = new Float32Array(scene.quads ?? 64);
+        const lightFloats = 8;
+        const small = new Float32Array(quadFloats.length + lightFloats + 24);
+        small.set(quadFloats);
         const sceneBuffers = [
-          scene.quads ?? 64,
-          8,
-          scene.clusters ?? 16,
-          32,
-        ].map((contents) =>
-          sized(new Float32Array(contents), GPUBufferUsage.STORAGE),
-        );
+          small,
+          new Float32Array(scene.clusters ?? 16),
+        ].map((contents) => sized(contents, GPUBufferUsage.STORAGE));
         const views = textures.map((data) => {
           const resource = device.createTexture({
             size: [capacity, capacity],
@@ -78,7 +82,7 @@ export const runGiPass = (page, options) =>
         const layout0 = device.createBindGroupLayout({
           entries: [
             entry(0, { buffer: { type: "uniform" } }),
-            ...[1, 2, 3, 4].map((binding) => entry(binding, readOnly)),
+            ...[1, 2].map((binding) => entry(binding, readOnly)),
           ],
         });
         const layout1 = device.createBindGroupLayout({
@@ -112,6 +116,9 @@ export const runGiPass = (page, options) =>
         for (const [word, values] of floats) asFloats.set(values, word);
         for (const [word, values] of integers) asIntegers.set(values, word);
         asIntegers[RESERVOIR_STRIDE_OFFSET / 4] = capacity;
+        asIntegers[SMALL_LIGHT_BASE_OFFSET / 4] = quadFloats.length / 4;
+        asIntegers[SMALL_GLASS_BASE_OFFSET / 4] =
+          (quadFloats.length + lightFloats) / 4;
 
         const input = new Float32Array(reservoirs);
         const output = device.createBuffer({

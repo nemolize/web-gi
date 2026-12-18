@@ -4,13 +4,8 @@ export const runBatchedProbe = (page, workgroupSize, cap) =>
       const { createBdptRuntime } = await import("/src/gi/bdpt/runtime.ts");
       const { cameraBasis, DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
       const { createUniformData } = await import("/src/gi/uniforms.ts");
-      const {
-        buildScene,
-        packQuads,
-        packLights,
-        packClusters,
-        packGlassShapes,
-      } = await import("/src/gi/scene.ts");
+      const { buildScene, packSceneBuffers, smallSceneLayout } =
+        await import("/src/gi/scene.ts");
       const device = await (
         await navigator.gpu.requestAdapter()
       ).requestDevice();
@@ -81,20 +76,23 @@ export const runBatchedProbe = (page, workgroupSize, cap) =>
           45,
         );
         words.set([width, height], 50);
+        const small = smallSceneLayout(scene);
+        words.set([small.lightBase, small.glassBase], 74);
+        const packed = packSceneBuffers(scene);
         const resources = [
           data,
-          packQuads(scene),
-          packLights(scene),
-          packClusters(scene),
-          packGlassShapes(scene),
+          packed.small,
+          packed.clusters,
+          packed.positions,
+          packed.shading,
         ].map((value, index) => {
           const buffer = device.createBuffer({
-            size: value.byteLength,
+            size: Math.max(value.byteLength, 16),
             usage:
               GPUBufferUsage.COPY_DST |
               (index === 0 ? GPUBufferUsage.UNIFORM : GPUBufferUsage.STORAGE),
           });
-          device.queue.writeBuffer(buffer, 0, value);
+          if (value.byteLength > 0) device.queue.writeBuffer(buffer, 0, value);
           return buffer;
         });
         const layout = device.createBindGroupLayout({

@@ -29,8 +29,13 @@ test("DI temporal reuse reads the previous frame's reservoir at its own size", a
       );
       try {
         device.pushErrorScope("validation");
-        const { createUniformData, UNIFORM_BYTES, RESERVOIR_STRIDE_OFFSET } =
-          await import("/src/gi/uniforms.ts");
+        const {
+          createUniformData,
+          UNIFORM_BYTES,
+          RESERVOIR_STRIDE_OFFSET,
+          SMALL_GLASS_BASE_OFFSET,
+          SMALL_LIGHT_BASE_OFFSET,
+        } = await import("/src/gi/uniforms.ts");
         const sized = (data, usage) => {
           const resource = device.createBuffer({
             size: Math.max(16, data.byteLength),
@@ -47,13 +52,11 @@ test("DI temporal reuse reads the previous frame's reservoir at its own size", a
           ...[1, 1, 1, 0],
           ...[1, 1, 1, 0],
         ]);
-        const light = new ArrayBuffer(16);
-        new Uint32Array(light)[0] = 0;
-        new Float32Array(light).set([1, 1], 1);
-        const quads = sized(quad, GPUBufferUsage.STORAGE);
-        const lights = sized(new Uint8Array(light), GPUBufferUsage.STORAGE);
+        const small = sized(
+          new Float32Array([...quad, 0, 1, 1, 0, ...new Array(12).fill(0)]),
+          GPUBufferUsage.STORAGE,
+        );
         const clusters = sized(new Float32Array(8), GPUBufferUsage.STORAGE);
-        const glass = sized(new Float32Array(12), GPUBufferUsage.STORAGE);
 
         const texture = (pixel) => {
           const resource = device.createTexture({
@@ -84,7 +87,7 @@ test("DI temporal reuse reads the previous frame's reservoir at its own size", a
         const layout0 = device.createBindGroupLayout({
           entries: [
             entry(0, { buffer: { type: "uniform" } }),
-            ...[1, 2, 3, 4].map((binding) =>
+            ...[1, 2].map((binding) =>
               entry(binding, { buffer: { type: "read-only-storage" } }),
             ),
           ],
@@ -124,6 +127,8 @@ test("DI temporal reuse reads the previous frame's reservoir at its own size", a
           integers[50] = previous;
           integers[51] = previous;
           integers[RESERVOIR_STRIDE_OFFSET / 4] = capacity;
+          integers[SMALL_LIGHT_BASE_OFFSET / 4] = 6;
+          integers[SMALL_GLASS_BASE_OFFSET / 4] = 7;
           const uniform = sized(uniforms, GPUBufferUsage.UNIFORM);
           if (uniforms.byteLength !== UNIFORM_BYTES) errors.push("size");
           const prevReservoirs = new Float32Array(
@@ -150,12 +155,10 @@ test("DI temporal reuse reads the previous frame's reservoir at its own size", a
           ].map((resource) => resource.createView());
           const group0 = device.createBindGroup({
             layout: layout0,
-            entries: [uniform, quads, lights, clusters, glass].map(
-              (resource, binding) => ({
-                binding,
-                resource: { buffer: resource },
-              }),
-            ),
+            entries: [uniform, small, clusters].map((resource, binding) => ({
+              binding,
+              resource: { buffer: resource },
+            })),
           });
           const group1 = device.createBindGroup({
             layout: layout1,

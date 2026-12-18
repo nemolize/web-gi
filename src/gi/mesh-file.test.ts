@@ -64,7 +64,7 @@ describe("the mesh file", () => {
       undefined,
     ]);
     const materialsAt = meshLayout(decoded, 0).materials * 8;
-    const gpu = packMeshRegion(decoded, 0);
+    const gpu = packMeshRegion(decoded, 0).rest;
     expect(gpu[materialsAt + 7]).toBe(0x40000);
     expect(gpu[materialsAt + 15]).toBe(0);
 
@@ -93,7 +93,7 @@ describe("the mesh file", () => {
     expect(decoded.mesh.texture).toEqual(texture);
     expect(decoded.mesh.materials[0]?.surface).toBe("water");
     const materialAt = meshLayout(decoded, 0).materials * 8;
-    expect(packMeshRegion(decoded, 0)[materialAt + 7]).toBe(0x50000);
+    expect(packMeshRegion(decoded, 0).rest[materialAt + 7]).toBe(0x50000);
   });
 
   it("rejects what the shader could not trust", () => {
