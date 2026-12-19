@@ -429,23 +429,42 @@ type Site = {
   readonly build: (builder: Builder, cx: number, cz: number) => void;
 };
 
+const facingRoad =
+  (build: Site["build"]): Site["build"] =>
+  (builder, cx, cz) => {
+    const { positions, normals } = builder.sink;
+    const from = positions.length;
+    build(builder, cx, cz);
+    const sign = cx < 0 ? 1 : -1;
+    for (let i = from; i < positions.length; i += 3) {
+      const lx = (positions[i] ?? 0) - cx;
+      const lz = (positions[i + 2] ?? 0) - cz;
+      positions[i] = cx + sign * lz;
+      positions[i + 2] = cz - sign * lx;
+      const nx = normals[i] ?? 0;
+      const nz = normals[i + 2] ?? 0;
+      normals[i] = sign * nz;
+      normals[i + 2] = -sign * nx;
+    }
+  };
+
 const SITES: readonly Site[] = [
-  { pad: 0, build: appendChaya },
+  { pad: 0, build: facingRoad(appendChaya) },
   { pad: 1, build: appendSessha },
   { pad: 2, build: appendShoro },
   { pad: 3, build: appendEmaDo },
-  { pad: 4, build: appendKura },
-  { pad: 5, build: appendChaya },
+  { pad: 4, build: facingRoad(appendKura) },
+  { pad: 5, build: facingRoad(appendChaya) },
   { pad: 6, build: appendSessha },
   { pad: 7, build: appendShoro },
   { pad: 8, build: appendMachiya },
   { pad: 9, build: appendYagura },
   { pad: 10, build: appendMachiya },
-  { pad: 11, build: appendKura },
+  { pad: 11, build: facingRoad(appendKura) },
   { pad: 12, build: appendSessha },
   { pad: 13, build: appendMachiya },
   { pad: 14, build: appendYagura },
-  { pad: 15, build: appendChaya },
+  { pad: 15, build: facingRoad(appendChaya) },
 ];
 
 export const appendPadPaths = (builder: Builder): void => {
