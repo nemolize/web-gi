@@ -1,4 +1,9 @@
 import {
+  appendGoods,
+  STALL_KINDS,
+  type StallKind,
+} from "@/gi/festival-shrine-goods";
+import {
   LANTERN_FRAME_ID,
   LANTERN_PAPER_ID,
   materialId,
@@ -101,29 +106,57 @@ export const appendLanternPole = (
   });
 };
 
-type StallSite = {
+export type StallSite = {
   readonly cx: number;
   readonly cz: number;
   readonly front: 1 | -1;
   readonly lit: boolean;
+  readonly kind: StallKind;
+  readonly awning: readonly [MaterialName, MaterialName];
 };
 
-export const STALLS = [
-  { cx: -8.5, cz: 2, front: 1, lit: true },
-  { cx: -8.5, cz: -9, front: 1, lit: true },
-  { cx: -8.5, cz: 8, front: 1, lit: false },
-  { cx: 8.5, cz: 7, front: -1, lit: false },
-  { cx: 10, cz: -20, front: -1, lit: true },
-  { cx: 10, cz: -27, front: -1, lit: true },
-  { cx: 10, cz: -34, front: -1, lit: false },
-] as const satisfies readonly StallSite[];
+const AWNINGS: readonly (readonly [MaterialName, MaterialName])[] = [
+  ["clothRed", "clothWhite"],
+  ["indigo", "clothWhite"],
+  ["goodsGold", "clothWhite"],
+  ["bamboo", "clothWhite"],
+];
+
+const STALL_ROWS: readonly {
+  readonly cx: number;
+  readonly front: 1 | -1;
+  readonly zs: readonly number[];
+  readonly lit: readonly number[];
+}[] = [
+  {
+    cx: -8.5,
+    front: 1,
+    zs: [12, 8.4, 4.8, 1.2, -2.4, -6, -9.6, -13.2, -16.8],
+    lit: [1.2, -9.6],
+  },
+  { cx: 8.5, front: -1, zs: [12, 8.4, 4.8], lit: [] },
+  { cx: 10, front: -1, zs: [-20, -23.5, -27, -30.5, -34], lit: [-20, -27] },
+];
+
+export const STALLS: readonly StallSite[] = STALL_ROWS.flatMap(
+  ({ cx, front, zs, lit }, row) =>
+    zs.map((cz, i): StallSite => ({
+      cx,
+      cz,
+      front,
+      lit: lit.includes(cz),
+      kind: STALL_KINDS[(i + row * 3) % STALL_KINDS.length] ?? "goldfish",
+      awning: AWNINGS[(i + row) % AWNINGS.length] ??
+        AWNINGS[0] ?? ["clothRed", "clothWhite"],
+    })),
+);
 
 const STALL_HALF_WIDTH = 1.5;
 const AWNING_STRIPS = 6;
 
 export const appendStall = (
   { sink, random }: Builder,
-  { cx, cz, front, lit }: StallSite,
+  { cx, cz, front, lit, kind, awning }: StallSite,
 ): Hung[] => {
   const world = (lx: number, y: number, lz: number): Point => [
     cx + front * lz,
@@ -155,7 +188,7 @@ export const appendStall = (
       );
   const strip = (STALL_HALF_WIDTH * 2) / AWNING_STRIPS;
   for (let i = 0; i < AWNING_STRIPS; i++) {
-    const material = materialId(i % 2 === 0 ? "clothRed" : "clothWhite");
+    const material = materialId(i % 2 === 0 ? awning[0] : awning[1]);
     const lx0 = -STALL_HALF_WIDTH + i * strip;
     const lx1 = lx0 + strip;
     appendQuadFacing(
@@ -186,19 +219,32 @@ export const appendStall = (
     world(-STALL_HALF_WIDTH, 2.28, 1),
     [0, -1, 0],
   );
-  const goods: MaterialName[] = ["goodsGold", "goodsPale", "clothRed"];
-  for (let i = 0; i < 5; i++) {
-    const size = 0.1 + random() * 0.05;
-    const lx = -1.2 + i * 0.6 + jitter(random, 0.05);
-    box(
-      goods[Math.floor(random() * goods.length)] ?? "goodsGold",
-      [lx - size, 1, 0.3],
-      [lx + size, 1 + 2 * size, 0.3 + 2 * size],
-    );
-  }
+  appendGoods(kind, { sink, random, at: world, box, front });
   for (const lx of [-0.9, 0, 0.9])
     box("indigo", [lx - 0.35, 1.5, 0.98], [lx + 0.35, 2.05, 1.02]);
-  if (!lit) return [];
+  if (!lit) {
+    for (const side of [-1, 1]) {
+      const [x, , z] = world(side * 1.3, 0, 0.95);
+      appendBox(
+        sink,
+        LANTERN_FRAME_ID,
+        [x - 0.17, 1.55, z - 0.17],
+        [x + 0.17, 1.59, z + 0.17],
+        false,
+      );
+      appendFrustum(sink, materialId("paperDim"), {
+        cx: x,
+        cz: z,
+        y0: 1.1,
+        y1: 1.55,
+        r0: 0.17,
+        r1: 0.19,
+        sides: 6,
+        smooth: true,
+      });
+    }
+    return [];
+  }
   return [-1, 1].map((side) => {
     const [x, , z] = world(side * 1.3, 0, 0.95);
     return { x, top: 2.05, z };
@@ -206,13 +252,11 @@ export const appendStall = (
 };
 
 export const TREES: readonly (readonly [number, number])[] = [
-  [-6.2, -16],
   [20.5, -8],
   [21, -17],
   [-6.5, -27],
   [5, -32],
   [13, -29],
-  [-15, -8],
   [-19, 4],
   [24, -3],
   [27, -14],
@@ -232,6 +276,7 @@ const BLOSSOM_TINTS: readonly MaterialName[] = [
 export const appendTree = (
   { sink, random }: Builder,
   [tx, tz]: readonly [number, number],
+  detailed = true,
 ): void => {
   const x = tx + jitter(random, 0.6);
   const z = tz + jitter(random, 0.6);
@@ -263,7 +308,7 @@ export const appendTree = (
       icosphere(
         vec3(0, 0, 0),
         radius,
-        BLOB_SUBDIVISIONS,
+        detailed ? BLOB_SUBDIVISIONS : 1,
         MATERIALS[tint],
         true,
       ),

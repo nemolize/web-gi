@@ -82,7 +82,7 @@ const BEFORE: Record<string, string> = {
   generatedTerrain:
     "ae6ebe95a397976458dd47b9e4cf3b89a3ca26b906d75285595afb96bddc56a0",
   festivalShrine:
-    "fdb939f74b26952653c441a92f3a00b138245186274643c63d73ef459cec615d",
+    "3816ea65c51340bab7e31115b197e56958a70c0db381f2c65a2c0d15ce7beebd",
   rooftopCity:
     "3d6be210854bebfd19b8282186c4748b24b338739c4c999d1f88a34b2a301572",
   streetLowOccluders:

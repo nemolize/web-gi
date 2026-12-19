@@ -14,10 +14,10 @@ import { icosphere } from "@/gi/mesh-shapes";
 type Rect = readonly [number, number, number, number];
 
 const KEEP_CLEAR: readonly Rect[] = [
-  [-5.6, 5.6, -37, 24],
+  [-5.6, 5.6, -49, 32],
   [5, 19, -17.5, -0.5],
   [-20.5, -7.5, -36.5, -23.5],
-  [-8, 8, -47, -34],
+  [-30, 30, -75, -37],
 ];
 
 const clearOf = (x: number, z: number): boolean =>
@@ -32,17 +32,17 @@ export const appendGravelAndKerbs = ({ sink, random }: Builder): void => {
     appendQuadFacing(
       sink,
       materialId("gravel"),
-      [Math.min(x0, x1), 0.012, -36],
-      [Math.min(x0, x1), 0.012, 22],
-      [Math.max(x0, x1), 0.012, 22],
-      [Math.max(x0, x1), 0.012, -36],
+      [Math.min(x0, x1), 0.012, -48],
+      [Math.min(x0, x1), 0.012, 30],
+      [Math.max(x0, x1), 0.012, 30],
+      [Math.max(x0, x1), 0.012, -48],
       [0, 1, 0],
     );
     appendBox(
       sink,
       materialId("paving"),
-      [Math.min(x0, x1) - 0.08 * side, 0, -36],
-      [Math.min(x0, x1) + 0.08 * side, 0.11, 22],
+      [Math.min(x0, x1) - 0.08 * side, 0, -48],
+      [Math.min(x0, x1) + 0.08 * side, 0.11, 30],
       false,
     );
   }
@@ -143,8 +143,6 @@ export const appendMaple = (
 };
 
 export const MAPLES: readonly (readonly [number, number])[] = [
-  [-10, -13],
-  [-12, -3],
   [22, -24],
   [15, -40],
   [-23, -40],

@@ -89,32 +89,32 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
 The closed-room scenes use diffuse walls and floors. The open scenes include a
 white furnace for checking energy conservation.
 
-| Scene                      | What it is for                                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Cornell box**            | The classic single ceiling emitter and two blocks                                                           |
-| **Cornell torus knot**     | A procedural triangle mesh on a plinth under the classic ceiling emitter                                    |
-| **Glass sphere & cuboids** | Three clear analytic dielectrics with reflected and refracted room detail                                   |
-| **Two rooms**              | A partition with one doorway: the near half is lit only through the opening and by bounce                   |
-| **Cove light**             | An upward-facing emitter behind a lip: the room below it is lit by the bounce off the ceiling               |
-| **Pillars**                | Nine pillars under a broad emitter — overlapping penumbrae and contact regions                              |
-| **Window room**            | The Cornell room with a window: indoor light, indirect light and a sunlit patch from the sun                |
-| **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                                            |
-| **Sphere field**           | 208 seeded small spheres and four larger diffuse and glass spheres under daylight                           |
-| **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                                     |
-| **Menger sponge**          | A procedural mesh under sun and sky with deep cavities, shadows and interreflection                         |
-| **Sunset dunes**           | Seeded sand ridges under a low sun, with long shadows and an atmospheric sky                                |
-| **Rooftop city**           | Seeded white towers with saturated red, blue, orange, green and yellow accents under a high sun             |
-| **Festival shrine**        | A seeded dusk shrine lit by paper lanterns: torii, pagoda, worship hall, stalls, banners, cedars and a pond |
-| **Generated terrain**      | A seeded coast and river from the `city-gen` package, lit by the afternoon sun and sky                      |
-| **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                               |
-| **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))                            |
-| **Shibuya**                | A kilometre of dense, tall blocks around the Scramble Crossing ([source](docs/shibuya.md))                  |
-| **Shinjuku**               | Nishi-Shinjuku, Kabukicho, and the Docomo tower ([source](docs/shinjuku.md))                                |
-| **London**                 | London Bridge, The Shard and the Thames from AccuCities ([source](docs/london.md))                          |
-| **New York**               | Grand Central and the Midtown street grid ([source](docs/new-york.md))                                      |
-| **Chicago**                | Downtown towers from lidar, with the river and lake from NHD ([source](docs/chicago.md))                    |
-| **Berlin**                 | Museum Island to Alexanderplatz from the city's LoD2 buildings ([source](docs/berlin.md))                   |
-| **San Francisco**          | A sunset diorama: a hilly peninsula, a red bridge and a bay ([source](docs/san-francisco.md))               |
+| Scene                      | What it is for                                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Cornell box**            | The classic single ceiling emitter and two blocks                                                                                                |
+| **Cornell torus knot**     | A procedural triangle mesh on a plinth under the classic ceiling emitter                                                                         |
+| **Glass sphere & cuboids** | Three clear analytic dielectrics with reflected and refracted room detail                                                                        |
+| **Two rooms**              | A partition with one doorway: the near half is lit only through the opening and by bounce                                                        |
+| **Cove light**             | An upward-facing emitter behind a lip: the room below it is lit by the bounce off the ceiling                                                    |
+| **Pillars**                | Nine pillars under a broad emitter — overlapping penumbrae and contact regions                                                                   |
+| **Window room**            | The Cornell room with a window: indoor light, indirect light and a sunlit patch from the sun                                                     |
+| **Outdoor**                | Open ground with boxes and spheres, lit by the sun and sky alone                                                                                 |
+| **Sphere field**           | 208 seeded small spheres and four larger diffuse and glass spheres under daylight                                                                |
+| **White furnace**          | A diffuse sphere with half the linear radiance of its uniform white sky                                                                          |
+| **Menger sponge**          | A procedural mesh under sun and sky with deep cavities, shadows and interreflection                                                              |
+| **Sunset dunes**           | Seeded sand ridges under a low sun, with long shadows and an atmospheric sky                                                                     |
+| **Rooftop city**           | Seeded white towers with saturated red, blue, orange, green and yellow accents under a high sun                                                  |
+| **Festival shrine**        | A seeded dusk shrine lit by paper lanterns: a grand gate and cloister, worship halls, pagoda, eight kinds of festival stalls, banners and a pond |
+| **Generated terrain**      | A seeded coast and river from the `city-gen` package, lit by the afternoon sun and sky                                                           |
+| **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                                                                    |
+| **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))                                                                 |
+| **Shibuya**                | A kilometre of dense, tall blocks around the Scramble Crossing ([source](docs/shibuya.md))                                                       |
+| **Shinjuku**               | Nishi-Shinjuku, Kabukicho, and the Docomo tower ([source](docs/shinjuku.md))                                                                     |
+| **London**                 | London Bridge, The Shard and the Thames from AccuCities ([source](docs/london.md))                                                               |
+| **New York**               | Grand Central and the Midtown street grid ([source](docs/new-york.md))                                                                           |
+| **Chicago**                | Downtown towers from lidar, with the river and lake from NHD ([source](docs/chicago.md))                                                         |
+| **Berlin**                 | Museum Island to Alexanderplatz from the city's LoD2 buildings ([source](docs/berlin.md))                                                        |
+| **San Francisco**          | A sunset diorama: a hilly peninsula, a red bridge and a bay ([source](docs/san-francisco.md))                                                    |
 
 To share a Generated terrain configuration, open a URL with
 `?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.25`.

@@ -43,6 +43,7 @@ export const MATERIAL_NAMES = [
   "petal",
   "hill",
   "roofTileB",
+  "pastelBlue",
 ] as const;
 
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
@@ -81,6 +82,7 @@ export const MATERIALS: Record<MaterialName, MeshMaterial> = {
   petal: dull(0.9, 0.7, 0.76),
   hill: dull(0.05, 0.09, 0.07),
   roofTileB: dull(0.2, 0.18, 0.17),
+  pastelBlue: dull(0.55, 0.75, 0.9),
 };
 
 export const materialId = (name: MaterialName): number =>

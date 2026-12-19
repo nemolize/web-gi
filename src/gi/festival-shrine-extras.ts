@@ -171,8 +171,10 @@ const STONE_LANTERNS: readonly (readonly [number, number])[] = [
   [-5.6, -20],
   [12, -19.5],
   [16, -19.5],
-  [2.2, -38],
-  [-2.2, -38],
+  [3.8, -36],
+  [-3.8, -36],
+  [4.2, -47],
+  [-4.2, -47],
 ];
 
 const appendEmaRack = (
@@ -203,7 +205,7 @@ const appendEmaRack = (
     }
 };
 
-const appendHipRoof = (
+export const appendHipRoof = (
   { sink }: Builder,
   material: number,
   [x0, x1]: readonly [number, number],
@@ -262,7 +264,7 @@ const appendHipRoof = (
   appendBox(sink, material, [rx0, top, zc - 0.25], [rx1, top + 0.3, zc + 0.25]);
 };
 
-const HAIDEN = { cx: 0, cz: -41 } as const;
+export const HAIDEN = { cx: 0, cz: -52 } as const;
 
 const appendHaiden = (builder: Builder): void => {
   const { sink } = builder;
@@ -398,20 +400,20 @@ const appendCedar = ({ sink, random }: Builder, x: number, z: number): void => {
 };
 
 const CEDAR_ROWS: readonly (readonly [number, number])[] = [
-  ...Array.from({ length: 15 }, (_, i): readonly [number, number] => [
-    -30 + i * 4.3,
-    -56,
+  ...Array.from({ length: 23 }, (_, i): readonly [number, number] => [
+    -48 + i * 4.3,
+    -80,
   ]),
-  ...Array.from({ length: 14 }, (_, i): readonly [number, number] => [
-    -28 + i * 4.3 + 2,
-    -63,
+  ...Array.from({ length: 22 }, (_, i): readonly [number, number] => [
+    -46 + i * 4.3,
+    -87,
   ]),
-  ...Array.from({ length: 6 }, (_, i): readonly [number, number] => [
-    -30,
+  ...Array.from({ length: 8 }, (_, i): readonly [number, number] => [
+    -33,
     -10 - i * 9,
   ]),
-  ...Array.from({ length: 6 }, (_, i): readonly [number, number] => [
-    32,
+  ...Array.from({ length: 8 }, (_, i): readonly [number, number] => [
+    34,
     -8 - i * 9,
   ]),
 ];
@@ -486,7 +488,7 @@ export const appendExtras = (
     appendTamagaki(builder, -20, -8, -36, -24, 0.8);
   });
   add(() => {
-    appendTamagaki(builder, -7.5, 7.5, -46, -36, 0.9);
+    appendTamagaki(builder, -7.5, 7.5, HAIDEN.cz - 5, HAIDEN.cz + 5, 0.9);
   });
   add(() => {
     appendPondScenery(builder);

@@ -14,8 +14,8 @@ import {
 } from "@/gi/festival-shrine-shapes";
 
 const APPROACH_HALF_WIDTH = 3;
-const APPROACH_NEAR_Z = 22;
-const APPROACH_FAR_Z = -34;
+const APPROACH_NEAR_Z = 30;
+const APPROACH_FAR_Z = -48;
 const TILE_LENGTH = 2;
 const TILE_GAP = 0.08;
 const TILE_COLUMNS = 4;

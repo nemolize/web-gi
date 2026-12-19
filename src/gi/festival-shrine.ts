@@ -1,3 +1,14 @@
+import {
+  appendCloister,
+  appendCourtFloor,
+  appendHonden,
+  appendKaguraden,
+  appendKomainu,
+  appendSanmon,
+  appendShinboku,
+  appendTemizuya,
+  SANMON_Z,
+} from "@/gi/festival-shrine-compound";
 import { appendExtras } from "@/gi/festival-shrine-extras";
 import {
   appendBambooClump,
@@ -138,9 +149,9 @@ export const makeFestivalShrine = (
         stallLanterns.push(...appendStall(builder, site));
       }),
     );
-  const trees = TREES.map((site) =>
+  const trees = TREES.map((site, index) =>
     part(builder, () => {
-      appendTree(builder, site);
+      appendTree(builder, site, index < 6);
     }),
   );
 
@@ -158,6 +169,15 @@ export const makeFestivalShrine = (
   appendHills(detail);
   appendPagodaOrnament(detail);
   appendHaidenOrnament(detail);
+  appendSanmon(detail);
+  appendCloister(detail);
+  appendCourtFloor(detail);
+  appendHonden(detail);
+  appendKaguraden(detail, -14, -52);
+  appendTemizuya(detail, 14, -48);
+  appendKomainu(detail, -4.4, -46, 1);
+  appendKomainu(detail, 4.4, -46, 1);
+  appendShinboku(detail, 15, -62);
   appendStringLanterns(detail);
 
   const lanterns: TriangleRange[] = [];
@@ -173,6 +193,9 @@ export const makeFestivalShrine = (
   part(builder, () => {
     appendFarBankRail(builder);
   });
+  for (const x of [-2.2, 2.2])
+    for (const z of [SANMON_Z - 1.8, SANMON_Z + 1.8])
+      lanterns.push(appendLanternRange(builder, { x, top: 4.6, z }));
   for (const x of FAR_BANK_LANTERNS_X)
     lanterns.push(appendLanternRange(builder, { x, top: 1.4, z: FAR_BANK_Z }));
   for (const hung of [...toriiLanterns(TORII[0]), ...stallLanterns])

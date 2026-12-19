@@ -1,3 +1,4 @@
+import { HAIDEN } from "@/gi/festival-shrine-extras";
 import { materialId } from "@/gi/festival-shrine-materials";
 import type { Builder } from "@/gi/festival-shrine-shapes";
 import { appendBox, appendFrustum, jitter } from "@/gi/festival-shrine-shapes";
@@ -139,8 +140,6 @@ export const appendPagodaOrnament = ({ sink }: Builder): void => {
     }
   }
 };
-
-const HAIDEN = { cx: 0, cz: -41 } as const;
 
 export const appendHaidenOrnament = ({ sink }: Builder): void => {
   const { cx, cz } = HAIDEN;
