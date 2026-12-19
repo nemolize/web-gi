@@ -54,4 +54,22 @@ describe("bindCameraInput", () => {
       length(sub(cameraPosition(camera), cameraPosition(DEFAULT_CAMERA))),
     ).toBeLessThan(1e-9);
   });
+
+  it.each([
+    [-100, -1],
+    [100, 1],
+  ])("moves along the view direction on wheel deltaY %d", (deltaY, sign) => {
+    const canvas = document.createElement("canvas");
+    let camera = DEFAULT_CAMERA;
+    unbind = bindCameraInput(
+      canvas,
+      (transform) => {
+        camera = transform(camera);
+      },
+      () => "orbit",
+    );
+    canvas.dispatchEvent(new WheelEvent("wheel", { deltaY, cancelable: true }));
+    expect(camera.radius).toBe(DEFAULT_CAMERA.radius);
+    expect(Math.sign(camera.target.z - DEFAULT_CAMERA.target.z)).toBe(sign);
+  });
 });
