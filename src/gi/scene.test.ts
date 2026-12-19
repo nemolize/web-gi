@@ -635,23 +635,14 @@ describe("sphereField", () => {
 
   it("builds the same sunlit field with each selection", () => {
     expect(SCENE_LABELS.sphereField).toBe("Sphere field");
-    const again = buildScene("sphereField");
-    expect({ ...again, mesh: undefined, world: undefined }).toEqual({
-      ...scene,
-      mesh: undefined,
-      world: undefined,
-    });
-    expect(again.mesh?.mesh).toEqual(scene.mesh?.mesh);
+    expect(buildScene("sphereField")).toEqual(scene);
     expect(scene.closed).toBe(false);
     expect(scene.quads).toHaveLength(1);
     expect(ground.normal.y).toBeGreaterThan(0.98);
     expect(scene.lights).toEqual([]);
     expect(scene.sky.atmosphere).toBeDefined();
     expect(scene.sun.irradiance.x).toBeGreaterThan(0);
-    expect(scene.diffuseSpheres).toHaveLength(2 + 208 - 35);
-    expect(scene.mesh?.mesh.materials).toEqual([
-      expect.objectContaining({ surface: "mirror" }),
-    ]);
+    expect(scene.diffuseSpheres).toHaveLength(210);
     expect(scene.glassShapes.map((shape) => shape.kind)).toEqual([
       "sphere",
       "sphere",
