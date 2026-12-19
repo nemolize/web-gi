@@ -39,6 +39,8 @@ const MESH_STACK_DEPTH: u32 = 32u;
 const MESH_NO_HIT: u32 = 0xffffffffu;
 // Mirrors GPU_SURFACE_WATER in mesh-pack.ts.
 const MESH_SURFACE_WATER: u32 = 0x40000u;
+// Mirrors GPU_SURFACE_MIRROR in mesh-pack.ts.
+const MESH_SURFACE_MIRROR: u32 = 0x80000u;
 
 struct MeshHit {
   t: f32,
@@ -55,7 +57,20 @@ fn hasMesh() -> bool {
  */
 const MESH_EDGE_SLACK: f32 = 1e-5;
 
-/** Moller-Trumbore with the analytic primary-ray culling rule on emitters. */
+// Mirrors GPU_SURFACE_CUTAWAY in mesh-pack.ts.
+const MESH_SURFACE_CUTAWAY: u32 = 0x100000u;
+
+fn meshOneSidedForPrimary(material: f32) -> bool {
+  if (material < 0.0) {
+    return true;
+  }
+  if ((uni.flags & FLAG_HAS_MIRROR) == 0u) {
+    return false;
+  }
+  let record = clusters[u32(clusters[uni.clusterCount].lo.z) + u32(material)];
+  return (u32(record.hi.w) & MESH_SURFACE_CUTAWAY) != 0u;
+}
+
 fn intersectMeshTriangle(tri: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: bool) -> f32 {
   let triangle = loadMeshTriangle(tri);
   let p0 = triangle.p0;
@@ -63,7 +78,7 @@ fn intersectMeshTriangle(tri: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: boo
   let e2 = triangle.p2 - p0;
   let pv = cross(rd, e2);
   let det = dot(e1, pv);
-  if (abs(det) < 1e-12 || (primary && triangle.material < 0.0 && det < 0.0)) {
+  if (abs(det) < 1e-12 || (primary && det < 0.0 && meshOneSidedForPrimary(triangle.material))) {
     return -1.0;
   }
   let inv = 1.0 / det;
@@ -217,6 +232,7 @@ fn resolveMeshHit(tri: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
     hit.emission = record.hi.xyz;
     let flags = u32(record.hi.w);
     hit.water = (flags & MESH_SURFACE_WATER) != 0u;
+    hit.materialIndex = select(0u, MIRROR_MATERIAL, (flags & MESH_SURFACE_MIRROR) != 0u);
     if ((flags & MESH_TILE_TEXTURED) != 0u) {
       let s = pos - p0;
       let d11 = dot(e1, e1);
@@ -231,7 +247,6 @@ fn resolveMeshHit(tri: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
     }
     hit.quadIndex = MESH_ID_BASE + tri;
   }
-  hit.materialIndex = 0u;
   return hit;
 }
 

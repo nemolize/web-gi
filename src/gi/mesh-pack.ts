@@ -26,6 +26,8 @@ export const octEncode = (
 
 // The low 18 bits of the packed material are reserved for texture size and flags.
 const GPU_SURFACE_WATER = 2 ** 18;
+const GPU_SURFACE_MIRROR = 2 ** 19;
+const GPU_SURFACE_CUTAWAY = 2 ** 20;
 
 export const MESH_POSITION_BYTES = 40;
 export const MESH_POSITION_VEC2S = MESH_POSITION_BYTES / 8;
@@ -145,7 +147,12 @@ export const packMeshRegion = (
         material.emission.y,
         material.emission.z,
         encodeTileShape(tile) +
-          (material.surface === "water" ? GPU_SURFACE_WATER : 0),
+          (material.surface === "water"
+            ? GPU_SURFACE_WATER
+            : material.surface === "mirror"
+              ? GPU_SURFACE_MIRROR +
+                (material.cutaway === true ? GPU_SURFACE_CUTAWAY : 0)
+              : 0),
       ],
       base + 4,
     );

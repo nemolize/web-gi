@@ -21,7 +21,7 @@ fn vs(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
     cross(vertices.p1 - vertices.p0, vertices.p2 - vertices.p0),
     vertices.p0 - cam.pos.xyz,
   );
-  if (vertices.material < 0.0 && facing > 0.0) {
+  if (facing > 0.0 && meshOneSidedForPrimary(vertices.material)) {
     out.position = vec4f(0.0, 0.0, 0.0, 1.0);
     return out;
   }

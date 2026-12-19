@@ -7,8 +7,9 @@ the Lake Michigan shore and the whole of Navy Pier. Streets have asphalt, lane
 lines and crosswalks. The lakeshore from Navy Pier's Gateway Park to Olive Park and DuSable
 Park has lawns. Millennium and Grant
 Park have lawns, trees, the Crown Fountain, the Pritzker Pavilion with its
-trellis and the BP Pedestrian Bridge. Cloud Gate is left out: it needs a mirror
-material, which the renderer does not have
+trellis and the BP Pedestrian Bridge. Cloud Gate is left out because no licence
+to publish a model of it is known (see [Cloud Gate](#cloud-gate)); the renderer
+now has a [mirror material](architecture.md#mirror-material)
 ([#616](https://github.com/nemolize/web-gi/issues/616)). The river and lake
 use the same reflective water material and ripples as the
 [London scene](london.md).
@@ -132,6 +133,25 @@ buildings on the water and 3,957 small clusters are left out. It has 632,522
 triangles, including 363 water triangles, and is 78,922,904 bytes (75.3 MiB);
 the converter checks that it fits the 128 MiB device buffer (ADR 0010), with no
 thinning.
+
+## Cloud Gate
+
+Anish Kapoor registered Cloud Gate with the U.S. Copyright Office in January 2016. In 2018 he sued the National Rifle Association for using an image of it
+in a video, arguing that visitors may photograph the sculpture but that he owns
+the copyright to commercial images; the NRA removed the image and the case
+settled out of court
+([The Art Newspaper](https://www.theartnewspaper.com/2018/12/06/kapoor-reaches-out-of-court-settlement-with-the-nra-to-remove-sculpture-from-abhorrent-video),
+[Artnet](https://news.artnet.com/art-world/anish-kapoor-nra-settlement-1412923)).
+Stock-photo agencies treat its images as editorial-only without clearance from
+the artist. No source read says that a 3D model of it may be published, and
+none was found that offers a licence, so the sculpture is not modelled (read on
+2026-12-19). The mirror material in the renderer needs no model of it: add the
+sculpture by giving its triangles the `mirror` surface type once a licence is
+in hand.
+
+The model was not rebuilt for #616, so its size is unchanged: 632,522
+triangles and 78,922,904 bytes (75.3 MiB), under the device-buffer check of
+ADR 0010 and ADR 0017, not the old 350,000-triangle and 35 MiB limits.
 
 ## Rebuild
 

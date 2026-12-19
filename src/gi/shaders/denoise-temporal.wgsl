@@ -32,7 +32,7 @@ const EVEN_TAPS_WEIGHT_SQUARES: f32 = 0.25;
  * After a resize it reads the filtered output and always caps the length; at the same size it
  * reads the raw accumulation and caps it by how far the fetch is from a single exact tap.
  */
-fn reprojectedHistory(uv: vec2f, x: vec3f, n: vec3f, resized: bool) -> vec4f {
+fn reprojectedHistory(uv: vec2f, x: vec3f, n: vec3f, material: f32, resized: bool) -> vec4f {
   let previousLighting = lightingResolutionOf(uni.previousResolution);
   let texel = lightingTexelAt(uv, uni.previousResolution);
   let origin = vec2i(floor(texel));
@@ -47,9 +47,10 @@ fn reprojectedHistory(uv: vec2f, x: vec3f, n: vec3f, resized: bool) -> vec4f {
         continue;
       }
       let depth = textureLoad(texPrevDepth, coord, 0).x;
-      let normal = textureLoad(texPrevNormal, coord, 0).xyz;
+      let previous = textureLoad(texPrevNormal, coord, 0);
+      let normal = previous.xyz;
       let position = surfacePositionAt(uni.prevCam, representativePixel(vec2u(coord)), depth, uni.previousResolution);
-      if (!surfaceHit(depth) || dot(normal, n) <= NORMAL_TOLERANCE
+      if (!surfaceHit(depth) || markerIsMirror(previous.w) != markerIsMirror(material) || dot(normal, n) <= NORMAL_TOLERANCE
         || abs(dot(position - x, n)) >= PLANE_TOLERANCE) {
         continue;
       }
@@ -79,7 +80,7 @@ fn reprojectedHistory(uv: vec2f, x: vec3f, n: vec3f, resized: bool) -> vec4f {
 
 // Excluding the centre prevents an outlier from raising its own ceiling;
 // a zero ceiling is ignored so dark neighbours cannot erase a valid estimate.
-fn neighbourhoodCeiling(pixel: vec2u, x: vec3f, n: vec3f) -> f32 {
+fn neighbourhoodCeiling(pixel: vec2u, x: vec3f, n: vec3f, material: f32) -> f32 {
   var sum = 0.0;
   var sumSquares = 0.0;
   var count = 0.0;
@@ -95,9 +96,11 @@ fn neighbourhoodCeiling(pixel: vec2u, x: vec3f, n: vec3f) -> f32 {
       }
       let tap = vec2u(coord);
       let tapDepth = textureLoad(texDepth, tap, 0).x;
-      let tapNormal = textureLoad(texNormal, tap, 0).xyz;
+      let tapPacked = textureLoad(texNormal, tap, 0);
+      let tapNormal = tapPacked.xyz;
       let tapPosition = surfacePosition(uni.cam, tap, tapDepth);
       if (!surfaceHit(tapDepth)
+        || markerIsMirror(tapPacked.w) != markerIsMirror(material)
         || dot(tapNormal, n) < NORMAL_TOLERANCE
         || abs(dot(tapPosition - x, n)) > PLANE_TOLERANCE) {
         continue;
@@ -131,7 +134,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     return;
   }
   let x = surfacePosition(uni.cam, pixel, depth);
-  let n = textureLoad(texNormal, pixel, 0).xyz;
+  let packedNormal = textureLoad(texNormal, pixel, 0);
+  let n = packedNormal.xyz;
   let animatedWater = (uni.flags & (FLAG_BDPT | FLAG_HAS_WATER)) == (FLAG_BDPT | FLAG_HAS_WATER)
     && textureLoad(texEmission, pixel, 0).w > 0.5;
   let current = textureLoad(texIllumination, pixel, 0).xyz;
@@ -142,7 +146,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (uni.historyFrames > 0u) {
     let uv = projectToUv(uni.prevCam, x);
     if (uv.z > 0.5) {
-      let stored = reprojectedHistory(uv.xy, x, n, any(uni.previousResolution != uni.resolution));
+      let stored = reprojectedHistory(uv.xy, x, n, packedNormal.w, any(uni.previousResolution != uni.resolution));
       history = stored.xyz;
       historyLength = stored.w;
     }
@@ -158,9 +162,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // there, so a window shorter than FIREFLY_HISTORY would leave the clamp on
   // for good and bias the steady state dark.
   var sample = current;
-  if (!animatedWater && (uni.flags & FLAG_DENOISE) != 0u
+  if (!animatedWater && !markerIsMirror(packedNormal.w) && (uni.flags & FLAG_DENOISE) != 0u
     && historyLength < min(FIREFLY_HISTORY, f32(max(uni.maxHistory, 1u)))) {
-    let ceiling = neighbourhoodCeiling(pixel, x, n);
+    let ceiling = neighbourhoodCeiling(pixel, x, n, packedNormal.w);
     let sampleLuminance = luminance(sample);
     if (sampleLuminance > ceiling) {
       sample *= ceiling / sampleLuminance;

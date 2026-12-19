@@ -22,7 +22,7 @@ import {
 } from "@/gi/math";
 import type { SceneScale } from "@/gi/medium";
 import { mengerSponge } from "@/gi/menger-sponge";
-import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
+import type { MeshMaterial, SceneMesh, TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh, MESH_RECORD_LIMIT, triangleCount } from "@/gi/mesh";
 import type { MeshEmitter } from "@/gi/mesh-lights";
 import { collectMeshEmitters, emittedPower } from "@/gi/mesh-lights";
@@ -32,7 +32,7 @@ import {
   meshShadingBytes,
   packMeshRegion,
 } from "@/gi/mesh-pack";
-import { icosphere } from "@/gi/mesh-shapes";
+import { appendQuad, icosphere } from "@/gi/mesh-shapes";
 import type { MeshWorld } from "@/gi/mesh-world";
 import { identityMeshWorld } from "@/gi/mesh-world";
 import { ROOFTOP_CITY_SCALE, ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
@@ -429,6 +429,31 @@ const blocks = (tallBlockZ = 0.34): Quad[][] => [
   makeBox(vec3(0.66, 0.165, 0.66), vec3(0.15, 0.165, 0.15), -17, WHITE),
 ];
 
+const MIRROR_WALL_MATERIAL: MeshMaterial = {
+  albedo: vec3(0, 0, 0),
+  emission: vec3(0, 0, 0),
+  surface: "mirror",
+  cutaway: true,
+};
+
+const mirrorMesh = (quads: readonly Quad[]): TriangleMesh => {
+  const sink: { positions: number[]; materialIds: number[] } = {
+    positions: [],
+    materialIds: [],
+  };
+  for (const quad of quads) {
+    const [a, b, c, d] = quadCorners(quad).map(
+      ({ x, y, z }): [number, number, number] => [x, y, z],
+    );
+    if (a && b && c && d) appendQuad(sink, 0, a, b, c, d);
+  }
+  return {
+    positions: new Float32Array(sink.positions),
+    materialIds: new Uint32Array(sink.materialIds),
+    materials: [MIRROR_WALL_MATERIAL],
+  };
+};
+
 const boxBetween = (min: Vec3, max: Vec3, material: Material): Quad[] =>
   makeBox(scale(add(min, max), 0.5), scale(sub(max, min), 0.5), 0, material);
 
@@ -594,13 +619,17 @@ const WINDOW_Y: readonly [number, number] = [0.3, 0.8];
 
 const WINDOW_Z: readonly [number, number] = [0.25, 0.75];
 
+const WINDOW_WALLS = room({ right: GREEN });
+const WINDOW_MIRROR_WALLS = WINDOW_WALLS.slice(2, 4);
+
 const windowShell = (): Quad[] => {
   const [y0, y1] = WINDOW_Y;
   const [z0, z1] = WINDOW_Z;
   const strip = (ya: number, yb: number, za: number, zb: number): Quad =>
     makeQuad(vec3(0, ya, za), vec3(0, yb - ya, 0), vec3(0, 0, zb - za), RED);
   return [
-    ...room({ right: GREEN }).filter((_, index) => index !== 4),
+    ...WINDOW_WALLS.slice(0, 2),
+    ...WINDOW_WALLS.slice(5),
     strip(0, y0, 0, 1),
     strip(y1, 1, 0, 1),
     strip(y0, y1, 0, z0),
@@ -626,6 +655,7 @@ const windowRoom = (): SceneDefinition => ({
     classicLight(),
     windowShell(),
   ],
+  mesh: makeSceneMesh(mirrorMesh(WINDOW_MIRROR_WALLS)),
 });
 
 const GRASS = diffuse(vec3(0.22, 0.38, 0.14));
@@ -777,6 +807,9 @@ const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
   whiteFurnace: () => furnaceDefinition(vec3(0.5, 0.5, 0.5), vec3(1, 1, 1)),
 };
 
+/** Equal to the shaders' `MIRROR_MATERIAL`; a glass shape's index + 1 stays below it. */
+export const MIRROR_MATERIAL = 2048;
+
 const assembleScene = ({
   occluderGroups,
   closedWalls,
@@ -786,6 +819,11 @@ const assembleScene = ({
   sun = NO_SUN,
   mesh,
 }: SceneDefinition): Scene => {
+  if (glassShapes.length >= MIRROR_MATERIAL) {
+    throw new RangeError(
+      `${glassShapes.length} glass shapes reach the mirror's material index ${MIRROR_MATERIAL}`,
+    );
+  }
   const groups =
     closedWalls === undefined
       ? occluderGroups

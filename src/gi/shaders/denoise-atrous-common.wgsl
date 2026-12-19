@@ -54,7 +54,9 @@ fn main(
   let center = textureLoad(texColor, pixel, 0);
   let centerTile = atrousCenterTile(lid);
   let depth = atrousDepth(pixel, vec2i(centerTile));
-  if (!surfaceHit(depth) || (center.w < 0.0 && atrous.stride > 1)) {
+  // A mirror's pixels hold a reflected image, which no depth or normal edge bounds.
+  if (!surfaceHit(depth) || (center.w < 0.0 && atrous.stride > 1)
+    || markerIsMirror(atrousMaterial(pixel, vec2i(centerTile)))) {
     textureStore(outColor, pixel, center);
     return;
   }
@@ -78,6 +80,9 @@ fn main(
       let tileCoord = vec2i(centerTile) + vec2i(dx, dy) * atrous.stride;
       let tapDepth = atrousDepth(tap, tileCoord);
       if (!surfaceHit(tapDepth)) {
+        continue;
+      }
+      if (markerIsMirror(atrousMaterial(tap, tileCoord))) {
         continue;
       }
       let tapPosition = surfacePosition(uni.cam, tap, tapDepth);
