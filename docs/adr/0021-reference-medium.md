@@ -42,7 +42,7 @@ its colour, and a scene could not declare fog (#623, part of #618).
   along the segment. The sun is attenuated by fog alone: its air and aerosol
   are in `sunIrradiance`, which `atmosphere.md` defines at the reference height.
 - **Limits that are biases.** A path ends after `MEDIUM_MAX_EVENTS` (2048)
-  scatter events, or the panel's lower limit (default 128, a preview); a segment ends after `MEDIUM_MAX_STEPS` (1024) tentative
+  scatter events, or the panel's lower limit (default 8, a fast preview); a segment ends after `MEDIUM_MAX_STEPS` (1024) tentative
   collisions as if clear; an escaping ray's
   fog beyond the `1e-4` cut is dropped.
 
@@ -53,7 +53,7 @@ its colour, and a scene could not declare fog (#623, part of #618).
   0.670 / 0.808 / 0.911, so 128 is 8 to 9 % and 512 about 2 % below 2048, at
   every density. Frame time at 960 x 720 and visibility 100 m is 67, 183 and
   469 ms (2 ms with no fog). A fog a scene declares uses 2048; the panel
-  defaults to the 128 preview and exposes the limit. Codex's reading of the
+  defaults to 8 and exposes the limit (8 reads 0.47 against 0.81 at limit 2048, visibility 100 m). Codex's reading of the
   numbers: the deficit shrinks as a power of the cap (about `N^-0.9` from three
   points), 2048 is provisional, not converged, and a white furnace test without
   a ground would show whether the tail is a random walk in the unbounded layer.

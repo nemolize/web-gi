@@ -78,8 +78,8 @@ export type RenderSettings = SceneControlSettings & {
 export const FOG_VISIBILITY_RANGE = { min: 5, max: 10_000 } as const;
 export const FOG_SCALE_HEIGHT_RANGE = { min: 1, max: 1000 } as const;
 export const FOG_SCATTER_LIMIT_RANGE = { min: 1, max: 2048 } as const;
-/** A preview: about 8 % darker than the 2048 limit in a dense fog, a seventh of its cost (ADR 0021). */
-export const FOG_SCATTER_LIMIT_PREVIEW = 128;
+/** Fast enough for a phone (3 fps on a Fold5) but 40 % darker than the 2048 limit in a dense fog (ADR 0021). */
+export const FOG_SCATTER_LIMIT_DEFAULT = 8;
 
 export const SUN_AZIMUTH_RANGE = { min: -180, max: 180 } as const;
 export const SUN_ELEVATION_RANGE = { min: -20, max: 90 } as const;
@@ -243,7 +243,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   fogEnabled: false,
   fogVisibilityMetres: 1000,
   fogScaleHeightMetres: 100,
-  fogScatterLimit: FOG_SCATTER_LIMIT_PREVIEW,
+  fogScatterLimit: FOG_SCATTER_LIMIT_DEFAULT,
   ...DEFAULT_SCENE_CONTROLS,
 };
 
