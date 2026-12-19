@@ -1003,6 +1003,7 @@ describe("fog settings", () => {
       { fogEnabled: true },
       { fogVisibilityMetres: 500 },
       { fogScaleHeightMetres: 50 },
+      { fogScatterLimit: 16 },
     ]) {
       expect(
         requiresAccumulationReset(DEFAULT_SETTINGS, {

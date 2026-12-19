@@ -5,7 +5,7 @@
 /** Tentative collisions one segment may take; a segment still running then counts as clear. */
 const MEDIUM_MAX_STEPS: u32 = 1024u;
 /** Scatter events one path may take; a path still scattering then ends, a deliberate bias (ADR 0021). */
-const MEDIUM_MAX_EVENTS: u32 = 128u;
+const MEDIUM_MAX_EVENTS: u32 = 2048u;
 /** Fog optical depth left beyond the cut of an upward escaping ray, which the ray then skips. */
 const MEDIUM_FOG_CUTOFF: f32 = 1e-4;
 
@@ -245,6 +245,7 @@ fn mediumPathRadiance(start: PathStart, hero: u32) -> vec3f {
   var discVisible = false;
   var cameraChain = !start.inMedium;
   let maxSteps = maxBounces + max(4u, uni.shapeCount * 4u) + MEDIUM_MAX_EVENTS;
+  let eventLimit = select(MEDIUM_MAX_EVENTS, min(u32(uni.mediumFog.z), MEDIUM_MAX_EVENTS), uni.mediumFog.z >= 1.0);
 
   for (var step = 0u; step < maxSteps; step = step + 1u) {
     var dir = vec3f(0.0);
@@ -253,7 +254,7 @@ fn mediumPathRadiance(start: PathStart, hero: u32) -> vec3f {
     var insideSolid = false;
     if (inMedium) {
       mediumEvents += 1u;
-      if (mediumEvents > MEDIUM_MAX_EVENTS) {
+      if (mediumEvents > eventLimit) {
         break;
       }
       discVisible = false;

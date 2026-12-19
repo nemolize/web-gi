@@ -97,7 +97,11 @@ export const writeMedium = (
   scene: Pick<Scene, "fog" | "sky">,
   settings: Pick<
     RenderSettings,
-    "mode" | "fogEnabled" | "fogVisibilityMetres" | "fogScaleHeightMetres"
+    | "mode"
+    | "fogEnabled"
+    | "fogVisibilityMetres"
+    | "fogScaleHeightMetres"
+    | "fogScatterLimit"
   >,
 ): void => {
   const { atmosphere } = scene.sky;
@@ -125,6 +129,6 @@ export const writeMedium = (
     MEDIUM_FOG_OFFSET,
     fog?.extinctionPerMetre ?? 0,
     fog?.scaleHeightMetres ?? 1,
-    0,
+    settings.fogEnabled ? settings.fogScatterLimit : 0,
   );
 };

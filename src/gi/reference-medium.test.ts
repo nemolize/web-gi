@@ -76,6 +76,15 @@ describe("medium uniform lanes", () => {
     });
     expect(fog[0]).toBeCloseTo(3.912 / 500, 6);
     expect(fog[1]).toBe(40);
+    expect(fog[2]).toBe(DEFAULT_SETTINGS.fogScatterLimit);
+  });
+
+  it("carry the panel's scattering limit, and none for the scene's own fog", () => {
+    expect(
+      lanes(outdoor, "reference", { fogEnabled: true, fogScatterLimit: 16 })
+        .fog[2],
+    ).toBe(16);
+    expect(lanes(withFog(outdoor, FOG), "reference").fog[2]).toBe(0);
   });
 
   it("ignore the panel's fog while it is off", () => {

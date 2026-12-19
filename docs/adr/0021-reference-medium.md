@@ -41,11 +41,24 @@ its colour, and a scene could not declare fog (#623, part of #618).
   the light as before, through the medium's transmittance, which is analytic
   along the segment. The sun is attenuated by fog alone: its air and aerosol
   are in `sunIrradiance`, which `atmosphere.md` defines at the reference height.
-- **Limits that are biases.** A path ends after `MEDIUM_MAX_EVENTS` (128)
-  scatter events; a segment ends after `MEDIUM_MAX_STEPS` (1024) tentative
+- **Limits that are biases.** A path ends after `MEDIUM_MAX_EVENTS` (2048)
+  scatter events, or the panel's lower limit (default 128, a preview); a segment ends after `MEDIUM_MAX_STEPS` (1024) tentative
   collisions as if clear; an escaping ray's
-  fog beyond the `1e-4` cut is dropped. None is reached by the tests' scenes; a
-  very thick fog would be darkened by the first.
+  fog beyond the `1e-4` cut is dropped.
+
+  The scatter limit darkens a dense fog because the tail of long chains is
+  heavy (a path can wander in a conservative layer with no ground below it).
+  Mean brightness on `outdoor` (scale height 30 m, visibility 300 / 100 / 30 m)
+  at limits 128, 512 and 2048: 0.615 / 0.740 / 0.833, 0.658 / 0.792 / 0.894 and
+  0.670 / 0.808 / 0.911, so 128 is 8 to 9 % and 512 about 2 % below 2048, at
+  every density. Frame time at 960 x 720 and visibility 100 m is 67, 183 and
+  469 ms (2 ms with no fog). A fog a scene declares uses 2048; the panel
+  defaults to the 128 preview and exposes the limit. Codex's reading of the
+  numbers: the deficit shrinks as a power of the cap (about `N^-0.9` from three
+  points), 2048 is provisional, not converged, and a white furnace test without
+  a ground would show whether the tail is a random walk in the unbounded layer.
+  Cheaper ways to end the chains (an approximate residual with Russian
+  roulette, a radiative-transfer table) were not tried.
 
 ## Rejected
 

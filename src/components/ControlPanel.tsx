@@ -32,6 +32,7 @@ import {
   antiAliasingApplies,
   EXPOSURE_RANGE,
   FOG_SCALE_HEIGHT_RANGE,
+  FOG_SCATTER_LIMIT_RANGE,
   FOG_VISIBILITY_RANGE,
   LATITUDE_RANGE,
   LIGHTING_DIVISORS,
@@ -395,6 +396,23 @@ const SettingsSections = memo(
                     }}
                   />
                 </Pinnable>
+                <Pinnable
+                  id="fogScatterLimit"
+                  label="Scattering limit"
+                  group="Fog"
+                >
+                  <Slider
+                    label="Scattering limit"
+                    value={settings.fogScatterLimit}
+                    min={FOG_SCATTER_LIMIT_RANGE.min}
+                    max={FOG_SCATTER_LIMIT_RANGE.max}
+                    step={1}
+                    format={(value) => String(value)}
+                    onChange={(fogScatterLimit) => {
+                      updateSettings({ fogScatterLimit });
+                    }}
+                  />
+                </Pinnable>
               </>
             )}
             <p className="text-xs text-neutral-400">
@@ -402,7 +420,9 @@ const SettingsSections = memo(
               smaller, the denser the fog. Layer height is how fast the fog
               thins upward: the density falls to 37% every layer height. It
               replaces the scene&apos;s own fog, and only daylight scenes show
-              it.
+              it. Scattering limit caps how often a light path may scatter in
+              the fog. 128 is a preview, about 8% darker in a dense fog; 2048 is
+              the reference level, about seven times slower.
             </p>
           </Section>
         )}
