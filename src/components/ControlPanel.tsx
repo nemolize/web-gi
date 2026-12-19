@@ -375,7 +375,7 @@ const SettingsSections = memo(
                     value={settings.fogVisibilityMetres}
                     min={FOG_VISIBILITY_RANGE.min}
                     max={FOG_VISIBILITY_RANGE.max}
-                    step={50}
+                    step={5}
                     format={formatMetres}
                     onChange={(fogVisibilityMetres) => {
                       updateSettings({ fogVisibilityMetres });
@@ -388,7 +388,7 @@ const SettingsSections = memo(
                     value={settings.fogScaleHeightMetres}
                     min={FOG_SCALE_HEIGHT_RANGE.min}
                     max={FOG_SCALE_HEIGHT_RANGE.max}
-                    step={10}
+                    step={1}
                     format={formatMetres}
                     onChange={(fogScaleHeightMetres) => {
                       updateSettings({ fogScaleHeightMetres });

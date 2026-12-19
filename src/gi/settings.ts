@@ -73,8 +73,8 @@ export type RenderSettings = SceneControlSettings & {
   readonly fogScaleHeightMetres: number;
 };
 
-export const FOG_VISIBILITY_RANGE = { min: 50, max: 10_000 } as const;
-export const FOG_SCALE_HEIGHT_RANGE = { min: 10, max: 1000 } as const;
+export const FOG_VISIBILITY_RANGE = { min: 5, max: 10_000 } as const;
+export const FOG_SCALE_HEIGHT_RANGE = { min: 1, max: 1000 } as const;
 
 export const SUN_AZIMUTH_RANGE = { min: -180, max: 180 } as const;
 export const SUN_ELEVATION_RANGE = { min: -20, max: 90 } as const;
