@@ -22,7 +22,7 @@ import {
 } from "@/gi/math";
 import type { SceneScale } from "@/gi/medium";
 import { mengerSponge } from "@/gi/menger-sponge";
-import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
+import type { MeshMaterial, SceneMesh, TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh, MESH_RECORD_LIMIT, triangleCount } from "@/gi/mesh";
 import type { MeshEmitter } from "@/gi/mesh-lights";
 import { collectMeshEmitters, emittedPower } from "@/gi/mesh-lights";
@@ -678,7 +678,46 @@ const SPHERE_FIELD_SCALE: SceneScale = {
   referenceHeight: sphereFieldGroundY(0),
 };
 
-const sphereField = (): SceneDefinition => ({
+const MIRROR_EVERY = 6;
+
+const mirrorSpheres = (spheres: readonly DiffuseSphere[]): TriangleMesh => {
+  const meshes = spheres.map(({ center, radius }) =>
+    icosphere(center, radius, 3, MIRROR_SPHERE_MATERIAL, true),
+  );
+  const positions = new Float32Array(
+    meshes.reduce((n, { positions: p }) => n + p.length, 0),
+  );
+  const normals = new Float32Array(positions.length);
+  let offset = 0;
+  for (const { positions: p, normals: n } of meshes) {
+    positions.set(p, offset);
+    if (n !== undefined) normals.set(n, offset);
+    offset += p.length;
+  }
+  return {
+    positions,
+    normals,
+    materialIds: new Uint32Array(positions.length / 9),
+    materials: [MIRROR_SPHERE_MATERIAL],
+  };
+};
+
+const MIRROR_SPHERE_MATERIAL: MeshMaterial = {
+  albedo: vec3(0, 0, 0),
+  emission: vec3(0, 0, 0),
+  surface: "mirror",
+};
+
+const sphereField = (): SceneDefinition => {
+  const field = makeSphereField().slice(0, 208);
+  const isMirror = (i: number): boolean => i % MIRROR_EVERY === 0;
+  return sphereFieldDefinition(field, isMirror);
+};
+
+const sphereFieldDefinition = (
+  field: DiffuseSphere[],
+  isMirror: (i: number) => boolean,
+): SceneDefinition => ({
   occluderGroups: [
     [
       makeQuad(
@@ -689,8 +728,12 @@ const sphereField = (): SceneDefinition => ({
       ),
     ],
   ],
-  diffuseSpheres: [...sphereFieldLandmarks, ...makeSphereField().slice(0, 208)],
+  diffuseSpheres: [
+    ...sphereFieldLandmarks,
+    ...field.filter((_, i) => !isMirror(i)),
+  ],
   glassShapes: sphereFieldGlass,
+  mesh: makeSceneMesh(mirrorSpheres(field.filter((_, i) => isMirror(i)))),
   ...outdoorDaylight(SPHERE_FIELD_SCALE),
 });
 
