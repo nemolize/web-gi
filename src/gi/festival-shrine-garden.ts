@@ -42,7 +42,7 @@ const rimSpot = (
 
 const onLand = ([x, z]: Spot): boolean => !nearWater(x, z, 0.5);
 
-const appendToro = ({ sink }: Builder, [x, z]: Spot): void => {
+export const appendToro = ({ sink }: Builder, [x, z]: Spot): void => {
   const stone = materialId("pavingC");
   appendBox(
     sink,

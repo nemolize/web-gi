@@ -91,6 +91,46 @@ export const PONDS: readonly Blob[] = [
     amps: [0.14, 0.07, 0.05],
     phases: [3.5, 1.0, 2.2],
   },
+  {
+    cx: -31,
+    cz: 70,
+    rx: 10,
+    rz: 6.5,
+    amps: [0.12, 0.09, 0.05],
+    phases: [0.5, 2.1, 3.3],
+  },
+  {
+    cx: 33,
+    cz: 66,
+    rx: 9,
+    rz: 6,
+    amps: [0.13, 0.07, 0.06],
+    phases: [1.9, 0.6, 2.9],
+  },
+  {
+    cx: -34,
+    cz: 128,
+    rx: 11,
+    rz: 7,
+    amps: [0.11, 0.1, 0.05],
+    phases: [2.8, 1.3, 0.4],
+  },
+  {
+    cx: 31,
+    cz: 112,
+    rx: 10,
+    rz: 6.5,
+    amps: [0.14, 0.08, 0.06],
+    phases: [3.1, 2.2, 1.0],
+  },
+  {
+    cx: 36,
+    cz: 160,
+    rx: 11,
+    rz: 7,
+    amps: [0.12, 0.09, 0.05],
+    phases: [0.2, 3.4, 2.0],
+  },
 ];
 
 export const GARDEN_PONDS = 4;
@@ -220,6 +260,50 @@ export const STREAMS: readonly Stream[] = [
     ],
     width: 1.8,
   },
+  {
+    points: [
+      [-27, 26],
+      [-28.5, 36],
+      [-30, 48],
+      [-31, 62],
+    ],
+    width: 2,
+  },
+  {
+    points: [
+      [-32, 84],
+      [-34, 95],
+      [-33, 108],
+      [-34, 121],
+    ],
+    width: 2,
+  },
+  {
+    points: [
+      [-33, 142],
+      [-30, 152],
+      [-27, 163],
+    ],
+    width: 1.8,
+  },
+  {
+    points: [
+      [33, 78],
+      [34, 88],
+      [32, 98],
+      [31, 104],
+    ],
+    width: 2,
+  },
+  {
+    points: [
+      [32, 125],
+      [35, 135],
+      [34, 145],
+      [36, 152],
+    ],
+    width: 2,
+  },
 ];
 
 export const radiusAt = (blob: Blob, theta: number): number =>
@@ -344,8 +428,9 @@ export const appendWaterBanks = (builder: Builder): void => {
   const { sink, random } = builder;
   for (const pond of PONDS) {
     const ring = outline(pond, 40);
+    const stride = PONDS.indexOf(pond) < GARDEN_PONDS ? 2 : 4;
     ring.forEach((p, i) => {
-      if (i % 2 === 1) return;
+      if (i % stride !== 0) return;
       const dx = p[0] - pond.cx;
       const dz = p[2] - pond.cz;
       const len = Math.hypot(dx, dz) || 1;

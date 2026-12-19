@@ -1,8 +1,9 @@
 import { materialId, MATERIALS } from "@/gi/festival-shrine-materials";
 import {
+  FAR_END,
   FAR_LANES,
-  FAR_RANGE,
   LANE_GAP,
+  laneCurve,
   STALLS,
 } from "@/gi/festival-shrine-props";
 import type { Builder, Point } from "@/gi/festival-shrine-shapes";
@@ -14,9 +15,13 @@ import {
   jitter,
 } from "@/gi/festival-shrine-shapes";
 import { STREAM_GAP } from "@/gi/festival-shrine-structures";
+import { appendRibbon, curveOffset } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
+
+const LANE_SAMPLE = 5;
+const LANE_WIDTH = 1.9;
 
 type Rect = readonly [number, number, number, number];
 
@@ -57,7 +62,7 @@ export const appendGravelAndKerbs = ({ sink, random }: Builder): void => {
       );
   }
   const pebble = icosphere(vec3(0, 0, 0), 1, 0, MATERIALS.gravel, true);
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 90; i++) {
     const side = random() < 0.5 ? -1 : 1;
     const x = side * (3.3 + random() * 2);
     const z = -35 + random() * 56;
@@ -99,7 +104,7 @@ export const appendLanes = ({ sink }: Builder): void => {
 
 export const appendGrass = ({ sink, random }: Builder): void => {
   let placed = 0;
-  for (let attempt = 0; attempt < 5000 && placed < 350; attempt++) {
+  for (let attempt = 0; attempt < 5000 && placed < 200; attempt++) {
     const x = -48 + random() * 96;
     const z = -52 + random() * 80;
     if (!clearOf(x, z)) continue;
@@ -119,7 +124,7 @@ export const appendGrass = ({ sink, random }: Builder): void => {
 };
 
 export const appendPetals = ({ sink, random }: Builder): void => {
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 400; i++) {
     const onPaving = random() < 0.55;
     const x = onPaving ? jitter(random, 3) : jitter(random, 30);
     const z = onPaving ? -34 + random() * 54 : -45 + random() * 65;
@@ -233,19 +238,14 @@ export const appendHills = ({ sink, random }: Builder): void => {
   }
 };
 
-export const appendFarLanes = ({ sink }: Builder): void => {
-  for (const x of FAR_LANES)
-    for (const side of [-1, 1]) {
-      const near = side * (x + 1);
-      const far = side * (x + LANE_GAP - 0.8);
-      appendQuadFacing(
-        sink,
-        materialId("gravel"),
-        [Math.min(near, far), 0.012, FAR_RANGE[1]],
-        [Math.min(near, far), 0.012, FAR_RANGE[0]],
-        [Math.max(near, far), 0.012, FAR_RANGE[0]],
-        [Math.max(near, far), 0.012, FAR_RANGE[1]],
-        [0, 1, 0],
-      );
+export const appendFarLanes = (builder: Builder): void => {
+  FAR_LANES.forEach(({ x, from }, laneIndex) => {
+    for (const side of [-1, 1] as const) {
+      const curve = laneCurve(laneIndex, side);
+      const points: (readonly [number, number])[] = [];
+      for (let z = from; z > FAR_END; z -= LANE_SAMPLE)
+        points.push([side * (x + LANE_GAP / 2) + curveOffset(curve, z), z]);
+      appendRibbon(builder, points, LANE_WIDTH);
     }
+  });
 };

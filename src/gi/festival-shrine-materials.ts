@@ -54,7 +54,7 @@ export const MATERIAL_NAMES = [
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
 export const MATERIALS: Record<MaterialName, MeshMaterial> = {
-  ground: dull(0.1, 0.09, 0.08),
+  ground: dull(0.075, 0.085, 0.065),
   paving: dull(0.36, 0.35, 0.33),
   vermilion: dull(0.62, 0.1, 0.05),
   darkWood: dull(0.12, 0.08, 0.06),

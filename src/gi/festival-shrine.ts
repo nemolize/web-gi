@@ -10,6 +10,12 @@ import {
   appendTemizuya,
   SANMON_Z,
 } from "@/gi/festival-shrine-compound";
+import {
+  appendEstateBuildings,
+  appendRoadExtension,
+  appendRoadPoles,
+  appendWilds,
+} from "@/gi/festival-shrine-estate";
 import { appendExtras } from "@/gi/festival-shrine-extras";
 import { appendPondGarden } from "@/gi/festival-shrine-garden";
 import {
@@ -58,6 +64,7 @@ import {
   TORII,
   toriiLanterns,
 } from "@/gi/festival-shrine-structures";
+import { appendTerrain } from "@/gi/festival-shrine-terrain";
 import { buildPlantAtlas, plantTexture } from "@/gi/festival-shrine-texture";
 import {
   appendWaterBanks,
@@ -209,6 +216,10 @@ export const makeFestivalShrine = (
   appendWaterBanks(detail);
   appendBridgesAndIslands(detail);
   appendPondGarden(detail);
+  appendTerrain(detail);
+  appendRoadExtension(detail);
+  appendEstateBuildings(detail);
+  appendWilds(detail);
   appendKomaKame(detail, -4.4, -46, 1);
   appendKomaKame(detail, 4.4, -46, 1);
   appendShinboku(detail, 15, -62);
@@ -230,7 +241,11 @@ export const makeFestivalShrine = (
   for (const x of [-2.2, 2.2])
     for (const z of [SANMON_Z - 1.8, SANMON_Z + 1.8])
       lanterns.push(appendLanternRange(builder, { x, top: 4.6, z }));
-  for (const hung of [...toriiLanterns(TORII[0]), ...stallLanterns])
+  for (const hung of [
+    ...toriiLanterns(TORII[0]),
+    ...stallLanterns,
+    ...appendRoadPoles(detail),
+  ])
     lanterns.push(appendLanternRange(builder, hung));
 
   return {

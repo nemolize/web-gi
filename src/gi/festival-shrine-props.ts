@@ -25,6 +25,12 @@ import {
   jitter,
   part,
 } from "@/gi/festival-shrine-shapes";
+import {
+  type Curve,
+  curveOffset,
+  curveSlope,
+  terrainHeight,
+} from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
@@ -165,6 +171,7 @@ export type StallSite = {
   readonly kind: StallKind;
   readonly awning: readonly [MaterialName, MaterialName];
   readonly look: StallLook;
+  readonly ground: number;
 };
 
 const AWNINGS: readonly (readonly [MaterialName, MaterialName])[] = [
@@ -180,55 +187,155 @@ type StallRow = {
   readonly front: 1 | -1;
   readonly from: number;
   readonly to: number;
+  readonly curve?: Curve;
 };
 
 const STALL_STEP = 3.3;
 
+const NEAR_CURVES: readonly Curve[] = [
+  { amplitude: 0.9, wavelength: 9, phase: 0.3 },
+  { amplitude: 1.2, wavelength: 11, phase: 1.9 },
+  { amplitude: 1, wavelength: 8, phase: 3.2 },
+  { amplitude: 1.3, wavelength: 12, phase: 4.4 },
+] as const;
+
+const nearCurve = (index: number): Curve =>
+  NEAR_CURVES[index % NEAR_CURVES.length] ??
+  NEAR_CURVES[0] ?? {
+    amplitude: 0,
+    wavelength: 1,
+    phase: 0,
+  };
+
 const STALL_ROWS: readonly StallRow[] = [
-  { axis: "x", fixed: -8.5, front: 1, from: 25.5, to: -10.8 },
-  { axis: "x", fixed: 8.5, front: -1, from: 25.5, to: 15.6 },
-  { axis: "x", fixed: 10, front: -1, from: -20, to: -34 },
-  { axis: "z", fixed: 2.5, front: -1, from: -12.5, to: -34 },
-  { axis: "z", fixed: -2.5, front: 1, from: -12.5, to: -34 },
-  { axis: "z", fixed: 16.5, front: -1, from: 12.5, to: 34 },
-  { axis: "z", fixed: 11.5, front: 1, from: 12.5, to: 34 },
-  { axis: "z", fixed: 10.5, front: -1, from: -12.5, to: -34 },
-  { axis: "z", fixed: 5.5, front: 1, from: -12.5, to: -34 },
-  { axis: "z", fixed: 24.5, front: -1, from: 12.5, to: 34 },
-  { axis: "z", fixed: 19.5, front: 1, from: 12.5, to: 34 },
+  {
+    axis: "x",
+    fixed: -8.5,
+    front: 1,
+    from: 25.5,
+    to: -10.8,
+    curve: nearCurve(0),
+  },
+  {
+    axis: "x",
+    fixed: 8.5,
+    front: -1,
+    from: 25.5,
+    to: 15.6,
+    curve: nearCurve(1),
+  },
+  { axis: "x", fixed: 10, front: -1, from: -20, to: -34, curve: nearCurve(2) },
+  {
+    axis: "z",
+    fixed: 2.5,
+    front: -1,
+    from: -12.5,
+    to: -34,
+    curve: nearCurve(3),
+  },
+  {
+    axis: "z",
+    fixed: -2.5,
+    front: 1,
+    from: -12.5,
+    to: -34,
+    curve: nearCurve(3),
+  },
+  {
+    axis: "z",
+    fixed: 16.5,
+    front: -1,
+    from: 12.5,
+    to: 34,
+    curve: nearCurve(0),
+  },
+  { axis: "z", fixed: 11.5, front: 1, from: 12.5, to: 34, curve: nearCurve(0) },
+  {
+    axis: "z",
+    fixed: 10.5,
+    front: -1,
+    from: -12.5,
+    to: -34,
+    curve: nearCurve(1),
+  },
+  {
+    axis: "z",
+    fixed: 5.5,
+    front: 1,
+    from: -12.5,
+    to: -34,
+    curve: nearCurve(1),
+  },
+  {
+    axis: "z",
+    fixed: 24.5,
+    front: -1,
+    from: 12.5,
+    to: 34,
+    curve: nearCurve(2),
+  },
+  { axis: "z", fixed: 19.5, front: 1, from: 12.5, to: 34, curve: nearCurve(2) },
 ];
 
 const FAR_KEEP_CLEAR: readonly (readonly [number, number, number, number])[] = [
   [28, 44, -42, -26],
 ];
 const FAR_STEP = 4.5;
-export const FAR_LANES = [40, 54, 68, 82] as const;
+export const FAR_LANES = [
+  { x: 40, from: 112 },
+  { x: 54, from: 112 },
+  { x: 68, from: 72 },
+  { x: 82, from: 72 },
+] as const;
 export const LANE_GAP = 5;
-export const FAR_RANGE = [36, -96] as const;
+export const FAR_END = -96;
+export const AVENUE_FAR_FROM = 190;
 
-const FAR_ROWS: readonly StallRow[] = FAR_LANES.flatMap((x) =>
-  (
-    [
-      [1, -1],
-      [-1, 1],
-    ] as const
-  ).flatMap(([side, inward]): StallRow[] => [
-    {
-      axis: "x",
-      fixed: side * x,
-      front: side,
-      from: FAR_RANGE[0],
-      to: FAR_RANGE[1],
-    },
-    {
-      axis: "x",
-      fixed: side * (x + LANE_GAP),
-      front: inward,
-      from: 36,
-      to: -96,
-    },
-  ]),
-);
+export const laneCurve = (laneIndex: number, side: 1 | -1): Curve => ({
+  amplitude: 3.5 + laneIndex * 2.6,
+  wavelength: 46 + laneIndex * 9,
+  phase: laneIndex * 1.7 + (side < 0 ? 2.4 : 0),
+});
+
+const FAR_ROWS: readonly StallRow[] = [
+  ...FAR_LANES.flatMap(({ x, from }, laneIndex) =>
+    (
+      [
+        [1, -1],
+        [-1, 1],
+      ] as const
+    ).flatMap(([side, inward]): StallRow[] => {
+      const curve = laneCurve(laneIndex, side);
+      return [
+        { axis: "x", fixed: side * x, front: side, from, to: FAR_END, curve },
+        {
+          axis: "x",
+          fixed: side * (x + LANE_GAP),
+          front: inward,
+          from,
+          to: FAR_END,
+          curve,
+        },
+      ];
+    }),
+  ),
+  {
+    axis: "x",
+    fixed: -8.5,
+    front: 1,
+    from: AVENUE_FAR_FROM,
+    to: 29,
+    curve: { amplitude: 0.7, wavelength: 18, phase: 0.4 },
+  },
+  {
+    axis: "x",
+    fixed: 8.5,
+    front: -1,
+    from: AVENUE_FAR_FROM,
+    to: 29,
+    curve: { amplitude: 0.7, wavelength: 21, phase: 2.1 },
+  },
+];
 
 const rowPositions = ({ from, to }: StallRow, step: number): number[] => {
   const direction = to < from ? -1 : 1;
@@ -262,7 +369,12 @@ const gapAt = (x: number, z: number): boolean => unitHash(x, z, 1) < 0.07;
 const siteOf = (row: StallRow, along: number, far: boolean): StallSite => {
   const slide = spread(unitHash(row.fixed, along, 2), 0.5);
   const depth = spread(unitHash(row.fixed, along, 3), 0.3);
-  const fixed = row.fixed + depth * row.front;
+  const bend = row.curve === undefined ? 0 : curveOffset(row.curve, along);
+  const heading =
+    row.curve === undefined
+      ? 0
+      : row.front * Math.atan(curveSlope(row.curve, along));
+  const fixed = row.fixed + bend + depth * row.front;
   const x = row.axis === "x" ? fixed : along + slide;
   const z = row.axis === "x" ? along + slide : fixed;
   const h = (k: number): number => unitHash(x, z, 10 + k);
@@ -270,6 +382,7 @@ const siteOf = (row: StallRow, along: number, far: boolean): StallSite => {
   return {
     cx: x,
     cz: z,
+    ground: terrainHeight(x, z),
     axis: row.axis,
     front: row.front,
     lit: true,
@@ -279,7 +392,7 @@ const siteOf = (row: StallRow, along: number, far: boolean): StallSite => {
     awning: AWNINGS[Math.floor(h(2) * AWNINGS.length)] ??
       AWNINGS[0] ?? ["clothRed", "clothWhite"],
     look: {
-      yaw: spread(h(3), 0.13),
+      yaw: spread(h(3), 0.13) + heading,
       width: 0.78 + h(4) * 0.34,
       height: 0.88 + h(5) * 0.28,
       depth: 0.85 + h(6) * 0.3,
@@ -353,7 +466,7 @@ const appendOrientedBox = (
 
 export const appendStall = (
   { sink, random }: Builder,
-  { cx, cz, axis, front, lit, far, red, kind, awning, look }: StallSite,
+  { cx, cz, ground, axis, front, lit, far, red, kind, awning, look }: StallSite,
 ): Hung[] => {
   const cos = Math.cos(look.yaw);
   const sin = Math.sin(look.yaw);
@@ -362,9 +475,10 @@ export const appendStall = (
     const b = lz * look.depth;
     const along = a * cos - b * sin;
     const out = a * sin + b * cos;
+    const lifted = ground + y * look.height;
     return axis === "x"
-      ? [cx + front * out, y * look.height, cz + along]
-      : [cx + along, y * look.height, cz + front * out];
+      ? [cx + front * out, lifted, cz + along]
+      : [cx + along, lifted, cz + front * out];
   };
   const box = (material: MaterialName, lo: Point, hi: Point): void => {
     appendOrientedBox(sink, materialId(material), world, lo, hi, true);
