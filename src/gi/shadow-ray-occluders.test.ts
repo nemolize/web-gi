@@ -311,7 +311,7 @@ describe("sun shadow ray", () => {
     const toSun = sunDirection(scene.sun.azimuthDeg, scene.sun.elevationDeg);
     const lit = vec3(0.4, 1e-3, 0.68);
     expect(sunOccluded(scene.quads, lit, toSun)).toBe(false);
-    const behindWall = vec3(0.95, 1e-3, 0.1);
+    const behindWall = vec3(0.05, 1e-3, 0.5);
     expect(sunOccluded(scene.quads, behindWall, toSun)).toBe(true);
   });
 });

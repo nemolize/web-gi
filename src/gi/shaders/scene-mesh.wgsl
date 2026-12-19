@@ -57,7 +57,16 @@ fn hasMesh() -> bool {
  */
 const MESH_EDGE_SLACK: f32 = 1e-5;
 
-/** Moller-Trumbore with the analytic primary-ray culling rule on emitters. */
+/** Emitters and mirrors are one-sided for primary rays: a mirror wall seen from behind lets the eye look into the room it closes. */
+fn meshOneSidedForPrimary(material: f32) -> bool {
+  if (material < 0.0) {
+    return true;
+  }
+  let record = clusters[u32(clusters[uni.clusterCount].lo.z) + u32(material)];
+  return (u32(record.hi.w) & MESH_SURFACE_MIRROR) != 0u;
+}
+
+/** Moller-Trumbore with the analytic primary-ray culling rule on emitters and mirrors. */
 fn intersectMeshTriangle(tri: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: bool) -> f32 {
   let triangle = loadMeshTriangle(tri);
   let p0 = triangle.p0;
@@ -65,7 +74,7 @@ fn intersectMeshTriangle(tri: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: boo
   let e2 = triangle.p2 - p0;
   let pv = cross(rd, e2);
   let det = dot(e1, pv);
-  if (abs(det) < 1e-12 || (primary && triangle.material < 0.0 && det < 0.0)) {
+  if (abs(det) < 1e-12 || (primary && det < 0.0 && meshOneSidedForPrimary(triangle.material))) {
     return -1.0;
   }
   let inv = 1.0 / det;

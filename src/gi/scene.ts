@@ -429,42 +429,32 @@ const blocks = (tallBlockZ = 0.34): Quad[][] => [
   makeBox(vec3(0.66, 0.165, 0.66), vec3(0.15, 0.165, 0.15), -17, WHITE),
 ];
 
-const MIRROR_BLOCK_MATERIAL: MeshMaterial = {
+const MIRROR_MATERIAL_DEF: MeshMaterial = {
   albedo: vec3(0, 0, 0),
   emission: vec3(0, 0, 0),
   surface: "mirror",
 };
 
-const mirrorBlocks = (tallBlockZ: number): TriangleMesh => {
+const mirrorMesh = (quads: readonly Quad[]): TriangleMesh => {
   const sink: { positions: number[]; materialIds: number[] } = {
     positions: [],
     materialIds: [],
   };
-  for (const [center, halfSize, rotationYDeg] of [
-    [vec3(0.33, 0.33, tallBlockZ), vec3(0.145, 0.33, 0.145), 17],
-    [vec3(0.66, 0.165, 0.66), vec3(0.15, 0.165, 0.15), -17],
-  ] as const) {
-    for (const { origin, u, v } of makeBox(
-      center,
-      halfSize,
-      rotationYDeg,
-      MIRROR_BLOCK_MATERIAL,
-    )) {
-      const at = (a: Vec3): [number, number, number] => [a.x, a.y, a.z];
-      appendQuad(
-        sink,
-        0,
-        at(origin),
-        at(add(origin, u)),
-        at(add(add(origin, u), v)),
-        at(add(origin, v)),
-      );
-    }
+  const at = (a: Vec3): [number, number, number] => [a.x, a.y, a.z];
+  for (const { origin, u, v } of quads) {
+    appendQuad(
+      sink,
+      0,
+      at(origin),
+      at(add(origin, u)),
+      at(add(add(origin, u), v)),
+      at(add(origin, v)),
+    );
   }
   return {
     positions: new Float32Array(sink.positions),
     materialIds: new Uint32Array(sink.materialIds),
-    materials: [MIRROR_BLOCK_MATERIAL],
+    materials: [MIRROR_MATERIAL_DEF],
   };
 };
 
@@ -639,7 +629,7 @@ const windowShell = (): Quad[] => {
   const strip = (ya: number, yb: number, za: number, zb: number): Quad =>
     makeQuad(vec3(0, ya, za), vec3(0, yb - ya, 0), vec3(0, 0, zb - za), RED);
   return [
-    ...room({ right: GREEN }).filter((_, index) => index !== 4),
+    ...room({ right: GREEN }).filter((_, index) => index < 2 || index > 4),
     strip(0, y0, 0, 1),
     strip(y1, 1, 0, 1),
     strip(y0, y1, 0, z0),
@@ -648,6 +638,11 @@ const windowShell = (): Quad[] => {
 };
 
 const WINDOW_ROOM_SCALE: SceneScale = { metresPerUnit: 5, referenceHeight: 0 };
+
+const WINDOW_MIRROR_WALLS: readonly Quad[] = [
+  makeQuad(vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), WHITE),
+  makeQuad(vec3(0, 0, 1), vec3(0, 1, 0), vec3(1, 0, 0), WHITE),
+];
 
 const windowRoom = (): SceneDefinition => ({
   sky: {
@@ -660,8 +655,12 @@ const windowRoom = (): SceneDefinition => ({
     azimuthDeg: -100,
     elevationDeg: 42,
   },
-  occluderGroups: [classicLight(), windowShell()],
-  mesh: makeSceneMesh(mirrorBlocks(WINDOW_TALL_BLOCK_Z)),
+  occluderGroups: [
+    ...blocks(WINDOW_TALL_BLOCK_Z),
+    classicLight(),
+    windowShell(),
+  ],
+  mesh: makeSceneMesh(mirrorMesh(WINDOW_MIRROR_WALLS)),
 });
 
 const GRASS = diffuse(vec3(0.22, 0.38, 0.14));

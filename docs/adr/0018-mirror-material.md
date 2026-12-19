@@ -53,6 +53,9 @@ built for diffuse vertices.
   one-bounce reflection shades a mirror it sees as a diffuse surface.
 - A diffuse path whose last allowed bounce hits a mirror ends there, as on any
   finite surface.
+- A mirror triangle is one-sided for primary rays, as an emitter is, so a mirror
+  wall can close a room the camera looks into from outside; reflected rays hit
+  both sides. A mirror seen from behind shows nothing. Not covered by a GPU test.
 - A mirror anywhere in a scene restarts accumulation for the whole frame on a
   camera move; rejecting only the mirror pixels' history is a later step, and
   a city with one sculpture pays the full cost until then.
