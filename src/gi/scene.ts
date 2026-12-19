@@ -32,7 +32,7 @@ import {
   meshShadingBytes,
   packMeshRegion,
 } from "@/gi/mesh-pack";
-import { icosphere } from "@/gi/mesh-shapes";
+import { appendQuad, icosphere } from "@/gi/mesh-shapes";
 import type { MeshWorld } from "@/gi/mesh-world";
 import { identityMeshWorld } from "@/gi/mesh-world";
 import { ROOFTOP_CITY_SCALE, ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
@@ -429,6 +429,39 @@ const blocks = (tallBlockZ = 0.34): Quad[][] => [
   makeBox(vec3(0.66, 0.165, 0.66), vec3(0.15, 0.165, 0.15), -17, WHITE),
 ];
 
+const mirrorBlocks = (tallBlockZ: number): TriangleMesh => {
+  const sink: { positions: number[]; materialIds: number[] } = {
+    positions: [],
+    materialIds: [],
+  };
+  for (const [center, halfSize, rotationYDeg] of [
+    [vec3(0.33, 0.33, tallBlockZ), vec3(0.145, 0.33, 0.145), 17],
+    [vec3(0.66, 0.165, 0.66), vec3(0.15, 0.165, 0.15), -17],
+  ] as const) {
+    for (const { origin, u, v } of makeBox(
+      center,
+      halfSize,
+      rotationYDeg,
+      MIRROR_SPHERE_MATERIAL,
+    )) {
+      const at = (a: Vec3): [number, number, number] => [a.x, a.y, a.z];
+      appendQuad(
+        sink,
+        0,
+        at(origin),
+        at(add(origin, u)),
+        at(add(add(origin, u), v)),
+        at(add(origin, v)),
+      );
+    }
+  }
+  return {
+    positions: new Float32Array(sink.positions),
+    materialIds: new Uint32Array(sink.materialIds),
+    materials: [MIRROR_SPHERE_MATERIAL],
+  };
+};
+
 const boxBetween = (min: Vec3, max: Vec3, material: Material): Quad[] =>
   makeBox(scale(add(min, max), 0.5), scale(sub(max, min), 0.5), 0, material);
 
@@ -621,11 +654,8 @@ const windowRoom = (): SceneDefinition => ({
     azimuthDeg: -100,
     elevationDeg: 42,
   },
-  occluderGroups: [
-    ...blocks(WINDOW_TALL_BLOCK_Z),
-    classicLight(),
-    windowShell(),
-  ],
+  occluderGroups: [classicLight(), windowShell()],
+  mesh: makeSceneMesh(mirrorBlocks(WINDOW_TALL_BLOCK_Z)),
 });
 
 const GRASS = diffuse(vec3(0.22, 0.38, 0.14));
