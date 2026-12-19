@@ -79,7 +79,9 @@ export const fogComponent = (fog: Fog): MediumComponent => {
   };
 };
 
-/** Extinction `3.912 / visibility` (Koschmieder, 2 % contrast). */
+/** Extinction times visibility: the contrast of a distant target falls to 2 % (Koschmieder). */
+export const KOSCHMIEDER = 3.912;
+
 export const fogLayer = (
   visibilityMetres: number,
   scaleHeightMetres: number,
@@ -88,7 +90,7 @@ export const fogLayer = (
     throw new RangeError("A fog layer needs a positive visibility");
   }
   return fogComponent({
-    extinctionPerMetre: 3.912 / visibilityMetres,
+    extinctionPerMetre: KOSCHMIEDER / visibilityMetres,
     scaleHeightMetres,
   });
 };

@@ -364,3 +364,23 @@ test("changing the fog restarts accumulation", async ({ page }) => {
   expect(result.before).toBeGreaterThanOrEqual(30);
   expect(result.after).toBe(0);
 });
+
+test("the fog panel switches Reference PT's fog on and restarts accumulation", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await startRenderer(page);
+  await expect(page.getByRole("checkbox", { name: "Fog" })).toHaveCount(0);
+  await page.getByRole("radio", { name: "Reference PT" }).click();
+  const fog = page.getByRole("checkbox", { name: "Fog" });
+  await expect(fog).toBeVisible();
+  await expect(page.getByRole("slider", { name: "Visibility" })).toHaveCount(0);
+  await page.waitForFunction(() => globalThis.__gi.accumFrames() >= 20);
+  await fog.check();
+  await expect(page.getByRole("slider", { name: "Visibility" })).toBeVisible();
+  await expect(
+    page.getByRole("slider", { name: "Layer height" }),
+  ).toBeVisible();
+  const after = await page.evaluate(() => globalThis.__gi.accumFrames());
+  expect(after).toBeLessThan(20);
+});

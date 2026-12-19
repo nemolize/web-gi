@@ -15,6 +15,7 @@ import {
 } from "@/gi/medium-fixtures";
 import { buildFurnaceScene, buildScene, withFog } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
+import { DEFAULT_SETTINGS } from "@/gi/settings";
 import mediumWgsl from "@/gi/shaders/medium.wgsl?raw";
 import {
   createUniformData,
@@ -29,9 +30,10 @@ const FOG: Fog = { extinctionPerMetre: 0.01, scaleHeightMetres: 150 };
 const lanes = (
   scene: Parameters<typeof writeMedium>[1],
   mode: RenderSettings["mode"],
+  fog: Partial<RenderSettings> = {},
 ) => {
   const view = new DataView(createUniformData());
-  writeMedium(view, scene, { mode });
+  writeMedium(view, scene, { ...DEFAULT_SETTINGS, mode, ...fog });
   const read = (base: number): number[] =>
     [0, 4, 8, 12].map((at) => view.getFloat32(base + at, true));
   return { scale: read(MEDIUM_SCALE_OFFSET), fog: read(MEDIUM_FOG_OFFSET) };
@@ -64,6 +66,24 @@ describe("medium uniform lanes", () => {
     ]);
     expect(fog[0]).toBeCloseTo(0.01, 9);
     expect(fog[1]).toBe(150);
+  });
+
+  it("take the panel's fog over the scene's, from the visibility and layer height", () => {
+    const { fog } = lanes(withFog(outdoor, FOG), "reference", {
+      fogEnabled: true,
+      fogVisibilityMetres: 500,
+      fogScaleHeightMetres: 40,
+    });
+    expect(fog[0]).toBeCloseTo(3.912 / 500, 6);
+    expect(fog[1]).toBe(40);
+  });
+
+  it("ignore the panel's fog while it is off", () => {
+    const { fog } = lanes(withFog(outdoor, FOG), "reference", {
+      fogEnabled: false,
+      fogVisibilityMetres: 500,
+    });
+    expect(fog[0]).toBeCloseTo(0.01, 9);
   });
 
   it("switch the medium on without fog for a daylight scene", () => {

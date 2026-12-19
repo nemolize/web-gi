@@ -1,6 +1,7 @@
 export const PIN_SECTIONS = [
   { title: "Renderer", ids: ["mode", "restirMethod", "scene"] },
   { title: "Sun", ids: ["latitude", "longitude", "date", "sunHour"] },
+  { title: "Fog", ids: ["fogEnabled", "fogVisibility", "fogScaleHeight"] },
   {
     title: "Direct light",
     ids: ["diEnabled", "diTemporal", "diSpatial", "diCandidates"],

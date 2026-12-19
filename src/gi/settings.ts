@@ -67,7 +67,14 @@ export type RenderSettings = SceneControlSettings & {
   readonly sunHour: number;
   readonly latitudeDeg: number;
   readonly longitudeDeg: number;
+  /** Replaces the scene's own fog in Reference PT on a daylight scene (`docs/medium.md`). */
+  readonly fogEnabled: boolean;
+  readonly fogVisibilityMetres: number;
+  readonly fogScaleHeightMetres: number;
 };
+
+export const FOG_VISIBILITY_RANGE = { min: 50, max: 10_000 } as const;
+export const FOG_SCALE_HEIGHT_RANGE = { min: 10, max: 1000 } as const;
 
 export const SUN_AZIMUTH_RANGE = { min: -180, max: 180 } as const;
 export const SUN_ELEVATION_RANGE = { min: -20, max: 90 } as const;
@@ -228,6 +235,9 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   sunHour: 15,
   latitudeDeg: TOKYO.latitudeDeg,
   longitudeDeg: TOKYO.longitudeDeg,
+  fogEnabled: false,
+  fogVisibilityMetres: 1000,
+  fogScaleHeightMetres: 100,
   ...DEFAULT_SCENE_CONTROLS,
 };
 
@@ -545,6 +555,9 @@ const ACCUMULATION_KEYS = [
   "maxBounces",
   "resolutionScale",
   "lightingDivisor",
+  "fogEnabled",
+  "fogVisibilityMetres",
+  "fogScaleHeightMetres",
 ] as const satisfies readonly (keyof RenderSettings)[];
 
 const SUN_KEYS = [

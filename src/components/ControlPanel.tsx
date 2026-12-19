@@ -31,6 +31,8 @@ import {
   ANTI_ALIASING_MODES,
   antiAliasingApplies,
   EXPOSURE_RANGE,
+  FOG_SCALE_HEIGHT_RANGE,
+  FOG_VISIBILITY_RANGE,
   LATITUDE_RANGE,
   LIGHTING_DIVISORS,
   LONGITUDE_RANGE,
@@ -102,6 +104,9 @@ const formatDayOfYear = (day: number): string => {
   }
   return "12/31";
 };
+
+const formatMetres = (metres: number): string =>
+  metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${String(metres)} m`;
 
 const formatHour = (hour: number): string => {
   const minutes = Math.round(hour * 60);
@@ -349,6 +354,58 @@ const SettingsSections = memo(
             glass casts no caustics.
           </p>
         </Section>
+
+        {settings.mode === "reference" && (
+          <Section title="Fog" pinSection="Fog">
+            <Pinnable id="fogEnabled" label="Fog" group="Fog">
+              <Toggle
+                label="Fog"
+                checked={settings.fogEnabled}
+                disabled={false}
+                onChange={(fogEnabled) => {
+                  updateSettings({ fogEnabled });
+                }}
+              />
+            </Pinnable>
+            {settings.fogEnabled && (
+              <>
+                <Pinnable id="fogVisibility" label="Visibility" group="Fog">
+                  <Slider
+                    label="Visibility"
+                    value={settings.fogVisibilityMetres}
+                    min={FOG_VISIBILITY_RANGE.min}
+                    max={FOG_VISIBILITY_RANGE.max}
+                    step={50}
+                    format={formatMetres}
+                    onChange={(fogVisibilityMetres) => {
+                      updateSettings({ fogVisibilityMetres });
+                    }}
+                  />
+                </Pinnable>
+                <Pinnable id="fogScaleHeight" label="Layer height" group="Fog">
+                  <Slider
+                    label="Layer height"
+                    value={settings.fogScaleHeightMetres}
+                    min={FOG_SCALE_HEIGHT_RANGE.min}
+                    max={FOG_SCALE_HEIGHT_RANGE.max}
+                    step={10}
+                    format={formatMetres}
+                    onChange={(fogScaleHeightMetres) => {
+                      updateSettings({ fogScaleHeightMetres });
+                    }}
+                  />
+                </Pinnable>
+              </>
+            )}
+            <p className="text-xs text-neutral-400">
+              Visibility is how far a distant object stays distinguishable: the
+              smaller, the denser the fog. Layer height is how fast the fog
+              thins upward: the density falls to 37% every layer height. It
+              replaces the scene&apos;s own fog, and only daylight scenes show
+              it.
+            </p>
+          </Section>
+        )}
 
         <Section
           title={bdpt ? "Direct light" : "Direct light (ReSTIR DI)"}

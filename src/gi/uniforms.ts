@@ -3,6 +3,7 @@ import {
   sunIrradianceAtGround,
   sunVisibleFraction,
 } from "@/gi/atmosphere";
+import { KOSCHMIEDER } from "@/gi/medium";
 import type { Scene } from "@/gi/scene";
 import { scenePrototypes, sunDirection } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
@@ -94,7 +95,10 @@ export const writeSkyAndSun = (
 export const writeMedium = (
   view: DataView,
   scene: Pick<Scene, "fog" | "sky">,
-  settings: Pick<RenderSettings, "mode">,
+  settings: Pick<
+    RenderSettings,
+    "mode" | "fogEnabled" | "fogVisibilityMetres" | "fogScaleHeightMetres"
+  >,
 ): void => {
   const { atmosphere } = scene.sky;
   const enabled = settings.mode === "reference" && atmosphere !== undefined;
@@ -110,7 +114,13 @@ export const writeMedium = (
     enabled ? atmosphere.referenceHeight : 0,
     enabled ? 1 : 0,
   );
-  const fog = enabled ? scene.fog : undefined;
+  const declared = settings.fogEnabled
+    ? {
+        extinctionPerMetre: KOSCHMIEDER / settings.fogVisibilityMetres,
+        scaleHeightMetres: settings.fogScaleHeightMetres,
+      }
+    : scene.fog;
+  const fog = enabled ? declared : undefined;
   lane(
     MEDIUM_FOG_OFFSET,
     fog?.extinctionPerMetre ?? 0,
