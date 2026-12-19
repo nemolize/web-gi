@@ -155,13 +155,13 @@ describe("camera controls", () => {
     expect(orbitCamera(DEFAULT_CAMERA, 0, -10).pitch).toBeCloseTo(-MAX_PITCH);
   });
 
-  it("travels along the view direction by radius * (1 - factor) and keeps the radius", () => {
+  it("travels along the view direction by -radius * ln(factor) and keeps the radius", () => {
     const camera = orbitCamera(DEFAULT_CAMERA, 0.7, 0.2);
     const { forward } = cameraBasis(camera, ASPECT);
     for (const factor of [0.5, 2]) {
       const moved = travelCamera(camera, factor);
       const delta = sub(cameraPosition(moved), cameraPosition(camera));
-      const expected = scale(forward, camera.radius * (1 - factor));
+      const expected = scale(forward, -camera.radius * Math.log(factor));
       expect(delta.x).toBeCloseTo(expected.x);
       expect(delta.y).toBeCloseTo(expected.y);
       expect(delta.z).toBeCloseTo(expected.z);
@@ -183,12 +183,18 @@ describe("camera controls", () => {
     expect(camera.radius).toBe(DEFAULT_CAMERA.radius);
   });
 
-  it("travels back as far as it went forward", () => {
-    let camera = DEFAULT_CAMERA;
-    for (let step = 0; step < 50; step++) camera = travelCamera(camera, 0.9);
-    for (let step = 0; step < 50; step++) camera = travelCamera(camera, 1.1);
-    expect(camera.target.z).toBeCloseTo(DEFAULT_CAMERA.target.z);
-  });
+  it.each([0.9, 0.5, Math.exp(-0.15)])(
+    "travels back exactly after the reciprocal factor %f",
+    (factor) => {
+      const camera = orbitCamera(DEFAULT_CAMERA, 0.7, 0.2);
+      const there = travelCamera(camera, factor);
+      expect(there).not.toBe(camera);
+      const back = travelCamera(there, 1 / factor);
+      expect(back.target.x).toBeCloseTo(camera.target.x);
+      expect(back.target.y).toBeCloseTo(camera.target.y);
+      expect(back.target.z).toBeCloseTo(camera.target.z);
+    },
+  );
 
   it.each([0, -1, NaN, Infinity, -Infinity, 1])(
     "leaves the camera unchanged for factor %f",

@@ -23,7 +23,7 @@ export type CameraBasis = {
   readonly aspect: number;
 };
 
-/** Chosen empirically, no fixed source: far beyond any scene (about 2 units wide), still exact in f32. */
+/** Chosen empirically, no fixed source: far beyond any scene (about 2 units wide). */
 export const MAX_EXTENT = 1e6;
 export const MAX_PITCH = (75 * Math.PI) / 180;
 
@@ -176,11 +176,7 @@ export const travelCamera = (
   factor: number,
 ): OrbitCamera => {
   if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return camera;
-  const { forward } = cameraBasis(camera, 1);
-  const moved = {
-    ...camera,
-    target: add(camera.target, scale(forward, camera.radius * (1 - factor))),
-  };
+  const moved = moveCamera(camera, -camera.radius * Math.log(factor), 0);
   return withinExtent(moved.target) && withinExtent(cameraPosition(moved))
     ? moved
     : camera;

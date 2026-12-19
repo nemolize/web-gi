@@ -79,7 +79,7 @@ export const bindCameraInput = (
     if (!previous) return;
     pointers.set(event.pointerId, event);
     if (pointers.size === 2) {
-      // Sample both contacts together so their separate events don't produce transient zoom.
+      // Sample both contacts together so their separate events don't produce transient travel.
       gestureFrame ??= requestAnimationFrame(applyGesture);
       return;
     }
