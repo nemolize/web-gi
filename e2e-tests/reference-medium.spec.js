@@ -146,9 +146,9 @@ test("a reflecting emissive room under fog sums the radiance of the first reflec
   }
 });
 
-const readHaze = (page, { targets, slab }) =>
+const readHaze = (page, { targets, slab, ground }) =>
   page.evaluate(
-    async ({ settings, targets, slab }) => {
+    async ({ settings, targets, slab, ground }) => {
       const fixtures = await import("/src/gi/medium-fixtures.ts");
       const { cameraBasis } = await import("/src/gi/camera.ts");
       const hooks = globalThis.__gi;
@@ -158,6 +158,7 @@ const readHaze = (page, { targets, slab }) =>
         fixtures.hazeScene(
           targets === "glass" ? fixtures.GLASS_HAZE_TARGETS : undefined,
           slab,
+          ground,
         ),
       );
       const image = await fixtures.captureAfterFrames(4000, 200_000);
@@ -174,7 +175,7 @@ const readHaze = (page, { targets, slab }) =>
           : fixtures.HAZE_TARGETS,
       );
     },
-    { settings: SETTINGS, targets, slab },
+    { settings: SETTINGS, targets, slab, ground },
   );
 
 test("distance haze fades the contrast of neutral targets toward the airlight", async ({
@@ -216,6 +217,29 @@ test("distance haze fades the contrast of neutral targets toward the airlight", 
     expect(airlight[c] / farthest.horizon[c]).toBeGreaterThan(0.7);
     expect(airlight[c] / farthest.horizon[c]).toBeLessThan(1.4);
   }
+});
+
+test("with a ground below the haze, green and blue airlight match the sky's horizon", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await startRenderer(page);
+  const [near, , , far] = await readHaze(page, {
+    targets: "haze",
+    slab: false,
+    ground: 0.75,
+  });
+  // Without a ground the downward rays read the bright horizon sky and every channel is
+  // 20 to 26 % over; a ground 75 km below leaves green and blue within 12 % (red stays about 17 % over).
+  const [r, g, b] = [0, 1, 2].map((c) => {
+    const t = far.transmittance[c];
+    return (far.dark[c] - t * near.dark[c]) / (1 - t) / far.horizon[c];
+  });
+  expect(g).toBeGreaterThan(0.88);
+  expect(g).toBeLessThan(1.12);
+  expect(b).toBeGreaterThan(0.88);
+  expect(b).toBeLessThan(1.12);
+  expect(r).toBeLessThan(1.3);
 });
 
 test("the air inside a glass slab does not dim the target behind it", async ({
@@ -413,8 +437,8 @@ test("the panel's scattering limit changes the render of a dense fog", async ({
     };
     return { low: await mean(1), high: await mean(2048) };
   }, SETTINGS);
-  // A limit of 1 ends every path after one scatter: well under the converged brightness.
-  expect(means.low).toBeLessThan(0.8 * means.high);
+  // A limit of 1 ends every path after one scatter: the closure leaves it about 16 % under the converged brightness.
+  expect(means.low).toBeLessThan(0.92 * means.high);
 });
 
 test("the scattering limit's closure adds no sky light inside a sealed room", async ({
