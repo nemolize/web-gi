@@ -81,13 +81,30 @@ export const ESTATE_PADS: readonly Pad[] = [
   [19, 186, 8],
 ];
 
-const TOWN_STREET_X = [-57, -75, -93, 58, 76, 94] as const;
-const TOWN_START_Z = 114;
+type StreetSpec = {
+  readonly x: number;
+  readonly zMin: number;
+  readonly spacing: number;
+};
+
+const TOWN_JOIN_Z = 114;
 const TOWN_END_Z = 196;
-const TOWN_FIRST_Z = 128;
-const TOWN_SPACING = 15;
 const TOWN_FRONTAGE = 7.5;
 const TOWN_PAD_RADIUS = 6.5;
+const TOWN_STEP = 6;
+
+const TOWN_STREET_SPECS: readonly StreetSpec[] = [
+  ...([-57, -75, -93, 58, 76, 94] as const).map((x): StreetSpec => ({
+    x,
+    zMin: TOWN_JOIN_Z,
+    spacing: 15,
+  })),
+  ...([-112, -130, 112, 130] as const).map((x): StreetSpec => ({
+    x,
+    zMin: -85,
+    spacing: 20,
+  })),
+];
 
 export type TownSite = {
   readonly pad: Pad;
@@ -95,25 +112,53 @@ export type TownSite = {
   readonly streetX: number;
 };
 
-export const TOWN_STREETS: readonly (readonly (readonly [number, number])[])[] =
-  TOWN_STREET_X.map((x) => {
-    const points: (readonly [number, number])[] = [];
-    for (let z = TOWN_START_Z; z <= TOWN_END_Z; z += 6) {
-      if (nearWater(x, z, 3)) break;
-      points.push([x, z]);
+type Point2 = readonly [number, number];
+
+const dryRun = (
+  x: number,
+  from: number,
+  limit: number,
+  step: number,
+): Point2[] => {
+  const points: Point2[] = [];
+  for (let z = from; step > 0 ? z <= limit : z >= limit; z += step) {
+    if (nearWater(x, z, 3)) break;
+    points.push([x, z]);
+  }
+  return points;
+};
+
+const streetPoints = ({ x, zMin }: StreetSpec): Point2[] => [
+  ...dryRun(x, TOWN_JOIN_Z - TOWN_STEP, zMin, -TOWN_STEP).reverse(),
+  ...dryRun(x, TOWN_JOIN_Z, TOWN_END_Z, TOWN_STEP),
+];
+
+const CROSS_STREET_FROM = 94;
+const CROSS_STREET_TO = 130;
+
+export const TOWN_STREETS: readonly (readonly Point2[])[] = [
+  ...TOWN_STREET_SPECS.map(streetPoints),
+  ...([-1, 1] as const).map((side): Point2[] => {
+    const points: Point2[] = [];
+    for (let x = CROSS_STREET_FROM; x <= CROSS_STREET_TO; x += TOWN_STEP) {
+      if (nearWater(side * x, TOWN_JOIN_Z, 3)) break;
+      points.push([side * x, TOWN_JOIN_Z]);
     }
     return points;
-  }).filter((points) => points.length >= 2);
+  }),
+].filter((points) => points.length >= 2);
 
-export const TOWN_SITES: readonly TownSite[] = TOWN_STREETS.flatMap(
-  (street) => {
-    const [first] = street;
+export const TOWN_SITES: readonly TownSite[] = TOWN_STREET_SPECS.flatMap(
+  (spec) => {
+    const street = streetPoints(spec);
+    const first = street[0];
     const last = street[street.length - 1];
     if (first === undefined || last === undefined) return [];
     const sites: TownSite[] = [];
     for (const side of [-1, 1] as const)
-      for (let z = TOWN_FIRST_Z; z <= last[1] - 4; z += TOWN_SPACING) {
-        const x = first[0] + side * TOWN_FRONTAGE;
+      for (let z = first[1] + 14; z <= last[1] - 4; z += spec.spacing) {
+        if (Math.abs(z - TOWN_JOIN_Z) < 10) continue;
+        const x = spec.x + side * TOWN_FRONTAGE;
         const clear =
           !nearWater(x, z, TOWN_PAD_RADIUS) &&
           ESTATE_PADS.every(
@@ -124,7 +169,7 @@ export const TOWN_SITES: readonly TownSite[] = TOWN_STREETS.flatMap(
           sites.push({
             pad: [x, z, TOWN_PAD_RADIUS],
             toward: side < 0 ? 1 : -1,
-            streetX: first[0],
+            streetX: spec.x,
           });
       }
     return sites;
