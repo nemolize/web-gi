@@ -11,6 +11,7 @@ import {
   clampSunElevation,
   FLAG_HAS_GLASS,
   FLAG_HAS_MESH,
+  FLAG_HAS_MIRROR,
   FLAG_HAS_WATER,
 } from "@/gi/settings";
 import { SKY_LUT_TEXELS, skyTable } from "@/gi/sky-table";
@@ -34,6 +35,10 @@ export const sceneFlags = (
   (scene.mesh?.mesh.materials.some(({ surface }) => surface === "water") ===
   true
     ? FLAG_HAS_WATER
+    : 0) |
+  (scene.mesh?.mesh.materials.some(({ surface }) => surface === "mirror") ===
+  true
+    ? FLAG_HAS_MIRROR
     : 0);
 
 export const writeSkyAndSun = (

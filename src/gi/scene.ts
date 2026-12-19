@@ -777,6 +777,9 @@ const SCENE_DEFINITIONS: Record<SceneVariant, () => SceneDefinition> = {
   whiteFurnace: () => furnaceDefinition(vec3(0.5, 0.5, 0.5), vec3(1, 1, 1)),
 };
 
+/** The shaders' `MIRROR_MATERIAL`: a glass shape's index + 1 must stay below it. */
+export const MIRROR_MATERIAL_INDEX = 2048;
+
 const assembleScene = ({
   occluderGroups,
   closedWalls,
@@ -786,6 +789,11 @@ const assembleScene = ({
   sun = NO_SUN,
   mesh,
 }: SceneDefinition): Scene => {
+  if (glassShapes.length >= MIRROR_MATERIAL_INDEX) {
+    throw new RangeError(
+      `${glassShapes.length} glass shapes reach the mirror's material index ${MIRROR_MATERIAL_INDEX}`,
+    );
+  }
   const groups =
     closedWalls === undefined
       ? occluderGroups

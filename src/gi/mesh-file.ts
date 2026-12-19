@@ -1,5 +1,5 @@
 import { vec3 } from "@/gi/math";
-import type { MeshBvh, SceneMesh, TriangleMesh } from "@/gi/mesh";
+import type { MeshBvh, MeshMaterial, SceneMesh, TriangleMesh } from "@/gi/mesh";
 import {
   gatherByOrder,
   MESH_NODE_FLOATS,
@@ -17,6 +17,7 @@ const FLAG_NORMALS = 1;
 const FLAG_TEXTURE = 2;
 const FLAG_SURFACE_TYPES = 4;
 const FILE_SURFACE_WATER = 1;
+const FILE_SURFACE_MIRROR = 2;
 const TILE_WORDS = 5;
 const FILE_TILE_TEXTURED = 1;
 const FILE_TILE_MASKED = 2;
@@ -49,12 +50,19 @@ const sectionFloats = (
  * flags, depth, atlas side), then nodes, positions, normals?, material ids,
  * materials, optional surface types; version 2 adds UVs, a tile table and the atlas.
  */
+const fileSurfaceType = (surface: MeshMaterial["surface"]): number =>
+  surface === "water"
+    ? FILE_SURFACE_WATER
+    : surface === "mirror"
+      ? FILE_SURFACE_MIRROR
+      : 0;
+
 export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
   const { mesh, bvh } = sceneMesh;
   const triangles = mesh.materialIds.length;
   const normals = mesh.normals !== undefined;
   const surfaceTypes = mesh.materials.some(
-    ({ surface }) => surface === "water",
+    ({ surface }) => surface !== undefined,
   );
   const { texture } = mesh;
   const atlasSide = texture?.atlasSide ?? 0;
@@ -116,7 +124,7 @@ export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
   at += mesh.materials.length * 6;
   if (surfaceTypes) {
     mesh.materials.forEach((material, i) => {
-      u32[at + i] = material.surface === "water" ? FILE_SURFACE_WATER : 0;
+      u32[at + i] = fileSurfaceType(material.surface);
     });
     at += mesh.materials.length;
   }
@@ -252,7 +260,13 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
     : undefined;
   if (surfaces !== undefined) {
     for (const surface of surfaces) {
-      if (surface !== 0 && surface !== FILE_SURFACE_WATER) fail("surface type");
+      if (
+        surface !== 0 &&
+        surface !== FILE_SURFACE_WATER &&
+        surface !== FILE_SURFACE_MIRROR
+      ) {
+        fail("surface type");
+      }
     }
     at += materialCount;
   }
@@ -296,7 +310,9 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
   const materials = Array.from({ length: materialCount }, (_, i) => ({
     ...(surfaces?.[i] === FILE_SURFACE_WATER
       ? { surface: "water" as const }
-      : {}),
+      : surfaces?.[i] === FILE_SURFACE_MIRROR
+        ? { surface: "mirror" as const }
+        : {}),
     albedo: vec3(
       materialFloats[i * 6] ?? 0,
       materialFloats[i * 6 + 1] ?? 0,
@@ -308,6 +324,16 @@ export const decodeMesh = (buffer: ArrayBuffer): SceneMesh => {
       materialFloats[i * 6 + 5] ?? 0,
     ),
   }));
+  materials.forEach((material, i) => {
+    const { emission } = material;
+    if (
+      "surface" in material &&
+      material.surface === "mirror" &&
+      (emission.x > 0 || emission.y > 0 || emission.z > 0)
+    ) {
+      fail(`emissive mirror material ${i}`);
+    }
+  });
   const mesh: TriangleMesh = {
     positions,
     ...(normalData ? { normals: normalData } : {}),

@@ -4,13 +4,18 @@
 @group(1) @binding(3) var<storage, read> giReservoirs: array<GiReservoir>;
 @group(1) @binding(4) var outIllumination: texture_storage_2d<rgba16float, write>;
 
-fn unreusedGlassIllumination(x: vec3f, n: vec3f) -> vec3f {
-  if ((uni.flags & FLAG_HAS_GLASS) == 0u || (uni.flags & FLAG_GI_ENABLED) == 0u || (uni.flags & FLAG_PT_FALLBACK) == 0u) {
+// ReSTIR reservoirs hold diffuse first hits only, so light that reaches a diffuse
+// surface through glass (in PT fallback) or a mirror (in both methods) is
+// estimated here, unreused.
+fn unreusedDeltaIllumination(x: vec3f, n: vec3f) -> vec3f {
+  let glassEnabled = (uni.flags & FLAG_HAS_GLASS) != 0u && (uni.flags & FLAG_PT_FALLBACK) != 0u;
+  let mirrorEnabled = (uni.flags & FLAG_HAS_MIRROR) != 0u;
+  if ((uni.flags & FLAG_GI_ENABLED) == 0u || (!glassEnabled && !mirrorEnabled)) {
     return vec3f(0.0);
   }
   let dir = cosineSampleHemisphere(n, rand(), rand());
   let hit = traceScene(firstBounceOrigin(x, n, dir), dir);
-  if (!hit.hit || hit.materialIndex == 0u) {
+  if (!hit.hit || hit.materialIndex == 0u || (isGlass(hit.materialIndex) && !glassEnabled)) {
     return vec3f(0.0);
   }
   // ReSTIR GI excludes this first-hit class; cosine sampling cancels the
@@ -74,7 +79,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     rngInit(pixel, uni.frame, 11u);
     let incoming = normalize(x - uni.cam.pos.xyz);
     let radiance = min(
-      pathRadiance(
+      cameraPathRadiance(
         x,
         n,
         materialAlbedo(materialIndex),
@@ -113,7 +118,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
 
   rngInit(pixel, uni.frame, 12u);
-  illumination += unreusedGlassIllumination(x, n);
+  illumination += unreusedDeltaIllumination(x, n);
   illumination += unreusedSkyIllumination(x, n);
 
   illumination = min(illumination, vec3f(MAX_ILLUMINATION));

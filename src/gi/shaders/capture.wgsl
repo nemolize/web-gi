@@ -10,7 +10,7 @@
 
 fn glassDiagnostic(ro: vec3f, rd: vec3f) -> f32 {
   let entry = traceScenePrimary(ro, rd);
-  if (!entry.hit || entry.materialIndex == 0u) {
+  if (!entry.hit || !isGlass(entry.materialIndex)) {
     return 0.0;
   }
   let shape = glassShapeAt(entry.materialIndex - 1u);

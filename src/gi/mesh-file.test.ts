@@ -69,8 +69,52 @@ describe("the mesh file", () => {
     expect(gpu[materialsAt + 15]).toBe(0);
 
     const words = new Uint32Array(data);
-    words[words.length - 1] = 2;
+    words[words.length - 1] = 3;
     expect(() => decodeMesh(data)).toThrow(/surface type/);
+  });
+
+  it("round-trips a mirror alone and beside water, and exposes its flag", () => {
+    const withMaterials = (
+      materials: (typeof sceneMesh.mesh.materials)[number][],
+    ): ArrayBuffer =>
+      encodeMesh({ ...sceneMesh, mesh: { ...sceneMesh.mesh, materials } });
+    const alone = decodeMesh(
+      withMaterials([{ ...MATERIAL, surface: "mirror" }]),
+    );
+    expect(alone.mesh.materials[0]?.surface).toBe("mirror");
+    const gpu = packMeshRegion(alone, 0).clusterRecords;
+    expect(gpu[meshLayout(alone, 0).materials * 8 + 7]).toBe(0x80000);
+
+    const mixed = decodeMesh(
+      withMaterials([
+        { ...MATERIAL, surface: "water" },
+        { ...MATERIAL, surface: "mirror" },
+        MATERIAL,
+      ]),
+    );
+    expect(mixed.mesh.materials.map(({ surface }) => surface)).toEqual([
+      "water",
+      "mirror",
+      undefined,
+    ]);
+    const base = meshLayout(mixed, 0).materials * 8;
+    const mixedGpu = packMeshRegion(mixed, 0).clusterRecords;
+    expect([7, 15, 23].map((at) => mixedGpu[base + at])).toEqual([
+      0x40000, 0x80000, 0,
+    ]);
+  });
+
+  it("rejects a mirror that emits when the file loads", () => {
+    const data = encodeMesh({
+      ...sceneMesh,
+      mesh: {
+        ...sceneMesh.mesh,
+        materials: [
+          { albedo: vec3(0, 0, 0), emission: vec3(1, 1, 1), surface: "mirror" },
+        ],
+      },
+    });
+    expect(() => decodeMesh(data)).toThrow(/emissive mirror/);
   });
 
   it("preserves a texture alongside surface types", () => {

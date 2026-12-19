@@ -25,7 +25,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let incoming = normalize(position - uni.cam.pos.xyz);
   let albedo = materialAlbedo(materialIndex);
   let illumination = min(
-    pathRadiance(
+    cameraPathRadiance(
       position,
       packedNormal.xyz,
       albedo,

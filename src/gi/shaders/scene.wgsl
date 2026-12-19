@@ -192,7 +192,7 @@ fn resolveHitSurface(hit: HitInfo, ro: vec3f, rd: vec3f) -> HitInfo {
 }
 
 fn materialAlbedo(materialIndex: u32) -> vec3f {
-  if (materialIndex == 0u) {
+  if (!isGlass(materialIndex)) {
     return vec3f(1.0);
   }
   return glassShapeAt(materialIndex - 1u).tintIor.xyz;
@@ -661,6 +661,7 @@ fn tracePath(
   startIncoming: vec3f,
   maxBounces: u32,
   lightSampling: bool,
+  fromCamera: bool,
 ) -> vec3f {
   var radiance = vec3f(0.0);
   var throughput = vec3f(1.0);
@@ -672,12 +673,17 @@ fn tracePath(
   var incoming = startIncoming;
   var diffuseBounces = 0u;
   var escapeOnly = false;
+  // Mirrors alone between the camera and the sky show the sun's disc, as a direct view does.
+  var discVisible = fromCamera;
   let maxSteps = maxBounces + max(4u, uni.shapeCount * 4u);
 
   for (var step = 0u; step < maxSteps; step = step + 1u) {
     var dir = vec3f(0.0);
     let deltaScatter = materialIndex > 0u;
-    if (deltaScatter) {
+    if (isMirror(materialIndex)) {
+      dir = reflect(incoming, normalize(normal));
+    } else if (deltaScatter) {
+      discVisible = false;
       let shape = glassShapeAt(materialIndex - 1u);
       let ior = shape.tintIor.w;
       let eta = select(ior, 1.0 / ior, frontFace);
@@ -693,6 +699,7 @@ fn tracePath(
         }
       }
     } else {
+      discVisible = false;
       if (lightSampling) {
         radiance += throughput * nextEventEstimation(pos, normal, albedo);
       }
@@ -715,7 +722,11 @@ fn tracePath(
 
     let hit = traceScene(offsetAlongRay(pos, normal, dir), dir);
     if (!hit.hit) {
-      radiance += throughput * skyRadiance(dir);
+      if (discVisible) {
+        radiance += throughput * primarySkyRadiance(dir);
+      } else {
+        radiance += throughput * skyRadiance(dir);
+      }
       break;
     }
     if (escapeOnly) {
@@ -748,7 +759,23 @@ fn pathRadiance(
 ) -> vec3f {
   return tracePath(
     startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
-    startIncoming, maxBounces, true,
+    startIncoming, maxBounces, true, false,
+  );
+}
+
+/** `pathRadiance` from the visible surface: `startIncoming` is the camera ray. */
+fn cameraPathRadiance(
+  startPos: vec3f,
+  startNormal: vec3f,
+  startAlbedo: vec3f,
+  startMaterialIndex: u32,
+  startFrontFace: bool,
+  startIncoming: vec3f,
+  maxBounces: u32,
+) -> vec3f {
+  return tracePath(
+    startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
+    startIncoming, maxBounces, true, true,
   );
 }
 
@@ -763,6 +790,6 @@ fn skySunRadiance(
 ) -> vec3f {
   return tracePath(
     startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
-    startIncoming, maxBounces, false,
+    startIncoming, maxBounces, false, true,
   );
 }

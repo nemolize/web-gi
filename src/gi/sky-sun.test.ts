@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import { atmosphereModel, sunIrradianceAtGround } from "@/gi/atmosphere";
 import { bdptVertexLimitForScene } from "@/gi/bdpt/pipeline";
 import { vec3 } from "@/gi/math";
+import { makeSceneMesh } from "@/gi/mesh";
 import {
   BLACK_SKY,
   buildFurnaceScene,
+  buildMeshScene,
   buildScene,
   sunDirection,
 } from "@/gi/scene";
@@ -14,11 +16,14 @@ import {
   clampSunElevation,
   DEFAULT_SETTINGS,
   FLAG_HAS_GLASS,
+  FLAG_HAS_MIRROR,
   SUN_AZIMUTH_RANGE,
   SUN_ELEVATION_RANGE,
 } from "@/gi/settings";
 import bdptResolveWgsl from "@/gi/shaders/bdpt-resolve.wgsl?raw";
 import bdptSubpathWgsl from "@/gi/shaders/bdpt-subpath.wgsl?raw";
+import transportWgsl from "@/gi/shaders/bdpt-transport.wgsl?raw";
+import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
 import referenceWgsl from "@/gi/shaders/reference.wgsl?raw";
@@ -281,7 +286,11 @@ describe("sky and sun in the shaders", () => {
 
   it("adds an escaped path's sky after a scatter, and tests the last vertex's ray", () => {
     expect(sceneWgsl).toMatch(
-      /if \(!hit\.hit\) \{\s*radiance \+= throughput \* skyRadiance\(dir\);/,
+      /if \(!hit\.hit\) \{\s*if \(discVisible\) \{\s*radiance \+= throughput \* primarySkyRadiance\(dir\);\s*\} else \{\s*radiance \+= throughput \* skyRadiance\(dir\);/,
+    );
+    expect(sceneWgsl).toContain("var discVisible = fromCamera;");
+    expect(sceneWgsl).toMatch(
+      /if \(isMirror\(materialIndex\)\) \{\s*dir = reflect\(incoming, normalize\(normal\)\);\s*\} else if \(deltaScatter\) \{\s*discVisible = false;/,
     );
     expect(sceneWgsl).toContain("escapeOnly = diffuseBounces >= maxBounces;");
     expect(sceneWgsl).toMatch(/if \(escapeOnly && !skyIsLit\(\)\)/);
@@ -371,13 +380,41 @@ describe("sky and sun in the shaders", () => {
     );
   });
 
-  it("skips the glass first-bounce term unless the scene has glass", () => {
+  it("skips the delta first-bounce term unless the scene has glass or a mirror", () => {
     expect(shadeWgsl).toMatch(
-      /fn unreusedGlassIllumination[\s\S]*?\(uni\.flags & FLAG_HAS_GLASS\) == 0u/,
+      /fn unreusedDeltaIllumination[\s\S]*?FLAG_HAS_GLASS[\s\S]*?FLAG_HAS_MIRROR/,
     );
     expect(shadeWgsl).not.toMatch(
-      /fn unreusedGlassIllumination[\s\S]*?uni\.shapeCount/,
+      /fn unreusedDeltaIllumination[\s\S]*?uni\.shapeCount/,
     );
+  });
+
+  it("reads the glass table only after ruling out a mirror", () => {
+    expect(sceneWgsl).toMatch(
+      /if \(isMirror\(materialIndex\)\) \{[\s\S]*?\} else if \(deltaScatter\) \{[\s\S]*?glassShapeAt\(materialIndex - 1u\)/,
+    );
+    expect(sceneWgsl).toMatch(
+      /fn materialAlbedo\(materialIndex: u32\) -> vec3f \{\s*if \(!isGlass\(materialIndex\)\)/,
+    );
+    expect(transportWgsl).toMatch(
+      /if \(isMirror\(hit\.materialIndex\)\) \{[\s\S]*?return scatter;\s*\}\s*let ior = glassShapeAt/,
+    );
+    expect(captureWgsl).toContain("!isGlass(entry.materialIndex)");
+  });
+
+  it("sets the mirror flag only for a mesh with a mirror material", () => {
+    const black = { albedo: vec3(0, 0, 0), emission: vec3(0, 0, 0) };
+    const meshWith = (surface?: "water" | "mirror") =>
+      buildMeshScene(
+        makeSceneMesh({
+          positions: new Float32Array(9),
+          materialIds: new Uint32Array(1),
+          materials: [surface === undefined ? black : { ...black, surface }],
+        }),
+      );
+    expect(sceneFlags(meshWith("mirror")) & FLAG_HAS_MIRROR).not.toBe(0);
+    expect(sceneFlags(meshWith("water")) & FLAG_HAS_MIRROR).toBe(0);
+    expect(sceneFlags(meshWith()) & FLAG_HAS_MIRROR).toBe(0);
   });
 
   it("sets the glass flag only for a scene with glass shapes", () => {

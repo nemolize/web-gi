@@ -39,6 +39,8 @@ const MESH_STACK_DEPTH: u32 = 32u;
 const MESH_NO_HIT: u32 = 0xffffffffu;
 // Mirrors GPU_SURFACE_WATER in mesh-pack.ts.
 const MESH_SURFACE_WATER: u32 = 0x40000u;
+// Mirrors GPU_SURFACE_MIRROR in mesh-pack.ts.
+const MESH_SURFACE_MIRROR: u32 = 0x80000u;
 
 struct MeshHit {
   t: f32,
@@ -217,6 +219,7 @@ fn resolveMeshHit(tri: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
     hit.emission = record.hi.xyz;
     let flags = u32(record.hi.w);
     hit.water = (flags & MESH_SURFACE_WATER) != 0u;
+    hit.materialIndex = select(0u, MIRROR_MATERIAL, (flags & MESH_SURFACE_MIRROR) != 0u);
     if ((flags & MESH_TILE_TEXTURED) != 0u) {
       let s = pos - p0;
       let d11 = dot(e1, e1);
@@ -231,7 +234,6 @@ fn resolveMeshHit(tri: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
     }
     hit.quadIndex = MESH_ID_BASE + tri;
   }
-  hit.materialIndex = 0u;
   return hit;
 }
 

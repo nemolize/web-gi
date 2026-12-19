@@ -164,6 +164,21 @@ making it concave, silently breaks shadow rays. An open scene (`windowRoom`, cut
 by a window) tests every quad. Unit tests guard both, and separately the struct
 packing offsets that have to agree with the WGSL layout by hand.
 
+## Mirror material
+
+A mesh material with the `mirror` surface type (file type `2`, GPU bit 19 of the
+material record) is a colourless perfect reflector: it reflects every ray in
+the mirror direction, transmits nothing and cannot emit. It reuses the glass
+delta-scatter path: `materialIndex` `MIRROR_MATERIAL` (2048, exact in the
+G-buffer's half-float marker) names it, so path tracing, the reference
+renderer, ReSTIR PT fallback, ReSTIR GI and BDPT treat it as a specular vertex
+with no new reservoir or MIS case. `FLAG_HAS_MIRROR` marks a scene that has one.
+[ADR 0018](adr/0018-mirror-material.md) records the choices.
+
+ReSTIR reservoirs hold diffuse first hits, so light that reaches a diffuse
+surface through a mirror comes from an unreused cosine-sampled term in
+`shade.wgsl` (`unreusedDeltaIllumination`) in both ReSTIR methods.
+
 ## Sky and sun
 
 An escaped ray returns the sky. Daylight scenes use the physical atmosphere

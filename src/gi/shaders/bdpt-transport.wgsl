@@ -24,6 +24,13 @@ fn bdptSampleScatter(hit: HitInfo, incoming: vec3f, radianceTransport: bool, ran
     return scatter;
   }
   scatter.delta = true;
+  if (isMirror(hit.materialIndex)) {
+    scatter.direction = reflect(incoming, hit.normal);
+    scatter.throughput = vec3f(1.0);
+    scatter.forwardPdf = 1.0;
+    scatter.reversePdf = 1.0;
+    return scatter;
+  }
   let ior = glassShapeAt(hit.materialIndex - 1u).tintIor.w;
   let eta = select(ior, 1.0 / ior, hit.frontFace);
   let reflectance = fresnelReflectance(cosIncident, eta);
