@@ -409,7 +409,7 @@ export const appendTemizuya = (
   );
 };
 
-export const appendKomainu = (
+export const appendKomaKame = (
   builder: Builder,
   x: number,
   z: number,
@@ -417,35 +417,66 @@ export const appendKomainu = (
 ): void => {
   const { sink } = builder;
   const stone = materialId("paving");
-  appendBox(sink, stone, [x - 0.7, 0, z - 0.7], [x + 0.7, 0.9, z + 0.7]);
-  appendBox(sink, stone, [x - 0.3, 0.9, z - 0.5], [x + 0.3, 1.6, z + 0.35]);
+  const top = 1.2;
+  appendBox(sink, stone, [x - 0.9, 0, z - 1], [x + 0.9, 0.35, z + 1]);
+  appendBox(sink, stone, [x - 0.75, 0.35, z - 0.85], [x + 0.75, top, z + 0.85]);
   appendBox(
     sink,
     stone,
-    [x - 0.25, 1.3, z + facing * 0.3 - 0.3],
-    [x + 0.25, 2.1, z + facing * 0.3 + 0.1],
-    false,
+    [x - 0.85, top, z - 0.95],
+    [x + 0.85, top + 0.1, z + 0.95],
+  );
+  const tiers = [
+    { y0: top + 0.1, y1: top + 0.4, r0: 0.78, r1: 0.7 },
+    { y0: top + 0.4, y1: top + 0.62, r0: 0.7, r1: 0.5 },
+    { y0: top + 0.62, y1: top + 0.74, r0: 0.5, r1: 0.28 },
+  ];
+  for (const tier of tiers)
+    appendFrustum(sink, materialId("rock"), {
+      cx: x,
+      cz: z,
+      ...tier,
+      sides: 8,
+      smooth: true,
+      topCap: tier === tiers[2],
+    });
+  appendFrustum(sink, stone, {
+    cx: x,
+    cz: z,
+    y0: top + 0.1,
+    y1: top + 0.18,
+    r0: 0.86,
+    r1: 0.86,
+    sides: 8,
+  });
+  const headZ = z + facing * 0.95;
+  appendShadedMesh(
+    sink,
+    materialId("rock"),
+    icosphere(vec3(0, 0, 0), 0.24, 1, MATERIALS.rock, true),
+    [x, top + 0.42, headZ],
   );
   appendBox(
     sink,
     stone,
-    [x - 0.3, 1.9, z + facing * 0.3 - 0.4],
-    [x + 0.3, 2.35, z + facing * 0.3 + 0.2],
+    [x - 0.1, top + 0.12, z + facing * 0.7 - 0.14],
+    [x + 0.1, top + 0.36, z + facing * 0.7 + 0.14],
     false,
   );
   for (const sx of [-1, 1])
-    appendBox(
-      sink,
-      stone,
-      [x + sx * 0.18 - 0.07, 0.9, z + facing * 0.35],
-      [x + sx * 0.18 + 0.07, 1.5, z + facing * 0.55],
-      false,
-    );
+    for (const sz of [-1, 1])
+      appendBox(
+        sink,
+        stone,
+        [x + sx * 0.7 - 0.12, top + 0.1, z + sz * 0.55 - 0.16],
+        [x + sx * 0.7 + 0.12, top + 0.3, z + sz * 0.55 + 0.16],
+        false,
+      );
   appendBox(
     sink,
     stone,
-    [x - 0.15, 1.55, z - 0.75],
-    [x + 0.15, 1.7, z - 0.5],
+    [x - 0.05, top + 0.1, z - facing * 0.95],
+    [x + 0.05, top + 0.2, z - facing * 0.75],
     false,
   );
 };

@@ -107,7 +107,7 @@ const GOODS: Record<StallKind, (ctx: StallContext) => void> = {
     );
     for (let i = 0; i < 14; i++)
       box(
-        random() < 0.7 ? "maple" : "clothWhite",
+        random() < 0.7 ? "clothRed" : "clothWhite",
         [-1.1 + random() * 2.1, 0.87, 0.28 + random() * 0.42],
         [-1.0 + random() * 2.1, 0.89, 0.31 + random() * 0.42],
       );

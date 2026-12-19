@@ -8,6 +8,8 @@ const dull = (r: number, g: number, b: number): MeshMaterial => ({
 
 // Chosen empirically, no fixed source: a warm white that reads as lit paper and tints what is near.
 const PAPER_RADIANCE = vec3(0.3, 0.165, 0.066);
+// Chosen empirically, no fixed source: red paper passes mostly long wavelengths, so it glows red-orange.
+const RED_PAPER_RADIANCE = vec3(0.42, 0.045, 0.018);
 
 export const MATERIAL_NAMES = [
   "ground",
@@ -44,6 +46,9 @@ export const MATERIAL_NAMES = [
   "hill",
   "roofTileB",
   "pastelBlue",
+  "lanternPaperRed",
+  "bambooCane",
+  "lilyPad",
 ] as const;
 
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
@@ -83,12 +88,34 @@ export const MATERIALS: Record<MaterialName, MeshMaterial> = {
   hill: dull(0.05, 0.09, 0.07),
   roofTileB: dull(0.2, 0.18, 0.17),
   pastelBlue: dull(0.55, 0.75, 0.9),
+  bambooCane: dull(1, 1, 1),
+  lilyPad: dull(0.05, 0.17, 0.04),
+  lanternPaperRed: {
+    albedo: vec3(0.85, 0.07, 0.04),
+    emission: RED_PAPER_RADIANCE,
+  },
 };
+
+const TEXTURED_PLANTS = [
+  "blossom",
+  "blossomB",
+  "blossomC",
+  "maple",
+  "cedar",
+  "grass",
+  "reed",
+  "bambooCane",
+  "trunk",
+  "hill",
+] as const satisfies readonly MaterialName[];
+
+for (const name of TEXTURED_PLANTS) MATERIALS[name] = dull(1, 1, 1);
 
 export const materialId = (name: MaterialName): number =>
   MATERIAL_NAMES.indexOf(name);
 
 export const LANTERN_PAPER_ID = materialId("lanternPaper");
+export const LANTERN_RED_ID = materialId("lanternPaperRed");
 export const LANTERN_FRAME_ID = materialId("lanternFrame");
 export const WATER_ID = materialId("water");
 export const PAVING_ID = materialId("paving");

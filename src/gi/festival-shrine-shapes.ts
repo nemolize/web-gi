@@ -1,4 +1,5 @@
 import type { MeshMaterial, TriangleMesh } from "@/gi/mesh";
+import type { MeshTexture } from "@/gi/mesh-texture";
 
 export type Point = readonly [number, number, number];
 
@@ -219,11 +220,13 @@ export const finishMesh = (
   sink: ShapeSink,
   materials: readonly MeshMaterial[],
   unitsPerMetre: number,
+  texture?: MeshTexture,
 ): TriangleMesh => ({
   positions: Float32Array.from(sink.positions, (v) => v * unitsPerMetre),
   normals: Float32Array.from(sink.normals),
   materialIds: Uint32Array.from(sink.materialIds),
   materials,
+  ...(texture === undefined ? {} : { texture }),
 });
 
 export const centroidOfTriangle = (

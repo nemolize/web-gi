@@ -4,15 +4,17 @@ import {
   appendCourtFloor,
   appendHonden,
   appendKaguraden,
-  appendKomainu,
+  appendKomaKame,
   appendSanmon,
   appendShinboku,
   appendTemizuya,
   SANMON_Z,
 } from "@/gi/festival-shrine-compound";
 import { appendExtras } from "@/gi/festival-shrine-extras";
+import { appendPondGarden } from "@/gi/festival-shrine-garden";
 import {
   appendBambooClump,
+  appendFarLanes,
   appendGrass,
   appendGravelAndKerbs,
   appendHills,
@@ -56,6 +58,7 @@ import {
   TORII,
   toriiLanterns,
 } from "@/gi/festival-shrine-structures";
+import { buildPlantAtlas, plantTexture } from "@/gi/festival-shrine-texture";
 import {
   appendWaterBanks,
   appendWaterSurfaces,
@@ -69,6 +72,7 @@ import { TOKYO } from "@/gi/sky-model";
 export {
   LANTERN_FRAME_ID,
   LANTERN_PAPER_ID,
+  LANTERN_RED_ID,
   PAVING_ID,
   WATER_ID,
 } from "@/gi/festival-shrine-materials";
@@ -187,6 +191,7 @@ export const makeFestivalShrine = (
   const detail: Builder = { sink, random: makeRandom(seed ^ 0xd37a11) };
   appendGravelAndKerbs(detail);
   appendLanes(detail);
+  appendFarLanes(detail);
   appendGrass(detail);
   appendPetals(detail);
   for (const [x, z] of MAPLES) appendMaple(detail, x, z);
@@ -203,8 +208,9 @@ export const makeFestivalShrine = (
   appendTemizuya(detail, 6.8, -3.2);
   appendWaterBanks(detail);
   appendBridgesAndIslands(detail);
-  appendKomainu(detail, -4.4, -46, 1);
-  appendKomainu(detail, 4.4, -46, 1);
+  appendPondGarden(detail);
+  appendKomaKame(detail, -4.4, -46, 1);
+  appendKomaKame(detail, 4.4, -46, 1);
   appendShinboku(detail, 15, -62);
   appendStringLanterns(detail);
   appendCrossLanterns(detail);
@@ -215,9 +221,10 @@ export const makeFestivalShrine = (
       lanterns.push(
         appendLanternPole(builder, side * POLE_X, z, side === 1 ? -1 : 1),
       );
-  for (const [x, z, arm] of BANK_POLES)
+  BANK_POLES.forEach(([x, z, arm], i) => {
     if (!nearWater(x + arm * 0.9, z, 0.2) && !nearWater(x, z, 0.4))
-      lanterns.push(appendLanternPole(builder, x, z, arm));
+      lanterns.push(appendLanternPole(builder, x, z, arm, i % 2 === 0));
+  });
   for (const x of PAGODA_POLES)
     lanterns.push(appendLanternPole(builder, x, PAGODA_POLE_Z, 1));
   for (const x of [-2.2, 2.2])
@@ -231,6 +238,12 @@ export const makeFestivalShrine = (
       sink,
       MATERIAL_NAMES.map((name) => MATERIALS[name]),
       UNITS_PER_METRE,
+      plantTexture(
+        buildPlantAtlas(seed),
+        sink.positions,
+        sink.materialIds,
+        MATERIAL_NAMES,
+      ),
     ),
     parts: {
       approach,

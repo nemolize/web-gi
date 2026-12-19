@@ -1,5 +1,10 @@
 import { materialId, MATERIALS } from "@/gi/festival-shrine-materials";
-import { STALLS } from "@/gi/festival-shrine-props";
+import {
+  FAR_LANES,
+  FAR_RANGE,
+  LANE_GAP,
+  STALLS,
+} from "@/gi/festival-shrine-props";
 import type { Builder, Point } from "@/gi/festival-shrine-shapes";
 import {
   appendBox,
@@ -181,7 +186,7 @@ export const appendBambooClump = (
     const x = cx + jitter(random, 1.4);
     const z = cz + jitter(random, 1.4);
     const h = 7 + random() * 5;
-    appendFrustum(sink, materialId("bamboo"), {
+    appendFrustum(sink, materialId("bambooCane"), {
       cx: x,
       cz: z,
       y0: 0,
@@ -192,7 +197,7 @@ export const appendBambooClump = (
       smooth: true,
     });
     for (let node = 1; node < 5; node++)
-      appendFrustum(sink, materialId("bamboo"), {
+      appendFrustum(sink, materialId("bambooCane"), {
         cx: x,
         cz: z,
         y0: (h * node) / 5,
@@ -226,4 +231,21 @@ export const appendHills = ({ sink, random }: Builder): void => {
       topCap: true,
     });
   }
+};
+
+export const appendFarLanes = ({ sink }: Builder): void => {
+  for (const x of FAR_LANES)
+    for (const side of [-1, 1]) {
+      const near = side * (x + 1);
+      const far = side * (x + LANE_GAP - 0.8);
+      appendQuadFacing(
+        sink,
+        materialId("gravel"),
+        [Math.min(near, far), 0.012, FAR_RANGE[1]],
+        [Math.min(near, far), 0.012, FAR_RANGE[0]],
+        [Math.max(near, far), 0.012, FAR_RANGE[0]],
+        [Math.max(near, far), 0.012, FAR_RANGE[1]],
+        [0, 1, 0],
+      );
+    }
 };

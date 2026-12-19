@@ -122,7 +122,7 @@ export const STREAMS: readonly Stream[] = [
   },
 ];
 
-const radiusAt = (blob: Blob, theta: number): number =>
+export const radiusAt = (blob: Blob, theta: number): number =>
   1 +
   blob.amps.reduce(
     (sum, amp, i) =>
@@ -141,7 +141,7 @@ const outline = (blob: Blob, count: number): Point[] =>
     ];
   });
 
-const insideBlob = (
+export const insideBlob = (
   blob: Blob,
   x: number,
   z: number,
@@ -176,7 +176,7 @@ const spline = (points: Stream["points"], perSegment: number): Point[] => {
   return out;
 };
 
-const STREAM_PATHS = STREAMS.map((s) => ({
+export const STREAM_PATHS = STREAMS.map((s) => ({
   path: spline(s.points, 4),
   width: s.width,
 }));

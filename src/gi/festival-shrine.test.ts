@@ -6,12 +6,15 @@ import {
   type FestivalParts,
   LANTERN_FRAME_ID,
   LANTERN_PAPER_ID,
+  LANTERN_RED_ID,
   makeFestivalShrine,
   makeFestivalShrineMesh,
   PAVING_ID,
   type TriangleRange,
   WATER_ID,
 } from "@/gi/festival-shrine";
+import { STALLS } from "@/gi/festival-shrine-props";
+import { nearWater } from "@/gi/festival-shrine-water";
 import { makeSceneMesh, type TriangleMesh } from "@/gi/mesh";
 import { buildFestivalShrineScene, meshSceneFitsDevice } from "@/gi/scene";
 import {
@@ -101,7 +104,9 @@ const visibleFrom = (
 };
 
 const shrine = makeFestivalShrine();
-const EMISSIVE_TRIANGLE_LIMIT = 2560;
+// Chosen empirically, no fixed source: room for a lantern on every stall of the market.
+const EMISSIVE_TRIANGLE_LIMIT = 6144;
+const PAPER_IDS: readonly number[] = [LANTERN_PAPER_ID, LANTERN_RED_ID];
 
 const emissiveTriangles = (mesh: TriangleMesh): number[] =>
   Array.from(mesh.materialIds)
@@ -201,7 +206,7 @@ describe("Festival shrine mesh", () => {
     expect(emissive.length).toBeGreaterThan(0);
     expect(emissive.length).toBeLessThanOrEqual(EMISSIVE_TRIANGLE_LIMIT);
     expect(
-      emissive.every((t) => mesh.materialIds[t] === LANTERN_PAPER_ID),
+      emissive.every((t) => PAPER_IDS.includes(mesh.materialIds[t] ?? -1)),
     ).toBe(true);
     expect(mesh.materials[LANTERN_FRAME_ID]?.emission).toEqual({
       x: 0,
@@ -210,8 +215,8 @@ describe("Festival shrine mesh", () => {
     });
     for (const lantern of parts.lanterns)
       expect(
-        trianglesOf(lantern).some(
-          (t) => mesh.materialIds[t] === LANTERN_PAPER_ID,
+        trianglesOf(lantern).some((t) =>
+          PAPER_IDS.includes(mesh.materialIds[t] ?? -1),
         ),
       ).toBe(true);
   });
@@ -308,5 +313,23 @@ describe("Festival shrine camera preset", () => {
         1,
       ),
     ).toBeGreaterThan(0);
+  });
+});
+
+describe("Festival shrine market and lanterns", () => {
+  it("runs a market of hundreds of stalls, none standing in water", () => {
+    expect(STALLS.length).toBeGreaterThan(400);
+    expect(STALLS.filter(({ cx, cz }) => nearWater(cx, cz, 0))).toEqual([]);
+  });
+
+  it("hangs red paper lanterns that glow red", () => {
+    const red = shrine.mesh.materials[LANTERN_RED_ID]?.emission;
+    expect(red?.x ?? 0).toBeGreaterThan((red?.y ?? 1) * 4);
+    expect(
+      Array.from(shrine.mesh.materialIds).filter((id) => id === LANTERN_RED_ID)
+        .length,
+    ).toBeGreaterThan(100);
+    expect(STALLS.some(({ red }) => red)).toBe(true);
+    expect(STALLS.some(({ red }) => !red)).toBe(true);
   });
 });

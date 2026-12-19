@@ -6,6 +6,7 @@ import {
 import {
   LANTERN_FRAME_ID,
   LANTERN_PAPER_ID,
+  LANTERN_RED_ID,
   materialId,
   type MaterialName,
   MATERIALS,
@@ -23,6 +24,7 @@ import {
   jitter,
   part,
 } from "@/gi/festival-shrine-shapes";
+import { nearWater } from "@/gi/festival-shrine-water";
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
 
@@ -30,10 +32,28 @@ export type Hung = {
   readonly x: number;
   readonly top: number;
   readonly z: number;
+  readonly red?: boolean;
+  readonly bare?: boolean;
 };
 
-const appendLantern = (builder: Builder, { x, top, z }: Hung): void => {
+const appendLantern = (
+  builder: Builder,
+  { x, top, z, red, bare }: Hung,
+): void => {
   const { sink, random } = builder;
+  if (bare === true) {
+    appendFrustum(sink, red === true ? LANTERN_RED_ID : LANTERN_PAPER_ID, {
+      cx: x,
+      cz: z,
+      y0: top - 0.5,
+      y1: top,
+      r0: red === true ? 0.2 : 0.21,
+      r1: red === true ? 0.2 : 0.21,
+      sides: red === true ? 6 : 4,
+      rotation: Math.PI / 4,
+    });
+    return;
+  }
   const frame = LANTERN_FRAME_ID;
   const drop = 0.25 + random() * 0.08;
   const half = 0.15;
@@ -57,6 +77,19 @@ const appendLantern = (builder: Builder, { x, top, z }: Hung): void => {
     [x - half - 0.02, paperBottom - 0.04, z - half - 0.02],
     [x + half + 0.02, paperBottom, z + half + 0.02],
   );
+  if (red === true) {
+    appendFrustum(sink, LANTERN_RED_ID, {
+      cx: x,
+      cz: z,
+      y0: paperBottom,
+      y1: paperTop,
+      r0: 0.17,
+      r1: 0.17,
+      sides: 8,
+      smooth: true,
+    });
+    return;
+  }
   appendFrustum(sink, LANTERN_PAPER_ID, {
     cx: x,
     cz: z,
@@ -85,6 +118,7 @@ export const appendLanternPole = (
   x: number,
   z: number,
   armDirection: 1 | -1,
+  red = false,
 ): TriangleRange => {
   const { sink } = builder;
   const wood = materialId("darkWood");
@@ -102,7 +136,7 @@ export const appendLanternPole = (
       [Math.min(x, tipX), POLE_HEIGHT - 0.05, z - 0.04],
       [Math.max(x, tipX), POLE_HEIGHT, z + 0.04],
     );
-    appendLantern(builder, { x: tipX, top: POLE_HEIGHT - 0.05, z });
+    appendLantern(builder, { x: tipX, top: POLE_HEIGHT - 0.05, z, red });
   });
 };
 
@@ -112,6 +146,8 @@ export type StallSite = {
   readonly axis: "x" | "z";
   readonly front: 1 | -1;
   readonly lit: boolean;
+  readonly far: boolean;
+  readonly red: boolean;
   readonly kind: StallKind;
   readonly awning: readonly [MaterialName, MaterialName];
 };
@@ -147,35 +183,90 @@ const STALL_ROWS: readonly StallRow[] = [
   { axis: "z", fixed: 19.5, front: 1, from: 12.5, to: 34 },
 ];
 
-const rowPositions = ({ from, to }: StallRow): number[] => {
+const FAR_KEEP_CLEAR: readonly (readonly [number, number, number, number])[] = [
+  [28, 44, -42, -26],
+];
+const FAR_STEP = 4.5;
+export const FAR_LANES = [40, 54, 68] as const;
+export const LANE_GAP = 5;
+export const FAR_RANGE = [36, -96] as const;
+
+const FAR_ROWS: readonly StallRow[] = FAR_LANES.flatMap((x) =>
+  (
+    [
+      [1, -1],
+      [-1, 1],
+    ] as const
+  ).flatMap(([side, inward]): StallRow[] => [
+    {
+      axis: "x",
+      fixed: side * x,
+      front: side,
+      from: FAR_RANGE[0],
+      to: FAR_RANGE[1],
+    },
+    {
+      axis: "x",
+      fixed: side * (x + LANE_GAP),
+      front: inward,
+      from: 36,
+      to: -96,
+    },
+  ]),
+);
+
+const rowPositions = ({ from, to }: StallRow, step: number): number[] => {
   const direction = to < from ? -1 : 1;
-  const count = Math.floor(Math.abs(to - from) / STALL_STEP) + 1;
-  return Array.from(
-    { length: count },
-    (_, i) => from + direction * i * STALL_STEP,
-  );
+  const count = Math.floor(Math.abs(to - from) / step) + 1;
+  return Array.from({ length: count }, (_, i) => from + direction * i * step);
 };
 
-export const STALLS: readonly StallSite[] = STALL_ROWS.flatMap(
-  (row, rowIndex) =>
-    rowPositions(row).map((along, i): StallSite => ({
-      cx: row.axis === "x" ? row.fixed : along,
-      cz: row.axis === "x" ? along : row.fixed,
-      axis: row.axis,
-      front: row.front,
-      lit: true,
-      kind: STALL_KINDS[(i + rowIndex * 3) % STALL_KINDS.length] ?? "goldfish",
-      awning: AWNINGS[(i + rowIndex) % AWNINGS.length] ??
-        AWNINGS[0] ?? ["clothRed", "clothWhite"],
-    })),
-);
+const FAR_CLEARANCE = 2.2;
+
+const siteOf = (
+  row: StallRow,
+  rowIndex: number,
+  along: number,
+  i: number,
+  far: boolean,
+): StallSite => ({
+  cx: row.axis === "x" ? row.fixed : along,
+  cz: row.axis === "x" ? along : row.fixed,
+  axis: row.axis,
+  front: row.front,
+  lit: true,
+  far,
+  red: (i + rowIndex) % 3 === 0,
+  kind: STALL_KINDS[(i + rowIndex * 3) % STALL_KINDS.length] ?? "goldfish",
+  awning: AWNINGS[(i + rowIndex) % AWNINGS.length] ??
+    AWNINGS[0] ?? ["clothRed", "clothWhite"],
+});
+
+export const STALLS: readonly StallSite[] = [
+  ...STALL_ROWS.flatMap((row, rowIndex) =>
+    rowPositions(row, STALL_STEP).map((along, i) =>
+      siteOf(row, rowIndex, along, i, false),
+    ),
+  ),
+  ...FAR_ROWS.flatMap((row, rowIndex) =>
+    rowPositions(row, FAR_STEP)
+      .map((along, i) => siteOf(row, rowIndex + 11, along, i, true))
+      .filter(
+        ({ cx, cz }) =>
+          !nearWater(cx, cz, FAR_CLEARANCE) &&
+          !FAR_KEEP_CLEAR.some(
+            ([x0, x1, z0, z1]) => cx > x0 && cx < x1 && cz > z0 && cz < z1,
+          ),
+      ),
+  ),
+];
 
 const STALL_HALF_WIDTH = 1.5;
 const AWNING_STRIPS = 6;
 
 export const appendStall = (
   { sink, random }: Builder,
-  { cx, cz, axis, front, lit, kind, awning }: StallSite,
+  { cx, cz, axis, front, lit, far, red, kind, awning }: StallSite,
 ): Hung[] => {
   const world = (lx: number, y: number, lz: number): Point =>
     axis === "x"
@@ -192,6 +283,41 @@ export const appendStall = (
     );
   };
   const towardFront: Point = axis === "x" ? [front, 0, 0] : [0, 0, front];
+  if (far) {
+    const flat = (material: MaterialName, lo: Point, hi: Point): void => {
+      const a = world(lo[0], lo[1], lo[2]);
+      const b = world(hi[0], hi[1], hi[2]);
+      appendBox(
+        sink,
+        materialId(material),
+        [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2])],
+        [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2])],
+        false,
+      );
+    };
+    flat("darkWood", [-STALL_HALF_WIDTH, 0, 0.1], [STALL_HALF_WIDTH, 1, 0.8]);
+    appendQuadFacing(
+      sink,
+      materialId("indigo"),
+      world(-STALL_HALF_WIDTH, 0, -0.75),
+      world(STALL_HALF_WIDTH, 0, -0.75),
+      world(STALL_HALF_WIDTH, 2.4, -0.75),
+      world(-STALL_HALF_WIDTH, 2.4, -0.75),
+      towardFront,
+    );
+    for (const [index, half] of [-1, 1].entries())
+      appendQuadFacing(
+        sink,
+        materialId(awning[index] ?? awning[0]),
+        world(half === -1 ? -STALL_HALF_WIDTH : 0, 2.6, -0.9),
+        world(half === -1 ? 0 : STALL_HALF_WIDTH, 2.6, -0.9),
+        world(half === -1 ? 0 : STALL_HALF_WIDTH, 2.1, 1),
+        world(half === -1 ? -STALL_HALF_WIDTH : 0, 2.1, 1),
+        [0, 1, 0],
+      );
+    const [lx, , lz] = world(0, 0, 0.95);
+    return [{ x: lx, top: 2.1, z: lz, red, bare: true }];
+  }
   box("darkWood", [-STALL_HALF_WIDTH, 0, 0.1], [STALL_HALF_WIDTH, 1, 0.8]);
   box("darkWood", [-STALL_HALF_WIDTH, 0, -0.8], [STALL_HALF_WIDTH, 2.4, -0.7]);
   for (const lx of [-1, 1])
@@ -265,7 +391,7 @@ export const appendStall = (
   }
   return [-1, 1].map((side) => {
     const [x, , z] = world(side * 1.3, 0, 0.95);
-    return { x, top: 2.05, z };
+    return { x, top: 2.05, z, red };
   });
 };
 
