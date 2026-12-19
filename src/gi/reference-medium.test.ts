@@ -16,7 +16,9 @@ import {
 import { buildFurnaceScene, buildScene, withFog } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { FOG_SCATTER_LIMIT_RANGE } from "@/gi/settings";
 import mediumWgsl from "@/gi/shaders/medium.wgsl?raw";
+import referenceMediumWgsl from "@/gi/shaders/reference-medium.wgsl?raw";
 import {
   createUniformData,
   MEDIUM_FOG_OFFSET,
@@ -30,10 +32,10 @@ const FOG: Fog = { extinctionPerMetre: 0.01, scaleHeightMetres: 150 };
 const lanes = (
   scene: Parameters<typeof writeMedium>[1],
   mode: RenderSettings["mode"],
-  fog: Partial<RenderSettings> = {},
+  overrides: Partial<RenderSettings> = {},
 ) => {
   const view = new DataView(createUniformData());
-  writeMedium(view, scene, { ...DEFAULT_SETTINGS, mode, ...fog });
+  writeMedium(view, scene, { ...DEFAULT_SETTINGS, mode, ...overrides });
   const read = (base: number): number[] =>
     [0, 4, 8, 12].map((at) => view.getFloat32(base + at, true));
   return { scale: read(MEDIUM_SCALE_OFFSET), fog: read(MEDIUM_FOG_OFFSET) };
@@ -136,6 +138,22 @@ describe("shader coefficients", () => {
     expect(AEROSOL.scattering.x).toBe(AEROSOL.scattering.z);
     expect(AEROSOL.absorption.x).toBe(AEROSOL.absorption.z);
     expect(AIR.absorption).toEqual(vec3(0, 0, 0));
+  });
+});
+
+describe("scatter limit", () => {
+  it("tops out where the shader's own ceiling does", () => {
+    expect(wgslConstant(referenceMediumWgsl, "MEDIUM_MAX_EVENTS")).toBe(
+      FOG_SCATTER_LIMIT_RANGE.max,
+    );
+  });
+
+  it("refuses a panel visibility that is not positive instead of writing infinity", () => {
+    const { fog } = lanes(buildScene("outdoor"), "reference", {
+      fogEnabled: true,
+      fogVisibilityMetres: 0,
+    });
+    expect(Number.isFinite(fog[0])).toBe(true);
   });
 });
 

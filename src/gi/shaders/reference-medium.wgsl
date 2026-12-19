@@ -4,7 +4,7 @@
 
 /** Tentative collisions one segment may take; a segment still running then counts as clear. */
 const MEDIUM_MAX_STEPS: u32 = 1024u;
-/** Scatter events one path may take; a path still scattering then ends, a deliberate bias (ADR 0021). */
+/** Ceiling on a path's scatter events, and the limit when `mediumFog.z` is 0 (ADR 0021). */
 const MEDIUM_MAX_EVENTS: u32 = 2048u;
 /** Fog optical depth left beyond the cut of an upward escaping ray, which the ray then skips. */
 const MEDIUM_FOG_CUTOFF: f32 = 1e-4;
@@ -261,8 +261,10 @@ fn mediumPathRadiance(start: PathStart, hero: u32) -> vec3f {
         mediumLightEstimate(pos, incoming, m) + mediumSunEstimate(pos, incoming, m)
       );
       if (mediumEvents > eventLimit) {
-        // Closure: the chain's remainder is taken as the sky it was heading for (ADR 0021).
-        radiance += pathWeight(throughput, ratio) * skyRadiance(incoming);
+        // Closure: a chain that was heading for open sky is taken to reach it (ADR 0021).
+        if (!traceScene(pos, incoming).hit) {
+          radiance += pathWeight(throughput, ratio) * skyRadiance(incoming);
+        }
         break;
       }
       dir = sampleMediumDirection(m, incoming);

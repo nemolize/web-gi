@@ -370,9 +370,10 @@ test("the fog panel switches Reference PT's fog on and restarts accumulation", a
 }) => {
   test.setTimeout(120_000);
   await startRenderer(page);
-  await expect(page.getByRole("checkbox", { name: "Fog" })).toHaveCount(0);
+  const fogSection = page.getByRole("region", { name: "Fog" });
+  await expect(fogSection).toHaveCount(0);
   await page.getByRole("radio", { name: "Reference PT" }).click();
-  const fog = page.getByRole("checkbox", { name: "Fog" });
+  const fog = fogSection.getByRole("checkbox", { name: "Enabled" });
   await expect(fog).toBeVisible();
   await expect(page.getByRole("slider", { name: "Visibility" })).toHaveCount(0);
   await page.waitForFunction(() => globalThis.__gi.accumFrames() >= 20);
@@ -383,4 +384,61 @@ test("the fog panel switches Reference PT's fog on and restarts accumulation", a
   ).toBeVisible();
   const after = await page.evaluate(() => globalThis.__gi.accumFrames());
   expect(after).toBeLessThan(20);
+});
+
+test("the panel's scattering limit changes the render of a dense fog", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await startRenderer(page);
+  const means = await page.evaluate(async (settings) => {
+    const fixtures = await import("/src/gi/medium-fixtures.ts");
+    const hooks = globalThis.__gi;
+    hooks.configure({
+      ...settings,
+      scene: "outdoor",
+      resolutionScale: 0.5,
+      fogEnabled: true,
+      fogVisibilityMetres: 100,
+      fogScaleHeightMetres: 30,
+    });
+    const mean = async (fogScatterLimit) => {
+      hooks.configure({ fogScatterLimit });
+      const image = await fixtures.captureAfterFrames(300, 100_000);
+      let sum = 0;
+      for (let i = 0; i < image.width * image.height; i++) {
+        sum += image.data[i * 4 + 1];
+      }
+      return sum / (image.width * image.height);
+    };
+    return { low: await mean(1), high: await mean(2048) };
+  }, SETTINGS);
+  // A limit of 1 ends every path after one scatter: well under the converged brightness.
+  expect(means.low).toBeLessThan(0.8 * means.high);
+});
+
+test("the scattering limit's closure adds no sky light inside a sealed room", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await startRenderer(page);
+  const image = await page.evaluate(async (settings) => {
+    const fixtures = await import("/src/gi/medium-fixtures.ts");
+    const hooks = globalThis.__gi;
+    hooks.setCamera(fixtures.ROOM_CAMERA);
+    hooks.configure({
+      ...settings,
+      maxBounces: 1,
+      fogEnabled: true,
+      fogVisibilityMetres: 5,
+      fogScaleHeightMetres: 1000,
+      fogScatterLimit: 1,
+    });
+    hooks.useScene(fixtures.emissiveRoomScene(undefined, false, 0, true));
+    return await fixtures.captureAfterFrames(100, 100_000);
+  }, SETTINGS);
+  expect(image).not.toBeNull();
+  // The walls shut the sky out and the fog is opaque across the room, so a path
+  // that reaches the limit finds no light; with the sky leaking in the mean is about 0.5.
+  expect(meanOf(image)[1]).toBeLessThan(0.1);
 });

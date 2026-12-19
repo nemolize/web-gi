@@ -80,20 +80,26 @@ export const fogComponent = (fog: Fog): MediumComponent => {
 };
 
 /** Extinction times visibility: the contrast of a distant target falls to 2 % (Koschmieder). */
-export const KOSCHMIEDER = 3.912;
+const KOSCHMIEDER = 3.912;
+
+export const fogFromVisibility = (
+  visibilityMetres: number,
+  scaleHeightMetres: number,
+): Fog => {
+  if (!(visibilityMetres > 0)) {
+    throw new RangeError("A fog layer needs a positive visibility");
+  }
+  return {
+    extinctionPerMetre: KOSCHMIEDER / visibilityMetres,
+    scaleHeightMetres,
+  };
+};
 
 export const fogLayer = (
   visibilityMetres: number,
   scaleHeightMetres: number,
-): MediumComponent => {
-  if (!(visibilityMetres > 0)) {
-    throw new RangeError("A fog layer needs a positive visibility");
-  }
-  return fogComponent({
-    extinctionPerMetre: KOSCHMIEDER / visibilityMetres,
-    scaleHeightMetres,
-  });
-};
+): MediumComponent =>
+  fogComponent(fogFromVisibility(visibilityMetres, scaleHeightMetres));
 
 export const CLEAR_MEDIUM: Medium = [AIR, AEROSOL];
 

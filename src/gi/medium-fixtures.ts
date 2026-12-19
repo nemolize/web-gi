@@ -53,6 +53,12 @@ export const ROOM_FOG: Fog = {
   scaleHeightMetres: 1e6,
 };
 
+/** The same room a hundred times larger, so a panel fog of 5 m visibility is dense across it. */
+export const SEALED_ROOM_SCALE: SceneScale = {
+  metresPerUnit: 100,
+  referenceHeight: -1,
+};
+
 export const ROOM_CAMERA: OrbitCamera = {
   target: vec3(0.5, 0.5, 0.5),
   radius: 0.4,
@@ -67,6 +73,7 @@ export const emissiveRoomScene = (
   fog: Fog | undefined,
   glassSphere = false,
   wallAlbedo = 0,
+  sunlitSky = false,
 ): Scene => {
   const sink: Triangles = { positions: [], materialIds: [] };
   const faces: readonly (readonly [Vec3, Vec3, Vec3])[] = [
@@ -90,10 +97,15 @@ export const emissiveRoomScene = (
       },
     ],
   });
-  const lit = buildMeshScene(mesh, [], undefined, ROOM_SCALE);
+  const lit = buildMeshScene(
+    mesh,
+    [],
+    undefined,
+    sunlitSky ? SEALED_ROOM_SCALE : ROOM_SCALE,
+  );
   const dark: Scene = {
     ...lit,
-    sun: NO_SUN,
+    sun: sunlitSky ? lit.sun : NO_SUN,
     ...(glassSphere
       ? {
           glassShapes: [

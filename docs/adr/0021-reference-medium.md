@@ -53,12 +53,13 @@ its colour, and a scene could not declare fog (#623, part of #618).
   0.670 / 0.808 / 0.911, so 128 is 8 to 9 % and 512 about 2 % below 2048, at
   every density. Frame time at 960 x 720 and visibility 100 m is 67, 183 and
   469 ms (2 ms with no fog). A fog a scene declares uses 2048; the panel
-  defaults to 8 and exposes the limit (see the closure figures). Codex's reading of the
-  numbers: the deficit shrinks as a power of the cap (about `N^-0.9` from three
+  defaults to 8 and exposes the limit (see the closure figures). A second reading of the
+  numbers (not verified): the deficit shrinks as a power of the cap (about `N^-0.9` from three
   points), 2048 is provisional, not converged, and a white furnace test without
   a ground would show whether the tail is a random walk in the unbounded layer.
   A path that reaches the limit adds, besides the light at its last vertex, the
-  sky radiance in the direction it was heading, as an approximate remainder (a
+  sky radiance in the direction it was heading when that ray leaves the scene
+  without a hit, as an approximate remainder (a
   white furnace would make it exact; a deliberate bias that vanishes as the
   limit grows, since fewer paths reach it). Mean brightness on `outdoor` at
   visibility 300 / 100 / 30 m, against 0.670 / 0.808 / 0.911 at limit 2048
@@ -112,7 +113,9 @@ On the Fold5, fog at the 128 limit is 62 times the no-fog frame (30 times on the
 
 - Until #624, a comparison against Reference PT on a daylight scene
   (`comparison-session.ts`) includes haze that ReSTIR, Denoised PT and BDPT do
-  not render: about 0.4 % at the `outdoor` scene's size, more for a city.
+  not render: about 0.4 % at the `outdoor` scene's size, more for a city. With
+  the panel's fog on it includes the fog too, and the reference key does not
+  tell, so turn the fog off before saving a reference to compare against.
 - The sun's air and aerosol attenuation is the one at the reference height for
   every point, so a point high above it is lit slightly too dimly (about 2 %
   for blue light 500 m up with the sun at 60 degrees, from the coefficients).

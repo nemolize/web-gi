@@ -3,7 +3,7 @@ import {
   sunIrradianceAtGround,
   sunVisibleFraction,
 } from "@/gi/atmosphere";
-import { KOSCHMIEDER } from "@/gi/medium";
+import { fogFromVisibility } from "@/gi/medium";
 import type { Scene } from "@/gi/scene";
 import { scenePrototypes, sunDirection } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
@@ -14,6 +14,8 @@ import {
   FLAG_HAS_MESH,
   FLAG_HAS_MIRROR,
   FLAG_HAS_WATER,
+  FOG_SCALE_HEIGHT_RANGE,
+  FOG_VISIBILITY_RANGE,
 } from "@/gi/settings";
 import { SKY_LUT_TEXELS, skyTable } from "@/gi/sky-table";
 
@@ -118,13 +120,13 @@ export const writeMedium = (
     enabled ? atmosphere.referenceHeight : 0,
     enabled ? 1 : 0,
   );
-  const declared = settings.fogEnabled
-    ? {
-        extinctionPerMetre: KOSCHMIEDER / settings.fogVisibilityMetres,
-        scaleHeightMetres: settings.fogScaleHeightMetres,
-      }
+  const chosenFog = settings.fogEnabled
+    ? fogFromVisibility(
+        Math.max(settings.fogVisibilityMetres, FOG_VISIBILITY_RANGE.min),
+        Math.max(settings.fogScaleHeightMetres, FOG_SCALE_HEIGHT_RANGE.min),
+      )
     : scene.fog;
-  const fog = enabled ? declared : undefined;
+  const fog = enabled ? chosenFog : undefined;
   lane(
     MEDIUM_FOG_OFFSET,
     fog?.extinctionPerMetre ?? 0,
