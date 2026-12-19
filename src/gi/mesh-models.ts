@@ -1,3 +1,4 @@
+import { makeFestivalShrineMesh } from "@/gi/festival-shrine";
 import { terrainParamsOf } from "@/gi/generated-terrain";
 import {
   makeStreetTreesMesh,
@@ -14,6 +15,7 @@ import { makeRooftopCityMesh } from "@/gi/rooftop-city";
 import type { MeshSceneVariant, Scene } from "@/gi/scene";
 import {
   buildCornellKnotScene,
+  buildFestivalShrineScene,
   buildGeneratedTerrainScene,
   buildInstancingFixtureScene,
   buildMengerSpongeScene,
@@ -30,6 +32,7 @@ import { makeSunsetDunesMesh } from "@/gi/sunset-dunes";
 type DownloadableMeshScene = Exclude<
   MeshSceneVariant,
   | "cornellKnot"
+  | "festivalShrine"
   | "generatedTerrain"
   | "instancingTrees"
   | "instancingVending"
@@ -287,6 +290,13 @@ const rooftopCitySource: MeshSceneSource = {
     ),
 };
 
+const festivalShrineSource: MeshSceneSource = {
+  build: async (signal) =>
+    buildFestivalShrineScene(
+      await buildSceneMeshInWorker(makeFestivalShrineMesh(), signal),
+    ),
+};
+
 const instancingTreesSource: MeshSceneSource = {
   build: async (signal) =>
     buildInstancingFixtureScene(
@@ -324,6 +334,7 @@ export const meshSceneSource = (
   if (variant === "sunsetDunes") return sunsetDunesSource;
   if (variant === "rooftopCity") return rooftopCitySource;
   if (variant === "generatedTerrain") return generatedTerrainSource;
+  if (variant === "festivalShrine") return festivalShrineSource;
   if (variant === "instancingTrees") return instancingTreesSource;
   if (variant === "instancingVending") return instancingVendingSource;
   if (variant === "streetLowOccluders") return streetLowOccludersSource;

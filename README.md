@@ -104,6 +104,7 @@ white furnace for checking energy conservation.
 | **Menger sponge**          | A procedural mesh under sun and sky with deep cavities, shadows and interreflection             |
 | **Sunset dunes**           | Seeded sand ridges under a low sun, with long shadows and an atmospheric sky                    |
 | **Rooftop city**           | Seeded white towers with saturated red, blue, orange, green and yellow accents under a high sun |
+| **Festival shrine**        | A seeded dusk shrine approach lit by paper lanterns, with a torii, a pagoda, stalls and a pond  |
 | **Generated terrain**      | A seeded coast and river from the `city-gen` package, lit by the afternoon sun and sky          |
 | **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                   |
 | **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))                |

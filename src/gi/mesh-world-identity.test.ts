@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { makeFestivalShrineMesh } from "@/gi/festival-shrine";
 import { makeGeneratedTerrainMesh } from "@/gi/generated-terrain";
 import {
   makeStreetTreesMesh,
@@ -12,6 +13,7 @@ import { makeRooftopCityMesh } from "@/gi/rooftop-city";
 import type { Scene } from "@/gi/scene";
 import {
   buildCornellKnotScene,
+  buildFestivalShrineScene,
   buildGeneratedTerrainScene,
   buildInstancingFixtureScene,
   buildMengerSpongeScene,
@@ -79,6 +81,8 @@ const BEFORE: Record<string, string> = {
     "f4d03f90c5ae1cbda03b07e59c96ef30246c0383fc7c15de879d3eaca09a0fef",
   generatedTerrain:
     "ae6ebe95a397976458dd47b9e4cf3b89a3ca26b906d75285595afb96bddc56a0",
+  festivalShrine:
+    "8e76e26f45647808a464f6ab74dab4c077ed024efb03c2edfc6cea522f305e43",
   rooftopCity:
     "3d6be210854bebfd19b8282186c4748b24b338739c4c999d1f88a34b2a301572",
   streetLowOccluders:
@@ -111,6 +115,8 @@ const SCENES: Record<string, () => Scene> = {
     buildInstancingFixtureScene(makeSceneMesh(makeStreetTreesMesh())),
   generatedTerrain: () =>
     buildGeneratedTerrainScene(makeSceneMesh(makeGeneratedTerrainMesh())),
+  festivalShrine: () =>
+    buildFestivalShrineScene(makeSceneMesh(makeFestivalShrineMesh())),
 };
 
 describe("GPU buffers of a scene with a mesh world", () => {

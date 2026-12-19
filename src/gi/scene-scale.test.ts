@@ -1,6 +1,7 @@
 import { generateCity } from "@web-gi/city-gen";
 import { describe, expect, it } from "vitest";
 
+import { makeFestivalShrineMesh } from "@/gi/festival-shrine";
 import {
   cityMeshToTriangleMesh,
   GENERATED_TERRAIN_SEED,
@@ -11,6 +12,7 @@ import { meshSceneSource } from "@/gi/mesh-models";
 import { makeRooftopCityMesh } from "@/gi/rooftop-city";
 import type { Scene } from "@/gi/scene";
 import {
+  buildFestivalShrineScene,
   buildGeneratedTerrainScene,
   buildMengerSpongeScene,
   buildRooftopCityScene,
@@ -79,6 +81,10 @@ describe("daylight scenes state their scale", () => {
     [
       "rooftopCity",
       () => buildRooftopCityScene(makeSceneMesh(makeRooftopCityMesh())),
+    ],
+    [
+      "festivalShrine",
+      () => buildFestivalShrineScene(makeSceneMesh(makeFestivalShrineMesh())),
     ],
     [
       "generatedTerrain",

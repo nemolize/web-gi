@@ -1,0 +1,298 @@
+import { describe, expect, it } from "vitest";
+
+import { cameraForScene, cameraPosition } from "@/gi/camera";
+import {
+  FESTIVAL_SHRINE_SEED,
+  type FestivalParts,
+  LANTERN_FRAME_ID,
+  LANTERN_PAPER_ID,
+  makeFestivalShrine,
+  makeFestivalShrineMesh,
+  PAVING_ID,
+  type TriangleRange,
+  WATER_ID,
+} from "@/gi/festival-shrine";
+import { makeSceneMesh, type TriangleMesh } from "@/gi/mesh";
+import { buildFestivalShrineScene, meshSceneFitsDevice } from "@/gi/scene";
+import {
+  DEFAULT_SETTINGS,
+  sceneChangePatch,
+  sunTimePatch,
+} from "@/gi/settings";
+
+type Vec = readonly [number, number, number];
+
+const corner = (mesh: TriangleMesh, triangle: number, k: number): Vec => [
+  mesh.positions[triangle * 9 + k * 3] ?? 0,
+  mesh.positions[triangle * 9 + k * 3 + 1] ?? 0,
+  mesh.positions[triangle * 9 + k * 3 + 2] ?? 0,
+];
+
+const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+const unitOf = (v: Vec): Vec => {
+  const l = Math.hypot(...v);
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+
+const centroid = (mesh: TriangleMesh, triangle: number): Vec => {
+  const a = corner(mesh, triangle, 0);
+  const b = corner(mesh, triangle, 1);
+  const c = corner(mesh, triangle, 2);
+  return [
+    (a[0] + b[0] + c[0]) / 3,
+    (a[1] + b[1] + c[1]) / 3,
+    (a[2] + b[2] + c[2]) / 3,
+  ];
+};
+
+const firstHit = (
+  mesh: TriangleMesh,
+  origin: Vec,
+  direction: Vec,
+): { readonly triangle: number; readonly distance: number } | undefined => {
+  let best: { triangle: number; distance: number } | undefined;
+  const count = mesh.materialIds.length;
+  for (let t = 0; t < count; t++) {
+    const a = corner(mesh, t, 0);
+    const edge1 = sub(corner(mesh, t, 1), a);
+    const edge2 = sub(corner(mesh, t, 2), a);
+    const p = cross(direction, edge2);
+    const determinant = dot(edge1, p);
+    if (Math.abs(determinant) < 1e-12) continue;
+    const toOrigin = sub(origin, a);
+    const u = dot(toOrigin, p) / determinant;
+    if (u < 0 || u > 1) continue;
+    const q = cross(toOrigin, edge1);
+    const v = dot(direction, q) / determinant;
+    if (v < 0 || u + v > 1) continue;
+    const distance = dot(edge2, q) / determinant;
+    if (distance > 1e-6 && (best === undefined || distance < best.distance))
+      best = { triangle: t, distance };
+  }
+  return best;
+};
+
+const trianglesOf = ({ start, count }: TriangleRange): number[] =>
+  Array.from({ length: count }, (_, i) => start + i);
+
+const visibleFrom = (
+  mesh: TriangleMesh,
+  eye: Vec,
+  ranges: readonly TriangleRange[],
+  accept: (triangle: number) => boolean = () => true,
+): number => {
+  let seen = 0;
+  for (const range of ranges)
+    for (const triangle of trianglesOf(range)) {
+      if (!accept(triangle)) continue;
+      const target = centroid(mesh, triangle);
+      const hit = firstHit(mesh, eye, unitOf(sub(target, eye)));
+      if (hit?.triangle === triangle) seen++;
+    }
+  return seen;
+};
+
+const shrine = makeFestivalShrine();
+
+const emissiveTriangles = (mesh: TriangleMesh): number[] =>
+  Array.from(mesh.materialIds)
+    .map((id, triangle) => ({ id, triangle }))
+    .filter(
+      ({ id }) =>
+        (mesh.materials[id]?.emission.x ?? 0) +
+          (mesh.materials[id]?.emission.y ?? 0) +
+          (mesh.materials[id]?.emission.z ?? 0) >
+        0,
+    )
+    .map(({ triangle }) => triangle);
+
+const countWithMaterial = (
+  mesh: TriangleMesh,
+  ranges: readonly TriangleRange[],
+  id: number,
+): number =>
+  ranges.reduce(
+    (sum, range) =>
+      sum + trianglesOf(range).filter((t) => mesh.materialIds[t] === id).length,
+    0,
+  );
+
+describe("Festival shrine mesh", () => {
+  it("is finite and identical for the same seed, different for another", () => {
+    const { mesh } = shrine;
+    expect(mesh.positions.every(Number.isFinite)).toBe(true);
+    expect(mesh.normals?.every(Number.isFinite)).toBe(true);
+    expect(mesh.positions.length).toBe(mesh.materialIds.length * 9);
+    expect(mesh.normals?.length).toBe(mesh.positions.length);
+    const again = makeFestivalShrineMesh(FESTIVAL_SHRINE_SEED);
+    expect(again.positions).toEqual(mesh.positions);
+    expect(again.normals).toEqual(mesh.normals);
+    expect(again.materialIds).toEqual(mesh.materialIds);
+    expect(
+      makeFestivalShrineMesh(FESTIVAL_SHRINE_SEED + 1).positions,
+    ).not.toEqual(mesh.positions);
+  });
+
+  it("has a torii, a five-roofed pagoda, a paved approach, lanterns, stalls, trees and a pond", () => {
+    const { parts, mesh } = shrine;
+    expect(parts.torii.length).toBeGreaterThanOrEqual(1);
+    expect(parts.pagodaRoofs).toHaveLength(5);
+    const roofTops = parts.pagodaRoofs.map((roof) =>
+      Math.max(
+        ...trianglesOf(roof).flatMap((t) =>
+          [0, 1, 2].map((k) => corner(mesh, t, k)[1]),
+        ),
+      ),
+    );
+    expect([...roofTops].sort((a, b) => a - b)).toEqual(roofTops);
+    expect(new Set(roofTops).size).toBe(5);
+    expect(
+      countWithMaterial(mesh, [parts.approach], PAVING_ID),
+    ).toBeGreaterThan(100);
+    expect(parts.lanterns.length).toBeGreaterThanOrEqual(20);
+    expect(parts.stalls.length).toBeGreaterThanOrEqual(2);
+    expect(parts.trees.length).toBeGreaterThanOrEqual(3);
+    expect(countWithMaterial(mesh, [parts.pond], WATER_ID)).toBe(
+      parts.pond.count,
+    );
+  });
+
+  it("keeps the part ranges disjoint and inside the mesh", () => {
+    const { parts, mesh } = shrine;
+    const ranges: TriangleRange[] = [
+      parts.approach,
+      ...parts.torii,
+      parts.pagoda,
+      ...parts.lanterns,
+      ...parts.stalls,
+      ...parts.trees,
+      parts.pond,
+    ];
+    const claimed = new Set<number>();
+    for (const range of ranges)
+      for (const triangle of trianglesOf(range)) {
+        expect(triangle).toBeLessThan(mesh.materialIds.length);
+        expect(claimed.has(triangle)).toBe(false);
+        claimed.add(triangle);
+      }
+  });
+
+  it("lights only through lantern paper", () => {
+    const { mesh, parts } = shrine;
+    const emissive = emissiveTriangles(mesh);
+    expect(emissive.length).toBeGreaterThan(0);
+    expect(emissive.length).toBeLessThanOrEqual(256);
+    expect(
+      emissive.every((t) => mesh.materialIds[t] === LANTERN_PAPER_ID),
+    ).toBe(true);
+    expect(mesh.materials[LANTERN_FRAME_ID]?.emission).toEqual({
+      x: 0,
+      y: 0,
+      z: 0,
+    });
+    for (const lantern of parts.lanterns)
+      expect(
+        trianglesOf(lantern).some(
+          (t) => mesh.materialIds[t] === LANTERN_PAPER_ID,
+        ),
+      ).toBe(true);
+  });
+
+  it("stays within the triangle budget and the device limits", () => {
+    const { mesh } = shrine;
+    expect(mesh.materialIds.length).toBeLessThanOrEqual(100_000);
+    const scene = buildFestivalShrineScene(makeSceneMesh(mesh));
+    expect(
+      meshSceneFitsDevice(scene, {
+        maxStorageBufferBindingSize: 128 * 1024 ** 2,
+        maxBufferSize: 256 * 1024 ** 2,
+      }),
+    ).toBeNull();
+  });
+
+  it("shades the pond as non-emissive water", () => {
+    const water = shrine.mesh.materials[WATER_ID];
+    expect(water?.surface).toBe("water");
+    expect(
+      (water?.emission.x ?? 1) +
+        (water?.emission.y ?? 1) +
+        (water?.emission.z ?? 1),
+    ).toBe(0);
+  });
+
+  it("faces every shading normal into the half-space of its triangle", () => {
+    const { mesh } = shrine;
+    let against = 0;
+    for (let t = 0; t < mesh.materialIds.length; t++) {
+      const geometric = cross(
+        sub(corner(mesh, t, 1), corner(mesh, t, 0)),
+        sub(corner(mesh, t, 2), corner(mesh, t, 0)),
+      );
+      for (let k = 0; k < 3; k++) {
+        const n: Vec = [
+          mesh.normals?.[t * 9 + k * 3] ?? 0,
+          mesh.normals?.[t * 9 + k * 3 + 1] ?? 0,
+          mesh.normals?.[t * 9 + k * 3 + 2] ?? 0,
+        ];
+        if (dot(geometric, n) < 0) against++;
+      }
+    }
+    expect(against).toBe(0);
+  });
+});
+
+describe("Festival shrine scene", () => {
+  it("starts in civil twilight and keeps the sun adjustable", () => {
+    const selected = {
+      ...DEFAULT_SETTINGS,
+      ...sceneChangePatch("festivalShrine", DEFAULT_SETTINGS),
+    };
+    expect(selected.sunElevationDeg).toBeGreaterThanOrEqual(-6);
+    expect(selected.sunElevationDeg).toBeLessThanOrEqual(0);
+    const scene = buildFestivalShrineScene(makeSceneMesh(shrine.mesh));
+    expect(scene.sky.atmosphere).toBeDefined();
+    expect(scene.sun.elevationDeg).toBeCloseTo(selected.sunElevationDeg);
+    expect(
+      sunTimePatch(selected, { sunHour: 12 }).sunElevationDeg,
+    ).toBeGreaterThan(30);
+  });
+});
+
+describe("Festival shrine camera preset", () => {
+  const eyePoint = cameraPosition(cameraForScene("festivalShrine"));
+  const eye: Vec = [eyePoint.x, eyePoint.y, eyePoint.z];
+  const { mesh, parts } = shrine;
+
+  it("is its own preset", () => {
+    expect(cameraForScene("festivalShrine")).not.toEqual(
+      cameraForScene("classic"),
+    );
+  });
+
+  it.each<readonly [string, (p: FestivalParts) => TriangleRange[]]>([
+    ["a torii", (p) => [...p.torii]],
+    ["the pagoda", (p) => [...p.pagodaRoofs]],
+    ["a lantern", (p) => [...p.lanterns]],
+    ["the pond water", (p) => [p.pond]],
+  ])("sees %s unoccluded", (_name, pick) => {
+    expect(visibleFrom(mesh, eye, pick(parts))).toBeGreaterThan(0);
+  });
+
+  it("sees a lantern's lit paper itself", () => {
+    expect(
+      visibleFrom(
+        mesh,
+        eye,
+        parts.lanterns,
+        (t) => mesh.materialIds[t] === LANTERN_PAPER_ID,
+      ),
+    ).toBeGreaterThan(0);
+  });
+});
