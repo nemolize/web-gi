@@ -162,7 +162,7 @@ perceived transition quality still need device validation.
 ## Mesh primary visibility by rasterization
 
 Bistro with its foliage alpha masks (574,731 triangles), ReSTIR + PT fallback,
-the default camera zoomed in 14 wheel steps (roofs and aerials), 893x1119,
+the default camera with its orbit radius scaled by exp(-0.15 * 14) (about 0.12; roofs and aerials, reached by 14 wheel steps while the wheel still changed the radius), 893x1119,
 lighting at 1/2, Chrome on Apple Metal, GPU timestamps, median of three runs
 (`window.__gi.measurePerformance()`). The first row traced primary rays through
 the mesh BVH; the second drew the mesh with a render pass (#511). A masked texel

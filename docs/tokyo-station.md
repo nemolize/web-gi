@@ -3,7 +3,7 @@
 `Tokyo Station` shows about one kilometre of central Tokyo around the Marunouchi
 station building: the red-brick station, the surrounding
 towers, roads, ground and the viaducts. It opens on the default camera looking
-north from the south end of the square, with the station among the towers. Orbit and zoom
+north from the south end of the square, with the station among the towers. Orbit and move
 to explore; the time-of-day controls move the sun.
 
 Credit: 3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry
