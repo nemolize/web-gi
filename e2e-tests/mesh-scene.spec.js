@@ -237,6 +237,59 @@ test("renders Sunset dunes and lets the user move the sun", async ({
   expect(downloads).toEqual([]);
 });
 
+test.describe("Festival shrine", () => {
+  for (const technique of TECHNIQUES) {
+    test(`renders the dusk shrine in ${technique.name}`, async ({ page }) => {
+      test.setTimeout(180_000);
+      await page.setViewportSize({ width: 1200, height: 680 });
+      const gpuErrors = await open(page, { needsDevModules: false });
+      const downloads = [];
+      page.on("request", (request) => {
+        if (["fetch", "xhr"].includes(request.resourceType()))
+          downloads.push(request.url());
+      });
+      await page.evaluate(
+        (patch) => globalThis.__gi.configure(patch),
+        technique.patch,
+      );
+      await page
+        .locator("#render-controls")
+        .getByLabel("Scene")
+        .selectOption("festivalShrine");
+      await expect(page.getByTestId("stat-triangles")).toHaveText("119,892", {
+        timeout: 30_000,
+      });
+      await framesAdvance(page);
+      const image = await page.evaluate(async () => {
+        let image = null;
+        const deadline = performance.now() + 60_000;
+        while (image === null && performance.now() < deadline) {
+          image = await globalThis.__gi.capture();
+          if (image === null) await new Promise((r) => setTimeout(r, 100));
+        }
+        if (image === null || !image.data.every(Number.isFinite)) return null;
+        let lit = 0;
+        let warm = 0;
+        for (let i = 0; i < image.data.length; i += 4) {
+          const [r, g, b] = [
+            image.data[i],
+            image.data[i + 1],
+            image.data[i + 2],
+          ];
+          if (Math.max(r, g, b) > 0) lit++;
+          if (r > 0.25 && r > g && g > b) warm++;
+        }
+        return { lit, warm, pixels: image.data.length / 4 };
+      });
+      expect(image?.lit).toBeGreaterThan(image.pixels / 2);
+      expect(image.warm).toBeGreaterThan(300);
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      expect(gpuErrors).toEqual([]);
+      expect(downloads).toEqual([]);
+    });
+  }
+});
+
 test.describe("Rooftop city", () => {
   for (const technique of TECHNIQUES) {
     test(`renders white towers with colour accents in ${technique.name}`, async ({
