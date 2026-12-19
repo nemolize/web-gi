@@ -41,8 +41,10 @@ prototype shared by several instances cannot hold (#641).
 - **Reading the prototype's emitter table per instance in the shader.** It
   would need a transform of the light sample and a second light ABI; expansion
   reuses the one that exists, at the cost of one quad per instance and emitter.
-- **Storing `selectPdf` in the quad's spare lane.** It moves every recorded
-  scene buffer; the header lane moves only the small buffer.
+- **Storing `selectPdf` in the quad's spare lane.** Equally feasible: quads
+  live in the small buffer, so the same recorded digests (scenes with lights)
+  move either way. The header lane was kept because it leaves the quad ABI
+  unchanged; the cost is that BDPT re-derives the selection PDF from the total.
 
 ## Known limits
 
