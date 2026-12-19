@@ -9,6 +9,6 @@ export const composeRasterGbuffer = (): string => {
   return `@group(1) @binding(4) var texRasterTriangle: texture_2d<u32>;
 ${gbufferWgsl.replace(
   PRIMARY_CALL,
-  "traceScenePrimaryRastered(uni.cam.pos.xyz, primaryDir, textureLoad(texRasterTriangle, pixel, 0).x)",
+  "traceScenePrimaryRastered(uni.cam.pos.xyz, primaryDir, textureLoad(texRasterTriangle, pixel, 0).x, textureLoad(texRasterTriangle, pixel, 0).y)",
 )}`;
 };

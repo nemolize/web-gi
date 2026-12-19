@@ -4,7 +4,7 @@ import {
   sunVisibleFraction,
 } from "@/gi/atmosphere";
 import type { Scene } from "@/gi/scene";
-import { sunDirection } from "@/gi/scene";
+import { scenePrototypes, sunDirection } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 import {
   clampSunAzimuth,
@@ -28,16 +28,18 @@ export const createUniformData = (): ArrayBuffer =>
   new ArrayBuffer(UNIFORM_BYTES);
 
 export const sceneFlags = (
-  scene: Pick<Scene, "glassShapes" | "mesh">,
+  scene: Pick<Scene, "glassShapes" | "mesh" | "world">,
 ): number =>
   (scene.glassShapes.length > 0 ? FLAG_HAS_GLASS : 0) |
   (scene.mesh === undefined ? 0 : FLAG_HAS_MESH) |
-  (scene.mesh?.mesh.materials.some(({ surface }) => surface === "water") ===
-  true
+  (scenePrototypes(scene).some(({ mesh }) =>
+    mesh.materials.some(({ surface }) => surface === "water"),
+  )
     ? FLAG_HAS_WATER
     : 0) |
-  (scene.mesh?.mesh.materials.some(({ surface }) => surface === "mirror") ===
-  true
+  (scenePrototypes(scene).some(({ mesh }) =>
+    mesh.materials.some(({ surface }) => surface === "mirror"),
+  )
     ? FLAG_HAS_MIRROR
     : 0);
 

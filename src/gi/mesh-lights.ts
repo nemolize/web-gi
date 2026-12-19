@@ -1,5 +1,6 @@
+import type { Vec3 } from "@/gi/math";
 import { cross, dot, length, scale, sub, vec3 } from "@/gi/math";
-import type { SceneMesh } from "@/gi/mesh";
+import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
 import type { PlanarSurface } from "@/gi/scene";
 
 export type MeshEmitter = {
@@ -12,13 +13,19 @@ const LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
 export const emittedPower = (surface: PlanarSurface): number =>
   dot(surface.material.emission, LUMINANCE) * surface.area * Math.PI;
 
+const emitsLight = ({ emission }: { readonly emission: Vec3 }): boolean =>
+  dot(emission, LUMINANCE) > 0;
+
+export const hasEmitter = (mesh: TriangleMesh): boolean =>
+  mesh.materialIds.some(
+    (id) => mesh.materials[id] !== undefined && emitsLight(mesh.materials[id]),
+  );
+
 export const collectMeshEmitters = ({
   mesh,
   bvh,
 }: SceneMesh): MeshEmitter[] => {
-  const emits = mesh.materials.map(
-    ({ emission }) => dot(emission, LUMINANCE) > 0,
-  );
+  const emits = mesh.materials.map(emitsLight);
   if (!emits.some(Boolean)) return [];
 
   const emitters: MeshEmitter[] = [];

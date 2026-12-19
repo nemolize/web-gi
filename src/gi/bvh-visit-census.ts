@@ -15,10 +15,11 @@ export const runBvhVisitCensus = async (
   sceneBindGroup: GPUBindGroup,
   size: { readonly width: number; readonly height: number },
   withSphereBvh: boolean,
+  instanced: boolean,
 ): Promise<BvhVisitCensus> => {
   const module = device.createShaderModule({
     label: "bvh-visit-census",
-    code: `${commonWgsl}\n${composeScene(true, withSphereBvh, false, true)}\n${censusWgsl}`,
+    code: `${commonWgsl}\n${composeScene(true, withSphereBvh, false, true, instanced)}\n${censusWgsl}`,
   });
   const censusLayout = device.createBindGroupLayout({
     entries: [

@@ -34,12 +34,12 @@ fn meshTexelOffset(headerRecord: Cluster, material: Cluster, uv: vec2f) -> u32 {
 const MESH_SHADING_UV_OFFSET: u32 = 3u;
 
 fn meshTriangleUv(headerRecord: Cluster, tri: u32, b1: f32, b2: f32) -> vec2f {
-  let row = meshShadingBase(headerRecord.lo, tri) + MESH_SHADING_UV_OFFSET;
+  let row = meshShadingBase(headerRecord, tri) + MESH_SHADING_UV_OFFSET;
   return meshShading[row] * (1.0 - b1 - b2) + meshShading[row + 1u] * b1 + meshShading[row + 2u] * b2;
 }
 
-fn meshOpaqueAt(tri: u32, materialId: u32, b1: f32, b2: f32) -> bool {
-  let headerRecord = clusters[uni.clusterCount];
+fn meshOpaqueAt(headerIndex: u32, tri: u32, materialId: u32, b1: f32, b2: f32) -> bool {
+  let headerRecord = clusters[headerIndex];
   let material = clusters[u32(headerRecord.lo.z) + materialId];
   if ((u32(material.hi.w) & MESH_TILE_MASKED) == 0u) {
     return true;
@@ -48,8 +48,7 @@ fn meshOpaqueAt(tri: u32, materialId: u32, b1: f32, b2: f32) -> bool {
   return meshAtlasByte(u32(headerRecord.hi.y), offset + 3u) >= MESH_ALPHA_OPAQUE;
 }
 
-fn meshTexturedAlbedo(tri: u32, material: Cluster, b1: f32, b2: f32) -> vec3f {
-  let headerRecord = clusters[uni.clusterCount];
+fn meshTexturedAlbedo(headerRecord: Cluster, tri: u32, material: Cluster, b1: f32, b2: f32) -> vec3f {
   let offset = meshTexelOffset(headerRecord, material, meshTriangleUv(headerRecord, tri, b1, b2));
   let base = u32(headerRecord.hi.y);
   let texel = vec3f(

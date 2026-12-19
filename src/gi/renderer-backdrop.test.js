@@ -2,31 +2,19 @@ import { expect, test, vi } from "vitest";
 
 import { vec3 } from "@/gi/math";
 import { makeSceneMesh } from "@/gi/mesh";
-import { IDENTITY_TRANSFORM } from "@/gi/mesh-world";
 import { GiRenderer } from "@/gi/renderer";
 import { buildMeshScene } from "@/gi/scene";
 
-const movedWorldScene = () => {
-  const scene = buildMeshScene(
-    makeSceneMesh({
-      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
-      materialIds: new Uint32Array(1),
-      materials: [{ albedo: vec3(0.5, 0.5, 0.5), emission: vec3(0, 0, 0) }],
-    }),
-  );
-  const [instance] = scene.world.instances;
-  return {
-    ...scene,
-    world: {
-      ...scene.world,
-      instances: [
-        {
-          ...instance,
-          transform: { ...IDENTITY_TRANSFORM, translation: vec3(0, 3, 0) },
-        },
-      ],
-    },
-  };
+const triangle = () =>
+  makeSceneMesh({
+    positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+    materialIds: new Uint32Array(1),
+    materials: [{ albedo: vec3(0.5, 0.5, 0.5), emission: vec3(0, 0, 0) }],
+  });
+
+const mismatchedWorldScene = () => {
+  const scene = buildMeshScene(triangle());
+  return { ...scene, world: { ...scene.world, prototypes: [triangle()] } };
 };
 
 vi.mock("@/gi/mesh-models", async (importOriginal) => ({
@@ -36,7 +24,7 @@ vi.mock("@/gi/mesh-models", async (importOriginal) => ({
       return { build: () => Promise.reject(new Error("download failed")) };
     }
     if (variant === "shibuya") {
-      return { build: () => Promise.resolve(movedWorldScene()) };
+      return { build: () => Promise.resolve(mismatchedWorldScene()) };
     }
     return undefined;
   },
@@ -103,7 +91,7 @@ test("a startup scene whose load fails releases the hold", async () => {
   expect(renderer.backdropOnly).toBe(false);
 });
 
-test("a scene whose world is not one identity instance is refused and the old scene stays", async () => {
+test("a scene whose mesh is not its world's first prototype is refused and the old scene stays", async () => {
   const renderer = startupRenderer();
   const shown = { quads: [] };
   Object.assign(renderer, {
@@ -114,7 +102,7 @@ test("a scene whose world is not one identity instance is refused and the old sc
     installScene: vi.fn(),
   });
   await renderer.loadMeshScene("shibuya");
-  expect(renderer.sceneLoadFailure?.message).toMatch(/identity instance/);
+  expect(renderer.sceneLoadFailure?.message).toMatch(/first prototype/);
   expect(renderer.installScene).not.toHaveBeenCalled();
   expect(renderer.scene).toBe(shown);
 });

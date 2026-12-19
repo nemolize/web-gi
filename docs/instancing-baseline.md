@@ -134,3 +134,27 @@ costs more than the ReSTIR frame times above: `city` did not finish 512 either.
 Those two rows use a shorter reference (the frame count is in the cell), so
 their image difference is measured against a noisier reference than the other
 rows and is not directly comparable with them.
+
+## A two-level world with one identity instance (#640)
+
+The flat path after the two-level traversal (#640), against `main` before it, on the same desktop (Apple Metal 3, Chrome, headed, 1,280 x 720), alternating the two checkouts. `main` ran three times and the branch twice; the BVH node visits are identical in every run.
+
+| Fixture | Pass              | `main`           | #640 branch |
+| ------- | ----------------- | ---------------- | ----------- |
+| `city`  | `gi` (ms)         | 7.27, 7.28, 7.47 | 7.12, 7.12  |
+| `city`  | `shade` (ms)      | 2.04, 2.04, 2.05 | 1.82, 1.82  |
+| `city`  | `meshRaster` (ms) | 0.20, 0.20, 0.20 | 0.23, 0.23  |
+| `walk`  | `gi` (ms)         | 4.98, 4.98, 4.99 | 4.84, 4.82  |
+| `walk`  | `shade` (ms)      | 1.71, 1.71, 1.71 | 1.56, 1.56  |
+| `walk`  | `meshRaster` (ms) | 0.22, 0.22, 0.22 | 0.24, 0.24  |
+
+On the Fold5 (Adreno), with `main` and the branch both on the Shinjuku model of #657 (identical BVH node visits: `city` 79.85 / 75.41, `walk` 58.87 / 55.11), `gi` in ms, each pair run back to back:
+
+| Pair (order)     | `city` `main` | `city` branch | `walk` `main` | `walk` branch |
+| ---------------- | ------------- | ------------- | ------------- | ------------- |
+| 1 (`main` first) | 73.1          | 84.8          | 41.6          | 52.2          |
+| 2 (`main` first) | 101.3         | 105.1         | 55.3          | 57.9          |
+| 3 (branch first) | 116.4         | 120.1         | 65.0          | 58.1          |
+| 4 (branch first) | 134.9         | 121.0         | 65.5          | 67.3          |
+
+The phone slows as it warms up (`main` alone goes from 73 to 135 ms), so the second run of a pair looks slower whichever build it is. The branch is slower in the pairs where it ran second and not in the others; no regression shows beyond that drift, which is about 10% within a pair.

@@ -1,5 +1,6 @@
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
+import sceneMeshInstancesWgsl from "@/gi/shaders/scene-mesh-instances.wgsl?raw";
 import sceneMeshTextureWgsl from "@/gi/shaders/scene-mesh-texture.wgsl?raw";
 import sceneSphereBvhWgsl from "@/gi/shaders/scene-sphere-bvh.wgsl?raw";
 
@@ -50,18 +51,32 @@ const withSphereTraversal = (): string => {
   return `${source}\n${sceneSphereBvhWgsl}`;
 };
 
-const NODE_READ = "    let record = clusters[nodeBase + node];\n";
+const NODE_READS = [
+  "    let record = clusters[nodeBase + node];\n",
+  "    let record = clusters[topBase + index];\n",
+] as const;
 
 const withNodeVisitCount = (mesh: string): string => {
+  for (const read of NODE_READS) {
+    if (mesh.split(read).length !== 3) {
+      throw new Error(
+        "scene-mesh.wgsl must read each kind of BVH node in exactly two loops",
+      );
+    }
+  }
   if (
-    mesh.split(NODE_READ).length !== 3 ||
-    mesh.split("clusters[nodeBase").length !== 3
+    mesh.split("clusters[nodeBase").length !== 3 ||
+    mesh.split("clusters[topBase").length !== 3
   ) {
     throw new Error(
-      "scene-mesh.wgsl must read a BVH node in exactly two loops",
+      "scene-mesh.wgsl reads a BVH node outside the counted loops",
     );
   }
-  return `var<private> nodeVisits: u32;\n${mesh.replaceAll(NODE_READ, `${NODE_READ}    nodeVisits = nodeVisits + 1u;\n`)}`;
+  return NODE_READS.reduce(
+    (source, read) =>
+      source.replaceAll(read, `${read}    nodeVisits = nodeVisits + 1u;\n`),
+    `var<private> nodeVisits: u32;\n${mesh}`,
+  );
 };
 
 /** Keep sparse scenes on the original shader to avoid extra work and BDPT compile stalls. */
@@ -70,6 +85,7 @@ export const composeScene = (
   withSphereBvh = false,
   geometricEmitterNormals = false,
   countNodeVisits = false,
+  instanced = false,
 ): string => {
   let source = withSphereBvh ? withSphereTraversal() : sceneWgsl;
   if (!withMesh) return source;
@@ -84,5 +100,5 @@ export const composeScene = (
     }
     source = source.replace(declaration, `fn ${name}Analytic(`);
   }
-  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\n${sceneMeshTextureWgsl}\n${countNodeVisits ? withNodeVisitCount(sceneMeshWgsl) : sceneMeshWgsl}`;
+  return `${source}\nconst GEOMETRIC_EMITTER_NORMALS = ${geometricEmitterNormals};\nconst MESH_INSTANCED = ${instanced};\n${sceneMeshInstancesWgsl}\n${sceneMeshTextureWgsl}\n${countNodeVisits ? withNodeVisitCount(sceneMeshWgsl) : sceneMeshWgsl}`;
 };

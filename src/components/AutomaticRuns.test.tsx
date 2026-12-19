@@ -120,6 +120,7 @@ beforeEach(() => {
       captureComposited: vi.fn(),
       sceneStats: vi.fn(),
       bvhVisitCensus: vi.fn(),
+      meshProbe: vi.fn(),
     },
   );
 });
