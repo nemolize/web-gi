@@ -17,7 +17,7 @@ struct MeshTriangle {
   p0: vec3f,
   p1: vec3f,
   p2: vec3f,
-  material: f32, // material id; an emitter is -(packed surface index + 1)
+  material: f32, // material id; an emitter is -(index + 1): packed surface index (flat mesh) or prototype-local emitter
 }
 
 const MESH_POSITION_VEC2S: u32 = 5u;
@@ -268,7 +268,6 @@ fn octDecode(uv: vec2f) -> vec3f {
   return normalize(n);
 }
 
-/** `emitterBase` is 0 for the flat mesh, whose emitters carry their packed surface index; an instance's carry a local index. */
 fn resolveMeshTriangle(headerIndex: u32, tri: u32, surfaceBase: u32, emitterBase: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
   let headerRecord = clusters[headerIndex];
   let header = headerRecord.lo;

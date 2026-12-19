@@ -746,7 +746,7 @@ const collectLights = (
     meshEmitter?: MeshEmitter;
   }[] = powers.filter((entry) => entry.power > 0);
   const meshEmitters =
-    world !== undefined && !isFlatWorld(world.prototypes, world.instances)
+    world !== undefined && isInstancedScene({ world })
       ? collectWorldEmitters(world)
       : mesh === undefined
         ? []
