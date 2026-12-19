@@ -1,0 +1,94 @@
+# ADR 0021 - Reference PT carries haze and fog through one delta-tracked medium
+
+- Status: accepted
+- Date: 2026-12-19
+
+## Context
+
+`medium.ts` (ADR-less, [medium](../medium.md)) describes the air and an optional
+fog layer, and the sky and the sun come from the atmosphere
+([atmosphere](../atmosphere.md)). Reference PT, the ground truth the other
+methods are compared with, had no participating medium: distant geometry kept
+its colour, and a scene could not declare fog (#623, part of #618).
+
+## Decision
+
+- **Scope.** Reference PT only, and only for a daylight scene (`sky.atmosphere`
+  set). `mediumScale.z` in the uniforms switches it on; the other methods never
+  read the lanes, and a scene without the switch runs the plain path tracer, so
+  it renders as before. `scene-water.wgsl` was split into the reflection lobe,
+  the radiance of the reflected ray and the old wrapper, so the medium can
+  trace that ray itself; the other methods call the wrapper unchanged.
+- **Where.** `Scene.fog` (extinction per metre at the reference height, scale
+  height in metres). Air and aerosol are `medium.ts`'s constants, repeated in
+  `reference-medium.wgsl` and checked against it by a unit test.
+- **Transport.** Delta tracking against a per-segment majorant: the extinction
+  at the segment's lowest point, an upper bound because density only falls with
+  height. A scatter event continues the path, so multiple scattering is not a
+  separate term; absorption ends it. Each path picks one colour channel as its
+  hero, which decides every event, and the other channels are weighted by
+  spectral MIS (Wilkie et al. 2014; PBRT 4). Counting events with the channels'
+  mean probabilities instead was unbiased but noisy for Rayleigh air: a first
+  run read a 100 km target's contrast 5 % (green) and 10 % (blue) off.
+- **What lies on a segment.** A segment that ends on a surface carries air,
+  aerosol and fog. A segment that escapes carries fog alone, because the sky
+  table already holds the whole atmosphere along such a ray. An escaping ray
+  that climbs is cut where the fog it has left is under `1e-4` of optical depth.
+- **Light.** At a medium vertex the light is sampled and the phase function is
+  sampled, and the two are combined by the power heuristic: sampling only the
+  light has unbounded variance near an emitter, which the first furnace run
+  showed as fireflies of ten times the wall radiance. A surface vertex samples
+  the light as before, through the medium's transmittance, which is analytic
+  along the segment. The sun is attenuated by fog alone: its air and aerosol
+  are in `sunIrradiance`, which `atmosphere.md` defines at the reference height.
+- **Limits that are biases.** A path ends after `MEDIUM_MAX_EVENTS` (128)
+  scatter events; a segment ends after `MEDIUM_MAX_STEPS` (1024) tentative
+  collisions as if clear; an escaping ray's
+  fog beyond the `1e-4` cut is dropped. None is reached by the tests' scenes; a
+  very thick fog would be darkened by the first.
+
+## Rejected
+
+- **Ray marching with single scattering.** It cannot reach the multiple
+  scattering the issue asks for, and fog's strongly forward phase function
+  makes the single scattering a small part of the light (the furnace room's
+  first-order radiance at the centre pixel is about a ninth of the wall's).
+- **A medium inside `tracePath`.** Every other method compiles that function;
+  a separate path keeps their code, their compile time and their output as
+  they were, at the cost of a second copy of its surface logic. #624 puts the
+  medium in the other methods, and then either folds this path into `tracePath`
+  (behind an `override` so a pipeline without the medium compiles it out) or
+  keeps the copy; that decision is #624's, and the copy must not outlive it.
+- **Applying the medium to the other methods here.** #624.
+
+## Measured effect
+
+960 x 720, the median of three runs of `window.__gi.measurePerformance()` on
+one Apple GPU under Chromium with Metal, in ms (`outdoor` varies run to run,
+0.9 to 4.4, so its first two rows do not differ):
+
+| Scene, Reference PT | no medium | haze only | fog on |
+| ------------------- | --------: | --------: | -----: |
+| `outdoor`           |      1.88 |      2.43 |   60.2 |
+| `windowRoom`        |      17.0 |      20.9 |      - |
+
+The fog was extinction 0.02 per metre with a 50 m scale height, over a scene
+that spans about 90 m: every pixel scatters several times, and each scatter
+casts a sun and a light shadow ray.
+
+## Known limits
+
+- Until #624, a comparison against Reference PT on a daylight scene
+  (`comparison-session.ts`) includes haze that ReSTIR, Denoised PT and BDPT do
+  not render: about 0.4 % at the `outdoor` scene's size, more for a city.
+- The sun's air and aerosol attenuation is the one at the reference height for
+  every point, so a point high above it is lit slightly too dimly (about 2 %
+  for blue light 500 m up with the sun at 60 degrees, from the coefficients).
+- A ray that escapes reads the sky as seen from the reference height, as the
+  sky does everywhere else.
+- The airlight of a 100 km path was 20 to 26 % brighter than the sky table's
+  horizon radiance in the test case, with the colour within 5 %. The cause is
+  not isolated: the flat layer, a scene with no ground and the table's own
+  multiple-scattering approximation all differ from a spherical atmosphere.
+- No ground lies below the reference height: density there stays constant
+  and a ray escaping downward reads the sky at the horizon.

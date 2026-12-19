@@ -10,7 +10,7 @@
 
 Each density is `exp(-h / H)` for the height `h` above the scene's reference height, and stays at its reference value below it. The bound keeps a valley, a basement or the sea from growing the density exponentially; it is a deliberate bias, not a model of air below sea level. `transmittance` integrates the profile exactly along a ray; its tests compare it with a numerical integral.
 
-The geometry is a flat layer: height is the scene `y`, with no planet radius, so a path is meant to be scene-sized; `transmittance` needs a finite length. Ozone, whose tent-shaped density shapes twilight colour, is not modelled. The sky and the sun render from it (`docs/atmosphere.md`); the haze and fog that use it follow in #623 to #625 (parent #618).
+The geometry is a flat layer: height is the scene `y`, with no planet radius, so a path is meant to be scene-sized; `transmittance` needs a finite length. Ozone, whose tent-shaped density shapes twilight colour, is not modelled. The sky and the sun render from it (`docs/atmosphere.md`); Reference PT also renders the haze and fog (below), and the other methods follow in #624 (parent #618).
 
 ## Scene scale
 
@@ -30,3 +30,24 @@ Where a converter fixes the size, the value comes from it. Otherwise it is a rep
 | Window room                                   |               5 |                0 | representative: a room one unit wide                                                                       |
 
 The Bistro and White Room dimensions were read off the published `.wgmb` files, so they follow the converted size, not the source models' own units.
+
+## Haze and fog in Reference PT
+
+Reference PT, and only Reference PT, carries the medium along its paths (`src/gi/shaders/reference-medium.wgsl`, ADR 0021). Every daylight scene shows haze there; the other methods and scenes that are not daylight scenes render as before.
+
+A scene declares fog with `Scene.fog`: the extinction per metre at the reference height and the scale height in metres, so the density is `exp(-h / scaleHeight)` above the reference height and tall structures stand out of it. `withFog` refuses a scene that has no `sky.atmosphere`, which is what gives the extinction its metres. The fog is all scattering, with a Henyey-Greenstein phase function of g = 0.85.
+
+What lies on a path:
+
+| Segment                                        | Medium                                                      |
+| ---------------------------------------------- | ----------------------------------------------------------- |
+| Camera or indirect segment ending on a surface | air, aerosol and fog, in-scattering included                |
+| Camera or indirect segment that escapes        | fog only: the sky already holds the atmosphere along it     |
+| Shadow and light-connection segments           | transmittance of all three, analytic; the sun's of fog only |
+| Inside a solid                                 | none: a path never enters one                               |
+
+Local emitters light the medium, and so does the sun, with the geometry's shadows. The sun's air and aerosol are in its irradiance at the reference height (`atmosphere.md`); fog is the only thing that dims it further. Reflections over water pass through the medium too.
+
+The estimator, its limits, the measured cost and the known biases are in ADR 0021. `e2e-tests/reference-medium.spec.js` checks the render against independent calculations, with the bounds beside each assertion: a closed room of emissive walls keeps its radiance uniform under thick fog, which needs every order of scattering; the contrast of neutral targets at 10 m, 1, 10 and 100 km follows `transmittance`; a glass slab in front of a target leaves out the air inside it; and an occluder in the sun's way removes the sun's single scattering it shadows.
+
+Changing the fog means installing a scene, which restarts accumulation. Until #624, a comparison against Reference PT on a daylight scene includes haze that the other methods do not render.

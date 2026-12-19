@@ -7,6 +7,8 @@ import {
   AIR,
   CLEAR_MEDIUM,
   densityAt,
+  FOG_PHASE_G,
+  fogComponent,
   fogLayer,
   phaseValue,
   transmittance,
@@ -238,6 +240,29 @@ describe("density profile", () => {
     expect(() => fogLayer(0, 100)).toThrow();
     expect(() => fogLayer(100, -1)).toThrow();
     expect(() => fogLayer(100, Infinity)).toThrow();
+  });
+
+  it("takes a declared extinction as it is, with the Koschmieder one for a visibility", () => {
+    expect(fogLayer(200, 150)).toEqual(
+      fogComponent({ extinctionPerMetre: 3.912 / 200, scaleHeightMetres: 150 }),
+    );
+    expect(
+      fogComponent({ extinctionPerMetre: 0.01, scaleHeightMetres: 150 }).phase,
+    ).toEqual({
+      kind: "henyeyGreenstein",
+      g: FOG_PHASE_G,
+    });
+  });
+
+  it.each([
+    { extinctionPerMetre: 0, scaleHeightMetres: 100 },
+    { extinctionPerMetre: -1, scaleHeightMetres: 100 },
+    { extinctionPerMetre: Infinity, scaleHeightMetres: 100 },
+    { extinctionPerMetre: 0.01, scaleHeightMetres: 0 },
+    { extinctionPerMetre: 0.01, scaleHeightMetres: Infinity },
+    { extinctionPerMetre: NaN, scaleHeightMetres: 100 },
+  ])("refuses the declaration %j", (fog) => {
+    expect(() => fogComponent(fog)).toThrow(RangeError);
   });
 });
 
