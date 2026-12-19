@@ -93,12 +93,12 @@ casts a sun and a light shadow ray.
 
 `outdoor`, Reference PT, visibility 100 m, scale height 30 m, GPU time per frame (median of three runs), Chrome over adb:
 
-| Device (GPU, render size)                            |  No fog | Limit 128   |     Limit 32 |      Limit 8 | Limit 512    |
-| ---------------------------------------------------- | ------: | ----------- | -----------: | -----------: | ------------ |
-| SC-55D (Adreno 7xx, 660 x 1513)                      | 27.7 ms | 1712 ms     |       666 ms |       307 ms | device lost  |
-| SM-F966Q (Adreno 8xx, 691 x 1445; Mises, Chrome 141) | 14.0 ms | device lost | not measured | not measured | not measured |
+| Device (GPU, render size)                                   |  No fog | Limit 128   |     Limit 32 |      Limit 8 | Limit 512    |
+| ----------------------------------------------------------- | ------: | ----------- | -----------: | -----------: | ------------ |
+| Fold5, SC-55D (Adreno 7xx, 660 x 1513)                      | 27.7 ms | 1712 ms     |       666 ms |       307 ms | device lost  |
+| Fold7, SM-F966Q (Adreno 8xx, 691 x 1445; Mises, Chrome 141) | 14.0 ms | device lost | not measured | not measured | not measured |
 
-On the SC-55D, fog at the 128 limit is 62 times the no-fog frame (30 times on the desktop). On the SM-F966Q the 128 limit lost the GPU device; the lower limits were not measured because the adb connection dropped.
+On the Fold5, fog at the 128 limit is 62 times the no-fog frame (30 times on the desktop). On the Fold7 the 128 limit lost the GPU device; the lower limits were not measured because the adb connection dropped.
 
 ## Known limits
 
