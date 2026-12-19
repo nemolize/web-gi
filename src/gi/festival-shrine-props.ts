@@ -105,13 +105,17 @@ type StallSite = {
   readonly cx: number;
   readonly cz: number;
   readonly front: 1 | -1;
+  readonly lit: boolean;
 };
 
 export const STALLS = [
-  { cx: -8.5, cz: 2, front: 1 },
-  { cx: -8.5, cz: -9, front: 1 },
-  { cx: 10, cz: -20, front: -1 },
-  { cx: 10, cz: -27, front: -1 },
+  { cx: -8.5, cz: 2, front: 1, lit: true },
+  { cx: -8.5, cz: -9, front: 1, lit: true },
+  { cx: -8.5, cz: 8, front: 1, lit: false },
+  { cx: 8.5, cz: 7, front: -1, lit: false },
+  { cx: 10, cz: -20, front: -1, lit: true },
+  { cx: 10, cz: -27, front: -1, lit: true },
+  { cx: 10, cz: -34, front: -1, lit: false },
 ] as const satisfies readonly StallSite[];
 
 const STALL_HALF_WIDTH = 1.5;
@@ -119,7 +123,7 @@ const AWNING_STRIPS = 6;
 
 export const appendStall = (
   { sink, random }: Builder,
-  { cx, cz, front }: StallSite,
+  { cx, cz, front, lit }: StallSite,
 ): Hung[] => {
   const world = (lx: number, y: number, lz: number): Point => [
     cx + front * lz,
@@ -192,6 +196,9 @@ export const appendStall = (
       [lx + size, 1 + 2 * size, 0.3 + 2 * size],
     );
   }
+  for (const lx of [-0.9, 0, 0.9])
+    box("indigo", [lx - 0.35, 1.5, 0.98], [lx + 0.35, 2.05, 1.02]);
+  if (!lit) return [];
   return [-1, 1].map((side) => {
     const [x, , z] = world(side * 1.3, 0, 0.95);
     return { x, top: 2.05, z };
@@ -249,4 +256,11 @@ export const appendTree = (
       [centre.x, centre.y, centre.z],
     );
   }
+};
+
+export const appendFarBankRail = ({ sink }: Builder): void => {
+  const wood = materialId("darkWood");
+  for (const x of [10.3, 14.95])
+    appendBox(sink, wood, [x - 0.06, 0, -17.06], [x + 0.06, 1.6, -16.94]);
+  appendBox(sink, wood, [10.3, 1.4, -17.04], [14.95, 1.5, -16.96]);
 };

@@ -164,6 +164,13 @@ describe("Festival shrine mesh", () => {
     );
   });
 
+  it("adds a worship hall, stalls, stone lanterns and a backdrop of cedars", () => {
+    const { parts } = shrine;
+    expect(parts.haiden.count).toBeGreaterThan(100);
+    expect(parts.decorations.length).toBeGreaterThanOrEqual(40);
+    expect(parts.stalls.length).toBeGreaterThanOrEqual(6);
+  });
+
   it("keeps the part ranges disjoint and inside the mesh", () => {
     const { parts, mesh } = shrine;
     const ranges: TriangleRange[] = [
@@ -174,6 +181,8 @@ describe("Festival shrine mesh", () => {
       ...parts.stalls,
       ...parts.trees,
       parts.pond,
+      parts.haiden,
+      ...parts.decorations,
     ];
     const claimed = new Set<number>();
     for (const range of ranges)

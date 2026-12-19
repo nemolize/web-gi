@@ -1,9 +1,11 @@
+import { appendExtras } from "@/gi/festival-shrine-extras";
 import {
   MATERIAL_NAMES,
   materialId,
   MATERIALS,
 } from "@/gi/festival-shrine-materials";
 import {
+  appendFarBankRail,
   appendLanternPole,
   appendLanternRange,
   appendStall,
@@ -65,9 +67,14 @@ export type FestivalParts = {
   readonly stalls: readonly TriangleRange[];
   readonly trees: readonly TriangleRange[];
   readonly pond: TriangleRange;
+  readonly haiden: TriangleRange;
+  readonly decorations: readonly TriangleRange[];
 };
 
 const GROUND_EXTENT = 80;
+
+const FAR_BANK_LANTERNS_X = [10.8, 12.9, 14.45] as const;
+const FAR_BANK_Z = -17;
 
 const POLE_ROWS_Z = [18, 12, 6, 0, -12, -18, -30] as const;
 const POLE_X = 3.7;
@@ -122,6 +129,11 @@ export const makeFestivalShrine = (
     }),
   );
 
+  const extras = appendExtras(
+    { sink, random: makeRandom(seed ^ 0xe7a5) },
+    TORII,
+  );
+
   const lanterns: TriangleRange[] = [];
   for (const z of POLE_ROWS_Z)
     for (const side of [-1, 1] as const)
@@ -132,6 +144,11 @@ export const makeFestivalShrine = (
     lanterns.push(appendLanternPole(builder, POND_POLE_X, z, 1));
   for (const x of PAGODA_POLES)
     lanterns.push(appendLanternPole(builder, x, PAGODA_POLE_Z, 1));
+  part(builder, () => {
+    appendFarBankRail(builder);
+  });
+  for (const x of FAR_BANK_LANTERNS_X)
+    lanterns.push(appendLanternRange(builder, { x, top: 1.4, z: FAR_BANK_Z }));
   for (const hung of [...toriiLanterns(TORII[0]), ...stallLanterns])
     lanterns.push(appendLanternRange(builder, hung));
 
@@ -150,6 +167,8 @@ export const makeFestivalShrine = (
       stalls,
       trees,
       pond,
+      haiden: extras.haiden,
+      decorations: extras.decorations,
     },
   };
 };
