@@ -4,9 +4,6 @@
 @group(1) @binding(3) var<storage, read> giReservoirs: array<GiReservoir>;
 @group(1) @binding(4) var outIllumination: texture_storage_2d<rgba16float, write>;
 
-// ReSTIR reservoirs hold diffuse first hits only, so light that reaches a diffuse
-// surface through glass (in PT fallback) or a mirror (in both methods) is
-// estimated here, unreused.
 fn unreusedDeltaIllumination(x: vec3f, n: vec3f) -> vec3f {
   let glassEnabled = (uni.flags & FLAG_HAS_GLASS) != 0u && (uni.flags & FLAG_PT_FALLBACK) != 0u;
   let mirrorEnabled = (uni.flags & FLAG_HAS_MIRROR) != 0u;

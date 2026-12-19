@@ -22,8 +22,11 @@ built for diffuse vertices.
 - ReSTIR `gi` and `pt-fallback` add an unreused cosine-sampled estimate for
   light that reaches a diffuse surface through a mirror, as they already do for
   glass in `pt-fallback`.
-- Mirror-only chains from the camera show the sun's disc (`fromCamera`); a chain
-  through any other vertex keeps the plain sky, as the sun is also lit directly.
+- A ray that escapes straight off a mirror shows the sun's disc, because direct
+  light cannot sample the sun through a mirror. A chain of mirrors from the
+  camera shows the display profile, as a direct view does; a path that has met a
+  diffuse or glass vertex adds a uniform disc carrying the sun's irradiance
+  (the display profile holds about 1/7 of it).
 - A scene with a mirror restarts accumulation on camera motion and keeps BDPT's
   full reuse vertex capacity, as a glass scene does.
 - The a-trous filter passes a mirror's pixels through and never borrows from
@@ -42,8 +45,19 @@ built for diffuse vertices.
 - The denoised methods clamp a path's radiance at `MAX_ILLUMINATION` (200), so a
   mirror shows the sun's disc dimmer than a direct view (measured about 5% of it
   at sun irradiance 1); the reference renderer and BDPT show it in full.
+- Sunlight reflected by a mirror onto a diffuse surface is found only by
+  cosine-sampling the sun's 6.7e-5 sr disc, so it converges slowly; it is not
+  covered by a GPU test, and the denoised methods clamp it as above.
+- A path takes at most four mirror reflections beyond its diffuse bounces (the
+  glass step budget), so facing or concave mirrors darken at depth; water's
+  one-bounce reflection shades a mirror it sees as a diffuse surface.
 - A diffuse path whose last allowed bounce hits a mirror ends there, as on any
   finite surface.
+- A mirror anywhere in a scene restarts accumulation for the whole frame on a
+  camera move; rejecting only the mirror pixels' history is a later step, and
+  a city with one sculpture pays the full cost until then.
+- A curved mirror reflects about its smooth shading normal, so at grazing
+  angles a ray can leave below the true surface; only flat mirrors are tested.
 - Mirror pixels are not spatially denoised: static noise on a mirrored diffuse
   surface falls only through accumulation.
 - Measured on one Apple GPU in a desktop browser; Adreno, and GPU time with a

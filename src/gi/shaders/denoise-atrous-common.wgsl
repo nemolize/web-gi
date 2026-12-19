@@ -29,10 +29,6 @@ fn normalFalloff(x: f32) -> f32 {
   return x32 * x32;
 }
 
-fn atrousMaterialIndex(pixel: vec2u, tileCoord: vec2u) -> u32 {
-  return u32(abs(atrousMaterial(pixel, vec2i(tileCoord))) + 0.5);
-}
-
 @compute @workgroup_size(ATROUS_WORKGROUP_SIZE, ATROUS_WORKGROUP_SIZE)
 fn main(
   @builtin(global_invocation_id) gid: vec3u,
@@ -58,10 +54,9 @@ fn main(
   let center = textureLoad(texColor, pixel, 0);
   let centerTile = atrousCenterTile(lid);
   let depth = atrousDepth(pixel, vec2i(centerTile));
-  // A mirror's pixels hold a reflected image, which no depth or normal edge
-  // bounds: they pass through unfiltered, and no other surface borrows from them.
+  // A mirror's pixels hold a reflected image, which no depth or normal edge bounds.
   if (!surfaceHit(depth) || (center.w < 0.0 && atrous.stride > 1)
-    || isMirror(atrousMaterialIndex(pixel, centerTile))) {
+    || markerIsMirror(atrousMaterial(pixel, vec2i(centerTile)))) {
     textureStore(outColor, pixel, center);
     return;
   }
@@ -87,7 +82,7 @@ fn main(
       if (!surfaceHit(tapDepth)) {
         continue;
       }
-      if (isMirror(atrousMaterialIndex(tap, vec2u(tileCoord)))) {
+      if (markerIsMirror(atrousMaterial(tap, tileCoord))) {
         continue;
       }
       let tapPosition = surfacePosition(uni.cam, tap, tapDepth);

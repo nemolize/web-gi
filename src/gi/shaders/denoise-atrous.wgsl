@@ -64,7 +64,6 @@ fn atrousNormal(_pixel: vec2u, tileCoord: vec2i) -> vec3f {
   ).xyz;
 }
 
-/** The G-buffer's material marker: the material index, negated on a back face. */
 fn atrousMaterial(_pixel: vec2u, tileCoord: vec2i) -> f32 {
   let packed = tileNormal[atrousTileIndex(tileCoord)];
   return unpack2x16float(packed.y).y;

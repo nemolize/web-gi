@@ -9,6 +9,7 @@ import {
   buildFurnaceScene,
   buildMeshScene,
   buildScene,
+  MIRROR_MATERIAL,
   sunDirection,
 } from "@/gi/scene";
 import {
@@ -29,6 +30,7 @@ import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
 import referenceWgsl from "@/gi/shaders/reference.wgsl?raw";
 import giWgsl from "@/gi/shaders/restir-gi.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
+import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import {
   SKY_LUT_AZIMUTH,
@@ -286,11 +288,12 @@ describe("sky and sun in the shaders", () => {
 
   it("adds an escaped path's sky after a scatter, and tests the last vertex's ray", () => {
     expect(sceneWgsl).toMatch(
-      /if \(!hit\.hit\) \{\s*if \(discVisible\) \{\s*radiance \+= throughput \* primarySkyRadiance\(dir\);\s*\} else \{\s*radiance \+= throughput \* skyRadiance\(dir\);/,
+      /if \(!hit\.hit\) \{\s*if \(discVisible && cameraChain\) \{\s*radiance \+= throughput \* primarySkyRadiance\(dir\);\s*\} else if \(discVisible\) \{\s*radiance \+= throughput \* \(skyRadiance\(dir\) \+ sunDiscEnergy\(dir\)\);\s*\} else \{\s*radiance \+= throughput \* skyRadiance\(dir\);/,
     );
-    expect(sceneWgsl).toContain("var discVisible = fromCamera;");
+    expect(sceneWgsl).toContain("var discVisible = false;");
+    expect(sceneWgsl).toContain("var cameraChain = fromCamera;");
     expect(sceneWgsl).toMatch(
-      /if \(isMirror\(materialIndex\)\) \{\s*dir = reflect\(incoming, normalize\(normal\)\);\s*\} else if \(deltaScatter\) \{\s*discVisible = false;/,
+      /if \(isMirror\(materialIndex\)\) \{\s*dir = reflect\(incoming, normalize\(normal\)\);\s*discVisible = true;\s*\} else if \(deltaScatter\) \{\s*discVisible = false;/,
     );
     expect(sceneWgsl).toContain("escapeOnly = diffuseBounces >= maxBounces;");
     expect(sceneWgsl).toMatch(/if \(escapeOnly && !skyIsLit\(\)\)/);
@@ -400,6 +403,17 @@ describe("sky and sun in the shaders", () => {
       /if \(isMirror\(hit\.materialIndex\)\) \{[\s\S]*?return scatter;\s*\}\s*let ior = glassShapeAt/,
     );
     expect(captureWgsl).toContain("!isGlass(entry.materialIndex)");
+  });
+
+  it("keeps the mirror constants of the shaders and the TypeScript side equal", () => {
+    const wgsl = (source: string, name: string): number => {
+      const match = new RegExp(`const ${name}: u32 = (\\w+)u;`).exec(source);
+      if (match?.[1] === undefined) throw new Error(`${name} not found`);
+      return Number(match[1]);
+    };
+    expect(wgsl(commonWgsl, "MIRROR_MATERIAL")).toBe(MIRROR_MATERIAL);
+    expect(wgsl(commonWgsl, "FLAG_HAS_MIRROR")).toBe(FLAG_HAS_MIRROR);
+    expect(wgsl(sceneMeshWgsl, "MESH_SURFACE_MIRROR")).toBe(0x80000);
   });
 
   it("sets the mirror flag only for a mesh with a mirror material", () => {

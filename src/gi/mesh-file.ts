@@ -45,11 +45,6 @@ const sectionFloats = (
   materials * (surfaceTypes ? 7 : 6) +
   (atlasSide > 0 ? textureWords(triangles, materials, atlasSide) : 0);
 
-/**
- * Little-endian: 8 header words (magic, version, triangles, nodes, materials,
- * flags, depth, atlas side), then nodes, positions, normals?, material ids,
- * materials, optional surface types; version 2 adds UVs, a tile table and the atlas.
- */
 const fileSurfaceType = (surface: MeshMaterial["surface"]): number =>
   surface === "water"
     ? FILE_SURFACE_WATER
@@ -57,6 +52,11 @@ const fileSurfaceType = (surface: MeshMaterial["surface"]): number =>
       ? FILE_SURFACE_MIRROR
       : 0;
 
+/**
+ * Little-endian: 8 header words (magic, version, triangles, nodes, materials,
+ * flags, depth, atlas side), then nodes, positions, normals?, material ids,
+ * materials, optional surface types; version 2 adds UVs, a tile table and the atlas.
+ */
 export const encodeMesh = (sceneMesh: SceneMesh): ArrayBuffer => {
   const { mesh, bvh } = sceneMesh;
   const triangles = mesh.materialIds.length;

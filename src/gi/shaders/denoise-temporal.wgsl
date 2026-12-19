@@ -32,11 +32,6 @@ const EVEN_TAPS_WEIGHT_SQUARES: f32 = 0.25;
  * After a resize it reads the filtered output and always caps the length; at the same size it
  * reads the raw accumulation and caps it by how far the fetch is from a single exact tap.
  */
-/** The G-buffer's material marker is the material index, negated on a back face. */
-fn markerIsMirror(marker: f32) -> bool {
-  return isMirror(u32(abs(marker) + 0.5));
-}
-
 fn reprojectedHistory(uv: vec2f, x: vec3f, n: vec3f, material: f32, resized: bool) -> vec4f {
   let previousLighting = lightingResolutionOf(uni.previousResolution);
   let texel = lightingTexelAt(uv, uni.previousResolution);
@@ -167,7 +162,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // there, so a window shorter than FIREFLY_HISTORY would leave the clamp on
   // for good and bias the steady state dark.
   var sample = current;
-  if (!animatedWater && (uni.flags & FLAG_DENOISE) != 0u
+  if (!animatedWater && !markerIsMirror(packedNormal.w) && (uni.flags & FLAG_DENOISE) != 0u
     && historyLength < min(FIREFLY_HISTORY, f32(max(uni.maxHistory, 1u)))) {
     let ceiling = neighbourhoodCeiling(pixel, x, n, packedNormal.w);
     let sampleLuminance = luminance(sample);
