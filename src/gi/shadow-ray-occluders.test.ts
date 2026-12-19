@@ -6,6 +6,7 @@ import type { Vec3 } from "@/gi/math";
 import { add, normalize, scale, sub, vec3 } from "@/gi/math";
 import { makeSceneMesh } from "@/gi/mesh";
 import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
+import { traceMeshOccluded } from "@/gi/mesh-trace";
 import {
   intersectQuad,
   originOffset,
@@ -311,8 +312,11 @@ describe("sun shadow ray", () => {
     const toSun = sunDirection(scene.sun.azimuthDeg, scene.sun.elevationDeg);
     const lit = vec3(0.4, 1e-3, 0.68);
     expect(sunOccluded(scene.quads, lit, toSun)).toBe(false);
-    const behindWall = vec3(0.05, 1e-3, 0.5);
-    expect(sunOccluded(scene.quads, behindWall, toSun)).toBe(true);
+    const behindWall = vec3(0.95, 1e-3, 0.1);
+    expect(sunOccluded(scene.quads, behindWall, toSun)).toBe(false);
+    if (scene.mesh === undefined) throw new Error("Expected the mirror walls");
+    expect(traceMeshOccluded(scene.mesh, behindWall, toSun, T_FAR)).toBe(true);
+    expect(traceMeshOccluded(scene.mesh, lit, toSun, T_FAR)).toBe(false);
   });
 });
 

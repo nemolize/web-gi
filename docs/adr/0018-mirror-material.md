@@ -27,11 +27,13 @@ built for diffuse vertices.
   camera shows the display profile, as a direct view does; a path that has met a
   diffuse or glass vertex adds a uniform disc carrying the sun's irradiance
   (the display profile holds about 1/7 of it).
-- A mirror triangle is one-sided for primary rays, as an emitter is
-  (`meshOneSidedForPrimary` in `scene-mesh.wgsl`, used by the raster pass too),
-  so a mirror wall can close a room the camera looks into from outside.
-  Reflected rays hit both sides. `windowRoom` uses this: its back and front
-  walls are mirrors facing each other, which shows the repeated reflection.
+- A mirror material may set `cutaway`, which makes its triangles one-sided for
+  primary rays, as emitters are (`meshOneSidedForPrimary` in `scene-mesh.wgsl`,
+  used by the raster pass too): a mirror wall then closes a room the camera
+  looks into from outside. Model files cannot set it, and mirrors without it,
+  such as a mirror floor, stay visible from both sides. Reflected rays hit both
+  sides either way. `windowRoom` uses it: its back and front walls are mirrors
+  facing each other, which shows the repeated reflection.
 - A scene with a mirror restarts accumulation on camera motion and keeps BDPT's
   full reuse vertex capacity, as a glass scene does.
 - The a-trous filter passes a mirror's pixels through and never borrows from
@@ -58,8 +60,8 @@ built for diffuse vertices.
   one-bounce reflection shades a mirror it sees as a diffuse surface.
 - A diffuse path whose last allowed bounce hits a mirror ends there, as on any
   finite surface.
-- A mirror seen from behind shows nothing to the camera. Not covered by a GPU
-  test.
+- A cutaway mirror seen from behind shows nothing to the camera. No spec views
+  one from behind on purpose; `sky-sun.spec.js` renders `windowRoom`.
 - A mirror anywhere in a scene restarts accumulation for the whole frame on a
   camera move; rejecting only the mirror pixels' history is a later step, and
   a city with one sculpture pays the full cost until then.

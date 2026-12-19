@@ -414,6 +414,7 @@ describe("sky and sun in the shaders", () => {
     expect(wgsl(commonWgsl, "MIRROR_MATERIAL")).toBe(MIRROR_MATERIAL);
     expect(wgsl(commonWgsl, "FLAG_HAS_MIRROR")).toBe(FLAG_HAS_MIRROR);
     expect(wgsl(sceneMeshWgsl, "MESH_SURFACE_MIRROR")).toBe(0x80000);
+    expect(wgsl(sceneMeshWgsl, "MESH_SURFACE_CUTAWAY")).toBe(0x100000);
   });
 
   it("sets the mirror flag only for a mesh with a mirror material", () => {

@@ -73,6 +73,22 @@ describe("the mesh file", () => {
     expect(() => decodeMesh(data)).toThrow(/surface type/);
   });
 
+  it("packs the cutaway bit for a cutaway mirror only", () => {
+    const pack = (material: (typeof sceneMesh.mesh.materials)[number]) => {
+      const mesh = {
+        ...sceneMesh,
+        mesh: { ...sceneMesh.mesh, materials: [material] },
+      };
+      return packMeshRegion(mesh, 0).clusterRecords[
+        meshLayout(mesh, 0).materials * 8 + 7
+      ];
+    };
+    expect(pack({ ...MATERIAL, surface: "mirror", cutaway: true })).toBe(
+      0x180000,
+    );
+    expect(pack({ ...MATERIAL, surface: "mirror" })).toBe(0x80000);
+  });
+
   it("round-trips a mirror alone and beside water, and exposes its flag", () => {
     const withMaterials = (
       materials: (typeof sceneMesh.mesh.materials)[number][],

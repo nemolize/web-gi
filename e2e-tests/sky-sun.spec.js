@@ -121,6 +121,43 @@ const render = async (page, { technique, lights, directOnly, sunAngles }) =>
         const b = dot(p, q.v) / dot(q.v, q.v);
         return a < 0 || a > 1 || b < 0 || b > 1 ? -1 : t;
       };
+      const positions = built.mesh?.mesh.positions ?? new Float32Array(0);
+      const hitMesh = (ro, rd, tMax, cull) => {
+        let best = -1;
+        for (let i = 0; i < positions.length; i += 9) {
+          const p0 = {
+            x: positions[i],
+            y: positions[i + 1],
+            z: positions[i + 2],
+          };
+          const e1 = {
+            x: positions[i + 3] - p0.x,
+            y: positions[i + 4] - p0.y,
+            z: positions[i + 5] - p0.z,
+          };
+          const e2 = {
+            x: positions[i + 6] - p0.x,
+            y: positions[i + 7] - p0.y,
+            z: positions[i + 8] - p0.z,
+          };
+          const cross = (a, b) => ({
+            x: a.y * b.z - a.z * b.y,
+            y: a.z * b.x - a.x * b.z,
+            z: a.x * b.y - a.y * b.x,
+          });
+          const pv = cross(rd, e2);
+          const det = dot(e1, pv);
+          if (Math.abs(det) < 1e-12 || (cull && det < 0)) continue;
+          const s = sub(ro, p0);
+          const u = dot(s, pv) / det;
+          const q = cross(s, e1);
+          const v = dot(rd, q) / det;
+          const t = dot(e2, q) / det;
+          if (u < 0 || v < 0 || u + v > 1 || t <= 1e-4 || t >= tMax) continue;
+          if (best < 0 || t < best) best = t;
+        }
+        return best;
+      };
       const nearest = (ro, rd) => {
         let best = null;
         let bestT = 1e20;
@@ -131,10 +168,13 @@ const render = async (page, { technique, lights, directOnly, sunAngles }) =>
             best = q;
           }
         }
+        const meshT = hitMesh(ro, rd, bestT, true);
+        if (meshT > 0) return { quad: null, t: meshT };
         return best === null ? null : { quad: best, t: bestT };
       };
       const blocked = (ro, rd, tMax) =>
-        built.quads.some((q) => hitQuad(q, ro, rd, tMax, false) > 0);
+        built.quads.some((q) => hitQuad(q, ro, rd, tMax, false) > 0) ||
+        hitMesh(ro, rd, tMax, false) > 0;
       const emitter = built.quads[built.lights[0].quadIndex];
       const emitterPoints = [0.1, 0.5, 0.9].flatMap((a) =>
         [0.1, 0.5, 0.9].map((b) => ({
@@ -163,7 +203,12 @@ const render = async (page, { technique, lights, directOnly, sunAngles }) =>
         const len = Math.sqrt(dot(ray, ray));
         const dir = { x: ray.x / len, y: ray.y / len, z: ray.z / len };
         const hit = nearest(basis.pos, dir);
-        if (hit === null || hit.quad.material.emission.x > 0) return null;
+        if (
+          hit === null ||
+          hit.quad === null ||
+          hit.quad.material.emission.x > 0
+        )
+          return null;
         const normal =
           dot(hit.quad.normal, dir) > 0
             ? {

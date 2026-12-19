@@ -57,16 +57,20 @@ fn hasMesh() -> bool {
  */
 const MESH_EDGE_SLACK: f32 = 1e-5;
 
-/** Emitters and mirrors are one-sided for primary rays: a mirror wall seen from behind lets the eye look into the room it closes. */
+// Mirrors GPU_SURFACE_CUTAWAY in mesh-pack.ts.
+const MESH_SURFACE_CUTAWAY: u32 = 0x100000u;
+
 fn meshOneSidedForPrimary(material: f32) -> bool {
   if (material < 0.0) {
     return true;
   }
+  if ((uni.flags & FLAG_HAS_MIRROR) == 0u) {
+    return false;
+  }
   let record = clusters[u32(clusters[uni.clusterCount].lo.z) + u32(material)];
-  return (u32(record.hi.w) & MESH_SURFACE_MIRROR) != 0u;
+  return (u32(record.hi.w) & MESH_SURFACE_CUTAWAY) != 0u;
 }
 
-/** Moller-Trumbore with the analytic primary-ray culling rule on emitters and mirrors. */
 fn intersectMeshTriangle(tri: u32, ro: vec3f, rd: vec3f, tMax: f32, primary: bool) -> f32 {
   let triangle = loadMeshTriangle(tri);
   let p0 = triangle.p0;

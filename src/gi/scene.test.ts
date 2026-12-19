@@ -580,6 +580,17 @@ describe("windowRoom", () => {
     expect(SCENE_LABELS.windowRoom).not.toBe("");
   });
 
+  it("closes the room front and back with two cutaway mirror walls", () => {
+    expect(scene.mesh?.mesh.materials).toEqual([
+      expect.objectContaining({ surface: "mirror", cutaway: true }),
+    ]);
+    expect(scene.mesh?.mesh.positions.length).toBe(4 * 9);
+    const zs = [...(scene.mesh?.mesh.positions ?? [])].filter(
+      (_, i) => i % 3 === 2,
+    );
+    expect(new Set(zs)).toEqual(new Set([0, 1]));
+  });
+
   it("has one emissive quad, a sun and a sky", () => {
     expect(
       scene.quads.filter((q) => dot(q.material.emission, vec3(1, 1, 1)) > 0),
