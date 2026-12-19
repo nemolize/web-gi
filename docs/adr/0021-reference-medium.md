@@ -53,11 +53,19 @@ its colour, and a scene could not declare fog (#623, part of #618).
   0.670 / 0.808 / 0.911, so 128 is 8 to 9 % and 512 about 2 % below 2048, at
   every density. Frame time at 960 x 720 and visibility 100 m is 67, 183 and
   469 ms (2 ms with no fog). A fog a scene declares uses 2048; the panel
-  defaults to 8 and exposes the limit (8 reads 0.47 against 0.81 at limit 2048, visibility 100 m). Codex's reading of the
+  defaults to 8 and exposes the limit (see the closure figures). Codex's reading of the
   numbers: the deficit shrinks as a power of the cap (about `N^-0.9` from three
   points), 2048 is provisional, not converged, and a white furnace test without
   a ground would show whether the tail is a random walk in the unbounded layer.
-  Cheaper ways to end the chains (an approximate residual with Russian
+  A path that reaches the limit adds, besides the light at its last vertex, the
+  sky radiance in the direction it was heading, as an approximate remainder (a
+  white furnace would make it exact; a deliberate bias that vanishes as the
+  limit grows, since fewer paths reach it). Mean brightness on `outdoor` at
+  visibility 300 / 100 / 30 m, against 0.670 / 0.808 / 0.911 at limit 2048
+  without it: limit 8 gives 0.537 / 0.632 / 0.525, limit 32 gives 0.590 /
+  0.708 / 0.795 and limit 128 gives 0.641 / 0.772 / 0.871, that is 20 to 42 %,
+  10 to 13 % and 4 to 5 % darker. It narrows the gap but does not close it: it
+  misses the sun's glow inside a dense fog. Cheaper ways to end the chains (an approximate residual with Russian
   roulette, a radiative-transfer table) were not tried.
 
 ## Rejected

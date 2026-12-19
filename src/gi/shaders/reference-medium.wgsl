@@ -254,15 +254,17 @@ fn mediumPathRadiance(start: PathStart, hero: u32) -> vec3f {
     var insideSolid = false;
     if (inMedium) {
       mediumEvents += 1u;
-      if (mediumEvents > eventLimit) {
-        break;
-      }
       discVisible = false;
       cameraChain = false;
       let m = mediumPointAtHeight(mediumHeight(pos), atmosphere);
       radiance += pathWeight(throughput, ratio) * (
         mediumLightEstimate(pos, incoming, m) + mediumSunEstimate(pos, incoming, m)
       );
+      if (mediumEvents > eventLimit) {
+        // Closure: the chain's remainder is taken as the sky it was heading for (ADR 0021).
+        radiance += pathWeight(throughput, ratio) * skyRadiance(incoming);
+        break;
+      }
       dir = sampleMediumDirection(m, incoming);
       let cosine = dot(incoming, dir);
       let scattering = mediumScattering(m);

@@ -421,8 +421,8 @@ const SettingsSections = memo(
               thins upward: the density falls to 37% every layer height. It
               replaces the scene&apos;s own fog, and only daylight scenes show
               it. Scattering limit caps how often a light path may scatter in
-              the fog. The default 8 is a fast preview, about 40% darker in a
-              dense fog; 128 is about 8% darker; 2048 is the reference level,
+              the fog. The default 8 is a fast preview, 20 to 40% darker in a
+              dense fog; 128 is about 4% darker; 2048 is the reference level,
               many times slower.
             </p>
           </Section>
