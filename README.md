@@ -108,7 +108,7 @@ white furnace for checking energy conservation.
 | **The White Room**         | A window-lit furnished interior ([source and conversion](docs/white-room.md))                   |
 | **Tokyo Station**          | A kilometre of central Tokyo under sun and sky ([source](docs/tokyo-station.md))                |
 | **Shibuya**                | A kilometre of dense, tall blocks around the Scramble Crossing ([source](docs/shibuya.md))      |
-| **Shinjuku**               | Nishi-Shinjuku's high-rise towers beside low-rise blocks ([source](docs/shinjuku.md))           |
+| **Shinjuku**               | Nishi-Shinjuku, Kabukicho, and the Docomo tower ([source](docs/shinjuku.md))                    |
 | **London**                 | London Bridge, The Shard and the Thames from AccuCities ([source](docs/london.md))              |
 | **New York**               | Grand Central and the Midtown street grid ([source](docs/new-york.md))                          |
 | **Chicago**                | Downtown towers from lidar, with the river and lake from NHD ([source](docs/chicago.md))        |

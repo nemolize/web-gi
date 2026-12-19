@@ -44,7 +44,11 @@ export type PlateauCity = {
   readonly archive: string;
   /** City centre in EPSG:6677 (east, north) metres. */
   readonly centre: { readonly x: number; readonly y: number };
+  /** Half the width of the square building crop, in metres. */
+  readonly extentHalfWidth?: number;
   readonly tiles: readonly string[];
+  /** Tiles with LOD2 building OBJs when the archive omits them elsewhere. */
+  readonly lod2Tiles?: readonly string[];
   /** Tiles with bridge OBJs when the archive omits that layer for some tiles. */
   readonly bridgeTiles?: readonly string[];
   /** An opening in the source roads that exposes the terrain and bridges below. */
@@ -56,9 +60,8 @@ export type PlateauCity = {
   readonly detailHalfWidth?: number;
 };
 
-const EXTENT_HALF_WIDTH = 500;
+const DEFAULT_EXTENT_HALF_WIDTH = 500;
 const BUILDING_OVERHANG_METRES = 100;
-const DEFAULT_DETAIL_HALF_WIDTH = EXTENT_HALF_WIDTH;
 const ROOF_UP_THRESHOLD = 0.35;
 const ROAD_LIFT_METRES = 0.15;
 const ROAD_MIN_EDGE_METRES = 3;
@@ -102,7 +105,7 @@ type LandmarkBox = { readonly box: Rect; readonly minBboxM2: number };
 const usage = (city: PlateauCity): string =>
   `Convert the area around ${city.name} from PLATEAU into the mesh file the renderer loads.
 
-  node scripts/run-ts.mjs ${city.script} <${city.archive} path or URL> <out.wgmb> [detailHalfWidthMetres=${String(city.detailHalfWidth ?? DEFAULT_DETAIL_HALF_WIDTH)}]
+  node scripts/run-ts.mjs ${city.script} <${city.archive} path or URL> <out.wgmb> [detailHalfWidthMetres=${String(city.detailHalfWidth ?? city.extentHalfWidth ?? DEFAULT_EXTENT_HALF_WIDTH)}]
 
 Only the entries this scene needs are read from the archive (range requests when it is a URL).
 Prints the manifest fields (bytes, sha256) to record next to the published URL.
@@ -182,9 +185,10 @@ export const convertPlateauCity = async (
     console.info(usage(city));
     return;
   }
+  const extentHalfWidth = city.extentHalfWidth ?? DEFAULT_EXTENT_HALF_WIDTH;
   const detailHalfWidth =
     detail === undefined
-      ? (city.detailHalfWidth ?? DEFAULT_DETAIL_HALF_WIDTH)
+      ? (city.detailHalfWidth ?? extentHalfWidth)
       : Number(detail);
   if (!Number.isFinite(detailHalfWidth) || detailHalfWidth < 0) {
     throw new Error(
@@ -196,17 +200,17 @@ export const convertPlateauCity = async (
   const placement: Placement = {
     originX: centreX,
     originY: centreY,
-    unitsPerMetre: MODEL_SPAN / (2 * EXTENT_HALF_WIDTH),
+    unitsPerMetre: MODEL_SPAN / (2 * extentHalfWidth),
     groundY: GROUND_Y,
     centreXZ: MODEL_CENTRE_XZ,
   };
   const source = await openSource(location);
   const entries = await openZip(source);
-  const extent = rectAround(centreX, centreY, EXTENT_HALF_WIDTH);
+  const extent = rectAround(centreX, centreY, extentHalfWidth);
   const groundExtent = rectAround(
     centreX,
     centreY,
-    EXTENT_HALF_WIDTH + BUILDING_OVERHANG_METRES,
+    extentHalfWidth + BUILDING_OVERHANG_METRES,
   );
   const detailRect = rectAround(centreX, centreY, detailHalfWidth);
   const landmark: LandmarkBox | undefined =
@@ -223,7 +227,12 @@ export const convertPlateauCity = async (
         };
 
   const lod1 = await readPieces(source, entries, city.tiles, 1);
-  const lod2 = await readPieces(source, entries, city.tiles, 2);
+  const lod2 = await readPieces(
+    source,
+    entries,
+    city.lod2Tiles ?? city.tiles,
+    2,
+  );
   const chosen = chooseBuildings(lod1, lod2, extent, detailRect);
   const buildings = buildingLayers(slots, chosen, landmark);
 
