@@ -24,7 +24,12 @@ import {
   onFarLane,
   STALLS,
 } from "@/gi/festival-shrine-props";
-import { curveOffset, padPathPoints, PADS } from "@/gi/festival-shrine-terrain";
+import {
+  curveOffset,
+  ESTATE_PADS,
+  padPathPoints,
+  PADS,
+} from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
 import { makeSceneMesh, type TriangleMesh } from "@/gi/mesh";
 import { buildFestivalShrineScene, meshSceneFitsDevice } from "@/gi/scene";
@@ -435,7 +440,7 @@ describe("Festival shrine walkways", () => {
   });
 
   it("gives every building a dry path to the road with no stall on it", () => {
-    for (const pad of PADS) {
+    for (const pad of ESTATE_PADS) {
       const path = padPathPoints(pad);
       expect(
         path.filter(([x, z]) => nearWater(x, z, 1)),

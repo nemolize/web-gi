@@ -29,8 +29,8 @@ import {
   type Curve,
   curveOffset,
   curveSlope,
+  ESTATE_PADS,
   padPathPoints,
-  PADS,
   terrainHeight,
 } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
@@ -210,7 +210,7 @@ const onNearLane = (x: number, z: number): boolean =>
   NEAR_LANES.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
 
 const onPadPath = (x: number, z: number): boolean =>
-  PADS.some((pad) =>
+  ESTATE_PADS.some((pad) =>
     padPathPoints(pad).some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.8),
   );
 

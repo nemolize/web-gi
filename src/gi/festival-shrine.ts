@@ -15,6 +15,7 @@ import {
   appendPadPaths,
   appendRoadExtension,
   appendRoadPoles,
+  appendTown,
   appendWilds,
 } from "@/gi/festival-shrine-estate";
 import { appendExtras } from "@/gi/festival-shrine-extras";
@@ -221,6 +222,7 @@ export const makeFestivalShrine = (
   appendRoadExtension(detail);
   appendEstateBuildings(detail);
   appendPadPaths(detail);
+  appendTown(detail);
   appendWilds(detail);
   appendKomaKame(detail, -4.4, -46, 1);
   appendKomaKame(detail, 4.4, -46, 1);

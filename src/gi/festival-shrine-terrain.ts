@@ -6,7 +6,7 @@ import {
   appendShadedMesh,
   jitter,
 } from "@/gi/festival-shrine-shapes";
-import { PONDS, STREAM_PATHS } from "@/gi/festival-shrine-water";
+import { nearWater, PONDS, STREAM_PATHS } from "@/gi/festival-shrine-water";
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
 
@@ -62,7 +62,7 @@ export const terrainHeight = (x: number, z: number): number => {
 
 export type Pad = readonly [number, number, number];
 
-export const PADS: readonly Pad[] = [
+export const ESTATE_PADS: readonly Pad[] = [
   [-19, 50, 8],
   [27, 46, 8],
   [-25, 96, 8],
@@ -79,6 +79,61 @@ export const PADS: readonly Pad[] = [
   [18, 158, 7],
   [-17.5, 190, 7],
   [19, 186, 8],
+];
+
+const TOWN_STREET_X = [-57, -75, -93, 58, 76, 94] as const;
+const TOWN_START_Z = 114;
+const TOWN_END_Z = 196;
+const TOWN_FIRST_Z = 128;
+const TOWN_SPACING = 15;
+const TOWN_FRONTAGE = 7.5;
+const TOWN_PAD_RADIUS = 6.5;
+
+export type TownSite = {
+  readonly pad: Pad;
+  readonly toward: 1 | -1;
+  readonly streetX: number;
+};
+
+export const TOWN_STREETS: readonly (readonly (readonly [number, number])[])[] =
+  TOWN_STREET_X.map((x) => {
+    const points: (readonly [number, number])[] = [];
+    for (let z = TOWN_START_Z; z <= TOWN_END_Z; z += 6) {
+      if (nearWater(x, z, 3)) break;
+      points.push([x, z]);
+    }
+    return points;
+  }).filter((points) => points.length >= 2);
+
+export const TOWN_SITES: readonly TownSite[] = TOWN_STREETS.flatMap(
+  (street) => {
+    const [first] = street;
+    const last = street[street.length - 1];
+    if (first === undefined || last === undefined) return [];
+    const sites: TownSite[] = [];
+    for (const side of [-1, 1] as const)
+      for (let z = TOWN_FIRST_Z; z <= last[1] - 4; z += TOWN_SPACING) {
+        const x = first[0] + side * TOWN_FRONTAGE;
+        const clear =
+          !nearWater(x, z, TOWN_PAD_RADIUS) &&
+          ESTATE_PADS.every(
+            ([px, pz, r]) =>
+              Math.hypot(x - px, z - pz) > r + TOWN_PAD_RADIUS + 1,
+          );
+        if (clear)
+          sites.push({
+            pad: [x, z, TOWN_PAD_RADIUS],
+            toward: side < 0 ? 1 : -1,
+            streetX: first[0],
+          });
+      }
+    return sites;
+  },
+);
+
+export const PADS: readonly Pad[] = [
+  ...ESTATE_PADS,
+  ...TOWN_SITES.map(({ pad }) => pad),
 ];
 
 export const padPathPoints = ([px, pz]: Pad): (readonly [number, number])[] => {

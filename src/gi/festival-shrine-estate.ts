@@ -15,8 +15,11 @@ import {
   appendBroadleaf,
   appendConifer,
   appendRibbon,
+  ESTATE_PADS,
   padPathPoints,
   PADS,
+  TOWN_SITES,
+  TOWN_STREETS,
 } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
 
@@ -429,13 +432,12 @@ type Site = {
   readonly build: (builder: Builder, cx: number, cz: number) => void;
 };
 
-const facingRoad =
-  (build: Site["build"]): Site["build"] =>
+const turned =
+  (build: Site["build"], sign: 1 | -1): Site["build"] =>
   (builder, cx, cz) => {
     const { positions, normals } = builder.sink;
     const from = positions.length;
     build(builder, cx, cz);
-    const sign = cx < 0 ? 1 : -1;
     for (let i = from; i < positions.length; i += 3) {
       const lx = (positions[i] ?? 0) - cx;
       const lz = (positions[i + 2] ?? 0) - cz;
@@ -449,31 +451,62 @@ const facingRoad =
   };
 
 const SITES: readonly Site[] = [
-  { pad: 0, build: facingRoad(appendChaya) },
+  { pad: 0, build: turned(appendChaya, 1) },
   { pad: 1, build: appendSessha },
   { pad: 2, build: appendShoro },
   { pad: 3, build: appendEmaDo },
-  { pad: 4, build: facingRoad(appendKura) },
-  { pad: 5, build: facingRoad(appendChaya) },
+  { pad: 4, build: turned(appendKura, 1) },
+  { pad: 5, build: turned(appendChaya, -1) },
   { pad: 6, build: appendSessha },
   { pad: 7, build: appendShoro },
   { pad: 8, build: appendMachiya },
   { pad: 9, build: appendYagura },
   { pad: 10, build: appendMachiya },
-  { pad: 11, build: facingRoad(appendKura) },
+  { pad: 11, build: turned(appendKura, -1) },
   { pad: 12, build: appendSessha },
   { pad: 13, build: appendMachiya },
   { pad: 14, build: appendYagura },
-  { pad: 15, build: facingRoad(appendChaya) },
+  { pad: 15, build: turned(appendChaya, -1) },
 ];
 
+const TOWN_BUILDINGS: readonly Site["build"][] = [
+  appendMachiya,
+  appendChaya,
+  appendKura,
+  appendMachiya,
+  appendYagura,
+  appendChaya,
+];
+
+const STREET_HALF_WIDTH = 1.9;
+
+export const appendTown = (builder: Builder): void => {
+  for (const street of TOWN_STREETS)
+    appendRibbon(builder, street, STREET_HALF_WIDTH);
+  TOWN_SITES.forEach(({ pad: [x, z], toward, streetX }, i) => {
+    const build = TOWN_BUILDINGS[i % TOWN_BUILDINGS.length];
+    if (build === undefined) return;
+    turned(build, toward)(builder, x, z);
+    const mid = (x + streetX) / 2;
+    appendRibbon(
+      builder,
+      [
+        [x, z],
+        [mid, z],
+        [streetX, z],
+      ],
+      1.1,
+    );
+  });
+};
+
 export const appendPadPaths = (builder: Builder): void => {
-  for (const pad of PADS) appendRibbon(builder, padPathPoints(pad), 1.1);
+  for (const pad of ESTATE_PADS) appendRibbon(builder, padPathPoints(pad), 1.1);
 };
 
 export const appendEstateBuildings = (builder: Builder): void => {
   for (const { pad, build } of SITES) {
-    const site = PADS[pad];
+    const site = ESTATE_PADS[pad];
     if (site !== undefined) build(builder, site[0], site[1]);
   }
 };
