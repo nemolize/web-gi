@@ -268,7 +268,8 @@ fn octDecode(uv: vec2f) -> vec3f {
   return normalize(n);
 }
 
-fn resolveMeshTriangle(headerIndex: u32, tri: u32, surfaceBase: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
+/** `emitterBase` is 0 for the flat mesh, whose emitters carry their packed surface index; an instance's carry a local index. */
+fn resolveMeshTriangle(headerIndex: u32, tri: u32, surfaceBase: u32, emitterBase: u32, t: f32, ro: vec3f, rd: vec3f) -> HitInfo {
   let headerRecord = clusters[headerIndex];
   let header = headerRecord.lo;
   let triangle = loadMeshTriangle(tri);
@@ -303,7 +304,7 @@ fn resolveMeshTriangle(headerIndex: u32, tri: u32, surfaceBase: u32, t: f32, ro:
   hit.frontFace = dot(cross(e1, e2), rd) < 0.0;
   hit.normal = select(-normal, normal, hit.frontFace);
   if (triangle.material < 0.0) {
-    hit.quadIndex = u32(-triangle.material - 1.0);
+    hit.quadIndex = emitterBase + u32(-triangle.material - 1.0);
     let emitter = loadQuad(hit.quadIndex);
     hit.albedo = emitter.albedo.xyz;
     hit.emission = select(vec3f(0.0), emitter.emission.xyz, hit.frontFace);
@@ -338,15 +339,19 @@ fn resolveMeshTriangle(headerIndex: u32, tri: u32, surfaceBase: u32, t: f32, ro:
 
 fn resolveMeshHit(hit: MeshHit, ro: vec3f, rd: vec3f) -> HitInfo {
   if (hit.instance == MESH_NO_INSTANCE) {
-    return resolveMeshTriangle(uni.clusterCount, hit.tri, 0u, hit.t, ro, rd);
+    return resolveMeshTriangle(uni.clusterCount, hit.tri, 0u, 0u, hit.t, ro, rd);
   }
   let place = loadMeshPlacement(hit.instance);
   var info = resolveMeshTriangle(
-    place.header, hit.tri, place.surfaceBase, hit.t,
+    place.header, hit.tri, place.surfaceBase, place.emitterBase, hit.t,
     meshLocalPoint(place, ro), meshLocalDirection(place, rd),
   );
   info.pos = ro + rd * hit.t;
-  info.normal = meshWorldNormal(place, info.normal);
+  // An emitter's quad is already in world space, so its geometric normal is not rotated again.
+  let worldEmitterNormal = info.quadIndex < MESH_ID_BASE && GEOMETRIC_EMITTER_NORMALS && info.frontFace;
+  if (!worldEmitterNormal) {
+    info.normal = meshWorldNormal(place, info.normal);
+  }
   return info;
 }
 

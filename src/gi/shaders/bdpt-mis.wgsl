@@ -16,14 +16,13 @@ struct BdptWorkspace {
   misPath: BdptMisPath,
 }
 
+/**
+ * Area PDF of sampling an emitter quad: `selectPdf / area` with `selectPdf = power / total` and
+ * `power = luminance(emission) * area * pi`, so the area cancels and no light is searched for.
+ * A quad that emits nothing reads 0, as a quad that is no light did before.
+ */
 fn bdptEmitterPdfArea(quadIndex: u32) -> f32 {
-  for (var index = 0u; index < uni.lightCount; index++) {
-    let light = loadLight(index);
-    if (light.quadIndex == quadIndex) {
-      return light.selectPdf / loadQuad(quadIndex).origin.w;
-    }
-  }
-  return 0.0;
+  return safeDiv(luminance(loadQuad(quadIndex).emission.xyz) * PI, smallTotalLightPower());
 }
 
 fn bdptMisVertexFromSurface(surface: HitInfo) -> BdptMisVertex {

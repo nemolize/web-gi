@@ -28,9 +28,14 @@ fn vs(@builtin(vertex_index) vertexIndex: u32, @location(0) instance: u32) -> Ve
   out.triangle = triangle + 1u;
   out.instance = select(0u, instance + 1u, instanced);
   // One-sided for primary rays, as `intersectMeshTriangle` has it.
+  // The triangle is in prototype space, so the eye is too.
+  var eye = cam.pos.xyz;
+  if (instanced) {
+    eye = meshLocalPoint(place, eye);
+  }
   let facing = dot(
     cross(vertices.p1 - vertices.p0, vertices.p2 - vertices.p0),
-    vertices.p0 - cam.pos.xyz,
+    vertices.p0 - eye,
   );
   if (facing > 0.0 && meshOneSidedForPrimary(headerIndex, vertices.material)) {
     out.position = vec4f(0.0, 0.0, 0.0, 1.0);

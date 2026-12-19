@@ -1,6 +1,7 @@
 // An instance is two `clusters` records: the first holds rotation rows 0 and 1 (`lo.xyz`,
 // `hi.xyz`) with translation x and y in their `w`; the second row 2 and translation z,
-// then scale, the prototype's header record and the instance's first surface id.
+// then scale, the prototype's header record, the instance's first surface id and the
+// packed surface index of its first emitter (`emitterBase`; its emitters sit in world space).
 // The record at `uni.clusterCount` is the world header: first instance record, instance
 // count, first top-level node, node count. A top-level node is `min.xyz, link, max.xyz,
 // leaf` in preorder (`mesh-top-level.ts`).
@@ -17,6 +18,7 @@ struct MeshPlacement {
   scale: f32,
   header: u32,
   surfaceBase: u32,
+  emitterBase: u32,
 }
 
 fn loadMeshPlacement(instance: u32) -> MeshPlacement {
@@ -27,7 +29,7 @@ fn loadMeshPlacement(instance: u32) -> MeshPlacement {
   return MeshPlacement(
     a.lo.xyz, a.hi.xyz, b.lo.xyz,
     vec3f(a.lo.w, a.hi.w, b.lo.w),
-    b.hi.x, u32(b.hi.y), u32(b.hi.z),
+    b.hi.x, u32(b.hi.y), u32(b.hi.z), u32(b.hi.w),
   );
 }
 

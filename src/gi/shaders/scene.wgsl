@@ -23,6 +23,11 @@ fn quadVec(index: u32, field: u32) -> vec4f {
   return sceneSmall[SMALL_HEADER_VEC4S + index * QUAD_VEC4S + field];
 }
 
+/** Sum of every light's emitted power (`totalLightPower` in `scene.ts`). */
+fn smallTotalLightPower() -> f32 {
+  return sceneSmall[0].z;
+}
+
 fn smallLightBase() -> u32 {
   return u32(sceneSmall[0].x);
 }

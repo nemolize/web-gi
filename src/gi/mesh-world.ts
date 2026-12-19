@@ -2,7 +2,6 @@ import type { Vec3 } from "@/gi/math";
 import type { SceneMesh } from "@/gi/mesh";
 import { triangleCount } from "@/gi/mesh";
 import { transformedBounds } from "@/gi/mesh-instances";
-import { hasEmitter } from "@/gi/mesh-lights";
 import type { TopLevel } from "@/gi/mesh-top-level";
 import { buildTopLevel } from "@/gi/mesh-top-level";
 import {
@@ -117,14 +116,6 @@ export const makeMeshWorld = (
       throw new RangeError(`Instance ${index} has an invalid transform`);
     }
   });
-  if (
-    !isFlatWorld(prototypes, instances) &&
-    prototypes.some(({ mesh }) => hasEmitter(mesh))
-  ) {
-    throw new RangeError(
-      "An instanced world takes non-emissive prototypes only",
-    );
-  }
   const topLevel = buildTopLevel(
     instances.map(({ prototypeId, transform }) => {
       const prototype = prototypes[prototypeId];

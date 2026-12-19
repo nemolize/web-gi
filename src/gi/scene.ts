@@ -25,7 +25,11 @@ import { mengerSponge } from "@/gi/menger-sponge";
 import type { MeshMaterial, SceneMesh, TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh, MESH_RECORD_LIMIT, triangleCount } from "@/gi/mesh";
 import type { MeshEmitter } from "@/gi/mesh-lights";
-import { collectMeshEmitters, emittedPower } from "@/gi/mesh-lights";
+import {
+  collectMeshEmitters,
+  collectWorldEmitters,
+  emittedPower,
+} from "@/gi/mesh-lights";
 import {
   meshLayout,
   meshPositionBytes,
@@ -730,6 +734,7 @@ const sphereField = (): SceneDefinition => ({
 const collectLights = (
   quads: readonly Quad[],
   mesh?: SceneMesh,
+  world?: MeshWorld,
 ): LightRef[] => {
   const powers = quads.map((quad, quadIndex) => ({
     quadIndex,
@@ -740,15 +745,19 @@ const collectLights = (
     power: number;
     meshEmitter?: MeshEmitter;
   }[] = powers.filter((entry) => entry.power > 0);
-  if (mesh !== undefined) {
-    collectMeshEmitters(mesh).forEach((meshEmitter, index) => {
-      emissive.push({
-        quadIndex: quads.length + index,
-        power: emittedPower(meshEmitter.geometry),
-        meshEmitter,
-      });
+  const meshEmitters =
+    world !== undefined && !isFlatWorld(world.prototypes, world.instances)
+      ? collectWorldEmitters(world)
+      : mesh === undefined
+        ? []
+        : collectMeshEmitters(mesh);
+  meshEmitters.forEach((meshEmitter, index) => {
+    emissive.push({
+      quadIndex: quads.length + index,
+      power: emittedPower(meshEmitter.geometry),
+      meshEmitter,
     });
-  }
+  });
   const total = emissive.reduce((sum, entry) => sum + entry.power, 0);
   if (total <= 0) return [];
 
@@ -845,7 +854,7 @@ const assembleScene = ({
     quads,
     glassShapes,
     diffuseSpheres,
-    lights: collectLights(quads, mesh),
+    lights: collectLights(quads, mesh, world),
     sky,
     sun,
     closed: closedWalls !== undefined,
@@ -1220,10 +1229,20 @@ const copyInto = (
   target.set(new Uint8Array(source, 0, bytes), offset);
 };
 
+const totalLightPower = (scene: Scene): number =>
+  scene.lights.reduce((sum, { quadIndex, meshEmitter }) => {
+    const surface = meshEmitter?.geometry ?? scene.quads[quadIndex];
+    return surface === undefined ? sum : sum + emittedPower(surface);
+  }, 0);
+
 const packSmallScene = (scene: Scene): ArrayBuffer => {
   const { lightBase, glassBase, records } = smallSceneLayout(scene);
   const out = new Uint8Array(Math.max(records, 1) * 16);
-  new Float32Array(out.buffer, 0, 2).set([lightBase, glassBase]);
+  new Float32Array(out.buffer, 0, 3).set([
+    lightBase,
+    glassBase,
+    totalLightPower(scene),
+  ]);
   const quads = packQuads(scene);
   copyInto(out, quads, 16, quads.byteLength);
   copyInto(out, packLights(scene), lightBase * 16, scene.lights.length * 16);
@@ -1262,7 +1281,11 @@ export const packSceneBuffers = (scene: Scene): SceneBuffers => {
       ]
     : [];
   if (scene.mesh && isInstancedScene(scene)) {
-    const packed = packMeshWorld(scene.world, clusterRecords);
+    const packed = packMeshWorld(
+      scene.world,
+      clusterRecords,
+      scene.quads.length,
+    );
     f32.set(packed.clusterRecords, (clusterRecords * CLUSTER_STRIDE_BYTES) / 4);
     if (packed.positions.byteLength > 0) positions = packed.positions.buffer;
     if (packed.shading.byteLength > 0) shading = packed.shading.buffer;
