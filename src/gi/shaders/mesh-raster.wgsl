@@ -14,10 +14,12 @@ struct VertexOutput {
 fn vs(@builtin(vertex_index) vertexIndex: u32, @location(0) instance: u32) -> VertexOutput {
   var place: MeshPlacement;
   var triangle = vertexIndex / 3u;
+  var headerIndex = uni.clusterCount;
   let instanced = meshIsInstanced();
   if (instanced) {
     place = loadMeshPlacement(instance);
-    triangle = triangle + u32(clusters[place.header].hi.x);
+    headerIndex = place.header;
+    triangle = triangle + u32(clusters[headerIndex].hi.x);
   }
   let corner = vertexIndex % 3u;
   let vertices = loadMeshTriangle(triangle);
@@ -30,7 +32,7 @@ fn vs(@builtin(vertex_index) vertexIndex: u32, @location(0) instance: u32) -> Ve
     cross(vertices.p1 - vertices.p0, vertices.p2 - vertices.p0),
     vertices.p0 - cam.pos.xyz,
   );
-  if (vertices.material < 0.0 && facing > 0.0) {
+  if (facing > 0.0 && meshOneSidedForPrimary(headerIndex, vertices.material)) {
     out.position = vec4f(0.0, 0.0, 0.0, 1.0);
     return out;
   }

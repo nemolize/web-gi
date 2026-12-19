@@ -192,7 +192,7 @@ fn resolveHitSurface(hit: HitInfo, ro: vec3f, rd: vec3f) -> HitInfo {
 }
 
 fn materialAlbedo(materialIndex: u32) -> vec3f {
-  if (materialIndex == 0u) {
+  if (!isGlass(materialIndex)) {
     return vec3f(1.0);
   }
   return glassShapeAt(materialIndex - 1u).tintIor.xyz;
@@ -418,7 +418,7 @@ fn atmosphereRadiance(dir: vec3f) -> vec3f {
   return mix(near, far, fr);
 }
 
-/** The sun as a camera sees it, at its true 0.53 degrees across. Never added to a scattered ray: `sunDiffuse` lights the scene. */
+/** The sun as a camera sees it, at its true 0.53 degrees across. Added to a scattered ray only when it leaves a mirror (`sunDiscEnergy`): `sunDiffuse` lights the scene. */
 const SUN_COS_RADIUS: f32 = 0.9999893;
 const SUN_SOLID_ANGLE: f32 = 6.72e-5;
 const SUN_DISC_MAX: f32 = 30000.0;
@@ -436,6 +436,18 @@ fn primarySkyRadiance(dir: vec3f) -> vec3f {
     radiance += min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * profile;
   }
   return radiance;
+}
+
+/**
+ * The disc as light a mirror reflects onto a surface: uniform, so it carries the
+ * sun's irradiance (the display profile above holds about 1/7 of it), and uncapped.
+ */
+fn sunDiscEnergy(dir: vec3f) -> vec3f {
+  let partlyUp = uni.sunIrradiance.w < 1.0;
+  if (dot(dir, uni.sunDirection.xyz) <= SUN_COS_RADIUS || (partlyUp && dir.y < 0.0)) {
+    return vec3f(0.0);
+  }
+  return uni.sunIrradiance.xyz / (max(uni.sunIrradiance.w, 1e-6) * SUN_SOLID_ANGLE);
 }
 
 fn skyIsLit() -> bool {
@@ -665,6 +677,7 @@ fn tracePath(
   startIncoming: vec3f,
   maxBounces: u32,
   lightSampling: bool,
+  fromCamera: bool,
 ) -> vec3f {
   var radiance = vec3f(0.0);
   var throughput = vec3f(1.0);
@@ -676,12 +689,20 @@ fn tracePath(
   var incoming = startIncoming;
   var diffuseBounces = 0u;
   var escapeOnly = false;
+  // A mirror's reflection shows the sun's disc, which direct light cannot sample through it.
+  var discVisible = false;
+  var cameraChain = fromCamera;
   let maxSteps = maxBounces + max(4u, uni.shapeCount * 4u);
 
   for (var step = 0u; step < maxSteps; step = step + 1u) {
     var dir = vec3f(0.0);
     let deltaScatter = materialIndex > 0u;
-    if (deltaScatter) {
+    if (isMirror(materialIndex)) {
+      dir = reflect(incoming, normalize(normal));
+      discVisible = true;
+    } else if (deltaScatter) {
+      discVisible = false;
+      cameraChain = false;
       let shape = glassShapeAt(materialIndex - 1u);
       let ior = shape.tintIor.w;
       let eta = select(ior, 1.0 / ior, frontFace);
@@ -697,6 +718,8 @@ fn tracePath(
         }
       }
     } else {
+      discVisible = false;
+      cameraChain = false;
       if (lightSampling) {
         radiance += throughput * nextEventEstimation(pos, normal, albedo);
       }
@@ -719,7 +742,13 @@ fn tracePath(
 
     let hit = traceScene(offsetAlongRay(pos, normal, dir), dir);
     if (!hit.hit) {
-      radiance += throughput * skyRadiance(dir);
+      if (discVisible && cameraChain) {
+        radiance += throughput * primarySkyRadiance(dir);
+      } else if (discVisible) {
+        radiance += throughput * (skyRadiance(dir) + sunDiscEnergy(dir));
+      } else {
+        radiance += throughput * skyRadiance(dir);
+      }
       break;
     }
     if (escapeOnly) {
@@ -752,7 +781,23 @@ fn pathRadiance(
 ) -> vec3f {
   return tracePath(
     startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
-    startIncoming, maxBounces, true,
+    startIncoming, maxBounces, true, false,
+  );
+}
+
+/** `pathRadiance` from the visible surface: `startIncoming` is the camera ray. */
+fn cameraPathRadiance(
+  startPos: vec3f,
+  startNormal: vec3f,
+  startAlbedo: vec3f,
+  startMaterialIndex: u32,
+  startFrontFace: bool,
+  startIncoming: vec3f,
+  maxBounces: u32,
+) -> vec3f {
+  return tracePath(
+    startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
+    startIncoming, maxBounces, true, true,
   );
 }
 
@@ -767,6 +812,6 @@ fn skySunRadiance(
 ) -> vec3f {
   return tracePath(
     startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
-    startIncoming, maxBounces, false,
+    startIncoming, maxBounces, false, true,
   );
 }

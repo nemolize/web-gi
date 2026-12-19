@@ -205,6 +205,23 @@ const FLAG_COMPOSITED: u32 = 16384u;
 const FLAG_PATH_TRACED: u32 = 32768u;
 const LIGHTING_DIVISOR_SHIFT: u32 = 16u;
 const FLAG_HAS_WATER: u32 = 524288u;
+const FLAG_HAS_MIRROR: u32 = 1048576u;
+
+/** A power of two the G-buffer's half-float marker holds exactly; glass shapes stay below it (`MIRROR_MATERIAL` in `scene.ts`). */
+const MIRROR_MATERIAL: u32 = 2048u;
+
+fn isMirror(materialIndex: u32) -> bool {
+  return materialIndex == MIRROR_MATERIAL;
+}
+
+fn isGlass(materialIndex: u32) -> bool {
+  return materialIndex > 0u && !isMirror(materialIndex);
+}
+
+/** The G-buffer's material marker is the material index, negated on a back face. */
+fn markerIsMirror(marker: f32) -> bool {
+  return isMirror(u32(abs(marker) + 0.5));
+}
 
 /** BDPT and TAA hand the later passes finished radiance rather than illumination to modulate. */
 fn colorIsComposited() -> bool {

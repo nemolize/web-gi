@@ -2,7 +2,7 @@
 
 `Shibuya` shows about one kilometre of Shibuya around the Scramble Crossing:
 the station and the dense, tall and irregular blocks around it, the roads, the
-ground and the elevated tracks. Orbit and zoom to explore; the time-of-day
+ground and the elevated tracks. Orbit and move to explore; the time-of-day
 controls move the sun.
 
 Credit: 3D city model of Tokyo 23 wards (Project PLATEAU, 2020 edition), Ministry

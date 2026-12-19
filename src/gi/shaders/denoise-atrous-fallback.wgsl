@@ -17,6 +17,10 @@ fn atrousNormal(pixel: vec2u, _tileCoord: vec2i) -> vec3f {
   return textureLoad(texNormal, pixel, 0).xyz;
 }
 
+fn atrousMaterial(pixel: vec2u, _tileCoord: vec2i) -> f32 {
+  return textureLoad(texNormal, pixel, 0).w;
+}
+
 fn atrousColor(pixel: vec2u, _tileCoord: vec2i) -> vec3f {
   return textureLoad(texColor, pixel, 0).xyz;
 }

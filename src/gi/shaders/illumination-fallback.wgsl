@@ -5,7 +5,7 @@ fn fallbackRadiance(pixel: vec2u, x: vec3f, packedNormal: vec4f) -> vec3f {
   let materialIndex = u32(abs(packedNormal.w) + 0.5);
   let albedo = materialAlbedo(materialIndex);
   rngInit(pixel, uni.frame, 13u);
-  let radiance = pathRadiance(
+  let radiance = cameraPathRadiance(
     x,
     packedNormal.xyz,
     albedo,

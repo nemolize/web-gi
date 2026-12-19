@@ -2,8 +2,10 @@ import type { MeshTexture } from "@/gi/mesh-texture";
 import type { Material } from "@/gi/scene";
 
 export type MeshMaterial = Material & {
-  /** Visible water shading for non-emissive mesh surfaces. */
-  readonly surface?: "water";
+  /** Visible water shading, or a perfect mirror, for non-emissive mesh surfaces. */
+  readonly surface?: "water" | "mirror";
+  /** A mirror wall: the camera sees it only from its front. Not stored in model files. */
+  readonly cutaway?: boolean;
 };
 
 export type TriangleMesh = {

@@ -28,7 +28,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     // One extra bounce so the path depth matches ReSTIR's
     // "one reconnection vertex + maxBounces" configuration.
     radiance = hit.emission + visibleWaterReflection(hit, primaryDirection)
-      + pathRadiance(
+      + cameraPathRadiance(
         hit.pos,
         hit.normal,
         visibleSurfaceAlbedo(hit, primaryDirection),

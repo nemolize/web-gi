@@ -110,6 +110,7 @@ import {
   activeLightingDivisor,
   displayOnlyChange,
   FLAG_COMPOSITED,
+  FLAG_HAS_MIRROR,
   FLAG_HAS_WATER,
   harmlessChange,
   packFlags,
@@ -1698,7 +1699,8 @@ export class GiRenderer {
       this.historyFrames = 0;
     } else if (
       this.settings.mode === "reference" ||
-      this.scene.glassShapes.length > 0
+      this.scene.glassShapes.length > 0 ||
+      (this.sceneFeatureFlags & FLAG_HAS_MIRROR) !== 0
     ) {
       this.resetAccumulation();
     }
@@ -1880,9 +1882,10 @@ export class GiRenderer {
       this.settings.maxBounces,
       this.scene,
     );
-    // Without glass, replay needs at most maxBounces + 1 diffuse vertices and two endpoints.
+    // Without glass or a mirror, replay needs at most maxBounces + 1 diffuse vertices and two endpoints.
     const reuseMaxVertices =
-      this.scene.glassShapes.length === 0
+      this.scene.glassShapes.length === 0 &&
+      (this.sceneFeatureFlags & FLAG_HAS_MIRROR) === 0
         ? Math.min(maxVertices, this.settings.maxBounces + 3)
         : maxVertices;
     if (
