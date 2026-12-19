@@ -12,6 +12,7 @@ import {
   jitter,
 } from "@/gi/festival-shrine-shapes";
 import {
+  GARDEN_PONDS,
   insideBlob,
   ISLANDS,
   nearWater,
@@ -238,7 +239,7 @@ const appendShrub = ({ sink, random }: Builder, [x, z]: Spot): void => {
 export const appendPondGarden = (builder: Builder): void => {
   appendLilyPads(builder);
   appendSteppingStones(builder);
-  PONDS.forEach((pond, index) => {
+  PONDS.slice(0, GARDEN_PONDS).forEach((pond, index) => {
     const thetas = [0.4, 1.7, 2.9, 4.1, 5.3].map(
       (theta) => theta + index * 0.35,
     );

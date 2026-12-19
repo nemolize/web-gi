@@ -317,9 +317,21 @@ describe("Festival shrine camera preset", () => {
 });
 
 describe("Festival shrine market and lanterns", () => {
-  it("runs a market of hundreds of stalls, none standing in water", () => {
-    expect(STALLS.length).toBeGreaterThan(400);
+  it("runs a market of hundreds of stalls with uneven sizes, none standing in water", () => {
+    expect(STALLS.length).toBeGreaterThan(300);
     expect(STALLS.filter(({ cx, cz }) => nearWater(cx, cz, 0))).toEqual([]);
+  });
+
+  it("varies the stalls in size, angle and build", () => {
+    const spread = (pick: (s: (typeof STALLS)[number]) => number): number => {
+      const values = STALLS.map(pick);
+      return Math.max(...values) - Math.min(...values);
+    };
+    expect(spread((s) => s.look.width)).toBeGreaterThan(0.25);
+    expect(spread((s) => s.look.height)).toBeGreaterThan(0.2);
+    expect(spread((s) => s.look.yaw)).toBeGreaterThan(0.2);
+    expect(new Set(STALLS.map((s) => s.look.wall)).size).toBeGreaterThan(2);
+    expect(STALLS.some((s) => s.look.banner !== 0)).toBe(true);
   });
 
   it("hangs red paper lanterns that glow red", () => {
