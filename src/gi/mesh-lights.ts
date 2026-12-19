@@ -1,6 +1,8 @@
 import type { Vec3 } from "@/gi/math";
 import { cross, dot, length, scale, sub, vec3 } from "@/gi/math";
-import type { SceneMesh, TriangleMesh } from "@/gi/mesh";
+import type { SceneMesh } from "@/gi/mesh";
+import { toWorld, toWorldDirection, toWorldNormal } from "@/gi/mesh-instances";
+import type { InstanceTransform, MeshWorld } from "@/gi/mesh-world";
 import type { PlanarSurface } from "@/gi/scene";
 
 export type MeshEmitter = {
@@ -16,15 +18,19 @@ export const emittedPower = (surface: PlanarSurface): number =>
 const emitsLight = ({ emission }: { readonly emission: Vec3 }): boolean =>
   dot(emission, LUMINANCE) > 0;
 
-export const hasEmitter = (mesh: TriangleMesh): boolean =>
-  mesh.materialIds.some(
-    (id) => mesh.materials[id] !== undefined && emitsLight(mesh.materials[id]),
-  );
+const prototypeEmitters = new WeakMap<SceneMesh, readonly MeshEmitter[]>();
 
-export const collectMeshEmitters = ({
-  mesh,
-  bvh,
-}: SceneMesh): MeshEmitter[] => {
+export const collectMeshEmitters = (
+  sceneMesh: SceneMesh,
+): readonly MeshEmitter[] => {
+  const cached = prototypeEmitters.get(sceneMesh);
+  if (cached !== undefined) return cached;
+  const emitters = findMeshEmitters(sceneMesh);
+  prototypeEmitters.set(sceneMesh, emitters);
+  return emitters;
+};
+
+const findMeshEmitters = ({ mesh, bvh }: SceneMesh): MeshEmitter[] => {
   const emits = mesh.materials.map(emitsLight);
   if (!emits.some(Boolean)) return [];
 
@@ -61,4 +67,41 @@ export const collectMeshEmitters = ({
     });
   });
   return emitters;
+};
+
+export const placeEmitter = (
+  transform: InstanceTransform,
+  { origin, u, v, normal, area, material }: PlanarSurface,
+): PlanarSurface => ({
+  origin: toWorld(transform, origin),
+  u: toWorldDirection(transform, u),
+  v: toWorldDirection(transform, v),
+  normal: toWorldNormal(transform, normal),
+  area: area * transform.scale * transform.scale,
+  material,
+});
+
+export const collectWorldEmitters = (world: MeshWorld): MeshEmitter[] =>
+  world.instances.flatMap(({ prototypeId, transform }) => {
+    const prototype = world.prototypes[prototypeId];
+    if (prototype === undefined) return [];
+    return collectMeshEmitters(prototype).map(
+      ({ triangleIndex, geometry }): MeshEmitter => ({
+        triangleIndex,
+        geometry: placeEmitter(transform, geometry),
+      }),
+    );
+  });
+
+export const instanceEmitterBases = (
+  world: MeshWorld,
+  firstQuad: number,
+): number[] => {
+  let next = firstQuad;
+  return world.instances.map(({ prototypeId }) => {
+    const base = next;
+    const prototype = world.prototypes[prototypeId];
+    next += prototype === undefined ? 0 : collectMeshEmitters(prototype).length;
+    return base;
+  });
 };

@@ -1,5 +1,6 @@
 import { triangleCount } from "@/gi/mesh";
 import { rotationRows } from "@/gi/mesh-instances";
+import { collectMeshEmitters, instanceEmitterBases } from "@/gi/mesh-lights";
 import type { MeshLayout, PackedMesh } from "@/gi/mesh-pack";
 import { meshLayout, meshShadingStride, packMeshRegion } from "@/gi/mesh-pack";
 import type { MeshWorld } from "@/gi/mesh-world";
@@ -60,7 +61,11 @@ export type PackedWorld = PackedMesh & {
   readonly rasterDraws: readonly MeshRasterDraw[];
 };
 
-export const packMeshWorld = (world: MeshWorld, start: number): PackedWorld => {
+export const packMeshWorld = (
+  world: MeshWorld,
+  start: number,
+  firstEmitter = 0,
+): PackedWorld => {
   const layout = worldLayout(world, start);
   const records = new Float32Array((layout.end - start) * RECORD_FLOATS);
   const at = (record: number): number => (record - start) * RECORD_FLOATS;
@@ -74,10 +79,14 @@ export const packMeshWorld = (world: MeshWorld, start: number): PackedWorld => {
     at(layout.header),
   );
   const bases = surfaceBases(world);
+  const emitterBases = instanceEmitterBases(world, firstEmitter);
   world.instances.forEach(({ prototypeId, transform }, id) => {
     const [r0, r1, r2] = rotationRows(transform);
     const { translation, scale } = transform;
     const base = at(layout.instances + id * RECORDS_PER_INSTANCE);
+    const prototype = world.prototypes[prototypeId];
+    const hasEmitters =
+      prototype !== undefined && collectMeshEmitters(prototype).length > 0;
     records.set([...r0, translation.x, ...r1, translation.y], base);
     records.set(
       [
@@ -86,7 +95,7 @@ export const packMeshWorld = (world: MeshWorld, start: number): PackedWorld => {
         scale,
         layout.prototypes[prototypeId]?.header ?? 0,
         bases[id] ?? 0,
-        0,
+        hasEmitters ? (emitterBases[id] ?? 0) : 0,
       ],
       base + RECORD_FLOATS,
     );
@@ -100,7 +109,12 @@ export const packMeshWorld = (world: MeshWorld, start: number): PackedWorld => {
     const packed = packMeshRegion(
       prototype,
       prototypeLayout.header,
-      undefined,
+      new Map(
+        collectMeshEmitters(prototype).map(({ triangleIndex }, local) => [
+          triangleIndex,
+          local,
+        ]),
+      ),
       {
         triangle: layout.triangleBases[p] ?? 0,
         shadingRow: layout.shadingRowBases[p] ?? 0,

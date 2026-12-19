@@ -3,7 +3,8 @@
 // group layout can be reused.
 
 @group(0) @binding(0) var<uniform> uni: Uniforms;
-// A header vec4f (x = first light, y = first glass shape, in vec4f), then quads,
+// A header vec4f (x = first light, y = first glass shape, in vec4f; z = total light
+// power), then quads,
 // lights and glass shapes in one binding, so the scene stays at four storage
 // buffers per pass (`packSmallScene`). The bases are not uniforms: a run that
 // read them from the uniforms did not finish in the BDPT spatial pass (ADR 0017).
@@ -21,6 +22,10 @@ const GLASS_SHAPE_VEC4S: u32 = 3u;
 
 fn quadVec(index: u32, field: u32) -> vec4f {
   return sceneSmall[SMALL_HEADER_VEC4S + index * QUAD_VEC4S + field];
+}
+
+fn smallTotalLightPower() -> f32 {
+  return sceneSmall[0].z;
 }
 
 fn smallLightBase() -> u32 {

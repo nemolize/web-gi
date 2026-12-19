@@ -16,14 +16,9 @@ struct BdptWorkspace {
   misPath: BdptMisPath,
 }
 
+// selectPdf / area with power = luminance * area * pi: the area cancels (ADR 0020).
 fn bdptEmitterPdfArea(quadIndex: u32) -> f32 {
-  for (var index = 0u; index < uni.lightCount; index++) {
-    let light = loadLight(index);
-    if (light.quadIndex == quadIndex) {
-      return light.selectPdf / loadQuad(quadIndex).origin.w;
-    }
-  }
-  return 0.0;
+  return safeDiv(luminance(loadQuad(quadIndex).emission.xyz) * PI, smallTotalLightPower());
 }
 
 fn bdptMisVertexFromSurface(surface: HitInfo) -> BdptMisVertex {

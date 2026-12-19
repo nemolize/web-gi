@@ -32,6 +32,24 @@ export const toWorld = (transform: InstanceTransform, local: Vec3): Vec3 => {
   };
 };
 
+export const toWorldNormal = (transform: InstanceTransform, n: Vec3): Vec3 => {
+  const [r0, r1, r2] = rotationRows(transform);
+  return {
+    x: r0[0] * n.x + r0[1] * n.y + r0[2] * n.z,
+    y: r1[0] * n.x + r1[1] * n.y + r1[2] * n.z,
+    z: r2[0] * n.x + r2[1] * n.y + r2[2] * n.z,
+  };
+};
+
+export const toWorldDirection = (
+  transform: InstanceTransform,
+  d: Vec3,
+): Vec3 => {
+  const rotated = toWorldNormal(transform, d);
+  const { scale } = transform;
+  return { x: rotated.x * scale, y: rotated.y * scale, z: rotated.z * scale };
+};
+
 export const toLocalDirection = (
   transform: InstanceTransform,
   world: Vec3,

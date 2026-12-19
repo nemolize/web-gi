@@ -13,7 +13,7 @@
 - **Top level.** Preorder nodes with a skip index (`mesh-instances.ts`), so the top-level walk needs no stack beside the prototype walk's `MESH_STACK_DEPTH = 32`.
 - **Ray transform.** `ro' = R^T (ro - T) / s`, `rd' = R^T rd / s`, no normalisation, so `t` is the world distance and the origin offset is computed once from the world origin. Normals map back with `R`. Positive uniform scale only, which `makeMeshWorld` already enforces.
 - **Surface ids.** `MESH_ID_BASE + first surface id + prototype-local triangle`, the id `worldSurfaceId` computes. The raster pass writes `rg32uint`: the shared triangle index and the instance, plus one (0 for none or a flat scene); one draw per prototype with the instance ids as an instance-rate vertex attribute.
-- **Emissive prototypes are refused** by `makeMeshWorld` unless the world is the one identity instance the flat path draws. Per-instance emitter indices are #641.
+- **Emissive prototypes** are accepted: each instance expands its emitters into world-space quads (ADR 0020).
 - **Specialisation.** `composeScene(..., instanced)` emits a `MESH_INSTANCED` constant that the shaders read, and the renderer builds a second pipeline set (and BDPT layout) the first time an instanced scene is installed.
 
 ## Rejected

@@ -275,7 +275,7 @@ describe("emissive prototypes", () => {
     translation: vec3(1, 0, 0),
   };
 
-  it("are refused once the world places more than one identity instance", () => {
+  it("are accepted by an instanced world", () => {
     expect(() =>
       makeMeshWorld(
         [emitter()],
@@ -284,19 +284,19 @@ describe("emissive prototypes", () => {
           { prototypeId: 0, transform: moved },
         ],
       ),
-    ).toThrow(/non-emissive/);
+    ).not.toThrow();
     expect(() =>
       makeMeshWorld([emitter()], [{ prototypeId: 0, transform: moved }]),
-    ).toThrow(/non-emissive/);
+    ).not.toThrow();
     expect(() =>
       makeMeshWorld(
         [prototype(1), emitter()],
         [{ prototypeId: 0, transform: IDENTITY_TRANSFORM }],
       ),
-    ).toThrow(/non-emissive/);
+    ).not.toThrow();
   });
 
-  it("are refused only when a triangle uses the emissive material", () => {
+  it("need no emitter slot when no triangle uses the emissive material", () => {
     const unused = makeSceneMesh({
       ...triangles(1),
       materials: [

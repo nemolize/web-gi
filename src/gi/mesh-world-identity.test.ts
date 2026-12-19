@@ -54,25 +54,28 @@ const digest = async (scene: Scene): Promise<string> => {
   return hex(await crypto.subtle.digest("SHA-256", all));
 };
 
-/** Recorded buffers MeshWorld must not move: the scenes that build without a download. */
+/**
+ * Recorded buffers MeshWorld must not move. Scenes with lights differ from the
+ * first recording only in the small header's total-light-power lane.
+ */
 const BEFORE: Record<string, string> = {
-  classic: "be4e2d63e0a727d23c2d4b5d3b92f551921ebe42d5bed721c8369e288845431f",
+  classic: "e24c08a8ab87e8423344c9d1bc12bf12c96cfb6e1122ce8cd60ee90304938017",
   glassShapes:
-    "427cfb7b968df75cdaa648a0bec5b5081ebeb166809b33a59f61e6f2a44ec5b1",
+    "8a698c832fd484b0915ec4d7090e48d89958b5c181f321ba77c5182a3d918fc4",
   manyLights:
-    "5687833f9f87ecf6265cad6843779710716d0169bdddad54302bce81794cf049",
-  doorway: "2fd756291d98034996f229fed0a66f8d22a1a1ea3cd01ab2093addb044f67b17",
-  cove: "51f2c46ea7ec53b0e08e83a8693596ef2e6702b656a8239ec9b675665307f260",
-  pillars: "e2ecfd308bdc0087c4004e3b889006cde70260c9e711d693f37d3366623c1e4d",
+    "1e4a6f4583281c254d89ea4bda734affced9d8e2acfeb9803fae985dd6c5c61a",
+  doorway: "3b4cc6ff20ef0ec5551b1344d9b747ed85de5366fba0afe17d906a00cfc96e07",
+  cove: "c46643a296c69b6787e78ba405a679290c1cea7a784c31275745c0ea63e5014d",
+  pillars: "9835b9199c90d35db43d4f2194ed188c36317ef4d426c03e7d5ffe8fe42fbd91",
   windowRoom:
-    "d52cd731cf1f4c049ba99be95c27e5d74e97acb16ab8939be3f6538390b46479",
+    "7d71e758de71cdd5e686f7c5c01900a8ae1c8de8087a07bdfe282241382a003b",
   outdoor: "f3b0f4b3133ab9d0c9d0edfffa5b345d410d761847d44b68155d83b4d030ba22",
   sphereField:
     "b532190f2d5ba94a341b634ac233e4b1967d835e3158421e90d5c46cef6592da",
   whiteFurnace:
     "22478645c8c229417a984c8d977e55854d8aba3604f8c5f11b897d13826bc398",
   cornellKnot:
-    "f16c087487ef0571e00970899c0692221ed506ada6d8e4300414cf18cd8d1b9b",
+    "d4b4ab94e0ad7eacd08d062da2fd6ccb23b476631975ec796faa2b82f793b7ce",
   mengerSponge:
     "dcedba1b52c73421d614f3c389e375ddba047be733929ed0a6c18067c2f5528c",
   sunsetDunes:
@@ -84,7 +87,7 @@ const BEFORE: Record<string, string> = {
   streetLowOccluders:
     "e405b1e02692198328d862545e4bdbd4a6e2e773c4bf2b2ef226a9f0e89a25be",
   instancingVending:
-    "493f121260bd437f13430325cebccf9fa94b9a26bfb011acda349ab4b691d835",
+    "800e943e10e1dd911254fdc23c9d51cfa127edf2bd01d880e15a1819cd205333",
   instancingTrees:
     "d4be0160f2075ad50cbfa0c99bd28fc44637ecf9de600be31f862c1d0729b0ab",
 };
