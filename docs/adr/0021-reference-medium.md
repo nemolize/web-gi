@@ -89,6 +89,17 @@ The fog was extinction 0.02 per metre with a 50 m scale height, over a scene
 that spans about 90 m: every pixel scatters several times, and each scatter
 casts a sun and a light shadow ray.
 
+## Measured on phones
+
+`outdoor`, Reference PT, visibility 100 m, scale height 30 m, GPU time per frame (median of three runs), Chrome over adb:
+
+| Device (GPU, render size)                            |  No fog | Limit 128   |     Limit 32 |      Limit 8 | Limit 512    |
+| ---------------------------------------------------- | ------: | ----------- | -----------: | -----------: | ------------ |
+| SC-55D (Adreno 7xx, 660 x 1513)                      | 27.7 ms | 1712 ms     |       666 ms |       307 ms | device lost  |
+| SM-F966Q (Adreno 8xx, 691 x 1445; Mises, Chrome 141) | 14.0 ms | device lost | not measured | not measured | not measured |
+
+On the SC-55D, fog at the 128 limit is 62 times the no-fog frame (30 times on the desktop). On the SM-F966Q the 128 limit lost the GPU device; the lower limits were not measured because the adb connection dropped.
+
 ## Known limits
 
 - Until #624, a comparison against Reference PT on a daylight scene
