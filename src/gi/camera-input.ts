@@ -1,16 +1,16 @@
 import type { OrbitCamera } from "@/gi/camera";
 import {
-  dollyCamera,
   lookAroundCamera,
   orbitCamera,
   panCamera,
+  travelCamera,
 } from "@/gi/camera";
 
 export const NAVIGATION_MODES = ["orbit", "look-around"] as const;
 export type NavigationMode = (typeof NAVIGATION_MODES)[number];
 
 const TURN_SPEED = 0.005;
-const DOLLY_SPEED = 0.0015;
+const TRAVEL_SPEED = 0.0015;
 
 export const bindCameraInput = (
   canvas: HTMLCanvasElement,
@@ -49,11 +49,11 @@ export const bindCameraInput = (
     if (width <= 0 || height <= 0) return;
 
     updateCamera((camera) => {
-      const zoomed = factor === 1 ? camera : dollyCamera(camera, factor);
+      const moved = travelCamera(camera, factor);
       return dx === 0 && dy === 0
-        ? zoomed
+        ? moved
         : panCamera(
-            zoomed,
+            moved,
             (2 * dx) / width,
             (-2 * dy) / height,
             width / height,
@@ -103,7 +103,7 @@ export const bindCameraInput = (
   const onWheel = (event: WheelEvent): void => {
     event.preventDefault();
     updateCamera((camera) =>
-      dollyCamera(camera, Math.exp(event.deltaY * DOLLY_SPEED)),
+      travelCamera(camera, Math.exp(event.deltaY * TRAVEL_SPEED)),
     );
   };
 

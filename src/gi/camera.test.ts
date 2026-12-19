@@ -4,17 +4,16 @@ import {
   cameraBasis,
   cameraPosition,
   DEFAULT_CAMERA,
-  dollyCamera,
   liftCamera,
   lookAroundCamera,
+  MAX_EXTENT,
   MAX_PITCH,
-  MAX_RADIUS,
-  MIN_RADIUS,
   moveCamera,
   orbitCamera,
   panCamera,
   primaryRayDirection,
   projectToUv,
+  travelCamera,
 } from "@/gi/camera";
 import { add, dot, length, scale, sub } from "@/gi/math";
 
@@ -108,7 +107,10 @@ describe("camera controls", () => {
   it.each([390 / 844, 16 / 9])(
     "pans the view by the requested screen displacement at aspect %f",
     (aspect) => {
-      const camera = dollyCamera(orbitCamera(DEFAULT_CAMERA, 0.5, 0.3), 0.6);
+      const camera = {
+        ...orbitCamera(DEFAULT_CAMERA, 0.5, 0.3),
+        radius: DEFAULT_CAMERA.radius * 0.6,
+      };
       const moved = panCamera(camera, 0.2, -0.4, aspect);
       const projected = projectToUv(cameraBasis(moved, aspect), camera.target);
 
@@ -153,29 +155,56 @@ describe("camera controls", () => {
     expect(orbitCamera(DEFAULT_CAMERA, 0, -10).pitch).toBeCloseTo(-MAX_PITCH);
   });
 
-  it("dollies without a range limit", () => {
-    expect(dollyCamera(DEFAULT_CAMERA, 100).radius).toBeCloseTo(
-      DEFAULT_CAMERA.radius * 100,
-      10,
-    );
-    expect(dollyCamera(DEFAULT_CAMERA, 0.001).radius).toBeCloseTo(
-      DEFAULT_CAMERA.radius * 0.001,
-      10,
-    );
-  });
-
-  it("keeps the camera usable at both ends of the dolly range", () => {
-    for (const factor of [0, Infinity]) {
-      const camera = dollyCamera(DEFAULT_CAMERA, factor);
-      expect(camera.radius).toBe(factor === 0 ? MIN_RADIUS : MAX_RADIUS);
-      const { forward } = cameraBasis(camera, ASPECT);
-      expect(length(forward)).toBeCloseTo(1);
+  it("travels along the view direction by radius * (1 - factor) and keeps the radius", () => {
+    const camera = orbitCamera(DEFAULT_CAMERA, 0.7, 0.2);
+    const { forward } = cameraBasis(camera, ASPECT);
+    for (const factor of [0.5, 2]) {
+      const moved = travelCamera(camera, factor);
+      const delta = sub(cameraPosition(moved), cameraPosition(camera));
+      const expected = scale(forward, camera.radius * (1 - factor));
+      expect(delta.x).toBeCloseTo(expected.x);
+      expect(delta.y).toBeCloseTo(expected.y);
+      expect(delta.z).toBeCloseTo(expected.z);
+      expect(moved.radius).toBe(camera.radius);
+      expect(moved.yaw).toBe(camera.yaw);
+      expect(moved.pitch).toBe(camera.pitch);
     }
   });
 
-  it("dollies out of the nearest end by a wheel step", () => {
-    const nearest = dollyCamera(DEFAULT_CAMERA, 0);
-    expect(dollyCamera(nearest, 1.16).radius).toBeGreaterThan(MIN_RADIUS);
+  it("travels past the former target without stopping", () => {
+    let camera = DEFAULT_CAMERA;
+    const { forward } = cameraBasis(camera, ASPECT);
+    for (let step = 0; step < 200; step++) camera = travelCamera(camera, 0.9);
+    const travelled = dot(
+      sub(cameraPosition(camera), cameraPosition(DEFAULT_CAMERA)),
+      forward,
+    );
+    expect(travelled).toBeGreaterThan(DEFAULT_CAMERA.radius * 10);
+    expect(camera.radius).toBe(DEFAULT_CAMERA.radius);
+  });
+
+  it("travels back as far as it went forward", () => {
+    let camera = DEFAULT_CAMERA;
+    for (let step = 0; step < 50; step++) camera = travelCamera(camera, 0.9);
+    for (let step = 0; step < 50; step++) camera = travelCamera(camera, 1.1);
+    expect(camera.target.z).toBeCloseTo(DEFAULT_CAMERA.target.z);
+  });
+
+  it.each([0, -1, NaN, Infinity, -Infinity, 1])(
+    "leaves the camera unchanged for factor %f",
+    (factor) => {
+      expect(travelCamera(DEFAULT_CAMERA, factor)).toBe(DEFAULT_CAMERA);
+    },
+  );
+
+  it("ignores a move that would leave the precision bound", () => {
+    const edge = {
+      ...DEFAULT_CAMERA,
+      target: { ...DEFAULT_CAMERA.target, z: -MAX_EXTENT },
+    };
+    expect(travelCamera(edge, 0.5)).toBe(edge);
+    const back = travelCamera(edge, 2);
+    expect(back).not.toBe(edge);
   });
 
   it("leaves yaw unwrapped so orbiting is continuous", () => {

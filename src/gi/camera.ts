@@ -23,10 +23,8 @@ export type CameraBasis = {
   readonly aspect: number;
 };
 
-/** Keeps the eye from rounding onto the target, which would zero the view basis. */
-export const MIN_RADIUS = 1e-5;
 /** Chosen empirically, no fixed source: far beyond any scene (about 2 units wide), still exact in f32. */
-export const MAX_RADIUS = 1e6;
+export const MAX_EXTENT = 1e6;
 export const MAX_PITCH = (75 * Math.PI) / 180;
 
 const WORLD_UP: Vec3 = vec3(0, 1, 0);
@@ -169,13 +167,24 @@ export const lookAroundCamera = (
   return { ...turned, target: sub(eye, offset) };
 };
 
-export const dollyCamera = (
+const withinExtent = (point: Vec3): boolean =>
+  Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <=
+  MAX_EXTENT;
+
+export const travelCamera = (
   camera: OrbitCamera,
   factor: number,
-): OrbitCamera => ({
-  ...camera,
-  radius: clamp(camera.radius * factor, MIN_RADIUS, MAX_RADIUS),
-});
+): OrbitCamera => {
+  if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return camera;
+  const { forward } = cameraBasis(camera, 1);
+  const moved = {
+    ...camera,
+    target: add(camera.target, scale(forward, camera.radius * (1 - factor))),
+  };
+  return withinExtent(moved.target) && withinExtent(cameraPosition(moved))
+    ? moved
+    : camera;
+};
 
 export const liftCamera = (
   camera: OrbitCamera,
