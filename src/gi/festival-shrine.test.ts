@@ -14,7 +14,15 @@ import {
   WATER_ID,
 } from "@/gi/festival-shrine";
 import { MATERIAL_NAMES } from "@/gi/festival-shrine-materials";
-import { STALLS } from "@/gi/festival-shrine-props";
+import {
+  connectorPoints,
+  FAR_END,
+  FAR_LANES,
+  LANE_GAP,
+  laneCurve,
+  STALLS,
+} from "@/gi/festival-shrine-props";
+import { curveOffset } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
 import { makeSceneMesh, type TriangleMesh } from "@/gi/mesh";
 import { buildFestivalShrineScene, meshSceneFitsDevice } from "@/gi/scene";
@@ -362,5 +370,23 @@ describe("Festival shrine estate", () => {
       ...paving.map(({ t }) => positions[t * 9 + 2] ?? -Infinity),
     );
     expect(reach * 10).toBeGreaterThan(190);
+  });
+});
+
+describe("Festival shrine lanes", () => {
+  it("keeps every lane and its link to the road clear of water", () => {
+    const wet: string[] = [];
+    FAR_LANES.forEach(({ x, from }, lane) => {
+      for (const side of [-1, 1] as const)
+        for (let z = from; z > FAR_END; z -= 2) {
+          const px =
+            side * (x + LANE_GAP / 2) + curveOffset(laneCurve(lane, side), z);
+          if (nearWater(px, z, 1.2)) wet.push(`lane ${lane} at z=${z}`);
+        }
+    });
+    for (const side of [-1, 1] as const)
+      for (const [x, z] of connectorPoints(side))
+        if (nearWater(x, z, 1.2)) wet.push(`link at ${x},${z}`);
+    expect(wet).toEqual([]);
   });
 });

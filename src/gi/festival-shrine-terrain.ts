@@ -171,7 +171,7 @@ export const appendRibbon = (
     const length = Math.hypot(dx, dz) || 1;
     const px = x + (-dz / length) * halfWidth * side;
     const pz = z + (dx / length) * halfWidth * side;
-    return [px, terrainHeight(px, pz) + 0.05, pz];
+    return [px, terrainHeight(px, pz) + 0.12, pz];
   };
   for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i];

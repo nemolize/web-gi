@@ -278,14 +278,14 @@ const STALL_ROWS: readonly StallRow[] = [
 ];
 
 const FAR_KEEP_CLEAR: readonly (readonly [number, number, number, number])[] = [
-  [28, 44, -42, -26],
+  [26, 34, -42, -26],
 ];
 const FAR_STEP = 4.5;
 export const FAR_LANES = [
   { x: 40, from: 112 },
   { x: 54, from: 112 },
-  { x: 68, from: 72 },
-  { x: 82, from: 72 },
+  { x: 68, from: 112 },
+  { x: 82, from: 112 },
 ] as const;
 export const LANE_GAP = 5;
 export const FAR_END = -96;
@@ -296,6 +296,46 @@ export const laneCurve = (laneIndex: number, side: 1 | -1): Curve => ({
   wavelength: 46 + laneIndex * 9,
   phase: laneIndex * 1.7 + (side < 0 ? 2.4 : 0),
 });
+
+export const CONNECTOR_Z = 112;
+const ROAD_JOIN_Z = 117;
+const ROAD_JOIN_X = 6;
+const CONNECTOR_STEPS = 8;
+
+export const connectorPoints = (
+  side: 1 | -1,
+): (readonly [number, number])[] => {
+  const heads: (readonly [number, number])[] = FAR_LANES.map(({ x }, i) => [
+    side * (x + LANE_GAP / 2) + curveOffset(laneCurve(i, side), CONNECTOR_Z),
+    CONNECTOR_Z,
+  ]);
+  const stops = [
+    ...heads.reverse(),
+    [side * ROAD_JOIN_X, ROAD_JOIN_Z] as const,
+  ];
+  const points: (readonly [number, number])[] = [];
+  stops.forEach((from, i) => {
+    const to = stops[i + 1];
+    if (to === undefined) return;
+    for (let step = 0; step < CONNECTOR_STEPS; step++) {
+      const t = step / CONNECTOR_STEPS;
+      points.push([
+        from[0] + (to[0] - from[0]) * t,
+        from[1] + (to[1] - from[1]) * t + 1.8 * Math.sin(Math.PI * t),
+      ]);
+    }
+  });
+  const last = stops[stops.length - 1];
+  if (last !== undefined) points.push(last);
+  return points;
+};
+
+const CONNECTORS = [1, -1].flatMap((side) =>
+  connectorPoints(side === 1 ? 1 : -1),
+);
+
+const onConnector = (x: number, z: number): boolean =>
+  CONNECTORS.some(([px, pz]) => Math.hypot(px - x, pz - z) < 3.4);
 
 const FAR_ROWS: readonly StallRow[] = [
   ...FAR_LANES.flatMap(({ x, from }, laneIndex) =>
@@ -364,7 +404,7 @@ const WALLS: readonly MaterialName[] = [
 
 const spread = (h: number, half: number): number => (h * 2 - 1) * half;
 
-const gapAt = (x: number, z: number): boolean => unitHash(x, z, 1) < 0.07;
+const gapAt = (x: number, z: number): boolean => unitHash(x, z, 1) < 0.04;
 
 const siteOf = (row: StallRow, along: number, far: boolean): StallSite => {
   const slide = spread(unitHash(row.fixed, along, 2), 0.5);
@@ -418,6 +458,7 @@ export const STALLS: readonly StallSite[] = [
       .filter(
         ({ cx, cz }) =>
           !gapAt(cx, cz) &&
+          !onConnector(cx, cz) &&
           !nearWater(cx, cz, FAR_CLEARANCE) &&
           !FAR_KEEP_CLEAR.some(
             ([x0, x1, z0, z1]) => cx > x0 && cx < x1 && cz > z0 && cz < z1,
