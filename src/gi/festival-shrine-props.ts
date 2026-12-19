@@ -310,14 +310,28 @@ export const FAR_LANES = [
   { x: 82, from: 112 },
 ] as const;
 export const LANE_GAP = 5;
+export const LANE_WIDTH = 1.9;
 export const FAR_END = -96;
 export const AVENUE_FAR_FROM = 190;
 
-export const laneCurve = (laneIndex: number, side: 1 | -1): Curve => ({
-  amplitude: 3.5 + laneIndex * 2.6,
-  wavelength: 46 + laneIndex * 9,
-  phase: laneIndex * 1.7 + (side < 0 ? 2.4 : 0),
+export const laneCurve = (side: 1 | -1): Curve => ({
+  amplitude: 5,
+  wavelength: 50,
+  phase: side < 0 ? 2.4 : 0,
 });
+
+export const onFarLane = (x: number, z: number, margin: number): boolean =>
+  FAR_LANES.some(({ x: laneX, from }) =>
+    ([-1, 1] as const).some(
+      (side) =>
+        z < from &&
+        z > FAR_END &&
+        Math.abs(
+          x - (side * (laneX + LANE_GAP / 2) + curveOffset(laneCurve(side), z)),
+        ) <
+          LANE_WIDTH + margin,
+    ),
+  );
 
 export const CONNECTOR_Z = 112;
 const ROAD_JOIN_Z = 117;
@@ -327,8 +341,8 @@ const CONNECTOR_STEPS = 8;
 export const connectorPoints = (
   side: 1 | -1,
 ): (readonly [number, number])[] => {
-  const heads: (readonly [number, number])[] = FAR_LANES.map(({ x }, i) => [
-    side * (x + LANE_GAP / 2) + curveOffset(laneCurve(i, side), CONNECTOR_Z),
+  const heads: (readonly [number, number])[] = FAR_LANES.map(({ x }) => [
+    side * (x + LANE_GAP / 2) + curveOffset(laneCurve(side), CONNECTOR_Z),
     CONNECTOR_Z,
   ]);
   const stops = [
@@ -360,14 +374,14 @@ const onConnector = (x: number, z: number): boolean =>
   CONNECTORS.some(([px, pz]) => Math.hypot(px - x, pz - z) < 3.4);
 
 const FAR_ROWS: readonly StallRow[] = [
-  ...FAR_LANES.flatMap(({ x, from }, laneIndex) =>
+  ...FAR_LANES.flatMap(({ x, from }) =>
     (
       [
         [1, -1],
         [-1, 1],
       ] as const
     ).flatMap(([side, inward]): StallRow[] => {
-      const curve = laneCurve(laneIndex, side);
+      const curve = laneCurve(side);
       return [
         { axis: "x", fixed: side * x, front: side, from, to: FAR_END, curve },
         {

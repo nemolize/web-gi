@@ -1,4 +1,5 @@
 import { materialId, type MaterialName } from "@/gi/festival-shrine-materials";
+import { onFarLane } from "@/gi/festival-shrine-props";
 import type {
   Builder,
   Point,
@@ -458,7 +459,7 @@ export const appendExtras = (
   add(() => {
     appendTamagaki(builder, -7.5, 7.5, HAIDEN.cz - 5, HAIDEN.cz + 5, 0.9, 5);
   });
-  for (const [x, z] of CEDAR_ROWS)
+  for (const [x, z] of CEDAR_ROWS.filter(([x, z]) => !onFarLane(x, z, 1.2)))
     add(() => {
       appendCedar(builder, x, z);
     });

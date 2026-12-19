@@ -162,6 +162,7 @@ const appendCorridor = (
   x1: number,
   z0: number,
   z1: number,
+  wallOnHighSide: boolean,
 ): void => {
   const { sink } = builder;
   const alongX = x1 - x0 > z1 - z0;
@@ -190,8 +191,12 @@ const appendCorridor = (
   appendBox(
     sink,
     materialId("plaster"),
-    alongX ? [x0, 0, z0] : [x0, 0, z0],
-    alongX ? [x1, 3.6, z0 + 0.3] : [x0 + 0.3, 3.6, z1],
+    alongX
+      ? [x0, 0, wallOnHighSide ? z1 - 0.3 : z0]
+      : [wallOnHighSide ? x1 - 0.3 : x0, 0, z0],
+    alongX
+      ? [x1, 3.6, wallOnHighSide ? z1 : z0 + 0.3]
+      : [wallOnHighSide ? x1 : x0 + 0.3, 3.6, z1],
   );
   appendBox(
     sink,
@@ -213,11 +218,11 @@ const appendCorridor = (
 
 export const appendCloister = (builder: Builder): void => {
   const { x, front, rear } = COURT;
-  appendCorridor(builder, -x, -10.5, front - 4, front);
-  appendCorridor(builder, 10.5, x, front - 4, front);
-  appendCorridor(builder, -x, -x + 4, rear, front - 4);
-  appendCorridor(builder, x - 4, x, rear, front - 4);
-  appendCorridor(builder, -x, x, rear, rear + 4);
+  appendCorridor(builder, -x, -10.5, front - 4, front, true);
+  appendCorridor(builder, 10.5, x, front - 4, front, true);
+  appendCorridor(builder, -x, -x + 4, rear, front - 4, false);
+  appendCorridor(builder, x - 4, x, rear, front - 4, true);
+  appendCorridor(builder, -x, x, rear, rear + 4, false);
 };
 
 const HONDEN_Z = -64;

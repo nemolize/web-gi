@@ -101,6 +101,9 @@ const padMask = (x: number, z: number): number =>
     1,
   );
 
+// Covers the 6 m terrain mesh's interpolation error (measured up to ~9 cm).
+const ROAD_LIFT = 0.22;
+
 const AREA = [-150, 150, -105, 200] as const;
 const CELL = 6;
 const FLOOR = 0.0005;
@@ -192,7 +195,7 @@ export const appendRibbon = (
     const length = Math.hypot(dx, dz) || 1;
     const px = x + (-dz / length) * halfWidth * side;
     const pz = z + (dx / length) * halfWidth * side;
-    return [px, terrainHeight(px, pz) + 0.12, pz];
+    return [px, terrainHeight(px, pz) + ROAD_LIFT, pz];
   };
   for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i];

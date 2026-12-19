@@ -219,13 +219,6 @@ const appendTeahouse = (builder: Builder, cx: number, cz: number): void => {
     [cx + 1.8, 2.8, cz - 1.4],
     false,
   );
-  appendBox(
-    sink,
-    materialId("plaster"),
-    [cx - 1.8, 0.62, cz - 1.5],
-    [cx - 1.7, 2.8, cz + 1.5],
-    false,
-  );
   for (let i = 0; i < 6; i++)
     appendBox(
       sink,

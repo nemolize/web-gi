@@ -320,8 +320,10 @@ const appendSessha = (builder: Builder, cx: number, cz: number): void => {
     1.5,
     1.2,
   );
-  appendTorii(builder, { cx, cz: cz + 7, size: 0.6 });
-  for (const side of [-1, 1]) appendToro(builder, [cx + side * 2.6, cz + 4]);
+  const toRoad = cx < 0 ? 1 : -1;
+  appendTorii(builder, { cx: cx + toRoad * 7, cz, size: 0.6, alongX: true });
+  for (const side of [-1, 1])
+    appendToro(builder, [cx + toRoad * 4, cz + side * 2.6]);
 };
 
 const appendMachiya = (builder: Builder, cx: number, cz: number): void => {

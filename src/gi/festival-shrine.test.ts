@@ -21,6 +21,7 @@ import {
   LANE_GAP,
   laneCurve,
   NEAR_LANES,
+  onFarLane,
   STALLS,
 } from "@/gi/festival-shrine-props";
 import { curveOffset, padPathPoints, PADS } from "@/gi/festival-shrine-terrain";
@@ -381,7 +382,7 @@ describe("Festival shrine lanes", () => {
       for (const side of [-1, 1] as const)
         for (let z = from; z > FAR_END; z -= 2) {
           const px =
-            side * (x + LANE_GAP / 2) + curveOffset(laneCurve(lane, side), z);
+            side * (x + LANE_GAP / 2) + curveOffset(laneCurve(side), z);
           if (nearWater(px, z, 1.2)) wet.push(`lane ${lane} at z=${z}`);
         }
     });
@@ -389,6 +390,24 @@ describe("Festival shrine lanes", () => {
       for (const [x, z] of connectorPoints(side))
         if (nearWater(x, z, 1.2)) wet.push(`link at ${x},${z}`);
     expect(wet).toEqual([]);
+  });
+});
+
+describe("Festival shrine lane clearance", () => {
+  it("keeps every stall off the far lanes", () => {
+    expect(STALLS.filter(({ cx, cz }) => onFarLane(cx, cz, 0))).toEqual([]);
+  });
+
+  it("keeps neighbouring far lanes a stall apart everywhere", () => {
+    for (const side of [-1, 1] as const)
+      for (let z = 100; z > FAR_END; z -= 2) {
+        const xs = FAR_LANES.map(
+          ({ x }) =>
+            side * (x + LANE_GAP / 2) + curveOffset(laneCurve(side), z),
+        ).sort((a, b) => a - b);
+        for (let i = 1; i < xs.length; i++)
+          expect((xs[i] ?? 0) - (xs[i - 1] ?? 0)).toBeGreaterThan(10);
+      }
   });
 });
 

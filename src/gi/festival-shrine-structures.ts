@@ -45,22 +45,41 @@ export type Gate = {
   readonly cx: number;
   readonly cz: number;
   readonly size: number;
+  readonly alongX?: boolean;
 };
 
 const GATE_HEIGHT = 6;
 
 export const appendTorii = (
   { sink }: Builder,
-  { cx, cz, size }: Gate,
+  { cx, cz, size, alongX = false }: Gate,
 ): void => {
   const red = materialId("vermilion");
   const dark = materialId("darkWood");
   const height = GATE_HEIGHT * size;
+  const at = (across: number, along: number): [number, number] =>
+    alongX ? [cx + along, cz + across] : [cx + across, cz + along];
+  const box = (
+    material: number,
+    [a0, y0, l0]: readonly [number, number, number],
+    [a1, y1, l1]: readonly [number, number, number],
+    cap?: boolean,
+  ): void => {
+    const [x0, z0] = at(a0, l0);
+    const [x1, z1] = at(a1, l1);
+    appendBox(
+      sink,
+      material,
+      [Math.min(x0, x1), y0, Math.min(z0, z1)],
+      [Math.max(x0, x1), y1, Math.max(z0, z1)],
+      cap,
+    );
+  };
   for (const side of [-1, 1]) {
-    const x = cx + side * 2.7 * size;
+    const [x, z] = at(side * 2.7 * size, 0);
     appendFrustum(sink, red, {
       cx: x,
-      cz,
+      cz: z,
       y0: 0.25 * size,
       y1: height,
       r0: 0.4 * size,
@@ -68,37 +87,32 @@ export const appendTorii = (
       sides: 12,
       smooth: true,
     });
-    appendBox(
-      sink,
+    box(
       dark,
-      [x - 0.5 * size, 0, cz - 0.5 * size],
-      [x + 0.5 * size, 0.25 * size, cz + 0.5 * size],
+      [side * 2.7 * size - 0.5 * size, 0, -0.5 * size],
+      [side * 2.7 * size + 0.5 * size, 0.25 * size, 0.5 * size],
     );
   }
-  appendBox(
-    sink,
+  box(
     red,
-    [cx - 4.4 * size, height, cz - 0.55 * size],
-    [cx + 4.4 * size, height + 0.55 * size, cz + 0.55 * size],
+    [-4.4 * size, height, -0.55 * size],
+    [4.4 * size, height + 0.55 * size, 0.55 * size],
   );
-  appendBox(
-    sink,
+  box(
     dark,
-    [cx - 4.1 * size, height - 0.3 * size, cz - 0.45 * size],
-    [cx + 4.1 * size, height, cz + 0.45 * size],
+    [-4.1 * size, height - 0.3 * size, -0.45 * size],
+    [4.1 * size, height, 0.45 * size],
   );
   const lintel = 0.78 * height;
-  appendBox(
-    sink,
+  box(
     red,
-    [cx - 3.5 * size, lintel, cz - 0.22 * size],
-    [cx + 3.5 * size, lintel + 0.45 * size, cz + 0.22 * size],
+    [-3.5 * size, lintel, -0.22 * size],
+    [3.5 * size, lintel + 0.45 * size, 0.22 * size],
   );
-  appendBox(
-    sink,
+  box(
     dark,
-    [cx - 0.4 * size, lintel + 0.45 * size, cz - 0.18 * size],
-    [cx + 0.4 * size, height - 0.3 * size, cz + 0.18 * size],
+    [-0.4 * size, lintel + 0.45 * size, -0.18 * size],
+    [0.4 * size, height - 0.3 * size, 0.18 * size],
   );
 };
 

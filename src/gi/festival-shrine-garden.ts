@@ -142,12 +142,12 @@ const appendLilyPads = ({ sink, random }: Builder): void => {
 const appendSteppingStones = ({ sink, random }: Builder): void => {
   const crossings: readonly (readonly [Spot, Spot])[] = [
     [
-      [20.2, -13.2],
-      [17.4, -13.6],
+      [21.4, -13.1],
+      [16.3, -13.7],
     ],
     [
-      [-26.4, -19],
-      [-29.4, -19.4],
+      [-25.2, -18.9],
+      [-30.6, -19.5],
     ],
   ];
   for (const [from, to] of crossings)
@@ -256,7 +256,7 @@ export const appendPondGarden = (builder: Builder): void => {
     const willow = rim(thetas[3] ?? 0, 1.3);
     if (onLand(willow)) appendWillow(builder, willow);
   });
-  for (const island of ISLANDS) {
+  for (const island of ISLANDS.slice(1)) {
     const spot: Spot = [
       island.cx + island.rx * 0.2,
       island.cz - island.rz * 0.1,

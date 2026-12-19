@@ -4,6 +4,7 @@ import {
   FAR_END,
   FAR_LANES,
   LANE_GAP,
+  LANE_WIDTH,
   laneCurve,
   NEAR_LANES,
   STALLS,
@@ -23,7 +24,6 @@ import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
 
 const LANE_SAMPLE = 2.5;
-const LANE_WIDTH = 1.9;
 
 type Rect = readonly [number, number, number, number];
 
@@ -238,9 +238,9 @@ export const appendHills = ({ sink, random }: Builder): void => {
 export const appendFarLanes = (builder: Builder): void => {
   for (const side of [-1, 1] as const)
     appendRibbon(builder, connectorPoints(side), LANE_WIDTH);
-  FAR_LANES.forEach(({ x, from }, laneIndex) => {
+  FAR_LANES.forEach(({ x, from }) => {
     for (const side of [-1, 1] as const) {
-      const curve = laneCurve(laneIndex, side);
+      const curve = laneCurve(side);
       const points: (readonly [number, number])[] = [];
       for (let z = from; z > FAR_END; z -= LANE_SAMPLE)
         points.push([side * (x + LANE_GAP / 2) + curveOffset(curve, z), z]);
