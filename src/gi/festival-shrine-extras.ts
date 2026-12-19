@@ -338,6 +338,7 @@ const appendTamagaki = (
   z0: number,
   z1: number,
   y: number,
+  opening = 0,
 ): void => {
   const red = materialId("vermilion");
   const run = (ax: number, az: number, bx: number, bz: number): void => {
@@ -363,7 +364,11 @@ const appendTamagaki = (
         false,
       );
   };
-  run(x0, z1, x1, z1);
+  const mid = (x0 + x1) / 2;
+  if (opening > 0) {
+    run(x0, z1, mid - opening / 2, z1);
+    run(mid + opening / 2, z1, x1, z1);
+  } else run(x0, z1, x1, z1);
   run(x0, z0, x0, z1);
   run(x1, z0, x1, z1);
 };
@@ -451,7 +456,7 @@ export const appendExtras = (
     appendTamagaki(builder, -20, -8, -36, -24, 0.8);
   });
   add(() => {
-    appendTamagaki(builder, -7.5, 7.5, HAIDEN.cz - 5, HAIDEN.cz + 5, 0.9);
+    appendTamagaki(builder, -7.5, 7.5, HAIDEN.cz - 5, HAIDEN.cz + 5, 0.9, 5);
   });
   for (const [x, z] of CEDAR_ROWS)
     add(() => {

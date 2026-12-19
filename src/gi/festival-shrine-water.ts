@@ -124,7 +124,7 @@ export const PONDS: readonly Blob[] = [
     phases: [3.1, 2.2, 1.0],
   },
   {
-    cx: 42,
+    cx: 50,
     cz: 186,
     rx: 11,
     rz: 7,

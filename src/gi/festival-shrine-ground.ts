@@ -5,6 +5,7 @@ import {
   FAR_LANES,
   LANE_GAP,
   laneCurve,
+  NEAR_LANES,
   STALLS,
 } from "@/gi/festival-shrine-props";
 import type { Builder, Point } from "@/gi/festival-shrine-shapes";
@@ -86,12 +87,7 @@ const scaled = (
 });
 
 export const appendLanes = ({ sink }: Builder): void => {
-  for (const [x0, x1, z0, z1] of [
-    [-37, -10.5, -1.7, 1.7],
-    [10.5, 37, 12.3, 15.7],
-    [-37, -10.5, 6.3, 9.7],
-    [10.5, 37, 20.3, 23.7],
-  ] as const)
+  for (const [x0, x1, z0, z1] of NEAR_LANES)
     appendQuadFacing(
       sink,
       materialId("gravel"),
@@ -224,7 +220,7 @@ export const BAMBOO: readonly (readonly [number, number])[] = [
 export const appendHills = ({ sink, random }: Builder): void => {
   for (let i = 0; i < 9; i++) {
     const x = -150 + i * 38 + jitter(random, 8);
-    const z = -140 - random() * 25;
+    const z = -180 - random() * 25;
     appendFrustum(sink, materialId("hill"), {
       cx: x,
       cz: z,

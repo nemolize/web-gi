@@ -14,6 +14,8 @@ import {
   appendBoulder,
   appendBroadleaf,
   appendConifer,
+  appendRibbon,
+  padPathPoints,
   PADS,
 } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
@@ -322,6 +324,104 @@ const appendSessha = (builder: Builder, cx: number, cz: number): void => {
   for (const side of [-1, 1]) appendToro(builder, [cx + side * 2.6, cz + 4]);
 };
 
+const appendMachiya = (builder: Builder, cx: number, cz: number): void => {
+  const { sink } = builder;
+  for (let unit = 0; unit < 3; unit++) {
+    const x0 = cx - 4.8 + unit * 3.2;
+    const x1 = x0 + 3.1;
+    const depth = 3 + (unit % 2) * 0.6;
+    appendBox(
+      sink,
+      materialId("darkWood"),
+      [x0, 0, cz - depth],
+      [x1, 2.6, cz + depth],
+      false,
+    );
+    appendBox(
+      sink,
+      materialId("plaster"),
+      [x0 + 0.05, 2.6, cz - depth + 0.1],
+      [x1 - 0.05, 4.6, cz + depth - 0.1],
+      false,
+    );
+    appendHipRoof(
+      builder,
+      materialId(unit === 1 ? "roofTileB" : "roofTile"),
+      [x0 - 0.2, x1 + 0.2],
+      [cz - depth - 0.5, cz + depth + 0.5],
+      4.6,
+      1.3,
+      0.8,
+    );
+    for (let slat = 0; slat < 6; slat++)
+      appendBox(
+        sink,
+        materialId("lanternFrame"),
+        [x0 + 0.3 + slat * 0.42, 0.4, cz + depth],
+        [x0 + 0.36 + slat * 0.42, 2.3, cz + depth + 0.06],
+        false,
+      );
+    appendBox(
+      sink,
+      materialId(unit === 1 ? "clothRed" : "indigo"),
+      [x0 + 0.5, 1.7, cz + depth + 0.08],
+      [x1 - 0.5, 2.5, cz + depth + 0.11],
+      false,
+    );
+  }
+};
+
+const appendYagura = (builder: Builder, cx: number, cz: number): void => {
+  const { sink } = builder;
+  appendBox(
+    sink,
+    materialId("darkWood"),
+    [cx - 2.4, 0, cz - 2.4],
+    [cx + 2.4, 2.2, cz + 2.4],
+    false,
+  );
+  appendBox(
+    sink,
+    materialId("goodsPale"),
+    [cx - 2.5, 2.2, cz - 2.5],
+    [cx + 2.5, 2.3, cz + 2.5],
+    false,
+  );
+  for (const x of [-2.2, 2.2])
+    for (const z of [-2.2, 2.2])
+      post(builder, "vermilion", cx + x, cz + z, 5.2, 0.12);
+  appendHipRoof(
+    builder,
+    materialId("roofTile"),
+    [cx - 3.3, cx + 3.3],
+    [cz - 3.3, cz + 3.3],
+    5.2,
+    1.6,
+    1.4,
+  );
+  for (let i = 0; i < 6; i++)
+    appendQuadFacing(
+      sink,
+      materialId(i % 2 === 0 ? "clothRed" : "clothWhite"),
+      [cx - 2.2 + i * 0.73, 4.3, cz + 2.28],
+      [cx - 2.2 + (i + 1) * 0.73, 4.3, cz + 2.28],
+      [cx - 2.2 + (i + 1) * 0.73, 3.1, cz + 2.28],
+      [cx - 2.2 + i * 0.73, 3.1, cz + 2.28],
+      [0, 0, 1],
+    );
+  appendFrustum(sink, materialId("clothRed"), {
+    cx,
+    cz,
+    y0: 2.3,
+    y1: 3,
+    r0: 0.7,
+    r1: 0.7,
+    sides: 8,
+    smooth: true,
+    topCap: true,
+  });
+};
+
 type Site = {
   readonly pad: number;
   readonly build: (builder: Builder, cx: number, cz: number) => void;
@@ -336,7 +436,19 @@ const SITES: readonly Site[] = [
   { pad: 5, build: appendChaya },
   { pad: 6, build: appendSessha },
   { pad: 7, build: appendShoro },
+  { pad: 8, build: appendMachiya },
+  { pad: 9, build: appendYagura },
+  { pad: 10, build: appendMachiya },
+  { pad: 11, build: appendKura },
+  { pad: 12, build: appendSessha },
+  { pad: 13, build: appendMachiya },
+  { pad: 14, build: appendYagura },
+  { pad: 15, build: appendChaya },
 ];
+
+export const appendPadPaths = (builder: Builder): void => {
+  for (const pad of PADS) appendRibbon(builder, padPathPoints(pad), 1.1);
+};
 
 export const appendEstateBuildings = (builder: Builder): void => {
   for (const { pad, build } of SITES) {

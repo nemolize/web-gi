@@ -275,6 +275,24 @@ export const appendBridgesAndIslands = (builder: Builder): void => {
     deck: "darkWood",
     rail: "vermilion",
   });
+  appendArchBridge(builder, {
+    from: [-29, 0],
+    to: [-23.6, 0],
+    rise: 0.4,
+    halfWidth: 1.6,
+    segments: 6,
+    deck: "darkWood",
+    rail: "vermilion",
+  });
+  appendArchBridge(builder, {
+    from: [-30.4, 8],
+    to: [-25, 8],
+    rise: 0.4,
+    halfWidth: 1.6,
+    segments: 6,
+    deck: "darkWood",
+    rail: "vermilion",
+  });
   const zigzagA: readonly Plan[] = [
     [7, -8],
     [10.2, -9.9],
@@ -283,7 +301,7 @@ export const appendBridgesAndIslands = (builder: Builder): void => {
   ];
   appendZigzag(builder, zigzagA, 0.5);
   const zigzagC: readonly Plan[] = [
-    [13, -31.5],
+    [10.8, -32],
     [16.4, -30.4],
     [18.6, -30.2],
     [20.9, -30.2],

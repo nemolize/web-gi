@@ -29,6 +29,8 @@ import {
   type Curve,
   curveOffset,
   curveSlope,
+  padPathPoints,
+  PADS,
   terrainHeight,
 } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
@@ -191,6 +193,26 @@ type StallRow = {
 };
 
 const STALL_STEP = 3.3;
+
+export const NEAR_LANES: readonly (readonly [
+  number,
+  number,
+  number,
+  number,
+])[] = [
+  [-42, -5.4, -1.7, 1.7],
+  [5.4, 42, 12.3, 15.7],
+  [-42, -5.4, 6.3, 9.7],
+  [5.4, 42, 20.3, 23.7],
+];
+
+const onNearLane = (x: number, z: number): boolean =>
+  NEAR_LANES.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+
+const onPadPath = (x: number, z: number): boolean =>
+  PADS.some((pad) =>
+    padPathPoints(pad).some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.8),
+  );
 
 const NEAR_CURVES: readonly Curve[] = [
   { amplitude: 0.9, wavelength: 9, phase: 0.3 },
@@ -450,7 +472,13 @@ export const STALLS: readonly StallSite[] = [
   ...STALL_ROWS.flatMap((row) =>
     rowPositions(row, STALL_STEP)
       .map((along) => siteOf(row, along, false))
-      .filter(({ cx, cz }) => !nearWater(cx, cz, 1.8) && !gapAt(cx, cz)),
+      .filter(
+        ({ cx, cz }) =>
+          !nearWater(cx, cz, 1.8) &&
+          !gapAt(cx, cz) &&
+          !onNearLane(cx, cz) &&
+          !onPadPath(cx, cz),
+      ),
   ),
   ...FAR_ROWS.flatMap((row) =>
     rowPositions(row, FAR_STEP)
@@ -459,6 +487,8 @@ export const STALLS: readonly StallSite[] = [
         ({ cx, cz }) =>
           !gapAt(cx, cz) &&
           !onConnector(cx, cz) &&
+          !onNearLane(cx, cz) &&
+          !onPadPath(cx, cz) &&
           !nearWater(cx, cz, FAR_CLEARANCE) &&
           !FAR_KEEP_CLEAR.some(
             ([x0, x1, z0, z1]) => cx > x0 && cx < x1 && cz > z0 && cz < z1,

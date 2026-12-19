@@ -20,9 +20,10 @@ import {
   FAR_LANES,
   LANE_GAP,
   laneCurve,
+  NEAR_LANES,
   STALLS,
 } from "@/gi/festival-shrine-props";
-import { curveOffset } from "@/gi/festival-shrine-terrain";
+import { curveOffset, padPathPoints, PADS } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
 import { makeSceneMesh, type TriangleMesh } from "@/gi/mesh";
 import { buildFestivalShrineScene, meshSceneFitsDevice } from "@/gi/scene";
@@ -388,5 +389,43 @@ describe("Festival shrine lanes", () => {
       for (const [x, z] of connectorPoints(side))
         if (nearWater(x, z, 1.2)) wet.push(`link at ${x},${z}`);
     expect(wet).toEqual([]);
+  });
+});
+
+describe("Festival shrine buildings", () => {
+  it("stands every building pad clear of the water and the stalls", () => {
+    for (const [x, z, r] of PADS) {
+      expect(nearWater(x, z, r * 0.8), `pad ${x},${z} by water`).toBe(false);
+      expect(
+        STALLS.filter((s) => Math.hypot(s.cx - x, s.cz - z) < r * 0.8),
+        `pad ${x},${z} by stalls`,
+      ).toEqual([]);
+    }
+    expect(PADS.length).toBeGreaterThanOrEqual(16);
+  });
+});
+
+describe("Festival shrine walkways", () => {
+  it("joins every side lane to the road, keeping stalls off it", () => {
+    for (const [x0, x1, z0, z1] of NEAR_LANES) {
+      expect(Math.min(Math.abs(x0), Math.abs(x1))).toBeLessThanOrEqual(5.4);
+      expect(
+        STALLS.filter((s) => s.cx > x0 && s.cx < x1 && s.cz > z0 && s.cz < z1),
+      ).toEqual([]);
+    }
+  });
+
+  it("gives every building a dry path to the road with no stall on it", () => {
+    for (const pad of PADS) {
+      const path = padPathPoints(pad);
+      expect(
+        path.filter(([x, z]) => nearWater(x, z, 1)),
+        `pad ${pad}`,
+      ).toEqual([]);
+      for (const [x, z] of path)
+        expect(
+          STALLS.filter((s) => Math.hypot(s.cx - x, s.cz - z) < 1.5),
+        ).toEqual([]);
+    }
   });
 });

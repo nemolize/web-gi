@@ -63,15 +63,36 @@ export const terrainHeight = (x: number, z: number): number => {
 export type Pad = readonly [number, number, number];
 
 export const PADS: readonly Pad[] = [
-  [-24, 52, 8],
+  [-19, 50, 8],
   [27, 46, 8],
   [-25, 96, 8],
   [26, 88, 8],
   [-26, 140, 8],
   [24, 138, 8],
   [-25, 176, 8],
-  [26, 182, 8],
+  [18, 178, 8],
+  [-18, 86, 7],
+  [14.5, 76, 7],
+  [-16.5, 128, 7],
+  [19, 122, 7],
+  [-17, 152, 7],
+  [18, 158, 7],
+  [-17.5, 190, 7],
+  [19, 186, 8],
 ];
+
+export const padPathPoints = ([px, pz]: Pad): (readonly [number, number])[] => {
+  const side = px < 0 ? -1 : 1;
+  const roadX = side * 5.4;
+  const steps = Math.max(2, Math.round(Math.abs(px - roadX) / 2.5));
+  return Array.from(
+    { length: steps + 1 },
+    (_, i): readonly [number, number] => {
+      const t = i / steps;
+      return [px + (roadX - px) * t, pz + 1.2 * Math.sin(Math.PI * t * 2)];
+    },
+  );
+};
 
 const padMask = (x: number, z: number): number =>
   PADS.reduce(
@@ -177,7 +198,7 @@ export const appendRibbon = (
     const a = points[i];
     const b = points[i + 1];
     if (a === undefined || b === undefined) continue;
-    const c = points[i + 2] ?? b;
+    const c = points[i + 2] ?? ([2 * b[0] - a[0], 2 * b[1] - a[1]] as const);
     appendQuadFacing(
       sink,
       material,

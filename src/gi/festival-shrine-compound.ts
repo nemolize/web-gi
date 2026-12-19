@@ -40,6 +40,19 @@ export const appendSanmon = (builder: Builder): void => {
   const red = materialId("vermilion");
   const z = SANMON_Z;
   appendBox(sink, stone, [-9, 0, z - 2.6], [9, 0.8, z + 2.6], false);
+  for (const side of [-1, 1])
+    for (let step = 0; step < 3; step++)
+      appendBox(
+        sink,
+        stone,
+        [-2.6, 0, side === 1 ? z + 2.6 : z - 2.6 - 0.5 * (3 - step)],
+        [
+          2.6,
+          0.2 * (step + 1),
+          side === 1 ? z + 2.6 + 0.5 * (3 - step) : z - 2.6,
+        ],
+        false,
+      );
   for (const x of [-7.2, -3.8, 3.8, 7.2])
     for (const dz of [-1.9, 1.9]) pillar(builder, x, z + dz, 0.8, 5, 0.38);
   for (const side of [-1, 1]) {

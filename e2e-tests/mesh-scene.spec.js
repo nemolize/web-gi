@@ -256,7 +256,7 @@ test.describe("Festival shrine", () => {
         .locator("#render-controls")
         .getByLabel("Scene")
         .selectOption("festivalShrine");
-      await expect(page.getByTestId("stat-triangles")).toHaveText("119,892", {
+      await expect(page.getByTestId("stat-triangles")).toHaveText("118,476", {
         timeout: 30_000,
       });
       await framesAdvance(page);
