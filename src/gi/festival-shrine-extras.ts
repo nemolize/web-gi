@@ -1,8 +1,4 @@
-import {
-  materialId,
-  type MaterialName,
-  MATERIALS,
-} from "@/gi/festival-shrine-materials";
+import { materialId, type MaterialName } from "@/gi/festival-shrine-materials";
 import type {
   Builder,
   Point,
@@ -12,13 +8,10 @@ import {
   appendBox,
   appendFrustum,
   appendQuadFacing,
-  appendShadedMesh,
   appendTriangleFacing,
   jitter,
   part,
 } from "@/gi/festival-shrine-shapes";
-import { vec3 } from "@/gi/math";
-import { icosphere } from "@/gi/mesh-shapes";
 
 const NOBORI_Z = [3, -22, -28, -34] as const;
 const NOBORI_POLE_X = 5.2;
@@ -170,7 +163,7 @@ const STONE_LANTERNS: readonly (readonly [number, number])[] = [
   [-5.6, -8],
   [-5.6, -20],
   [12, -19.5],
-  [16, -19.5],
+  [14.8, -19.5],
   [3.8, -36],
   [-3.8, -36],
   [4.2, -47],
@@ -418,36 +411,6 @@ const CEDAR_ROWS: readonly (readonly [number, number])[] = [
   ]),
 ];
 
-const appendPondScenery = ({ sink, random }: Builder): void => {
-  const pond = { x0: 6, x1: 18, z0: -16, z1: -1 };
-  for (let i = 0; i < 11; i++) {
-    const nearX = random() < 0.5;
-    const x = nearX ? pond.x0 + random() * 12 : pond.x1 + 0.7 + random() * 1.2;
-    const z = nearX ? pond.z0 - 0.6 - random() * 1.2 : pond.z0 + random() * 15;
-    const radius = 0.3 + random() * 0.35;
-    appendShadedMesh(
-      sink,
-      materialId("rock"),
-      icosphere(vec3(0, 0, 0), radius, 1, MATERIALS.rock, true),
-      [x, radius * 0.5, z],
-    );
-  }
-  for (let cluster = 0; cluster < 6; cluster++) {
-    const cx = 17.6 + random() * 1.6;
-    const cz = -15 + cluster * 2.4 + random();
-    for (let i = 0; i < 8; i++)
-      appendFrustum(sink, materialId("reed"), {
-        cx: cx + jitter(random, 0.5),
-        cz: cz + jitter(random, 0.5),
-        y0: 0,
-        y1: 1 + random() * 0.8,
-        r0: 0.03,
-        r1: 0.005,
-        sides: 3,
-      });
-  }
-};
-
 export type ExtraParts = {
   readonly haiden: TriangleRange;
   readonly decorations: readonly TriangleRange[];
@@ -489,9 +452,6 @@ export const appendExtras = (
   });
   add(() => {
     appendTamagaki(builder, -7.5, 7.5, HAIDEN.cz - 5, HAIDEN.cz + 5, 0.9);
-  });
-  add(() => {
-    appendPondScenery(builder);
   });
   for (const [x, z] of CEDAR_ROWS)
     add(() => {

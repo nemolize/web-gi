@@ -87,6 +87,7 @@ const visibleFrom = (
   eye: Vec,
   ranges: readonly TriangleRange[],
   accept: (triangle: number) => boolean = () => true,
+  needed = Infinity,
 ): number => {
   let seen = 0;
   for (const range of ranges)
@@ -94,12 +95,13 @@ const visibleFrom = (
       if (!accept(triangle)) continue;
       const target = centroid(mesh, triangle);
       const hit = firstHit(mesh, eye, unitOf(sub(target, eye)));
-      if (hit?.triangle === triangle) seen++;
+      if (hit?.triangle === triangle && ++seen >= needed) return seen;
     }
   return seen;
 };
 
 const shrine = makeFestivalShrine();
+const EMISSIVE_TRIANGLE_LIMIT = 2560;
 
 const emissiveTriangles = (mesh: TriangleMesh): number[] =>
   Array.from(mesh.materialIds)
@@ -197,7 +199,7 @@ describe("Festival shrine mesh", () => {
     const { mesh, parts } = shrine;
     const emissive = emissiveTriangles(mesh);
     expect(emissive.length).toBeGreaterThan(0);
-    expect(emissive.length).toBeLessThanOrEqual(256);
+    expect(emissive.length).toBeLessThanOrEqual(EMISSIVE_TRIANGLE_LIMIT);
     expect(
       emissive.every((t) => mesh.materialIds[t] === LANTERN_PAPER_ID),
     ).toBe(true);
@@ -291,7 +293,9 @@ describe("Festival shrine camera preset", () => {
     ["a lantern", (p) => [...p.lanterns]],
     ["the pond water", (p) => [p.pond]],
   ])("sees %s unoccluded", (_name, pick) => {
-    expect(visibleFrom(mesh, eye, pick(parts))).toBeGreaterThan(0);
+    expect(visibleFrom(mesh, eye, pick(parts), () => true, 3)).toBeGreaterThan(
+      0,
+    );
   });
 
   it("sees a lantern's lit paper itself", () => {
@@ -301,6 +305,7 @@ describe("Festival shrine camera preset", () => {
         eye,
         parts.lanterns,
         (t) => mesh.materialIds[t] === LANTERN_PAPER_ID,
+        1,
       ),
     ).toBeGreaterThan(0);
   });

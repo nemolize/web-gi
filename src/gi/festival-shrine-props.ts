@@ -109,6 +109,7 @@ export const appendLanternPole = (
 export type StallSite = {
   readonly cx: number;
   readonly cz: number;
+  readonly axis: "x" | "z";
   readonly front: 1 | -1;
   readonly lit: boolean;
   readonly kind: StallKind;
@@ -122,31 +123,49 @@ const AWNINGS: readonly (readonly [MaterialName, MaterialName])[] = [
   ["bamboo", "clothWhite"],
 ];
 
-const STALL_ROWS: readonly {
-  readonly cx: number;
+type StallRow = {
+  readonly axis: "x" | "z";
+  readonly fixed: number;
   readonly front: 1 | -1;
-  readonly zs: readonly number[];
-  readonly lit: readonly number[];
-}[] = [
-  {
-    cx: -8.5,
-    front: 1,
-    zs: [12, 8.4, 4.8, 1.2, -2.4, -6, -9.6, -13.2, -16.8],
-    lit: [1.2, -9.6],
-  },
-  { cx: 8.5, front: -1, zs: [12, 8.4, 4.8], lit: [] },
-  { cx: 10, front: -1, zs: [-20, -23.5, -27, -30.5, -34], lit: [-20, -27] },
+  readonly from: number;
+  readonly to: number;
+};
+
+const STALL_STEP = 3.3;
+
+const STALL_ROWS: readonly StallRow[] = [
+  { axis: "x", fixed: -8.5, front: 1, from: 25.5, to: -10.8 },
+  { axis: "x", fixed: 8.5, front: -1, from: 25.5, to: 15.6 },
+  { axis: "x", fixed: 10, front: -1, from: -20, to: -34 },
+  { axis: "z", fixed: 2.5, front: -1, from: -12.5, to: -34 },
+  { axis: "z", fixed: -2.5, front: 1, from: -12.5, to: -34 },
+  { axis: "z", fixed: 16.5, front: -1, from: 12.5, to: 34 },
+  { axis: "z", fixed: 11.5, front: 1, from: 12.5, to: 34 },
+  { axis: "z", fixed: 10.5, front: -1, from: -12.5, to: -34 },
+  { axis: "z", fixed: 5.5, front: 1, from: -12.5, to: -34 },
+  { axis: "z", fixed: 24.5, front: -1, from: 12.5, to: 34 },
+  { axis: "z", fixed: 19.5, front: 1, from: 12.5, to: 34 },
 ];
 
+const rowPositions = ({ from, to }: StallRow): number[] => {
+  const direction = to < from ? -1 : 1;
+  const count = Math.floor(Math.abs(to - from) / STALL_STEP) + 1;
+  return Array.from(
+    { length: count },
+    (_, i) => from + direction * i * STALL_STEP,
+  );
+};
+
 export const STALLS: readonly StallSite[] = STALL_ROWS.flatMap(
-  ({ cx, front, zs, lit }, row) =>
-    zs.map((cz, i): StallSite => ({
-      cx,
-      cz,
-      front,
-      lit: lit.includes(cz),
-      kind: STALL_KINDS[(i + row * 3) % STALL_KINDS.length] ?? "goldfish",
-      awning: AWNINGS[(i + row) % AWNINGS.length] ??
+  (row, rowIndex) =>
+    rowPositions(row).map((along, i): StallSite => ({
+      cx: row.axis === "x" ? row.fixed : along,
+      cz: row.axis === "x" ? along : row.fixed,
+      axis: row.axis,
+      front: row.front,
+      lit: true,
+      kind: STALL_KINDS[(i + rowIndex * 3) % STALL_KINDS.length] ?? "goldfish",
+      awning: AWNINGS[(i + rowIndex) % AWNINGS.length] ??
         AWNINGS[0] ?? ["clothRed", "clothWhite"],
     })),
 );
@@ -156,13 +175,12 @@ const AWNING_STRIPS = 6;
 
 export const appendStall = (
   { sink, random }: Builder,
-  { cx, cz, front, lit, kind, awning }: StallSite,
+  { cx, cz, axis, front, lit, kind, awning }: StallSite,
 ): Hung[] => {
-  const world = (lx: number, y: number, lz: number): Point => [
-    cx + front * lz,
-    y,
-    cz + lx,
-  ];
+  const world = (lx: number, y: number, lz: number): Point =>
+    axis === "x"
+      ? [cx + front * lz, y, cz + lx]
+      : [cx + lx, y, cz + front * lz];
   const box = (material: MaterialName, lo: Point, hi: Point): void => {
     const a = world(lo[0], lo[1], lo[2]);
     const b = world(hi[0], hi[1], hi[2]);
@@ -173,7 +191,7 @@ export const appendStall = (
       [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2])],
     );
   };
-  const towardFront: Point = [front, 0, 0];
+  const towardFront: Point = axis === "x" ? [front, 0, 0] : [0, 0, front];
   box("darkWood", [-STALL_HALF_WIDTH, 0, 0.1], [STALL_HALF_WIDTH, 1, 0.8]);
   box("darkWood", [-STALL_HALF_WIDTH, 0, -0.8], [STALL_HALF_WIDTH, 2.4, -0.7]);
   for (const lx of [-1, 1])
@@ -252,14 +270,9 @@ export const appendStall = (
 };
 
 export const TREES: readonly (readonly [number, number])[] = [
-  [20.5, -8],
-  [21, -17],
   [-6.5, -27],
   [5, -32],
   [13, -29],
-  [-19, 4],
-  [24, -3],
-  [27, -14],
   [-24, -22],
   [24, -38],
   [-12, 14],
@@ -315,11 +328,4 @@ export const appendTree = (
       [centre.x, centre.y, centre.z],
     );
   }
-};
-
-export const appendFarBankRail = ({ sink }: Builder): void => {
-  const wood = materialId("darkWood");
-  for (const x of [10.3, 14.95])
-    appendBox(sink, wood, [x - 0.06, 0, -17.06], [x + 0.06, 1.6, -16.94]);
-  appendBox(sink, wood, [10.3, 1.4, -17.04], [14.95, 1.5, -16.96]);
 };

@@ -1,3 +1,4 @@
+import { appendBridgesAndIslands } from "@/gi/festival-shrine-bridges";
 import {
   appendCloister,
   appendCourtFloor,
@@ -15,6 +16,7 @@ import {
   appendGrass,
   appendGravelAndKerbs,
   appendHills,
+  appendLanes,
   appendMaple,
   appendPetals,
   BAMBOO,
@@ -26,12 +28,12 @@ import {
   MATERIALS,
 } from "@/gi/festival-shrine-materials";
 import {
+  appendCrossLanterns,
   appendHaidenOrnament,
   appendPagodaOrnament,
   appendStringLanterns,
 } from "@/gi/festival-shrine-ornament";
 import {
-  appendFarBankRail,
   appendLanternPole,
   appendLanternRange,
   appendStall,
@@ -50,12 +52,15 @@ import {
 import {
   appendApproach,
   appendPagoda,
-  appendPond,
-  appendPondRim,
   appendTorii,
   TORII,
   toriiLanterns,
 } from "@/gi/festival-shrine-structures";
+import {
+  appendWaterBanks,
+  appendWaterSurfaces,
+  nearWater,
+} from "@/gi/festival-shrine-water";
 import type { SceneScale } from "@/gi/medium";
 import type { TriangleMesh } from "@/gi/mesh";
 import { makeRandom } from "@/gi/rooftop-layout";
@@ -99,13 +104,33 @@ export type FestivalParts = {
 
 const GROUND_EXTENT = 200;
 
-const FAR_BANK_LANTERNS_X = [10.8, 12.9, 14.45] as const;
-const FAR_BANK_Z = -17;
-
 const POLE_ROWS_Z = [7, 0, -12, -18, -30] as const;
 const POLE_X = 3.7;
-const POND_POLES_Z = [-3, -9, -15] as const;
-const POND_POLE_X = 5;
+const BANK_POLES: readonly (readonly [number, number, 1 | -1])[] = [
+  [-2.7, -12.4, 1],
+  [2.7, -12.4, -1],
+  [-2.7, -17.6, 1],
+  [2.7, -17.6, -1],
+  [8.8, -2, 1],
+  [12, 0.8, -1],
+  [20, 0.8, -1],
+  [25.6, -6, -1],
+  [24.2, -13.6, -1],
+  [11, -14.4, 1],
+  [-19, -9, 1],
+  [-24, -8.8, 1],
+  [-31, -9.6, 1],
+  [-33.4, -16, 1],
+  [-22, -19.6, 1],
+  [14.6, -35.2, 1],
+  [18, -36.6, 1],
+  [26.6, -35.4, -1],
+  [28.8, -27, -1],
+  [24.6, -23.4, -1],
+  [-34.4, -30, 1],
+  [-29, -34.6, 1],
+  [-24, -30.6, 1],
+];
 const PAGODA_POLES = [-11.5, -16.5] as const;
 const PAGODA_POLE_Z = -22.5;
 
@@ -137,9 +162,8 @@ export const makeFestivalShrine = (
     pagodaRoofs = appendPagoda(builder);
   });
   const pond = part(builder, () => {
-    appendPond(builder);
+    appendWaterSurfaces(builder);
   });
-  appendPondRim(builder);
 
   const stalls: TriangleRange[] = [];
   const stallLanterns: Hung[] = [];
@@ -151,7 +175,7 @@ export const makeFestivalShrine = (
     );
   const trees = TREES.map((site, index) =>
     part(builder, () => {
-      appendTree(builder, site, index < 6);
+      appendTree(builder, site, index < 3);
     }),
   );
 
@@ -162,6 +186,7 @@ export const makeFestivalShrine = (
 
   const detail: Builder = { sink, random: makeRandom(seed ^ 0xd37a11) };
   appendGravelAndKerbs(detail);
+  appendLanes(detail);
   appendGrass(detail);
   appendPetals(detail);
   for (const [x, z] of MAPLES) appendMaple(detail, x, z);
@@ -175,10 +200,14 @@ export const makeFestivalShrine = (
   appendHonden(detail);
   appendKaguraden(detail, -14, -52);
   appendTemizuya(detail, 14, -48);
+  appendTemizuya(detail, 6.8, -3.2);
+  appendWaterBanks(detail);
+  appendBridgesAndIslands(detail);
   appendKomainu(detail, -4.4, -46, 1);
   appendKomainu(detail, 4.4, -46, 1);
   appendShinboku(detail, 15, -62);
   appendStringLanterns(detail);
+  appendCrossLanterns(detail);
 
   const lanterns: TriangleRange[] = [];
   for (const z of POLE_ROWS_Z)
@@ -186,18 +215,14 @@ export const makeFestivalShrine = (
       lanterns.push(
         appendLanternPole(builder, side * POLE_X, z, side === 1 ? -1 : 1),
       );
-  for (const z of POND_POLES_Z)
-    lanterns.push(appendLanternPole(builder, POND_POLE_X, z, 1));
+  for (const [x, z, arm] of BANK_POLES)
+    if (!nearWater(x + arm * 0.9, z, 0.2) && !nearWater(x, z, 0.4))
+      lanterns.push(appendLanternPole(builder, x, z, arm));
   for (const x of PAGODA_POLES)
     lanterns.push(appendLanternPole(builder, x, PAGODA_POLE_Z, 1));
-  part(builder, () => {
-    appendFarBankRail(builder);
-  });
   for (const x of [-2.2, 2.2])
     for (const z of [SANMON_Z - 1.8, SANMON_Z + 1.8])
       lanterns.push(appendLanternRange(builder, { x, top: 4.6, z }));
-  for (const x of FAR_BANK_LANTERNS_X)
-    lanterns.push(appendLanternRange(builder, { x, top: 1.4, z: FAR_BANK_Z }));
   for (const hung of [...toriiLanterns(TORII[0]), ...stallLanterns])
     lanterns.push(appendLanternRange(builder, hung));
 

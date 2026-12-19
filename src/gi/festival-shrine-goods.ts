@@ -47,7 +47,7 @@ const ball = (
   material: MaterialName,
   radius: number,
   [lx, y, lz]: Point,
-  subdivisions = 1,
+  subdivisions = 0,
 ): void => {
   appendShadedMesh(
     sink,

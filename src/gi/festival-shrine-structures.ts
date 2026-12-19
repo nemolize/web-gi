@@ -1,14 +1,9 @@
-import {
-  materialId,
-  PAVING_ID,
-  WATER_ID,
-} from "@/gi/festival-shrine-materials";
+import { materialId, PAVING_ID } from "@/gi/festival-shrine-materials";
 import type { Hung } from "@/gi/festival-shrine-props";
 import type { Builder, TriangleRange } from "@/gi/festival-shrine-shapes";
 import {
   appendBox,
   appendFrustum,
-  appendQuadFacing,
   rangeSince,
   triangleTotal,
 } from "@/gi/festival-shrine-shapes";
@@ -20,12 +15,14 @@ const TILE_LENGTH = 2;
 const TILE_GAP = 0.08;
 const TILE_COLUMNS = 4;
 const TILE_HEIGHT = 0.06;
+export const STREAM_GAP = [-16.6, -13.4] as const;
 
 export const appendApproach = ({ sink, random }: Builder): void => {
   const columnWidth = (2 * APPROACH_HALF_WIDTH) / TILE_COLUMNS;
   const rows = Math.round((APPROACH_NEAR_Z - APPROACH_FAR_Z) / TILE_LENGTH);
   for (let row = 0; row < rows; row++) {
     const z1 = APPROACH_NEAR_Z - row * TILE_LENGTH;
+    if (z1 > STREAM_GAP[0] && z1 - TILE_LENGTH < STREAM_GAP[1]) continue;
     for (let column = 0; column < TILE_COLUMNS; column++) {
       const x0 = -APPROACH_HALF_WIDTH + column * columnWidth;
       const tile = Math.floor(random() * 3);
@@ -209,53 +206,4 @@ export const appendPagoda = (builder: Builder): TriangleRange[] => {
       bottomCap: true,
     });
   return roofs;
-};
-
-const POND = { x0: 6, x1: 18, z0: -16, z1: -1 } as const;
-const POND_LEVEL = 0.04;
-const POND_COLUMNS = 7;
-const POND_ROWS = 7;
-const RIM_WIDTH = 0.5;
-const RIM_HEIGHT = 0.25;
-const RIM_SEGMENT = 1.4;
-
-export const appendPond = ({ sink }: Builder): void => {
-  const dx = (POND.x1 - POND.x0) / POND_COLUMNS;
-  const dz = (POND.z1 - POND.z0) / POND_ROWS;
-  for (let i = 0; i < POND_COLUMNS; i++)
-    for (let j = 0; j < POND_ROWS; j++) {
-      const x0 = POND.x0 + i * dx;
-      const z0 = POND.z0 + j * dz;
-      appendQuadFacing(
-        sink,
-        WATER_ID,
-        [x0, POND_LEVEL, z0],
-        [x0, POND_LEVEL, z0 + dz],
-        [x0 + dx, POND_LEVEL, z0 + dz],
-        [x0 + dx, POND_LEVEL, z0],
-        [0, 1, 0],
-      );
-    }
-};
-
-export const appendPondRim = ({ sink }: Builder): void => {
-  const rim = (x0: number, z0: number, x1: number, z1: number): void => {
-    appendBox(sink, PAVING_ID, [x0, 0, z0], [x1, RIM_HEIGHT, z1], false);
-  };
-  const columns = Math.round((POND.x1 - POND.x0) / RIM_SEGMENT);
-  const rows = Math.round((POND.z1 - POND.z0) / RIM_SEGMENT);
-  const stepX = (POND.x1 - POND.x0) / columns;
-  const stepZ = (POND.z1 - POND.z0) / rows;
-  for (let i = 0; i < columns; i++) {
-    const x0 = POND.x0 + i * stepX + 0.03;
-    const x1 = x0 + stepX - 0.06;
-    rim(x0, POND.z0 - RIM_WIDTH, x1, POND.z0);
-    rim(x0, POND.z1, x1, POND.z1 + RIM_WIDTH);
-  }
-  for (let j = 0; j < rows; j++) {
-    const z0 = POND.z0 + j * stepZ + 0.03;
-    const z1 = z0 + stepZ - 0.06;
-    rim(POND.x0 - RIM_WIDTH, z0, POND.x0, z1);
-    rim(POND.x1, z0, POND.x1 + RIM_WIDTH, z1);
-  }
 };

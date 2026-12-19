@@ -345,27 +345,57 @@ export const appendTemizuya = (
   for (const x of [-2, 2])
     for (const z of [-1.4, 1.4])
       pillar(builder, cx + x, cz + z, 0.2, 3.2, 0.14);
+  const stone = materialId("paving");
   appendBox(
     sink,
-    materialId("paving"),
+    stone,
     [cx - 1.5, 0.2, cz - 0.7],
-    [cx + 1.5, 0.95, cz + 0.7],
+    [cx + 1.5, 0.8, cz + 0.7],
+    false,
+  );
+  appendBox(
+    sink,
+    stone,
+    [cx - 1.5, 0.8, cz - 0.7],
+    [cx + 1.5, 0.98, cz - 0.52],
+    false,
+  );
+  appendBox(
+    sink,
+    stone,
+    [cx - 1.5, 0.8, cz + 0.52],
+    [cx + 1.5, 0.98, cz + 0.7],
+    false,
+  );
+  appendBox(
+    sink,
+    stone,
+    [cx - 1.5, 0.8, cz - 0.52],
+    [cx - 1.32, 0.98, cz + 0.52],
+    false,
+  );
+  appendBox(
+    sink,
+    stone,
+    [cx + 1.32, 0.8, cz - 0.52],
+    [cx + 1.5, 0.98, cz + 0.52],
+    false,
   );
   appendQuadFacing(
     sink,
     materialId("water"),
-    [cx - 1.35, 0.93, cz - 0.55],
-    [cx - 1.35, 0.93, cz + 0.55],
-    [cx + 1.35, 0.93, cz + 0.55],
-    [cx + 1.35, 0.93, cz - 0.55],
+    [cx - 1.32, 0.9, cz - 0.52],
+    [cx - 1.32, 0.9, cz + 0.52],
+    [cx + 1.32, 0.9, cz + 0.52],
+    [cx + 1.32, 0.9, cz - 0.52],
     [0, 1, 0],
   );
   for (const x of [-0.8, 0, 0.8])
     appendBox(
       sink,
       materialId("darkWood"),
-      [cx + x - 0.04, 0.96, cz - 0.4],
-      [cx + x + 0.04, 1.0, cz + 0.2],
+      [cx + x - 0.04, 0.99, cz - 0.4],
+      [cx + x + 0.04, 1.03, cz + 0.2],
       false,
     );
   appendHipRoof(

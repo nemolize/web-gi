@@ -85,10 +85,10 @@ const BERLIN_CAMERA: OrbitCamera = {
 };
 
 const FESTIVAL_SHRINE_CAMERA: OrbitCamera = {
-  target: vec3(0, 0.5, -1.38),
-  radius: 4,
+  target: vec3(0, 0.1, -1.2),
+  radius: 4.83,
   yaw: 0,
-  pitch: (-3 * Math.PI) / 180,
+  pitch: (6.5 * Math.PI) / 180,
   fovY: (62 * Math.PI) / 180,
 };
 

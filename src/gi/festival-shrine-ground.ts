@@ -8,6 +8,8 @@ import {
   appendShadedMesh,
   jitter,
 } from "@/gi/festival-shrine-shapes";
+import { STREAM_GAP } from "@/gi/festival-shrine-structures";
+import { nearWater } from "@/gi/festival-shrine-water";
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
 
@@ -15,7 +17,6 @@ type Rect = readonly [number, number, number, number];
 
 const KEEP_CLEAR: readonly Rect[] = [
   [-5.6, 5.6, -49, 32],
-  [5, 19, -17.5, -0.5],
   [-20.5, -7.5, -36.5, -23.5],
   [-30, 30, -75, -37],
 ];
@@ -38,19 +39,24 @@ export const appendGravelAndKerbs = ({ sink, random }: Builder): void => {
       [Math.max(x0, x1), 0.012, -48],
       [0, 1, 0],
     );
-    appendBox(
-      sink,
-      materialId("paving"),
-      [Math.min(x0, x1) - 0.08 * side, 0, -48],
-      [Math.min(x0, x1) + 0.08 * side, 0.11, 30],
-      false,
-    );
+    for (const [za, zb] of [
+      [-48, STREAM_GAP[0]],
+      [STREAM_GAP[1], 30],
+    ] as const)
+      appendBox(
+        sink,
+        materialId("paving"),
+        [Math.min(x0, x1) - 0.08, 0, za],
+        [Math.min(x0, x1) + 0.08, 0.11, zb],
+        false,
+      );
   }
   const pebble = icosphere(vec3(0, 0, 0), 1, 0, MATERIALS.gravel, true);
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 150; i++) {
     const side = random() < 0.5 ? -1 : 1;
     const x = side * (3.3 + random() * 2);
     const z = -35 + random() * 56;
+    if (nearWater(x, z, 0.5)) continue;
     const r = 0.05 + random() * 0.09;
     appendShadedMesh(sink, materialId("gravel"), scaled(pebble, r), [
       x,
@@ -68,9 +74,27 @@ const scaled = (
   positions: mesh.positions.map((v) => v * factor),
 });
 
+export const appendLanes = ({ sink }: Builder): void => {
+  for (const [x0, x1, z0, z1] of [
+    [-37, -10.5, -1.7, 1.7],
+    [10.5, 37, 12.3, 15.7],
+    [-37, -10.5, 6.3, 9.7],
+    [10.5, 37, 20.3, 23.7],
+  ] as const)
+    appendQuadFacing(
+      sink,
+      materialId("gravel"),
+      [x0, 0.012, z0],
+      [x0, 0.012, z1],
+      [x1, 0.012, z1],
+      [x1, 0.012, z0],
+      [0, 1, 0],
+    );
+};
+
 export const appendGrass = ({ sink, random }: Builder): void => {
   let placed = 0;
-  for (let attempt = 0; attempt < 5000 && placed < 700; attempt++) {
+  for (let attempt = 0; attempt < 5000 && placed < 350; attempt++) {
     const x = -48 + random() * 96;
     const z = -52 + random() * 80;
     if (!clearOf(x, z)) continue;
@@ -132,7 +156,7 @@ export const appendMaple = (
     appendShadedMesh(
       sink,
       materialId("maple"),
-      icosphere(vec3(0, 0, 0), r, 2, MATERIALS.maple, true),
+      icosphere(vec3(0, 0, 0), r, 1, MATERIALS.maple, true),
       [
         x + spread * Math.cos(a),
         height + 0.3 + random() * 0.7,
@@ -143,7 +167,6 @@ export const appendMaple = (
 };
 
 export const MAPLES: readonly (readonly [number, number])[] = [
-  [22, -24],
   [15, -40],
   [-23, -40],
   [-17, 10],
@@ -182,9 +205,8 @@ export const appendBambooClump = (
 };
 
 export const BAMBOO: readonly (readonly [number, number])[] = [
-  [-19, -12],
-  [-20, -17],
-  [28, -34],
+  [-36, -8],
+  [33, -34],
   [-30, 4],
 ];
 
