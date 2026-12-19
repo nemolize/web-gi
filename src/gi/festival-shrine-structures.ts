@@ -21,18 +21,23 @@ const TILE_GAP = 0.08;
 const TILE_COLUMNS = 4;
 const TILE_HEIGHT = 0.06;
 
-export const appendApproach = ({ sink }: Builder): void => {
+export const appendApproach = ({ sink, random }: Builder): void => {
   const columnWidth = (2 * APPROACH_HALF_WIDTH) / TILE_COLUMNS;
   const rows = Math.round((APPROACH_NEAR_Z - APPROACH_FAR_Z) / TILE_LENGTH);
   for (let row = 0; row < rows; row++) {
     const z1 = APPROACH_NEAR_Z - row * TILE_LENGTH;
     for (let column = 0; column < TILE_COLUMNS; column++) {
       const x0 = -APPROACH_HALF_WIDTH + column * columnWidth;
+      const tile = Math.floor(random() * 3);
       appendBox(
         sink,
-        PAVING_ID,
+        tile === 0 ? PAVING_ID : materialId(tile === 1 ? "pavingB" : "pavingC"),
         [x0 + TILE_GAP, 0, z1 - TILE_LENGTH + TILE_GAP],
-        [x0 + columnWidth - TILE_GAP, TILE_HEIGHT, z1 - TILE_GAP],
+        [
+          x0 + columnWidth - TILE_GAP,
+          TILE_HEIGHT + (random() - 0.5) * 0.02,
+          z1 - TILE_GAP,
+        ],
         false,
       );
     }
@@ -112,15 +117,15 @@ export const toriiLanterns = ({ cx, cz, size }: Gate): Hung[] =>
     z: cz,
   }));
 
-const PAGODA = { cx: -14, cz: -30 } as const;
-const PAGODA_STORIES = 5;
-const STORY_BODY = 2.2;
-const STORY_ROOF = 1;
-const PLATFORM_HALF = 6;
-const PLATFORM_HEIGHT = 0.8;
+export const PAGODA = { cx: -14, cz: -30 } as const;
+export const PAGODA_STORIES = 5;
+export const STORY_BODY = 2.2;
+export const STORY_ROOF = 1;
+export const PLATFORM_HALF = 6;
+export const PLATFORM_HEIGHT = 0.8;
 
-const storyHalfWidth = (story: number): number => 2.8 - 0.35 * story;
-const storyBase = (story: number): number =>
+export const storyHalfWidth = (story: number): number => 2.8 - 0.35 * story;
+export const storyBase = (story: number): number =>
   PLATFORM_HEIGHT + (STORY_BODY + STORY_ROOF) * story;
 
 const appendPagodaStory = ({ sink }: Builder, story: number): TriangleRange => {

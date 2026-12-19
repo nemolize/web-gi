@@ -165,8 +165,8 @@ const appendStoneLantern = ({ sink }: Builder, x: number, z: number): void => {
 };
 
 const STONE_LANTERNS: readonly (readonly [number, number])[] = [
-  [-5.6, 8],
-  [5.6, 8],
+  [-5.6, 1],
+  [5.6, 1],
   [-5.6, -8],
   [-5.6, -20],
   [12, -19.5],
@@ -426,7 +426,7 @@ const appendPondScenery = ({ sink, random }: Builder): void => {
     appendShadedMesh(
       sink,
       materialId("rock"),
-      icosphere(vec3(0, 0, 0), radius, 1, MATERIALS.rock),
+      icosphere(vec3(0, 0, 0), radius, 1, MATERIALS.rock, true),
       [x, radius * 0.5, z],
     );
   }

@@ -89,7 +89,7 @@ const FESTIVAL_SHRINE_CAMERA: OrbitCamera = {
   radius: 3,
   yaw: 0,
   pitch: (-6 * Math.PI) / 180,
-  fovY: (50 * Math.PI) / 180,
+  fovY: (62 * Math.PI) / 180,
 };
 
 export const cameraForScene = (scene: SelectableScene): OrbitCamera => {

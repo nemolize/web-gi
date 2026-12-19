@@ -212,10 +212,22 @@ export const TREES: readonly (readonly [number, number])[] = [
   [-6.5, -27],
   [5, -32],
   [13, -29],
+  [-15, -8],
+  [-19, 4],
+  [24, -3],
+  [27, -14],
+  [-24, -22],
+  [24, -38],
+  [-12, 14],
 ];
 
 const BLOB_SUBDIVISIONS = 2;
-const BLOBS_PER_TREE = 5;
+const BLOBS_PER_TREE = 6;
+const BLOSSOM_TINTS: readonly MaterialName[] = [
+  "blossom",
+  "blossomB",
+  "blossomC",
+];
 
 export const appendTree = (
   { sink, random }: Builder,
@@ -243,14 +255,16 @@ export const appendTree = (
       trunkHeight + 0.2 + random() * 0.9,
       z + spread * Math.sin(angle),
     );
+    const tint =
+      BLOSSOM_TINTS[Math.floor(random() * BLOSSOM_TINTS.length)] ?? "blossom";
     appendShadedMesh(
       sink,
-      materialId("blossom"),
+      materialId(tint),
       icosphere(
         vec3(0, 0, 0),
         radius,
         BLOB_SUBDIVISIONS,
-        MATERIALS.blossom,
+        MATERIALS[tint],
         true,
       ),
       [centre.x, centre.y, centre.z],

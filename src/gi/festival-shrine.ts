@@ -1,9 +1,24 @@
 import { appendExtras } from "@/gi/festival-shrine-extras";
 import {
+  appendBambooClump,
+  appendGrass,
+  appendGravelAndKerbs,
+  appendHills,
+  appendMaple,
+  appendPetals,
+  BAMBOO,
+  MAPLES,
+} from "@/gi/festival-shrine-ground";
+import {
   MATERIAL_NAMES,
   materialId,
   MATERIALS,
 } from "@/gi/festival-shrine-materials";
+import {
+  appendHaidenOrnament,
+  appendPagodaOrnament,
+  appendStringLanterns,
+} from "@/gi/festival-shrine-ornament";
 import {
   appendFarBankRail,
   appendLanternPole,
@@ -71,12 +86,12 @@ export type FestivalParts = {
   readonly decorations: readonly TriangleRange[];
 };
 
-const GROUND_EXTENT = 80;
+const GROUND_EXTENT = 200;
 
 const FAR_BANK_LANTERNS_X = [10.8, 12.9, 14.45] as const;
 const FAR_BANK_Z = -17;
 
-const POLE_ROWS_Z = [18, 12, 6, 0, -12, -18, -30] as const;
+const POLE_ROWS_Z = [7, 0, -12, -18, -30] as const;
 const POLE_X = 3.7;
 const POND_POLES_Z = [-3, -9, -15] as const;
 const POND_POLE_X = 5;
@@ -133,6 +148,17 @@ export const makeFestivalShrine = (
     { sink, random: makeRandom(seed ^ 0xe7a5) },
     TORII,
   );
+
+  const detail: Builder = { sink, random: makeRandom(seed ^ 0xd37a11) };
+  appendGravelAndKerbs(detail);
+  appendGrass(detail);
+  appendPetals(detail);
+  for (const [x, z] of MAPLES) appendMaple(detail, x, z);
+  for (const [x, z] of BAMBOO) appendBambooClump(detail, x, z);
+  appendHills(detail);
+  appendPagodaOrnament(detail);
+  appendHaidenOrnament(detail);
+  appendStringLanterns(detail);
 
   const lanterns: TriangleRange[] = [];
   for (const z of POLE_ROWS_Z)

@@ -31,6 +31,18 @@ export const MATERIAL_NAMES = [
   "rock",
   "reed",
   "straw",
+  "pavingB",
+  "pavingC",
+  "blossomB",
+  "blossomC",
+  "paperDim",
+  "maple",
+  "bamboo",
+  "gravel",
+  "grass",
+  "petal",
+  "hill",
+  "roofTileB",
 ] as const;
 
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
@@ -57,6 +69,18 @@ export const MATERIALS: Record<MaterialName, MeshMaterial> = {
   rock: dull(0.3, 0.3, 0.28),
   reed: dull(0.25, 0.3, 0.12),
   straw: dull(0.55, 0.45, 0.25),
+  pavingB: dull(0.31, 0.3, 0.29),
+  pavingC: dull(0.42, 0.4, 0.36),
+  blossomB: dull(0.9, 0.7, 0.74),
+  blossomC: dull(0.8, 0.5, 0.6),
+  paperDim: dull(0.7, 0.45, 0.28),
+  maple: dull(0.55, 0.12, 0.05),
+  bamboo: dull(0.2, 0.32, 0.1),
+  gravel: dull(0.28, 0.26, 0.23),
+  grass: dull(0.12, 0.2, 0.07),
+  petal: dull(0.9, 0.7, 0.76),
+  hill: dull(0.05, 0.09, 0.07),
+  roofTileB: dull(0.2, 0.18, 0.17),
 };
 
 export const materialId = (name: MaterialName): number =>
