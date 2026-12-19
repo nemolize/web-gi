@@ -24,7 +24,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let hit = traceScenePrimary(uni.cam.pos.xyz, primaryDirection);
 
   var radiance = primarySkyRadiance(primaryDirection);
-  if (hit.hit) {
+  if (uni.mediumScale.z > 0.5) {
+    radiance = mediumCameraRadiance(primaryDirection, hit);
+  } else if (hit.hit) {
     // One extra bounce so the path depth matches ReSTIR's
     // "one reconnection vertex + maxBounces" configuration.
     radiance = hit.emission + visibleWaterReflection(hit, primaryDirection)

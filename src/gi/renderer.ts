@@ -128,11 +128,13 @@ import { composeRasterGbuffer } from "@/gi/shaders/gbuffer-source";
 import illuminationFallbackWgsl from "@/gi/shaders/illumination-fallback.wgsl?raw";
 import lightingGbufferWgsl from "@/gi/shaders/lighting-gbuffer.wgsl?raw";
 import upsampleWgsl from "@/gi/shaders/lighting-upsample.wgsl?raw";
+import mediumWgsl from "@/gi/shaders/medium.wgsl?raw";
 import meshRasterWgsl from "@/gi/shaders/mesh-raster.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import pathTraceWgsl from "@/gi/shaders/path-trace.wgsl?raw";
 import presentWgsl from "@/gi/shaders/present.wgsl?raw";
 import referenceWgsl from "@/gi/shaders/reference.wgsl?raw";
+import referenceMediumWgsl from "@/gi/shaders/reference-medium.wgsl?raw";
 import diWgsl from "@/gi/shaders/restir-di.wgsl?raw";
 import diSpatialWgsl from "@/gi/shaders/restir-di-spatial.wgsl?raw";
 import giWgsl from "@/gi/shaders/restir-gi.wgsl?raw";
@@ -160,6 +162,7 @@ import {
   sceneFlags,
   UNIFORM_BYTES,
   WATER_PHASE_OFFSET,
+  writeMedium,
   writeSkyAndSun,
 } from "@/gi/uniforms";
 
@@ -623,7 +626,7 @@ const assembleTraversalPipelines = <
     },
     reference: compute(
       "reference",
-      `${waterWgsl}\n${referenceWgsl}`,
+      `${waterWgsl}\n${mediumWgsl}\n${referenceMediumWgsl}\n${referenceWgsl}`,
       layouts.reference,
     ),
     getUpsamplePipeline: () => {
@@ -2551,6 +2554,7 @@ export class GiRenderer {
     view.setFloat32(212, transition?.size.height ?? 1, true);
     view.setFloat32(216, blend, true);
     writeSkyAndSun(view, this.scene, this.settings);
+    writeMedium(view, this.scene, this.settings);
     view.setUint32(RESERVOIR_STRIDE_OFFSET, targets.reservoirStride, true);
     const waterPhase =
       this.hasLiveWater() && !this.comparisonInProgress

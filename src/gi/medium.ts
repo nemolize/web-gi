@@ -38,27 +38,68 @@ export const AEROSOL: MediumComponent = {
   phase: { kind: "henyeyGreenstein", g: 0.8 },
 };
 
-/** Extinction `3.912 / visibility` (Koschmieder, 2 % contrast), all scattering; g = 0.85 for droplets. */
-export const fogLayer = (
-  visibilityMetres: number,
-  scaleHeightMetres: number,
-): MediumComponent => {
+/** Fog a scene declares: extinction per metre at the reference height, falling off as `exp(-h / scaleHeightMetres)`. */
+export type Fog = {
+  readonly extinctionPerMetre: number;
+  readonly scaleHeightMetres: number;
+};
+
+/** g = 0.85 for droplets. */
+export const FOG_PHASE_G = 0.85;
+
+export const assertFog = ({
+  extinctionPerMetre,
+  scaleHeightMetres,
+}: Fog): void => {
   if (
-    !(visibilityMetres > 0) ||
+    !(extinctionPerMetre > 0) ||
+    !Number.isFinite(extinctionPerMetre) ||
     !(scaleHeightMetres > 0) ||
     !Number.isFinite(scaleHeightMetres)
   ) {
-    throw new Error("A fog layer needs a positive visibility and height");
+    throw new RangeError(
+      "A fog layer needs a positive, finite extinction and scale height",
+    );
   }
-  const extinction = 3.912 / visibilityMetres;
+};
+
+export const fogComponent = (fog: Fog): MediumComponent => {
+  assertFog(fog);
+  const { extinctionPerMetre, scaleHeightMetres } = fog;
   return {
     name: "fog",
-    scattering: vec3(extinction, extinction, extinction),
+    scattering: vec3(
+      extinctionPerMetre,
+      extinctionPerMetre,
+      extinctionPerMetre,
+    ),
     absorption: vec3(0, 0, 0),
     scaleHeightMetres,
-    phase: { kind: "henyeyGreenstein", g: 0.85 },
+    phase: { kind: "henyeyGreenstein", g: FOG_PHASE_G },
   };
 };
+
+/** Extinction times visibility: the contrast of a distant target falls to 2 % (Koschmieder). */
+const KOSCHMIEDER = 3.912;
+
+export const fogFromVisibility = (
+  visibilityMetres: number,
+  scaleHeightMetres: number,
+): Fog => {
+  if (!(visibilityMetres > 0)) {
+    throw new RangeError("A fog layer needs a positive visibility");
+  }
+  return {
+    extinctionPerMetre: KOSCHMIEDER / visibilityMetres,
+    scaleHeightMetres,
+  };
+};
+
+export const fogLayer = (
+  visibilityMetres: number,
+  scaleHeightMetres: number,
+): MediumComponent =>
+  fogComponent(fogFromVisibility(visibilityMetres, scaleHeightMetres));
 
 export const CLEAR_MEDIUM: Medium = [AIR, AEROSOL];
 
