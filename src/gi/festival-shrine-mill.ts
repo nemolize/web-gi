@@ -1,14 +1,14 @@
 import { appendHipRoof } from "@/gi/festival-shrine-extras";
-import { MILLS } from "@/gi/festival-shrine-map";
+import { MILL_DEPTH, MILL_WIDTH, MILLS } from "@/gi/festival-shrine-map";
 import { materialId, type MaterialName } from "@/gi/festival-shrine-materials";
 import type { Builder, Point } from "@/gi/festival-shrine-shapes";
 import { appendBox, appendQuadFacing } from "@/gi/festival-shrine-shapes";
+import { WATER_LEVEL } from "@/gi/festival-shrine-water";
 
-const WIDTH = 6.4;
-const DEPTH = 5;
 const EAVE = 3.9;
-const WHEEL_RADIUS = 1.6;
-const WHEEL_HUB = 1.7;
+export const WHEEL_RADIUS = 1.6;
+const WHEEL_DIP = 0.1;
+export const WHEEL_HUB = WHEEL_RADIUS + WATER_LEVEL - WHEEL_DIP;
 const RIM_WIDTH = 0.28;
 const RIM_THICKNESS = 0.16;
 const RIM_SEGMENTS = 16;
@@ -78,7 +78,7 @@ const appendWheel = (builder: Builder, cx: number, cz: number): void => {
   appendBox(
     sink,
     wood,
-    [cx - 0.16, WHEEL_HUB - 0.16, cz - DEPTH / 2 - 0.1],
+    [cx - 0.16, WHEEL_HUB - 0.16, cz - MILL_DEPTH / 2 - 0.1],
     [cx + 0.16, WHEEL_HUB + 0.16, cz + 0.3],
     false,
   );
@@ -89,10 +89,10 @@ const appendMill = (
   [cx, cz]: readonly [number, number],
 ): void => {
   const { sink } = builder;
-  const x0 = cx - WIDTH / 2;
-  const x1 = cx + WIDTH / 2;
-  const z0 = cz - DEPTH / 2;
-  const z1 = cz + DEPTH / 2;
+  const x0 = cx - MILL_WIDTH / 2;
+  const x1 = cx + MILL_WIDTH / 2;
+  const z0 = cz - MILL_DEPTH / 2;
+  const z1 = cz + MILL_DEPTH / 2;
   appendBox(
     sink,
     materialId("paving"),

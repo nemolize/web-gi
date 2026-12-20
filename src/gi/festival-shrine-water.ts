@@ -1,4 +1,5 @@
 import { hillHeight } from "@/gi/festival-shrine-hills";
+import { MILL_DEPTH, MILL_WIDTH, MILLS } from "@/gi/festival-shrine-map";
 import {
   materialId,
   MATERIALS,
@@ -41,6 +42,15 @@ const blob = (
   rz,
   amps: [0.12, 0.08, 0.05],
   phases: [k, k * 1.7 + 1, k * 2.3 + 2],
+});
+
+const MILL_POND = blob(-32, 19.8, 9.5, 7.4, 0.6);
+
+const mirrorX = (b: Blob): Blob => ({
+  ...b,
+  cx: -b.cx,
+  amps: [b.amps[0], -b.amps[1], b.amps[2]],
+  phases: [-b.phases[0], -b.phases[1], -b.phases[2]],
 });
 
 export const PONDS: readonly Blob[] = [
@@ -86,10 +96,8 @@ export const PONDS: readonly Blob[] = [
   blob(17, 15.5, 8, 3.8, 1.7),
   blob(-17.5, 25, 3.4, 2.3, 3.2),
   blob(17.5, 25, 3.4, 2.3, 4.2),
-  blob(-31, 18.5, 4.6, 3.3, 0.8),
-  blob(31, 18.5, 4.6, 3.3, 2.8),
-  blob(-43, 21.5, 9.5, 7, 0.6),
-  blob(43, 21.5, 9.5, 7, 2.2),
+  MILL_POND,
+  mirrorX(MILL_POND),
 ];
 
 export const GARDEN_PONDS = 4;
@@ -462,6 +470,11 @@ export const appendWaterBanks = (builder: Builder): void => {
           path.some(
             ([px, , pz]) => Math.hypot(px - x, pz - z) < width / 2 + 0.4,
           ),
+        ) ||
+        MILLS.some(
+          ([mx, mz]) =>
+            Math.abs(x - mx) < MILL_WIDTH / 2 + 0.5 &&
+            Math.abs(z - mz) < MILL_DEPTH / 2 + 0.5,
         )
       )
         return;

@@ -14,6 +14,9 @@ export const MILLS: readonly (readonly [number, number])[] = [
   [36.5, 12],
 ];
 
+export const MILL_WIDTH = 6.4;
+export const MILL_DEPTH = 5;
+
 export const MILL_HILL = {
   x: 50,
   z: 16,

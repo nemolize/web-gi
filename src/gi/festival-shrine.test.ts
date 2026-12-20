@@ -13,11 +13,21 @@ import {
   type TriangleRange,
   WATER_ID,
 } from "@/gi/festival-shrine";
-import { MILLS } from "@/gi/festival-shrine-map";
+import { MILL_HILL, MILLS } from "@/gi/festival-shrine-map";
 import { MATERIAL_NAMES } from "@/gi/festival-shrine-materials";
+import { WHEEL_HUB, WHEEL_RADIUS } from "@/gi/festival-shrine-mill";
 import { STALLS } from "@/gi/festival-shrine-props";
-import { ESTATE_PADS, padPathPoints, PADS } from "@/gi/festival-shrine-terrain";
-import { nearWater } from "@/gi/festival-shrine-water";
+import {
+  ESTATE_PADS,
+  padPathPoints,
+  PADS,
+  terrainHeight,
+} from "@/gi/festival-shrine-terrain";
+import {
+  nearWater,
+  WATER_LEVEL,
+  waterSignedDistance,
+} from "@/gi/festival-shrine-water";
 import { makeSceneMesh, type TriangleMesh } from "@/gi/mesh";
 import { buildFestivalShrineScene, meshSceneFitsDevice } from "@/gi/scene";
 import {
@@ -378,6 +388,39 @@ describe("Festival shrine buildings", () => {
     for (const [x, z, r] of ESTATE_PADS)
       expect(nearWater(x, z, r * 0.8), `pad ${x},${z} by water`).toBe(false);
     expect(PADS.length).toBe(ESTATE_PADS.length + MILLS.length);
+  });
+});
+
+describe("Festival shrine water mills", () => {
+  const WHEEL_Z = 15.45;
+
+  it("turns every wheel in water", () => {
+    for (const [x] of MILLS)
+      expect(waterSignedDistance(x + 0.8, WHEEL_Z), `mill ${x}`).toBeLessThan(
+        0,
+      );
+  });
+
+  it("dips each wheel rim below the water surface", () => {
+    expect(WHEEL_HUB - WHEEL_RADIUS).toBeLessThan(WATER_LEVEL);
+  });
+
+  it("keeps every mill building out of the water", () => {
+    for (const [x, z] of MILLS)
+      for (let dx = -3.2; dx <= 3.2; dx += 0.4)
+        for (let dz = -2.5; dz <= 2; dz += 0.5)
+          expect(
+            waterSignedDistance(x + dx, z + dz),
+            `mill ${x} at ${dx},${dz}`,
+          ).toBeGreaterThanOrEqual(0);
+  });
+
+  it("keeps the hill behind each mill standing", () => {
+    for (const side of [-1, 1])
+      expect(
+        terrainHeight(side * MILL_HILL.x, MILL_HILL.z),
+        `side ${side}`,
+      ).toBeGreaterThan(MILL_HILL.height * 0.7);
   });
 });
 
