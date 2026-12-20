@@ -219,7 +219,7 @@ test("distance haze fades the contrast of neutral targets toward the airlight", 
   }
 });
 
-test("with a ground below the haze, green and blue airlight match the sky's horizon", async ({
+test("a ground below the haze takes the airlight excess over the sky's horizon down", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -227,19 +227,15 @@ test("with a ground below the haze, green and blue airlight match the sky's hori
   const [near, , , far] = await readHaze(page, {
     targets: "haze",
     slab: false,
-    ground: 0.75,
+    ground: 3,
   });
-  // Without a ground the downward rays read the bright horizon sky and every channel is
-  // 20 to 26 % over; a ground 75 km below leaves green and blue within 12 % (red stays about 17 % over).
-  const [r, g, b] = [0, 1, 2].map((c) => {
+  // Every channel is 20 to 26 % over without a ground; one 3 km below leaves it under 19 % (ADR 0021, Known limits).
+  for (let c = 0; c < 3; c++) {
     const t = far.transmittance[c];
-    return (far.dark[c] - t * near.dark[c]) / (1 - t) / far.horizon[c];
-  });
-  expect(g).toBeGreaterThan(0.88);
-  expect(g).toBeLessThan(1.12);
-  expect(b).toBeGreaterThan(0.88);
-  expect(b).toBeLessThan(1.12);
-  expect(r).toBeLessThan(1.3);
+    const ratio = (far.dark[c] - t * near.dark[c]) / (1 - t) / far.horizon[c];
+    expect(ratio).toBeGreaterThan(0.9);
+    expect(ratio).toBeLessThan(1.19);
+  }
 });
 
 test("the air inside a glass slab does not dim the target behind it", async ({
@@ -437,8 +433,10 @@ test("the panel's scattering limit changes the render of a dense fog", async ({
     };
     return { low: await mean(1), high: await mean(2048) };
   }, SETTINGS);
-  // A limit of 1 ends every path after one scatter: the closure leaves it about 16 % under the converged brightness.
+  // A limit of 1 ends every path after one scatter: the closure keeps it from going dark.
   expect(means.low).toBeLessThan(0.92 * means.high);
+  // The sun term of the closure keeps it near the converged value: without it the ratio is under 0.75.
+  expect(means.low).toBeGreaterThan(0.75 * means.high);
 });
 
 test("the scattering limit's closure adds no sky light inside a sealed room", async ({

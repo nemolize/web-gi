@@ -57,11 +57,12 @@ its colour, and a scene could not declare fog (#623, part of #618).
   numbers (not verified): the deficit shrinks as a power of the cap (about `N^-0.9` from three
   points), 2048 is provisional, not converged, and a white furnace test without
   a ground would show whether the tail is a random walk in the unbounded layer.
-  A path that reaches the limit adds, besides the light at its last vertex, an
+  A path that reaches the limit (a local lamp's light gets no closure) adds, besides the light at its last vertex, an
   approximate remainder when its heading ray leaves the scene without a hit: the
   sky radiance in that direction plus the sun's irradiance, fog-attenuated, times
   `sin(elevation) / pi` (the radiance a deep conservative layer returns: all it
-  receives). A white furnace makes the sky term exact; both are deliberate
+  receives), if the sun is not blocked there. Whether a ground that cannot
+  run out removes the heavy tail itself was not measured. A white furnace makes the sky term exact; both are deliberate
   biases that vanish as the limit grows, since fewer paths reach it. Brightness
   as a fraction of the limit-2048 value on `outdoor` at visibility 300 / 100 /
   30 m: limit 8 gives 0.86 / 0.86 / 0.65 (0.80 / 0.78 / 0.56 with the sky term
@@ -124,10 +125,12 @@ On the Fold5, fog at the 128 limit is 62 times the no-fog frame (30 times on the
 - A ray that escapes reads the sky as seen from the reference height, as the
   sky does everywhere else.
 - The airlight of a 100 km path was 20 to 26 % brighter than the sky table's
-  horizon radiance in the test case, with the colour within 5 %. Most of that is
+  horizon radiance in the test case, with the colour within 5 %. About half of that is
   the missing ground: a downward ray that escapes reads the horizon sky, which
-  is brighter than a ground. With a ground 75 km below, green and blue come
-  within 3 to 10 % and red stays 15 to 19 % over (cause not isolated: the
+  is brighter than a ground. With a ground 3 km below the three channels read
+  1.13 / 1.08 / 1.16 of the horizon (1.20 / 1.21 / 1.26 without it); a deeper
+  ground leaves more downward directions past the quad's 400 km edge and reads
+  higher (1.20 / 1.19 / 1.33 at 20 km). The rest (cause not isolated: the
   table's own multiple-scattering approximation is one candidate).
 - No ground lies below the reference height: density there stays constant
   and a ray escaping downward reads the sky at the horizon.
