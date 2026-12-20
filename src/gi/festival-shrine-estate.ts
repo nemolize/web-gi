@@ -1,6 +1,8 @@
 import { appendHipRoof } from "@/gi/festival-shrine-extras";
 import { appendToro } from "@/gi/festival-shrine-garden";
+import { AVENUE, MILLS } from "@/gi/festival-shrine-map";
 import { materialId, type MaterialName } from "@/gi/festival-shrine-materials";
+import { appendPine, appendRockGroup } from "@/gi/festival-shrine-nature";
 import type { Hung } from "@/gi/festival-shrine-props";
 import { STALLS } from "@/gi/festival-shrine-props";
 import type { Builder } from "@/gi/festival-shrine-shapes";
@@ -345,19 +347,26 @@ const free = (x: number, z: number): boolean =>
 
 const ESTATE_AREA = [-82, 82, -112, 52] as const;
 
+const onTraffic = (x: number, z: number): boolean =>
+  Math.abs(z - AVENUE.z) < AVENUE.halfWidth + 4 ||
+  (z > -45 && Math.abs(x) < 7.5) ||
+  MILLS.some(([mx, mz]) => Math.hypot(x - mx, z - mz) < 8);
+
 const scatter = (
   builder: Builder,
   count: number,
   place: (x: number, z: number) => void,
+  accept: (x: number, z: number) => boolean = () => true,
 ): void => {
   const { random } = builder;
   let placed = 0;
-  for (let attempt = 0; attempt < count * 40 && placed < count; attempt++) {
+  for (let attempt = 0; attempt < count * 60 && placed < count; attempt++) {
     const x = ESTATE_AREA[0] + random() * (ESTATE_AREA[1] - ESTATE_AREA[0]);
     const z = ESTATE_AREA[2] + random() * (ESTATE_AREA[3] - ESTATE_AREA[2]);
     const insideShrine = Math.abs(x) < 44 && z < 40 && z > -90;
     const onRoad = z > 30 && Math.abs(x) < 8;
-    if (insideShrine || onRoad || !free(x, z)) continue;
+    if (insideShrine || onRoad || onTraffic(x, z)) continue;
+    if (!free(x, z) || !accept(x, z)) continue;
     placed++;
     place(x, z);
   }
@@ -380,5 +389,25 @@ export const appendWilds = (builder: Builder): void => {
       6 + random() * 3,
       leaves[Math.floor(random() * leaves.length)] ?? "blossom",
     );
+  });
+  const waterside = (x: number, z: number): boolean => nearWater(x, z, 9);
+  scatter(
+    builder,
+    22,
+    (x, z) => {
+      appendPine(builder, x, z, 7 + random() * 4);
+    },
+    waterside,
+  );
+  scatter(
+    builder,
+    14,
+    (x, z) => {
+      appendRockGroup(builder, x, z, 0.8 + random() * 0.7);
+    },
+    waterside,
+  );
+  scatter(builder, 34, (x, z) => {
+    appendBroadleaf(builder, x, z, 6.5 + random() * 3, "maple");
   });
 };
