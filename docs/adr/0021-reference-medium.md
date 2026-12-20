@@ -80,11 +80,10 @@ its colour, and a scene could not declare fog (#623, part of #618).
   first-order radiance at the centre pixel is about a ninth of the wall's).
 - **A medium inside `tracePath`.** Every other method compiles that function;
   a separate path keeps their code, their compile time and their output as
-  they were, at the cost of a second copy of its surface logic. #624 puts the
-  medium in the other methods, and then either folds this path into `tracePath`
-  (behind an `override` so a pipeline without the medium compiles it out) or
-  keeps the copy; that decision is #624's, and the copy must not outlive it.
-- **Applying the medium to the other methods here.** #624.
+  they were, at the cost of a second copy of its surface logic. #624 put the
+  medium in the other methods and kept the copy, shared by them
+  ([ADR 0022](0022-restir-medium.md)).
+- **Applying the medium to the other methods here.** #624 ([ADR 0022](0022-restir-medium.md)).
 
 ## Measured effect
 
@@ -114,11 +113,11 @@ On the Fold5, fog at the 128 limit is 62 times the no-fog frame (30 times on the
 
 ## Known limits
 
-- Until #624, a comparison against Reference PT on a daylight scene
-  (`comparison-session.ts`) includes haze that ReSTIR, Denoised PT and BDPT do
-  not render: about 0.4 % at the `outdoor` scene's size, more for a city. With
-  the panel's fog on it includes the fog too, and the reference key does not
-  tell, so turn the fog off before saving a reference to compare against.
+- A comparison against Reference PT on a daylight scene
+  (`comparison-session.ts`) includes haze that ReSTIR BDPT does not render:
+  about 0.4 % at the `outdoor` scene's size, more for a city. The other
+  methods render it ([ADR 0022](0022-restir-medium.md)), and the reference key
+  holds the sun and the fog settings.
 - The sun's air and aerosol attenuation is the one at the reference height for
   every point, so a point high above it is lit slightly too dimly (about 2 %
   for blue light 500 m up with the sun at 60 degrees, from the coefficients).

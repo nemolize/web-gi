@@ -36,12 +36,14 @@ afterEach(() => {
 const renderPanel = (
   settings = DEFAULT_SETTINGS,
   presentedScene: SelectableScene = settings.scene,
+  daylight = false,
 ) => {
   const updateSettings = vi.fn();
   render(
     <ControlPanel
       settings={settings}
       presentedScene={presentedScene}
+      daylight={daylight}
       updateSettings={updateSettings}
       resetView={vi.fn()}
       meteredExposure={1}
@@ -87,6 +89,67 @@ describe("sun controls", () => {
     expect(updateSettings).toHaveBeenLastCalledWith(
       sceneChangePatch("windowRoom", DEFAULT_SETTINGS),
     );
+  });
+});
+
+describe("fog controls", () => {
+  const modes = [
+    { mode: "restir", restirMethod: "gi" },
+    { mode: "restir", restirMethod: "pt-fallback" },
+    { mode: "restir", restirMethod: "bdpt" },
+    { mode: "path-traced", restirMethod: "pt-fallback" },
+    { mode: "reference", restirMethod: "pt-fallback" },
+  ] as const;
+
+  it.each(modes)(
+    "turn fog on and off, and set its density and height, in a daylight scene under $mode $restirMethod",
+    ({ mode, restirMethod }) => {
+      const updateSettings = renderPanel(
+        { ...DEFAULT_SETTINGS, mode, restirMethod, fogEnabled: true },
+        "outdoor",
+        true,
+      );
+      const fog = within(screen.getByRole("region", { name: "Fog" }));
+      fireEvent.click(fog.getByRole("checkbox", { name: "Enabled" }));
+      expect(updateSettings).toHaveBeenLastCalledWith({ fogEnabled: false });
+      fireEvent.change(screen.getByLabelText(/Visibility/), {
+        target: { value: "250" },
+      });
+      expect(updateSettings).toHaveBeenLastCalledWith({
+        fogVisibilityMetres: 250,
+      });
+      fireEvent.change(screen.getByLabelText(/Layer height/), {
+        target: { value: "40" },
+      });
+      expect(updateSettings).toHaveBeenLastCalledWith({
+        fogScaleHeightMetres: 40,
+      });
+    },
+  );
+
+  it("are absent from a scene that is not a daylight scene", () => {
+    renderPanel(DEFAULT_SETTINGS, "classic", false);
+    expect(screen.queryByRole("region", { name: "Fog" })).toBeNull();
+    expect(screen.queryByLabelText(/Layer height/)).toBeNull();
+  });
+
+  it("start off, with sliders showing nonzero values", () => {
+    const updateSettings = renderPanel(DEFAULT_SETTINGS, "outdoor", true);
+    const fog = within(screen.getByRole("region", { name: "Fog" }));
+    expect(fog.getByRole("checkbox", { name: "Enabled" })).not.toBeChecked();
+    expect(screen.queryByLabelText(/Layer height/)).toBeNull();
+    fireEvent.click(fog.getByRole("checkbox", { name: "Enabled" }));
+    expect(updateSettings).toHaveBeenLastCalledWith({ fogEnabled: true });
+  });
+
+  it("say why BDPT gives way while fog is on", () => {
+    renderPanel({ ...DEFAULT_SETTINGS, fogEnabled: true }, "outdoor", true);
+    expect(
+      screen.getByText(/cannot draw it, so choosing BDPT selects/),
+    ).toBeInTheDocument();
+    cleanup();
+    renderPanel({ ...DEFAULT_SETTINGS, restirMethod: "bdpt" }, "outdoor", true);
+    expect(screen.getByText(/draws no haze or fog/)).toBeInTheDocument();
   });
 });
 
@@ -243,6 +306,7 @@ describe("exposure control", () => {
       <ControlPanel
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true, exposure: 1 }}
         presentedScene="classic"
+        daylight={false}
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={2.5}
@@ -260,6 +324,7 @@ describe("exposure control", () => {
       <ControlPanel
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true }}
         presentedScene="classic"
+        daylight={false}
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={12.5}
@@ -277,6 +342,7 @@ describe("exposure control", () => {
       <ControlPanel
         settings={{ ...DEFAULT_SETTINGS, autoExposure: true, exposure: 1 }}
         presentedScene="classic"
+        daylight={false}
         updateSettings={updateSettings}
         resetView={vi.fn()}
         meteredExposure={2.5}
@@ -302,6 +368,7 @@ describe("exposure control", () => {
         <ControlPanel
           settings={{ ...DEFAULT_SETTINGS, autoExposure: true }}
           presentedScene="classic"
+          daylight={false}
           updateSettings={updateSettings}
           resetView={vi.fn()}
           meteredExposure={metered}
@@ -337,6 +404,7 @@ describe("joysticks toggle", () => {
       <ControlPanel
         settings={DEFAULT_SETTINGS}
         presentedScene="classic"
+        daylight={false}
         updateSettings={vi.fn()}
         resetView={vi.fn()}
         meteredExposure={1}
@@ -467,6 +535,7 @@ describe("terrain generation controls", () => {
         <ControlPanel
           settings={terrainSettings}
           presentedScene="classic"
+          daylight={false}
           {...props}
         />,
       );
@@ -477,6 +546,7 @@ describe("terrain generation controls", () => {
         <ControlPanel
           settings={DEFAULT_SETTINGS}
           presentedScene="classic"
+          daylight={false}
           {...props}
         />,
       );

@@ -24,6 +24,7 @@ import {
   FLAG_PATH_TRACED,
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
+  FOG_DEFAULTS,
   harmlessChange,
   LIGHTING_DIVISOR_SHIFT,
   LIGHTING_DIVISORS,
@@ -33,6 +34,7 @@ import {
   MATRIX_SPATIAL_RADII,
   MATRIX_SPATIAL_SAMPLES,
   packFlags,
+  rendersMedium,
   requiresAccumulationReset,
   sanitizedRenderQueryParams,
   sceneChangePatch,
@@ -44,6 +46,7 @@ import {
   sunOnlyChange,
   sunTimePatch,
   taaHistoryInvalidated,
+  withFogMethod,
 } from "@/gi/settings";
 import { solarAngles } from "@/gi/sky-model";
 
@@ -998,6 +1001,78 @@ it("tells the shaders when Denoised PT is selected", () => {
 });
 
 describe("fog settings", () => {
+  const fogged = {
+    ...DEFAULT_SETTINGS,
+    fogEnabled: true,
+    fogVisibilityMetres: 200,
+    fogScaleHeightMetres: 20,
+    fogScatterLimit: 64,
+  };
+
+  it("start off, with nonzero values the panel can show", () => {
+    expect(DEFAULT_SETTINGS.fogEnabled).toBe(false);
+    for (const value of [
+      DEFAULT_SETTINGS.fogVisibilityMetres,
+      DEFAULT_SETTINGS.fogScaleHeightMetres,
+      DEFAULT_SETTINGS.fogScatterLimit,
+    ]) {
+      expect(value).toBeGreaterThan(0);
+    }
+    expect(DEFAULT_SETTINGS).toMatchObject(FOG_DEFAULTS);
+  });
+
+  it("reset to their defaults whenever the scene changes", () => {
+    expect({ ...fogged, ...sceneChangePatch("outdoor", fogged) }).toMatchObject(
+      FOG_DEFAULTS,
+    );
+  });
+
+  it("are reset again when a scene that fails to load is reverted", () => {
+    const picked = { ...fogged, ...sceneChangePatch("berlin", fogged) };
+    expect({ ...picked, ...sceneRevertPatch("outdoor", picked) }).toMatchObject(
+      FOG_DEFAULTS,
+    );
+  });
+
+  it("start off on a link that opens a scene", () => {
+    expect(settingsFromSearch("?scene=outdoor")).toMatchObject(FOG_DEFAULTS);
+  });
+
+  it("render in every method but ReSTIR BDPT", () => {
+    expect(rendersMedium({ mode: "restir", restirMethod: "gi" })).toBe(true);
+    expect(rendersMedium({ mode: "restir", restirMethod: "pt-fallback" })).toBe(
+      true,
+    );
+    expect(rendersMedium({ mode: "path-traced", restirMethod: "bdpt" })).toBe(
+      true,
+    );
+    expect(rendersMedium({ mode: "reference", restirMethod: "bdpt" })).toBe(
+      true,
+    );
+    expect(rendersMedium({ mode: "restir", restirMethod: "bdpt" })).toBe(false);
+  });
+
+  it("turn ReSTIR BDPT into ReSTIR + PT fallback while fog is on, whichever was chosen last", () => {
+    const bdpt = { ...DEFAULT_SETTINGS, restirMethod: "bdpt" } as const;
+    expect(withFogMethod(bdpt).restirMethod).toBe("bdpt");
+    expect(withFogMethod({ ...bdpt, fogEnabled: true })).toMatchObject({
+      restirMethod: "pt-fallback",
+      fogEnabled: true,
+    });
+    expect(withFogMethod({ ...fogged, restirMethod: "gi" }).restirMethod).toBe(
+      "gi",
+    );
+  });
+
+  it("keep the method of a mode that is not ReSTIR", () => {
+    const settings = {
+      ...fogged,
+      mode: "reference",
+      restirMethod: "bdpt",
+    } as const;
+    expect(withFogMethod(settings)).toBe(settings);
+  });
+
   it("restart accumulation when changed", () => {
     for (const change of [
       { fogEnabled: true },

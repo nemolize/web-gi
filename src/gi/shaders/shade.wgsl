@@ -25,7 +25,7 @@ fn unreusedDeltaIllumination(x: vec3f, n: vec3f) -> vec3f {
     hit.frontFace,
     dir,
     uni.maxBounces,
-  );
+  ) * mediumSegmentTransmittance(x, dir, hit.t * hit.t);
 }
 
 fn sampledAtmosphereIllumination(x: vec3f, n: vec3f) -> vec3f {
@@ -38,7 +38,12 @@ fn sampledAtmosphereIllumination(x: vec3f, n: vec3f) -> vec3f {
     return vec3f(0.0);
   }
   // The Lambertian 1/pi cancels with the mixture PDF's 1/pi.
-  return skyRadiance(dir) * (cosine / (cosine + max(dir.y, 0.0))) * 2.0;
+  return skyRadiance(dir) * (cosine / (cosine + max(dir.y, 0.0))) * 2.0 * skyFogTransmittance(x, dir);
+}
+
+/** The fog an escaping ray crosses before it sees the sky; 1 when the medium is off. */
+fn skyFogTransmittance(x: vec3f, dir: vec3f) -> f32 {
+  return select(1.0, fogEscapeTransmittance(x, dir), mediumOn());
 }
 
 // The GI reservoir gives first-bounce misses zero weight. Estimate that light here.
@@ -51,7 +56,7 @@ fn unreusedSkyIllumination(x: vec3f, n: vec3f) -> vec3f {
   }
   let dir = cosineSampleHemisphere(n, rand(), rand());
   let hit = traceScene(firstBounceOrigin(x, n, dir), dir);
-  return select(skyRadiance(dir), vec3f(0.0), hit.hit);
+  return select(skyRadiance(dir) * skyFogTransmittance(x, dir), vec3f(0.0), hit.hit);
 }
 
 @compute @workgroup_size(8, 8)
@@ -111,12 +116,15 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
 
   if ((uni.flags & FLAG_DI_ENABLED) != 0u) {
-    illumination += sunDiffuse(x, n, vec3f(1.0));
+    illumination += sunDiffuse(x, n, vec3f(1.0)) * select(1.0, sunFogTransmittance(x), mediumOn());
   }
 
   rngInit(pixel, uni.frame, 12u);
   illumination += unreusedDeltaIllumination(x, n);
   illumination += unreusedSkyIllumination(x, n);
+  if (mediumOn()) {
+    illumination += mediumInscatterIllumination(x, n);
+  }
 
   illumination = min(illumination, vec3f(MAX_ILLUMINATION));
   textureStore(outIllumination, pixel, vec4f(illumination, 1.0));

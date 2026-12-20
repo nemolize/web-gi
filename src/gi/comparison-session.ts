@@ -92,7 +92,9 @@ export const createComparisonSession = (
       throw new Error("Select ReSTIR or Denoised PT before comparing.");
     }
     if (context.referenceKey !== reference.key) {
-      throw new Error("Scene, camera, resolution, or bounce count changed.");
+      throw new Error(
+        "Scene, camera, resolution, bounce count, sun, or fog changed.",
+      );
     }
     return { ...context, mode: context.mode };
   };

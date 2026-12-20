@@ -18,7 +18,7 @@ import type { RenderSettings } from "@/gi/settings";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 import { FOG_SCATTER_LIMIT_RANGE } from "@/gi/settings";
 import mediumWgsl from "@/gi/shaders/medium.wgsl?raw";
-import referenceMediumWgsl from "@/gi/shaders/reference-medium.wgsl?raw";
+import mediumPathWgsl from "@/gi/shaders/medium-path.wgsl?raw";
 import {
   createUniformData,
   MEDIUM_FOG_OFFSET,
@@ -103,13 +103,19 @@ describe("medium uniform lanes", () => {
     expect(fog[0]).toBe(0);
   });
 
-  it("stay off in every other method, and for a scene that is not daylight", () => {
-    for (const mode of ["restir", "path-traced"] as const) {
-      expect(lanes(withFog(outdoor, FOG), mode)).toEqual({
-        scale: [0, 0, 0, 0],
-        fog: [0, 1, 0, 0],
-      });
+  it("are on in every method but ReSTIR BDPT, and off for a scene that is not daylight", () => {
+    for (const [mode, restirMethod] of [
+      ["restir", "gi"],
+      ["restir", "pt-fallback"],
+      ["path-traced", "pt-fallback"],
+    ] as const) {
+      expect(
+        lanes(withFog(outdoor, FOG), mode, { restirMethod }).scale[2],
+      ).toBe(1);
     }
+    expect(
+      lanes(withFog(outdoor, FOG), "restir", { restirMethod: "bdpt" }),
+    ).toEqual({ scale: [0, 0, 0, 0], fog: [0, 1, 0, 0] });
     expect(
       lanes(buildFurnaceScene(vec3(1, 1, 1), vec3(1, 1, 1)), "reference")
         .scale[2],
@@ -143,7 +149,7 @@ describe("shader coefficients", () => {
 
 describe("scatter limit", () => {
   it("tops out where the shader's own ceiling does", () => {
-    expect(wgslConstant(referenceMediumWgsl, "MEDIUM_MAX_EVENTS")).toBe(
+    expect(wgslConstant(mediumPathWgsl, "MEDIUM_MAX_EVENTS")).toBe(
       FOG_SCATTER_LIMIT_RANGE.max,
     );
   });

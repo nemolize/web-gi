@@ -64,6 +64,7 @@ const createFakeRenderer = (): FakeRenderer => {
     atrousVariant: "fallback",
     shownScene: "classic",
     presentedScene: "classic",
+    daylight: false,
     meshTriangles: 0,
     meshBuildMs: null,
     sceneLoadFailure: null,
@@ -151,6 +152,18 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
         onClick={() => updateSettings({ resolutionScale: 0.5 })}
       >
         Lower resolution
+      </button>
+      <button
+        type="button"
+        onClick={() => updateSettings({ restirMethod: "bdpt" })}
+      >
+        Choose BDPT
+      </button>
+      <button
+        type="button"
+        onClick={() => updateSettings({ fogEnabled: true })}
+      >
+        Fog on
       </button>
       <button type="button" onClick={retryRenderer}>
         Retry
@@ -394,6 +407,37 @@ describe("useGiRenderer", () => {
       expect.objectContaining({ resolutionScale: 0.5 }),
     );
   });
+
+  it.each([
+    ["Fog on", "Choose BDPT"],
+    ["Choose BDPT", "Fog on"],
+  ] as const)(
+    "ends on ReSTIR + PT fallback when %s and then %s are pressed",
+    async (first, second) => {
+      const fake = createFakeRenderer();
+      render(
+        <RendererHarness
+          rendererFactory={vi
+            .fn<RendererFactory>()
+            .mockResolvedValue(fake.renderer)}
+        />,
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId("status")).toHaveTextContent("running"),
+      );
+      fireEvent.click(screen.getByRole("button", { name: first }));
+      fireEvent.click(screen.getByRole("button", { name: second }));
+
+      await waitFor(() =>
+        expect(fake.renderer.setSettings).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            fogEnabled: true,
+            restirMethod: "pt-fallback",
+          }),
+        ),
+      );
+    },
+  );
 
   it("stops after device loss and retries with the current settings", async () => {
     const first = createFakeRenderer();

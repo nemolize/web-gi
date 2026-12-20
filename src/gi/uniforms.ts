@@ -16,6 +16,7 @@ import {
   FLAG_HAS_WATER,
   FOG_SCALE_HEIGHT_RANGE,
   FOG_VISIBILITY_RANGE,
+  rendersMedium,
 } from "@/gi/settings";
 import { SKY_LUT_TEXELS, skyTable } from "@/gi/sky-table";
 
@@ -100,6 +101,7 @@ export const writeMedium = (
   settings: Pick<
     RenderSettings,
     | "mode"
+    | "restirMethod"
     | "fogEnabled"
     | "fogVisibilityMetres"
     | "fogScaleHeightMetres"
@@ -107,7 +109,7 @@ export const writeMedium = (
   >,
 ): void => {
   const { atmosphere } = scene.sky;
-  const enabled = settings.mode === "reference" && atmosphere !== undefined;
+  const enabled = rendersMedium(settings) && atmosphere !== undefined;
   const lane = (base: number, x: number, y: number, z: number): void => {
     view.setFloat32(base, x, true);
     view.setFloat32(base + 4, y, true);

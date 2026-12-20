@@ -51,6 +51,22 @@ describe("composeScene", () => {
     }
   });
 
+  it("carries the medium only when asked, with every hook in place once", () => {
+    for (const mesh of [false, true]) {
+      const vacuum = composeScene(mesh);
+      expect(vacuum).not.toContain("mediumSurfacePathRadiance");
+      expect(vacuum).not.toContain("mediumSegmentTransmittance");
+      const medium = composeScene(mesh, false, false, false, false, true);
+      expect(medium.split("mediumSurfacePathRadiance(")).toHaveLength(4);
+      expect(
+        medium.split(" * mediumSegmentTransmittance(x, wi, dist2)"),
+      ).toHaveLength(3);
+      expect(medium).toContain("fn mediumPathRadiance(");
+      expect(medium).toContain("fn mediumOn()");
+      expect(medium).not.toMatch(/MEDIUM:(direct|gi|path|camera)/);
+    }
+  });
+
   it("counts BVH node reads in both mesh traversals only when asked", () => {
     expect(composeScene(true)).not.toContain("nodeVisits");
     const counted = composeScene(true, false, false, true);

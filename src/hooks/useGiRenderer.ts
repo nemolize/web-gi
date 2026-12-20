@@ -24,7 +24,7 @@ import {
 import type { RendererActivity, RendererStats } from "@/gi/renderer";
 import { GiRenderer, WebGpuUnsupportedError } from "@/gi/renderer";
 import type { ComparisonMode, RenderSettings } from "@/gi/settings";
-import { sceneRevertPatch } from "@/gi/settings";
+import { FOG_DEFAULTS, sceneRevertPatch, withFogMethod } from "@/gi/settings";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
 import type { WakeLockSession } from "@/gi/wake-lock";
 import { createWakeLockSession } from "@/gi/wake-lock";
@@ -107,6 +107,7 @@ const EMPTY_STATS: RendererStats = {
   atrousVariant: null,
   shownScene: DEFAULT_SETTINGS.scene,
   presentedScene: null,
+  daylight: false,
   meshTriangles: 0,
   meshBuildMs: null,
   sceneLoadFailure: null,
@@ -494,7 +495,7 @@ export const useGiRenderer = (
 
   const updateSettings = useCallback(
     (patch: Partial<RenderSettings>): void => {
-      setSettings((current) => ({ ...current, ...patch }));
+      setSettings((current) => withFogMethod({ ...current, ...patch }));
       if (
         status === "error" &&
         ((patch.mode !== undefined &&
@@ -601,7 +602,10 @@ export const useGiRenderer = (
             throw new Error("The renderer restarted during the comparison.");
           }
 
-          const targetSettings = { ...settingsRef.current, mode };
+          const targetSettings = withFogMethod({
+            ...settingsRef.current,
+            mode,
+          });
           settingsRef.current = targetSettings;
           renderer.setSettings(targetSettings);
           setSettings(targetSettings);
@@ -642,7 +646,12 @@ export const useGiRenderer = (
         camera: OrbitCamera,
       ): void => {
         requireActiveRenderer();
-        const nextSettings = { ...settingsRef.current, scene, mode };
+        const nextSettings = withFogMethod({
+          ...settingsRef.current,
+          scene,
+          mode,
+          ...(scene === settingsRef.current.scene ? {} : FOG_DEFAULTS),
+        });
         cameraRef.current = camera;
         settingsRef.current = nextSettings;
         renderer.setSettings(nextSettings);

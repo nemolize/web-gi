@@ -314,7 +314,7 @@ describe("sky and sun in the shaders", () => {
       "illumination += unreusedSkyIllumination(x, n);",
     );
     expect(shadeWgsl).toMatch(
-      /FLAG_DI_ENABLED\) != 0u\) \{\s*illumination \+= sunDiffuse\(x, n, vec3f\(1\.0\)\);/,
+      /FLAG_DI_ENABLED\) != 0u\) \{\s*illumination \+= sunDiffuse\(x, n, vec3f\(1\.0\)\)/,
     );
   });
 

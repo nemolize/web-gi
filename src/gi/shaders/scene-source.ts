@@ -1,3 +1,5 @@
+import mediumWgsl from "@/gi/shaders/medium.wgsl?raw";
+import mediumPathWgsl from "@/gi/shaders/medium-path.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
 import sceneMeshInstancesWgsl from "@/gi/shaders/scene-mesh-instances.wgsl?raw";
@@ -79,6 +81,41 @@ const withNodeVisitCount = (mesh: string): string => {
   );
 };
 
+const MEDIUM_HOOKS = [
+  ["/*MEDIUM:direct*/", " * mediumSegmentTransmittance(x, wi, dist2)"],
+  ["/*MEDIUM:gi*/", " * mediumSegmentTransmittance(x, wi, dist2)"],
+  [
+    "//MEDIUM:path",
+    `if (mediumOn()) {
+    return mediumSurfacePathRadiance(
+      startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
+      startIncoming, maxBounces, false,
+    );
+  }`,
+  ],
+  [
+    "//MEDIUM:camera",
+    `if (mediumOn()) {
+    return mediumSurfacePathRadiance(
+      startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
+      startIncoming, maxBounces, true,
+    );
+  }`,
+  ],
+] as const;
+
+/** Only callers that ask keep the medium; BDPT and the rest compile the vacuum shader. */
+const withMediumHooks = (source: string): string => {
+  let hooked = source;
+  for (const [marker, code] of MEDIUM_HOOKS) {
+    if (hooked.split(marker).length !== 2) {
+      throw new Error(`scene.wgsl must carry ${marker} exactly once`);
+    }
+    hooked = hooked.replace(marker, code);
+  }
+  return `${hooked}\n${mediumWgsl}\n${mediumPathWgsl}`;
+};
+
 /** Keep sparse scenes on the original shader to avoid extra work and BDPT compile stalls. */
 export const composeScene = (
   withMesh: boolean,
@@ -86,8 +123,10 @@ export const composeScene = (
   geometricEmitterNormals = false,
   countNodeVisits = false,
   instanced = false,
+  withMedium = false,
 ): string => {
   let source = withSphereBvh ? withSphereTraversal() : sceneWgsl;
+  if (withMedium) source = withMediumHooks(source);
   if (!withMesh) return source;
   if (source.split(QUAD_SAMPLE).length !== 2) {
     throw new Error("scene.wgsl quad sampling changed");

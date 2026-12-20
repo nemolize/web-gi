@@ -49,6 +49,7 @@ const renderApp = (
       frameMs: 16,
       atrousVariant: "tiled-16",
       ...scenes,
+      daylight: false,
       meshTriangles: 0,
       meshBuildMs: null,
       sceneLoadFailure: null,

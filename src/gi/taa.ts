@@ -69,6 +69,17 @@ export const createTaaTargets = (
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
   const history = [texture("taa-history-0"), texture("taa-history-1")];
+  const mediumTexture = (label: string): GPUTexture =>
+    device.createTexture({
+      label,
+      size,
+      format: "rgba32float",
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+  const mediumHistory = [
+    mediumTexture("taa-medium-history-0"),
+    mediumTexture("taa-medium-history-1"),
+  ];
   const output = texture("taa-color");
   const mode = device.createBuffer({
     label: "taa-mode",
@@ -95,11 +106,13 @@ export const createTaaTargets = (
           output.createView(),
           { buffer: mode },
           surfaces.emission.createView(),
+          at(mediumHistory, 1 - p).createView(),
+          at(mediumHistory, p).createView(),
         ].map((resource, binding) => ({ binding, resource })),
       }),
     );
   return {
-    textures: [...history, output],
+    textures: [...history, ...mediumHistory, output],
     buffers: [mode],
     color: output.createView(),
     mode,
@@ -113,8 +126,13 @@ export const writeTaaMode = (
   device: GPUDevice,
   targets: TaaTargets,
   mode: TaaMode,
+  surfaces: boolean,
 ): void => {
-  device.queue.writeBuffer(targets.mode, 0, new Uint32Array([mode, 0, 0, 0]));
+  device.queue.writeBuffer(
+    targets.mode,
+    0,
+    new Uint32Array([mode, surfaces ? 1 : 0, 0, 0]),
+  );
 };
 
 const WORKGROUP = 8;
@@ -129,10 +147,13 @@ export const createTaaLayout = (device: GPUDevice): GPUBindGroupLayout => {
     visibility: compute,
     texture: { sampleType },
   });
-  const storage = (binding: number): GPUBindGroupLayoutEntry => ({
+  const storage = (
+    binding: number,
+    format: GPUTextureFormat = "rgba16float",
+  ): GPUBindGroupLayoutEntry => ({
     binding,
     visibility: compute,
-    storageTexture: { access: "write-only", format: "rgba16float" },
+    storageTexture: { access: "write-only", format },
   });
   return device.createBindGroupLayout({
     label: "taa",
@@ -147,6 +168,8 @@ export const createTaaLayout = (device: GPUDevice): GPUBindGroupLayout => {
       storage(7),
       { binding: 8, visibility: compute, buffer: { type: "uniform" } },
       texture(9, "float"),
+      texture(10, "unfilterable-float"),
+      storage(11, "rgba32float"),
     ],
   });
 };

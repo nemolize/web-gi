@@ -68,7 +68,6 @@ export type RenderSettings = SceneControlSettings & {
   readonly sunHour: number;
   readonly latitudeDeg: number;
   readonly longitudeDeg: number;
-  /** Replaces the scene's own fog in Reference PT on a daylight scene (`docs/medium.md`). */
   readonly fogEnabled: boolean;
   readonly fogVisibilityMetres: number;
   readonly fogScaleHeightMetres: number;
@@ -76,10 +75,27 @@ export type RenderSettings = SceneControlSettings & {
   readonly fogScatterLimit: number;
 };
 
+export const FOG_SCATTER_LIMIT_DEFAULT = 8;
+
+export const FOG_DEFAULTS = {
+  fogEnabled: false,
+  fogVisibilityMetres: 1000,
+  fogScaleHeightMetres: 100,
+  fogScatterLimit: FOG_SCATTER_LIMIT_DEFAULT,
+} as const satisfies Partial<RenderSettings>;
+
 export const FOG_VISIBILITY_RANGE = { min: 5, max: 10_000 } as const;
 export const FOG_SCALE_HEIGHT_RANGE = { min: 1, max: 1000 } as const;
 export const FOG_SCATTER_LIMIT_RANGE = { min: 1, max: 2048 } as const;
-export const FOG_SCATTER_LIMIT_DEFAULT = 8;
+export const rendersMedium = (
+  settings: Pick<RenderSettings, "mode" | "restirMethod">,
+): boolean => !(settings.mode === "restir" && settings.restirMethod === "bdpt");
+
+/** BDPT cannot draw fog: fog on makes ReSTIR's method PT fallback. */
+export const withFogMethod = (settings: RenderSettings): RenderSettings =>
+  settings.fogEnabled && !rendersMedium(settings)
+    ? { ...settings, restirMethod: "pt-fallback" }
+    : settings;
 
 export const SUN_AZIMUTH_RANGE = { min: -180, max: 180 } as const;
 export const SUN_ELEVATION_RANGE = { min: -20, max: 90 } as const;
@@ -189,6 +205,7 @@ export const sceneChangePatch = (
   current: SunTime & Exposure & Pick<RenderSettings, "scene">,
 ): Partial<RenderSettings> => ({
   scene,
+  ...FOG_DEFAULTS,
   ...exposurePatch(scene, current),
   ...sunTimePatch(current, SCENE_SUN_TIMES[scene] ?? {}),
 });
@@ -241,10 +258,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   sunHour: 15,
   latitudeDeg: TOKYO.latitudeDeg,
   longitudeDeg: TOKYO.longitudeDeg,
-  fogEnabled: false,
-  fogVisibilityMetres: 1000,
-  fogScaleHeightMetres: 100,
-  fogScatterLimit: FOG_SCATTER_LIMIT_DEFAULT,
+  ...FOG_DEFAULTS,
   ...DEFAULT_SCENE_CONTROLS,
 };
 

@@ -114,8 +114,10 @@ import {
   FLAG_HAS_WATER,
   harmlessChange,
   packFlags,
+  rendersMedium,
   requiresAccumulationReset,
   taaHistoryInvalidated,
+  withFogMethod,
 } from "@/gi/settings";
 import captureWgsl from "@/gi/shaders/capture.wgsl?raw";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
@@ -128,7 +130,6 @@ import { composeRasterGbuffer } from "@/gi/shaders/gbuffer-source";
 import illuminationFallbackWgsl from "@/gi/shaders/illumination-fallback.wgsl?raw";
 import lightingGbufferWgsl from "@/gi/shaders/lighting-gbuffer.wgsl?raw";
 import upsampleWgsl from "@/gi/shaders/lighting-upsample.wgsl?raw";
-import mediumWgsl from "@/gi/shaders/medium.wgsl?raw";
 import meshRasterWgsl from "@/gi/shaders/mesh-raster.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import pathTraceWgsl from "@/gi/shaders/path-trace.wgsl?raw";
@@ -192,6 +193,7 @@ export type RendererStats = {
   readonly atrousVariant: AtrousVariant | null;
   readonly shownScene: SelectableScene;
   readonly presentedScene: SelectableScene | null;
+  readonly daylight: boolean;
   readonly meshTriangles: number;
   readonly meshBuildMs: number | null;
   readonly sceneLoadFailure: {
@@ -626,7 +628,7 @@ const assembleTraversalPipelines = <
     },
     reference: compute(
       "reference",
-      `${waterWgsl}\n${mediumWgsl}\n${referenceMediumWgsl}\n${referenceWgsl}`,
+      `${waterWgsl}\n${referenceMediumWgsl}\n${referenceWgsl}`,
       layouts.reference,
     ),
     getUpsamplePipeline: () => {
@@ -640,7 +642,7 @@ const assembleTraversalPipelines = <
     getTaaPipeline: () => {
       taaPipeline ??= compute(
         "taa",
-        `${illuminationFallbackWgsl}\n${waterWgsl}\n${taaWgsl}`,
+        `${illuminationFallbackWgsl}\n${waterWgsl}\n${referenceMediumWgsl}\n${taaWgsl}`,
         layouts.taa,
       );
       return taaPipeline;
@@ -762,7 +764,7 @@ const createTracedModule = (
   createReportedModule(
     device,
     label,
-    `${commonWgsl}\n${composeScene(true, withSphereBvh, false, false, instanced)}\n${body}`,
+    `${commonWgsl}\n${composeScene(true, withSphereBvh, false, false, instanced, true)}\n${body}`,
   );
 
 const createSceneCompute =
@@ -1474,7 +1476,8 @@ export class GiRenderer {
     };
   }
 
-  setSettings(next: RenderSettings): void {
+  setSettings(requested: RenderSettings): void {
+    const next = withFogMethod(requested);
     if (this.bdptFrameActive) {
       const requested = this.bdptDeferredSettings ?? this.settings;
       if (JSON.stringify(requested) !== JSON.stringify(next)) {
@@ -1759,6 +1762,7 @@ export class GiRenderer {
       atrousVariant: this.atrousVariant,
       shownScene: this.shownScene,
       presentedScene: this.presentedScene,
+      daylight: this.scene.sky.atmosphere !== undefined,
       meshTriangles: storedTriangleCount(this.scene),
       meshBuildMs: this.scene.mesh?.buildMs ?? null,
       sceneLoadFailure: this.sceneLoadFailure,
@@ -2509,6 +2513,15 @@ export class GiRenderer {
     );
   }
 
+  /** The TAA pass keeps the in-scatter's history, whatever the anti-aliasing setting. */
+  private accumulatesMediumInTaa(): boolean {
+    return (
+      this.settings.mode !== "reference" &&
+      rendersMedium(this.settings) &&
+      this.scene.sky.atmosphere !== undefined
+    );
+  }
+
   private writeUniforms(
     basis: CameraBasis,
     targets: Targets,
@@ -2623,8 +2636,9 @@ export class GiRenderer {
     if (!this.prepareBdpt(targets)) return;
     const renderedScene = this.shownScene;
     const basis = cameraBasis(camera, targets.width / targets.height);
-    const taaActive =
+    const taaSurfaces =
       output === "present" && activeAntiAliasing(this.settings) === "taa";
+    const taaActive = taaSurfaces || this.accumulatesMediumInTaa();
     const taaFrameMode: TaaMode = taaActive
       ? taaMode({
           previousRecorded: this.taaPreviousRecorded,
@@ -2833,21 +2847,21 @@ export class GiRenderer {
     sharedPass?.end();
 
     const recordPresentation = () => {
+      if (taaActive) {
+        writeTaaMode(this.device, targets.taa, taaFrameMode, taaSurfaces);
+        recordTaa(
+          encoder,
+          traversal.getTaaPipeline(),
+          this.sceneBindGroup,
+          at(
+            reduced ? requireReduced(targets.taa.reduced) : targets.taa.full,
+            parity,
+          ),
+          targets,
+          timestampWrites("taa"),
+        );
+      }
       if (output === "present") {
-        if (taaActive) {
-          writeTaaMode(this.device, targets.taa, taaFrameMode);
-          recordTaa(
-            encoder,
-            traversal.getTaaPipeline(),
-            this.sceneBindGroup,
-            at(
-              reduced ? requireReduced(targets.taa.reduced) : targets.taa.full,
-              parity,
-            ),
-            targets,
-            timestampWrites("taa"),
-          );
-        }
         if (this.settings.autoExposure) {
           const pass = encoder.beginComputePass(timestampWrites("meter"));
           pass.setPipeline(this.variant.pipelines.meter);
@@ -3417,10 +3431,17 @@ export class GiRenderer {
     const camera = this.lastCamera;
     if (targets === null || camera === null) return null;
     const basis = cameraBasis(camera, targets.width / targets.height);
+    const { settings } = this;
     const referenceDetails = {
       atrousVariant: this.atrousVariant,
       scene: this.shownScene,
-      maxBounces: this.settings.maxBounces,
+      maxBounces: settings.maxBounces,
+      sunAzimuthDeg: settings.sunAzimuthDeg,
+      sunElevationDeg: settings.sunElevationDeg,
+      fogEnabled: settings.fogEnabled,
+      fogVisibilityMetres: settings.fogVisibilityMetres,
+      fogScaleHeightMetres: settings.fogScaleHeightMetres,
+      fogScatterLimit: settings.fogScatterLimit,
       width: targets.width,
       height: targets.height,
       camera: basis,
@@ -3490,10 +3511,12 @@ export class GiRenderer {
       targets === null ||
       this.deviceIsLost ||
       this.accumFrames === 0 ||
-      (composited && !this.taaPreviousRecorded)
+      ((composited || this.accumulatesMediumInTaa()) &&
+        !this.taaPreviousRecorded)
     ) {
       return null;
     }
+    composited ||= this.accumulatesMediumInTaa();
 
     const capture = this.ensureCapture(targets);
     const pipelines = this.ensureCapturePipelines();

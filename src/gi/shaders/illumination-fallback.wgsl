@@ -16,7 +16,7 @@ fn fallbackRadiance(pixel: vec2u, x: vec3f, packedNormal: vec4f) -> vec3f {
   );
   let toggles = uni.flags & (FLAG_DI_ENABLED | FLAG_GI_ENABLED);
   if (materialIndex > 0u || (uni.flags & FLAG_PATH_TRACED) != 0u
-    || toggles == (FLAG_DI_ENABLED | FLAG_GI_ENABLED)) {
+    || toggles == (FLAG_DI_ENABLED | FLAG_GI_ENABLED) || uni.mediumScale.z > 0.5) {
     return radiance;
   }
   // Replaying the seed reproduces the path's first light sample.

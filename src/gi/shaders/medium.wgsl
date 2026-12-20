@@ -1,6 +1,11 @@
-// The air, aerosol and fog of a daylight scene as Reference PT's medium sees
+// The air, aerosol and fog of a daylight scene as the medium-capable methods see
 // them (docs/medium.md, docs/adr/0021): coefficients, transmittance and phase
-// functions. The tracking and the path integrator are in `reference-medium.wgsl`.
+// functions. The tracking and the path integrator are in `medium-path.wgsl`.
+
+/** The medium is on for this frame's method and scene. */
+fn mediumOn() -> bool {
+  return uni.mediumScale.z > 0.5;
+}
 
 const MEDIUM_AIR_SCATTERING_R: f32 = 5.802e-6;
 const MEDIUM_AIR_SCATTERING_G: f32 = 13.558e-6;
@@ -111,6 +116,29 @@ fn sunFogTransmittance(p: vec3f) -> f32 {
     depth += -h;
   }
   return exp(-uni.mediumFog.x * depth / rise);
+}
+
+/** Transmittance of the fog alone along a finite segment; `dir` is a unit vector, `length` in scene units. */
+fn fogTransmittance(start: vec3f, dir: vec3f, length: f32) -> f32 {
+  if (uni.mediumFog.x <= 0.0) {
+    return 1.0;
+  }
+  let lengthMetres = length * uni.mediumScale.x;
+  return exp(-uni.mediumFog.x
+    * densityIntegral(uni.mediumFog.y, mediumHeight(start), dir.y * lengthMetres, lengthMetres));
+}
+
+/** What fog lets through of the sky along a ray that escapes: the sky already holds the air and aerosol. */
+fn fogEscapeTransmittance(start: vec3f, dir: vec3f) -> f32 {
+  return fogTransmittance(start, dir, fogEscapeLength(start, dir));
+}
+
+/** The factor a segment from `origin` along unit `dir` of squared length `dist2` multiplies the light it carries by. */
+fn mediumSegmentTransmittance(origin: vec3f, dir: vec3f, dist2: f32) -> vec3f {
+  if (!mediumOn()) {
+    return vec3f(1.0);
+  }
+  return mediumTransmittance(origin, dir, sqrt(dist2));
 }
 
 // ---------------------------------------------------------------- phase functions

@@ -385,25 +385,79 @@ test("changing the fog restarts accumulation", async ({ page }) => {
   expect(result.after).toBe(0);
 });
 
-test("the fog panel switches Reference PT's fog on and restarts accumulation", async ({
+test("the fog panel of a daylight scene switches fog on in every method and restarts accumulation", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await startRenderer(page);
+  const fogSection = page.getByRole("region", { name: "Fog" });
+  // The Cornell box the page opens on is not a daylight scene.
+  await expect(fogSection).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "Renderer" })
+    .getByLabel("Scene")
+    .selectOption("outdoor");
+  await expect(fogSection).toBeVisible();
+  for (const mode of ["Reference PT", "Denoised PT", "ReSTIR"]) {
+    await page.getByRole("radio", { name: mode, exact: true }).click();
+    const fog = fogSection.getByRole("checkbox", { name: "Enabled" });
+    await expect(fog).toBeVisible();
+    await expect(page.getByRole("slider", { name: "Visibility" })).toHaveCount(
+      0,
+    );
+    await page.waitForFunction(() => globalThis.__gi.accumFrames() >= 20);
+    await fog.check();
+    await expect(
+      page.getByRole("slider", { name: "Visibility" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("slider", { name: "Layer height" }),
+    ).toBeVisible();
+    const after = await page.evaluate(() => globalThis.__gi.accumFrames());
+    expect(after).toBeLessThan(20);
+    await fog.uncheck();
+  }
+});
+
+test("choosing ReSTIR BDPT with fog on selects ReSTIR + PT fallback and says why", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   await startRenderer(page);
+  await page
+    .getByRole("region", { name: "Renderer" })
+    .getByLabel("Scene")
+    .selectOption("outdoor");
   const fogSection = page.getByRole("region", { name: "Fog" });
-  await expect(fogSection).toHaveCount(0);
-  await page.getByRole("radio", { name: "Reference PT" }).click();
-  const fog = fogSection.getByRole("checkbox", { name: "Enabled" });
-  await expect(fog).toBeVisible();
-  await expect(page.getByRole("slider", { name: "Visibility" })).toHaveCount(0);
-  await page.waitForFunction(() => globalThis.__gi.accumFrames() >= 20);
-  await fog.check();
-  await expect(page.getByRole("slider", { name: "Visibility" })).toBeVisible();
+  const method = page
+    .getByRole("region", { name: "Renderer" })
+    .getByLabel("ReSTIR method");
+  await method.selectOption("bdpt");
+  await expect(method).toHaveValue("bdpt");
+  await fogSection.getByRole("checkbox", { name: "Enabled" }).check();
+  await expect(method).toHaveValue("pt-fallback");
+  await method.selectOption("bdpt");
+  await expect(method).toHaveValue("pt-fallback");
   await expect(
-    page.getByRole("slider", { name: "Layer height" }),
+    page.getByText(/cannot draw it, so choosing BDPT/),
   ).toBeVisible();
-  const after = await page.evaluate(() => globalThis.__gi.accumFrames());
-  expect(after).toBeLessThan(20);
+});
+
+test("changing the scene turns the fog off again", async ({ page }) => {
+  test.setTimeout(120_000);
+  await startRenderer(page);
+  await page
+    .getByRole("region", { name: "Renderer" })
+    .getByLabel("Scene")
+    .selectOption("outdoor");
+  const fogSection = page.getByRole("region", { name: "Fog" });
+  const fog = fogSection.getByRole("checkbox", { name: "Enabled" });
+  await fog.check();
+  await page
+    .getByRole("region", { name: "Renderer" })
+    .getByLabel("Scene")
+    .selectOption("windowRoom");
+  await expect(fog).not.toBeChecked();
 });
 
 test("the panel's scattering limit changes the render of a dense fog", async ({

@@ -552,7 +552,7 @@ fn directContribution(
   if (cosX <= 0.0 || cosL <= 0.0) {
     return vec3f(0.0);
   }
-  return albedo * INV_PI * q.emission.xyz * (cosX * cosL / dist2);
+  return albedo * INV_PI * q.emission.xyz * (cosX * cosL / dist2)/*MEDIUM:direct*/;
 }
 
 /** RIS target function for direct lighting: visibility is deferred to shading. */
@@ -585,7 +585,7 @@ fn giContribution(x: vec3f, n: vec3f, albedo: vec3f, r: GiReservoir) -> vec3f {
   if (cosX <= 0.0 || cosY <= 0.0) {
     return vec3f(0.0);
   }
-  return albedo * INV_PI * r.radiance.xyz * cosX;
+  return albedo * INV_PI * r.radiance.xyz * cosX/*MEDIUM:gi*/;
 }
 
 fn giTargetPdf(x: vec3f, n: vec3f, albedo: vec3f, r: GiReservoir) -> f32 {
@@ -676,8 +676,8 @@ fn glassScatterDirection(
 
 /**
  * The last allowed diffuse vertex still sends one ray to see whether it
- * escapes; a finite-surface hit there ends the path. Reference PT's
- * `mediumPathRadiance` (`reference-medium.wgsl`) is this loop's twin.
+ * escapes; a finite-surface hit there ends the path. `mediumPathRadiance`
+ * (`medium-path.wgsl`) is this loop's twin.
  */
 fn tracePath(
   startPos: vec3f,
@@ -790,6 +790,7 @@ fn pathRadiance(
   startIncoming: vec3f,
   maxBounces: u32,
 ) -> vec3f {
+  //MEDIUM:path
   return tracePath(
     startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
     startIncoming, maxBounces, true, false,
@@ -806,6 +807,7 @@ fn cameraPathRadiance(
   startIncoming: vec3f,
   maxBounces: u32,
 ) -> vec3f {
+  //MEDIUM:camera
   return tracePath(
     startPos, startNormal, startAlbedo, startMaterialIndex, startFrontFace,
     startIncoming, maxBounces, true, true,

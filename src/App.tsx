@@ -151,6 +151,7 @@ export const App = () => {
         <ControlPanel
           settings={settings}
           presentedScene={stats.presentedScene}
+          daylight={stats.daylight}
           updateSettings={updateSettings}
           resetView={resetView}
           joysticksVisible={joysticksVisible}

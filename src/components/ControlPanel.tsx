@@ -181,6 +181,8 @@ const Select = <T extends string>({
 export type ControlPanelProps = {
   readonly settings: RenderSettings;
   readonly presentedScene: SelectableScene | null;
+  /** The shown scene is a daylight scene, the only kind that has haze and fog. */
+  readonly daylight: boolean;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly resetView: () => void;
   readonly meteredExposure: number;
@@ -192,6 +194,7 @@ type SettingsSectionsProps = Pick<
   ControlPanelProps,
   | "settings"
   | "presentedScene"
+  | "daylight"
   | "updateSettings"
   | "resetView"
   | "meteredExposure"
@@ -203,6 +206,7 @@ const SettingsSections = memo(
   ({
     settings,
     presentedScene,
+    daylight,
     updateSettings,
     resetView,
     meteredExposure,
@@ -247,6 +251,12 @@ const SettingsSections = memo(
                   updateSettings({ restirMethod });
                 }}
               />
+              {daylight && settings.fogEnabled && (
+                <p className="mt-1 text-xs text-neutral-400">
+                  Fog is on and ReSTIR BDPT cannot draw it, so choosing BDPT
+                  selects ReSTIR + PT fallback.
+                </p>
+              )}
             </Pinnable>
           )}
           <Pinnable id="scene" label="Scene">
@@ -337,7 +347,7 @@ const SettingsSections = memo(
           </p>
         </Section>
 
-        {settings.mode === "reference" && (
+        {daylight && (
           <Section title="Fog" pinSection="Fog">
             <Pinnable id="fogEnabled" label="Enabled" group="Fog">
               <Toggle
@@ -405,6 +415,12 @@ const SettingsSections = memo(
               the fog. The default is a fast preview, darker in a dense fog; the
               maximum is the reference level, many times slower.
             </p>
+            {bdpt && (
+              <p className="text-xs text-neutral-400">
+                ReSTIR BDPT draws no haze or fog. Turning fog on switches the
+                method to ReSTIR + PT fallback.
+              </p>
+            )}
           </Section>
         )}
 
@@ -791,6 +807,7 @@ const SettingsSections = memo(
 export const ControlPanel = ({
   settings,
   presentedScene,
+  daylight,
   updateSettings,
   resetView,
   meteredExposure,
@@ -961,6 +978,7 @@ export const ControlPanel = ({
         <SettingsSections
           settings={settings}
           presentedScene={presentedScene}
+          daylight={daylight}
           updateSettings={updateSettings}
           resetView={resetView}
           meteredExposure={meteredExposure}

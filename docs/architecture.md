@@ -111,6 +111,22 @@ The linear capture bypasses TAA and the display filters. Tests can read TAA's
 output before exposure with `__gi.captureComposited()`. Reference PT and ReSTIR
 BDPT bypass TAA and the display filters.
 
+### The medium resolve
+
+On a daylight scene every method that renders the medium (all but ReSTIR BDPT
+and Reference PT, which carries its own; [medium](medium.md), ADR 0022) also
+runs this pass, whatever the anti-aliasing setting. With `taa` off the pass
+only composites: no sub-pixel offset and no surface history (the shader's
+`taaParams.surfaces` is 0), so the fresh `illumination * albedo + emission` is
+what a non-TAA frame would show, times the camera segment's transmittance. The
+light that segment scatters into the ray is added from its own float32 history,
+averaged over up to `maxHistory` still frames: those samples are far noisier
+than a surface's, and the half-float history would lose their small increments.
+The display filters (FXAA, SMAA) still run on the result, and the linear
+capture reads the pass's output (`captureComposited`'s image) instead of the
+uncomposited one, since the medium exists only there. While the camera moves the
+in-scatter history carries at most 4 frames, as the surface history does.
+
 ## Mesh primary visibility
 
 In a scene with a triangle mesh, a render pass (`mesh-raster.wgsl`) draws the
