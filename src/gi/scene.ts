@@ -1,5 +1,9 @@
 import { SOLAR_IRRADIANCE } from "@/gi/atmosphere";
 import {
+  FESTIVAL_SHRINE_SCALE,
+  FESTIVAL_SHRINE_TIME,
+} from "@/gi/festival-shrine";
+import {
   GENERATED_TERRAIN_SCALE,
   GENERATED_TERRAIN_TIME,
 } from "@/gi/generated-terrain";
@@ -240,6 +244,7 @@ export const MESH_SCENE_VARIANTS = [
   "sunsetDunes",
   "rooftopCity",
   "generatedTerrain",
+  "festivalShrine",
   "bistro",
   "sponza",
   "whiteRoom",
@@ -296,6 +301,7 @@ export const SCENE_LABELS: Record<SelectableScene, string> = {
   instancingVending: "Instancing baseline: 1,000 vending machines",
   streetLowOccluders: "Ray offsets: 20 cm and 50 cm boxes",
   generatedTerrain: "Generated terrain",
+  festivalShrine: "Festival shrine",
 };
 
 /**
@@ -1029,6 +1035,9 @@ export const buildGeneratedTerrainScene = (mesh: SceneMesh): Scene =>
     GENERATED_TERRAIN_TIME,
     GENERATED_TERRAIN_SCALE,
   );
+
+export const buildFestivalShrineScene = (mesh: SceneMesh): Scene =>
+  buildTimedDaylightScene(mesh, FESTIVAL_SHRINE_TIME, FESTIVAL_SHRINE_SCALE);
 
 const packedQuadCount = (scene: Scene): number =>
   scene.quads.length + scene.lights.filter((light) => light.meshEmitter).length;

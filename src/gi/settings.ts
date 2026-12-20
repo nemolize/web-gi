@@ -1,3 +1,4 @@
+import { FESTIVAL_SHRINE_TIME } from "@/gi/festival-shrine";
 import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
 import { INSTANCING_FIXTURE_TIME } from "@/gi/instancing-fixtures";
 import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
@@ -142,6 +143,7 @@ const SCENE_SUN_TIMES: Partial<Record<SelectableScene, Partial<SunTime>>> = {
   instancingVending: INSTANCING_FIXTURE_TIME,
   streetLowOccluders: STREET_LOW_OCCLUDERS_TIME,
   generatedTerrain: GENERATED_TERRAIN_TIME,
+  festivalShrine: FESTIVAL_SHRINE_TIME,
   sanFrancisco: SAN_FRANCISCO_TIME,
   berlin: BERLIN_TIME,
 };

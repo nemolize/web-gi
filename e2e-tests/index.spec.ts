@@ -338,7 +338,7 @@ test("offers every picker scene and switches between them", async ({
 
   const scene = page.locator("#render-controls").getByLabel("Scene");
   await expect(scene).toHaveValue("classic");
-  await expect(scene.locator("option")).toHaveCount(25);
+  await expect(scene.locator("option")).toHaveCount(26);
   await expect(scene.locator('option[value="sponza"]')).toHaveText("Sponza");
   await expect(scene.locator('option[value="whiteRoom"]')).toHaveText(
     "The White Room",
@@ -387,6 +387,14 @@ test("offers every picker scene and switches between them", async ({
       .locator("#render-controls")
       .getByRole("slider", { name: "Time of day" }),
   ).toHaveValue("14.5");
+
+  await scene.selectOption({ label: "Festival shrine" });
+  await expect(scene).toHaveValue("festivalShrine");
+  await expect(
+    page
+      .locator("#render-controls")
+      .getByRole("slider", { name: "Time of day" }),
+  ).toHaveValue("18.5");
 
   await scene.selectOption({ label: "Generated terrain" });
   await expect(scene).toHaveValue("generatedTerrain");

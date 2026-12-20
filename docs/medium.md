@@ -26,6 +26,7 @@ Where a converter fixes the size, the value comes from it. Otherwise it is a rep
 | Bistro                                        |              50 |                0 | representative: its tallest geometry, 0.55 units, is then about 28 m, a five-storey building               |
 | The White Room                                |             3.4 |             0.18 | representative: floor at `y = 0.18` and ceiling at `y = 0.965` of the published mesh, taken as 2.7 m apart |
 | Rooftop city, generated terrain, sunset dunes |              50 |      0, 0, -0.19 | representative: 0.3 to 0.8-unit blocks (15 to 40 m); dunes 0.6 units (30 m), reference at their troughs    |
+| Festival shrine                               |              10 |                0 | representative: a lantern 0.5 units tall is 0.05 units; a torii 6 m is 0.6 units, a pagoda 21 m is 2.1     |
 | Outdoor, sphere field, Menger sponge          |              10 |    0, 0.24, 0.22 | representative: props 0.1 to 0.3 units tall; reference at the ground                                       |
 | Window room                                   |               5 |                0 | representative: a room one unit wide                                                                       |
 
