@@ -3,7 +3,7 @@ import {
   STALL_KINDS,
   type StallKind,
 } from "@/gi/festival-shrine-goods";
-import { AVENUE, MAP_X } from "@/gi/festival-shrine-map";
+import { AVENUE, MAP_X, MILLS } from "@/gi/festival-shrine-map";
 import {
   LANTERN_FRAME_ID,
   LANTERN_PAPER_ID,
@@ -197,12 +197,15 @@ const STALL_STEP = 3.3;
 const SANDO_CLEAR = 8.5;
 const BRIDGE_CLEARANCE = 3.2;
 
+const MILL_CLEARANCE = 6;
+
 const onAvenueEdge = (x: number, z: number): boolean =>
-  Math.abs(z - AVENUE.z) < AVENUE.halfWidth + 5 &&
-  (Math.abs(x) < SANDO_CLEAR ||
-    [-AVENUE.halfWidth, 0, AVENUE.halfWidth].some((dz) =>
-      nearWater(x, AVENUE.z + dz, BRIDGE_CLEARANCE),
-    ));
+  MILLS.some(([mx, mz]) => Math.hypot(x - mx, z - mz) < MILL_CLEARANCE) ||
+  (Math.abs(z - AVENUE.z) < AVENUE.halfWidth + 5 &&
+    (Math.abs(x) < SANDO_CLEAR ||
+      [-AVENUE.halfWidth, 0, AVENUE.halfWidth].some((dz) =>
+        nearWater(x, AVENUE.z + dz, BRIDGE_CLEARANCE),
+      )));
 
 const onPadPath = (x: number, z: number): boolean =>
   ESTATE_PADS.some((pad) =>

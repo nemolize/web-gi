@@ -1,3 +1,4 @@
+import { HILL_BASE, HILL_TOP_RATIO, HILLS } from "@/gi/festival-shrine-hills";
 import { materialId, MATERIALS } from "@/gi/festival-shrine-materials";
 import { STALLS } from "@/gi/festival-shrine-props";
 import type { Builder, Point } from "@/gi/festival-shrine-shapes";
@@ -192,24 +193,15 @@ export const BAMBOO: readonly (readonly [number, number])[] = [
   [-30, 4],
 ];
 
-const HILLS: readonly (readonly [number, number, number, number])[] = [
-  [-70, -100, 26, 20],
-  [-40, -104, 24, 18],
-  [-8, -106, 28, 24],
-  [26, -102, 26, 20],
-  [58, -100, 26, 19],
-  [80, -96, 18, 15],
-];
-
 export const appendHills = ({ sink }: Builder): void => {
   for (const [cx, cz, radius, height] of HILLS)
     appendFrustum(sink, materialId("hill"), {
       cx,
       cz,
-      y0: -2,
+      y0: HILL_BASE,
       y1: height,
       r0: radius,
-      r1: radius * 0.18,
+      r1: radius * HILL_TOP_RATIO,
       sides: 16,
       smooth: true,
       topCap: true,

@@ -1,4 +1,4 @@
-import { AVENUE } from "@/gi/festival-shrine-map";
+import { AVENUE, millHillRaw, MILLS } from "@/gi/festival-shrine-map";
 import { materialId, MATERIALS } from "@/gi/festival-shrine-materials";
 import type { Builder, Point, ShapeSink } from "@/gi/festival-shrine-shapes";
 import {
@@ -27,7 +27,7 @@ const coreDistance = (x: number, z: number): number => {
   return Math.hypot(dx, dz);
 };
 
-const waterDistance = (x: number, z: number): number => {
+const pondDistance = (x: number, z: number): number => {
   let best = Infinity;
   for (const pond of PONDS)
     best = Math.min(
@@ -35,6 +35,11 @@ const waterDistance = (x: number, z: number): number => {
       (Math.hypot((x - pond.cx) / pond.rx, (z - pond.cz) / pond.rz) - 1) *
         Math.min(pond.rx, pond.rz),
     );
+  return best;
+};
+
+const waterDistance = (x: number, z: number): number => {
+  let best = pondDistance(x, z);
   for (const { path, width } of STREAM_PATHS)
     for (const [px, , pz] of path)
       best = Math.min(best, Math.hypot(px - x, pz - z) - width / 2);
@@ -55,9 +60,13 @@ export const terrainHeight = (x: number, z: number): number => {
     z > CORE[3] ? Math.max(0, Math.abs(x) - ROAD_HALF_WIDTH) : Infinity,
   );
   const rise = smooth(0, RISE_DISTANCE, away);
-  if (rise === 0) return 0;
+  const hill = millHillRaw(x, z);
+  if (rise === 0 && hill < 1e-4) return 0;
+  const mask = padMask(x, z);
+  const brookHill = hill * mask * smooth(1, 6, pondDistance(x, z));
+  if (rise === 0) return brookHill;
   return (
-    rise * smooth(2, 14, waterDistance(x, z)) * padMask(x, z) * relief(x, z)
+    brookHill + rise * smooth(2, 14, waterDistance(x, z)) * mask * relief(x, z)
   );
 };
 
@@ -70,7 +79,12 @@ export const ESTATE_PADS: readonly Pad[] = [
   [42, -22, 7],
 ];
 
-export const PADS: readonly Pad[] = ESTATE_PADS;
+const MILL_PAD_RADIUS = 5;
+
+export const PADS: readonly Pad[] = [
+  ...ESTATE_PADS,
+  ...MILLS.map(([x, z]): Pad => [x, z, MILL_PAD_RADIUS]),
+];
 
 const AVENUE_Z = AVENUE.z;
 const AVENUE_HALF_WIDTH = AVENUE.halfWidth;

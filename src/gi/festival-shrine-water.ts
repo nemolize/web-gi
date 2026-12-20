@@ -259,6 +259,8 @@ export const STREAMS: readonly Stream[] = [
   },
   {
     points: [
+      [-50.5, 15.2],
+      [-47, 14.8],
       [-44, 14.5],
       [-41.5, 14.8],
       [-39.5, 15.3],
@@ -271,6 +273,8 @@ export const STREAMS: readonly Stream[] = [
   },
   {
     points: [
+      [-51, 19],
+      [-47.5, 18.7],
       [-44, 18.5],
       [-41.5, 19.1],
       [-38.5, 19.8],
@@ -281,6 +285,8 @@ export const STREAMS: readonly Stream[] = [
   },
   {
     points: [
+      [-51, 22.2],
+      [-48, 21.8],
       [-45, 21.5],
       [-42, 21.1],
       [-39, 20.5],
@@ -299,6 +305,8 @@ export const STREAMS: readonly Stream[] = [
   },
   {
     points: [
+      [50.5, 15.2],
+      [47, 14.8],
       [44, 14.5],
       [41.5, 14.8],
       [39.5, 15.3],
@@ -311,6 +319,8 @@ export const STREAMS: readonly Stream[] = [
   },
   {
     points: [
+      [51, 19],
+      [47.5, 18.7],
       [44, 18.5],
       [41.5, 19.1],
       [38.5, 19.8],
@@ -321,6 +331,8 @@ export const STREAMS: readonly Stream[] = [
   },
   {
     points: [
+      [51, 22.2],
+      [48, 21.8],
       [45, 21.5],
       [42, 21.1],
       [39, 20.5],
@@ -406,7 +418,10 @@ export const nearWater = (x: number, z: number, margin: number): boolean =>
 
 const UP: Point = [0, 1, 0];
 
-export const appendWaterSurfaces = ({ sink }: Builder): void => {
+export const appendWaterSurfaces = (
+  { sink }: Builder,
+  surfaceAt: (x: number, z: number) => number = () => WATER_LEVEL,
+): void => {
   for (const pond of PONDS) {
     const ring = outline(pond, 28);
     ring.forEach((a, i) => {
@@ -430,8 +445,9 @@ export const appendWaterSurfaces = ({ sink }: Builder): void => {
       const len = Math.hypot(dx, dz) || 1;
       const nx = (-dz / len) * (width / 2);
       const nz = (dx / len) * (width / 2);
-      const left: Point = [p[0] + nx, WATER_LEVEL, p[2] + nz];
-      const right: Point = [p[0] - nx, WATER_LEVEL, p[2] - nz];
+      const y = Math.max(WATER_LEVEL, surfaceAt(p[0], p[2]));
+      const left: Point = [p[0] + nx, y, p[2] + nz];
+      const right: Point = [p[0] - nx, y, p[2] - nz];
       return { left, right };
     });
     for (let i = 0; i + 1 < edges.length; i++) {

@@ -13,6 +13,7 @@ import {
   type TriangleRange,
   WATER_ID,
 } from "@/gi/festival-shrine";
+import { MILLS } from "@/gi/festival-shrine-map";
 import { MATERIAL_NAMES } from "@/gi/festival-shrine-materials";
 import { STALLS } from "@/gi/festival-shrine-props";
 import { ESTATE_PADS, padPathPoints, PADS } from "@/gi/festival-shrine-terrain";
@@ -322,7 +323,7 @@ describe("Festival shrine camera preset", () => {
 
 describe("Festival shrine market and lanterns", () => {
   it("runs a market of dozens of stalls with uneven sizes, none standing in water", () => {
-    expect(STALLS.length).toBeGreaterThan(40);
+    expect(STALLS.length).toBeGreaterThan(30);
     expect(STALLS.filter(({ cx, cz }) => nearWater(cx, cz, 0))).toEqual([]);
   });
 
@@ -368,15 +369,15 @@ describe("Festival shrine estate", () => {
 });
 
 describe("Festival shrine buildings", () => {
-  it("stands every building pad clear of the water and the stalls", () => {
-    for (const [x, z, r] of PADS) {
-      expect(nearWater(x, z, r * 0.8), `pad ${x},${z} by water`).toBe(false);
+  it("stands every building pad clear of the stalls, and every estate pad clear of the water", () => {
+    for (const [x, z, r] of PADS)
       expect(
         STALLS.filter((s) => Math.hypot(s.cx - x, s.cz - z) < r * 0.8),
         `pad ${x},${z} by stalls`,
       ).toEqual([]);
-    }
-    expect(PADS.length).toBe(4);
+    for (const [x, z, r] of ESTATE_PADS)
+      expect(nearWater(x, z, r * 0.8), `pad ${x},${z} by water`).toBe(false);
+    expect(PADS.length).toBe(ESTATE_PADS.length + MILLS.length);
   });
 });
 

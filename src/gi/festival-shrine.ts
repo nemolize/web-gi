@@ -29,6 +29,7 @@ import {
   BAMBOO,
   MAPLES,
 } from "@/gi/festival-shrine-ground";
+import { hillHeight } from "@/gi/festival-shrine-hills";
 import { MAP_X, MAP_Z_NORTH, MAP_Z_SOUTH } from "@/gi/festival-shrine-map";
 import {
   MATERIAL_NAMES,
@@ -70,7 +71,7 @@ import {
   TORII,
   toriiLanterns,
 } from "@/gi/festival-shrine-structures";
-import { appendTerrain } from "@/gi/festival-shrine-terrain";
+import { appendTerrain, terrainHeight } from "@/gi/festival-shrine-terrain";
 import { buildPlantAtlas, plantTexture } from "@/gi/festival-shrine-texture";
 import {
   appendWaterBanks,
@@ -120,6 +121,15 @@ export type FestivalParts = {
 };
 
 const MAP_SIDE_DEPTH = 8;
+const BROOK_LIFT = 0.18;
+const RIVER_LIFT = 0.4;
+
+const riverSurface = (x: number, z: number): number => {
+  const mountain = hillHeight(x, z);
+  if (mountain > 0.3) return mountain + RIVER_LIFT;
+  const ground = terrainHeight(x, z);
+  return ground > 0.05 ? ground + BROOK_LIFT : 0;
+};
 
 const POLE_ROWS_Z = [7, 0, -12, -18, -30] as const;
 const POLE_X = 3.7;
@@ -211,7 +221,7 @@ export const makeFestivalShrine = (
     pagodaRoofs = appendPagoda(builder);
   });
   const pond = part(builder, () => {
-    appendWaterSurfaces(builder);
+    appendWaterSurfaces(builder, riverSurface);
   });
 
   const stalls: TriangleRange[] = [];

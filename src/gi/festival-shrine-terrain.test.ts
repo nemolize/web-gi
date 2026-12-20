@@ -18,7 +18,7 @@ const grid = (
 
 describe("Festival shrine terrain", () => {
   it("stays flat around the shrine, the road, the water and the building pads", () => {
-    for (const [x, z] of grid(-40, 40, -80, 36, 4))
+    for (const [x, z] of grid(-30, 30, -80, 36, 4))
       expect(terrainHeight(x, z)).toBe(0);
     for (let z = 40; z < 198; z += 6)
       for (const x of [-9, -3, 0, 3, 9]) expect(terrainHeight(x, z)).toBe(0);
