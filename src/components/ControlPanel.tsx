@@ -14,6 +14,7 @@ import { SceneControlsSection } from "@/components/SceneControlsSection";
 import { SceneCredit } from "@/components/SceneCredit";
 import { clamp } from "@/gi/math";
 import { meshSceneSource } from "@/gi/mesh-models";
+import { MOON_AGE_RANGE } from "@/gi/moon";
 import type { SelectableScene } from "@/gi/scene";
 import {
   BENCHMARK_ONLY_SCENES,
@@ -329,11 +330,25 @@ const SettingsSections = memo(
               }}
             />
           </Pinnable>
+          <Pinnable id="moonAge" label="Moon age">
+            <Slider
+              label="Moon age"
+              value={settings.moonAgeDays}
+              min={MOON_AGE_RANGE.min}
+              max={MOON_AGE_RANGE.max}
+              step={0.1}
+              format={(days) => `${days.toFixed(1)} d`}
+              onChange={(moonAgeDays) => {
+                updateSettings({ moonAgeDays });
+              }}
+            />
+          </Pinnable>
           <p className="text-xs text-neutral-400">
             Only scenes with a sun respond. The clock is that of the time zone
             nearest the longitude. The sun is drawn at its true size, about half
             a degree across; the glare makes it easy to find. Sunlight through
-            glass casts no caustics.
+            glass casts no caustics. After dark the moon lights the scene when
+            it is up; its age counts days since new moon (about 14.8 is full).
           </p>
         </Section>
 

@@ -75,13 +75,13 @@ export const skyRadianceFromTable = (
   return vec3(blend(0), blend(1), blend(2));
 };
 
-let cached:
-  | {
-      readonly model: AtmosphereModel;
-      readonly key: string;
-      readonly table: Float32Array;
-    }
-  | undefined;
+/** The sun's table and the moon's table are both live, so one entry would rebuild every frame. */
+const CACHED_TABLES = 2;
+const cached: {
+  readonly model: AtmosphereModel;
+  readonly key: string;
+  readonly table: Float32Array;
+}[] = [];
 
 export const skyTable = (
   model: AtmosphereModel,
@@ -89,12 +89,16 @@ export const skyTable = (
   incident: Vec3 = SOLAR_IRRADIANCE,
 ): Float32Array => {
   const key = `${String(sunElevationDeg)} ${String(incident.x)} ${String(incident.y)} ${String(incident.z)}`;
-  if (cached?.key !== key || cached.model !== model) {
-    cached = {
-      model,
-      key,
-      table: buildSkyTable(model, sunElevationDeg, incident),
-    };
-  }
-  return cached.table;
+  const at = cached.findIndex(
+    (entry) => entry.key === key && entry.model === model,
+  );
+  const [hit] = at < 0 ? [] : cached.splice(at, 1);
+  const entry = hit ?? {
+    model,
+    key,
+    table: buildSkyTable(model, sunElevationDeg, incident),
+  };
+  cached.unshift(entry);
+  cached.length = Math.min(cached.length, CACHED_TABLES);
+  return entry.table;
 };

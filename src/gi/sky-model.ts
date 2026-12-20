@@ -7,17 +7,11 @@ export const TOKYO: Location = { latitudeDeg: 35.6852, longitudeDeg: 139.7528 };
 
 const RAD = Math.PI / 180;
 
-/**
- * Sun azimuth (about +Y from +Z, west negative, the room's +Z side being south)
- * and elevation for a day of the year and a clock hour of the time zone whose
- * meridian (a multiple of 15 degrees) is nearest the longitude. The hour is
- * corrected for the longitude's offset from it and for the equation of time.
- */
-export const solarAngles = (
+export const solarHourAngle = (
   dayOfYear: number,
   clockHour: number,
-  location: Location = TOKYO,
-): { readonly azimuthDeg: number; readonly elevationDeg: number } => {
+  location: Location,
+): number => {
   const standardMeridian = Math.round(location.longitudeDeg / 15) * 15;
   const yearAngle = ((2 * Math.PI) / 365) * (dayOfYear - 81);
   const equationOfTimeMinutes =
@@ -28,10 +22,15 @@ export const solarAngles = (
     clockHour +
     (location.longitudeDeg - standardMeridian) / 15 +
     equationOfTimeMinutes / 60;
-  const latitude = location.latitudeDeg * RAD;
-  const declination =
-    23.44 * RAD * Math.sin(((360 * (284 + dayOfYear)) / 365) * RAD);
-  const hourAngle = 15 * (solarHour - 12) * RAD;
+  return 15 * (solarHour - 12) * RAD;
+};
+
+export const horizontalAngles = (
+  latitudeDeg: number,
+  declination: number,
+  hourAngle: number,
+): { readonly azimuthDeg: number; readonly elevationDeg: number } => {
+  const latitude = latitudeDeg * RAD;
   const sinElevation =
     Math.sin(latitude) * Math.sin(declination) +
     Math.cos(latitude) * Math.cos(declination) * Math.cos(hourAngle);
@@ -45,3 +44,23 @@ export const solarAngles = (
     elevationDeg: Math.asin(Math.max(-1, Math.min(1, sinElevation))) / RAD,
   };
 };
+
+export const solarDeclination = (dayOfYear: number): number =>
+  23.44 * RAD * Math.sin(((360 * (284 + dayOfYear)) / 365) * RAD);
+
+/**
+ * Sun azimuth (about +Y from +Z, west negative, the room's +Z side being south)
+ * and elevation for a day of the year and a clock hour of the time zone whose
+ * meridian (a multiple of 15 degrees) is nearest the longitude. The hour is
+ * corrected for the longitude's offset from it and for the equation of time.
+ */
+export const solarAngles = (
+  dayOfYear: number,
+  clockHour: number,
+  location: Location = TOKYO,
+): { readonly azimuthDeg: number; readonly elevationDeg: number } =>
+  horizontalAngles(
+    location.latitudeDeg,
+    solarDeclination(dayOfYear),
+    solarHourAngle(dayOfYear, clockHour, location),
+  );
