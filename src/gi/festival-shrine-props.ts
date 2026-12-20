@@ -248,22 +248,6 @@ const STALL_ROWS: readonly StallRow[] = [
     curve: nearCurve(2),
   },
   {
-    axis: "x",
-    fixed: -13.5,
-    front: 1,
-    from: 44,
-    to: 31,
-    curve: nearCurve(0),
-  },
-  {
-    axis: "x",
-    fixed: 13.5,
-    front: -1,
-    from: 44,
-    to: 31,
-    curve: nearCurve(3),
-  },
-  {
     axis: "z",
     fixed: AVENUE.z - AVENUE_ROW_OFFSET,
     front: 1,
