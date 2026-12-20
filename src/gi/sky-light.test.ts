@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { FULL_MOON_AGE_DAYS } from "@/gi/moon";
 import { buildScene } from "@/gi/scene";
 import { DEFAULT_SETTINGS, sunTimePatch } from "@/gi/settings";
 import { skyLight } from "@/gi/sky-light";
@@ -38,11 +39,13 @@ describe("which body holds the directional-light slot", () => {
   const sunIrradiance = buildScene("outdoor").sun.irradiance;
 
   it("is the sun at noon", () => {
-    expect(skyLight(sunIrradiance, at(12, 14.77)).body).toBe("sun");
+    expect(skyLight(sunIrradiance, at(12, FULL_MOON_AGE_DAYS)).body).toBe(
+      "sun",
+    );
   });
 
   it("is the moon at midnight under a full moon above the horizon", () => {
-    const light = skyLight(sunIrradiance, at(0, 14.77));
+    const light = skyLight(sunIrradiance, at(0, FULL_MOON_AGE_DAYS));
     expect(light.body).toBe("moon");
     expect(light.elevationDeg).toBeGreaterThan(60);
     expect(
@@ -51,8 +54,8 @@ describe("which body holds the directional-light slot", () => {
   });
 
   it("writes moonlight into the sun's lanes, far dimmer than noon sunlight", () => {
-    const noon = irradianceLane(12, 14.77);
-    const night = irradianceLane(0, 14.77);
+    const noon = irradianceLane(12, FULL_MOON_AGE_DAYS);
+    const night = irradianceLane(0, FULL_MOON_AGE_DAYS);
     expect(night.toSun[1]).toBeGreaterThan(0.8);
     const nightPeak = Math.max(...night.irradiance);
     expect(nightPeak).toBeGreaterThan(0);
@@ -64,24 +67,17 @@ describe("which body holds the directional-light slot", () => {
   });
 
   it("dims the night as the moon wanes", () => {
-    const full = Math.max(...irradianceLane(0, 14.77).irradiance);
-    const crescent = Math.max(...irradianceLane(0, 14.77 - 6).irradiance);
+    const full = Math.max(...irradianceLane(0, FULL_MOON_AGE_DAYS).irradiance);
+    const crescent = Math.max(
+      ...irradianceLane(0, FULL_MOON_AGE_DAYS - 6).irradiance,
+    );
     expect(crescent).toBeLessThan(full);
   });
 
   it("does not touch a scene without an atmosphere", () => {
-    const scene = buildScene("classic");
-    const view = new DataView(createUniformData());
-    writeSkyAndSun(view, scene, at(0, 14.77));
-    const lane = [0, 4, 8].map((o) =>
-      view.getFloat32(SKY_LANES_OFFSET + 3 * 16 + o, true),
-    );
-    expect(lane).toEqual(
-      [
-        scene.sun.irradiance.x,
-        scene.sun.irradiance.y,
-        scene.sun.irradiance.z,
-      ].map(Math.fround),
+    const { x, y, z } = buildScene("classic").sun.irradiance;
+    expect(irradianceLane(0, FULL_MOON_AGE_DAYS, "classic").irradiance).toEqual(
+      [x, y, z].map(Math.fround),
     );
   });
 });

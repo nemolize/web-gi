@@ -9,6 +9,7 @@ import { lunarAngles, moonIrradianceScale } from "@/gi/moon";
 import type { RenderSettings } from "@/gi/settings";
 import { clampSunAzimuth, clampSunElevation } from "@/gi/settings";
 import { skyTable } from "@/gi/sky-table";
+import { luminanceOf } from "@/gi/tone";
 
 export type SkyLightSettings = Pick<
   RenderSettings,
@@ -38,10 +39,11 @@ const meanLuminance = (table: Float32Array): number => {
   let sum = 0;
   const texels = table.length / 4;
   for (let texel = 0; texel < texels; texel++) {
-    sum +=
-      0.2126 * (table[texel * 4] ?? 0) +
-      0.7152 * (table[texel * 4 + 1] ?? 0) +
-      0.0722 * (table[texel * 4 + 2] ?? 0);
+    sum += luminanceOf(
+      table[texel * 4] ?? 0,
+      table[texel * 4 + 1] ?? 0,
+      table[texel * 4 + 2] ?? 0,
+    );
   }
   const mean = sum / texels;
   meanLuminanceCache.set(table, mean);
@@ -65,7 +67,6 @@ const lightOf = (
   };
 };
 
-/** The body with the brighter sky table holds the slot (sun on a tie); the moon is compared only below a sunset sun. */
 export const skyLight = (
   sunIrradiance: Vec3,
   settings: SkyLightSettings,

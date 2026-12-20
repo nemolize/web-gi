@@ -45,8 +45,14 @@ export const horizontalAngles = (
   };
 };
 
-export const solarDeclination = (dayOfYear: number): number =>
-  23.44 * RAD * Math.sin(((360 * (284 + dayOfYear)) / 365) * RAD);
+export const OBLIQUITY = 23.44 * RAD;
+
+/** Sun's ecliptic longitude in radians: 0 at the equinox, day 81. */
+export const solarEclipticLongitude = (dayOfYear: number): number =>
+  ((360 * (dayOfYear - 81)) / 365) * RAD;
+
+const solarDeclination = (dayOfYear: number): number =>
+  OBLIQUITY * Math.sin(solarEclipticLongitude(dayOfYear));
 
 /**
  * Sun azimuth (about +Y from +Z, west negative, the room's +Z side being south)

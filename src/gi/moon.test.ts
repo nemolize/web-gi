@@ -23,6 +23,14 @@ describe("moon position", () => {
     }
   });
 
+  it("sits beside the sun at new moon through the year", () => {
+    for (const day of [1, 172, 266, 355]) {
+      const sun = solarAngles(day, 10, EQUATOR);
+      const moon = lunarAngles(day, 10, 0, EQUATOR);
+      expect(Math.abs(moon.elevationDeg - sun.elevationDeg)).toBeLessThan(0.5);
+    }
+  });
+
   it("is opposite the sun at full moon", () => {
     for (let hour = 0; hour < 24; hour += 1.5) {
       const sun = solarAngles(EQUINOX, hour, EQUATOR);

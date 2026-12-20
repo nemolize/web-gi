@@ -1,5 +1,10 @@
 import type { Location } from "@/gi/sky-model";
-import { horizontalAngles, solarHourAngle } from "@/gi/sky-model";
+import {
+  horizontalAngles,
+  OBLIQUITY,
+  solarEclipticLongitude,
+  solarHourAngle,
+} from "@/gi/sky-model";
 
 const RAD = Math.PI / 180;
 
@@ -7,9 +12,7 @@ export const SYNODIC_MONTH_DAYS = 29.53;
 export const FULL_MOON_AGE_DAYS = SYNODIC_MONTH_DAYS / 2;
 export const MOON_AGE_RANGE = { min: 0, max: SYNODIC_MONTH_DAYS } as const;
 
-const OBLIQUITY = 23.44 * RAD;
-
-/** Apparent magnitudes of the sun and the full moon (Allen, Astrophysical Quantities). */
+/** Allen, Astrophysical Quantities. */
 const SUN_MAGNITUDE = -26.74;
 const FULL_MOON_MAGNITUDE = -12.74;
 
@@ -44,7 +47,7 @@ export const lunarAngles = (
   moonAgeDays: number,
   location: Location,
 ): { readonly azimuthDeg: number; readonly elevationDeg: number } => {
-  const sunLongitude = ((360 * (dayOfYear - 81)) / 365) * RAD;
+  const sunLongitude = solarEclipticLongitude(dayOfYear);
   const moonLongitude = sunLongitude + elongationDeg(moonAgeDays) * RAD;
   const declination = Math.asin(Math.sin(OBLIQUITY) * Math.sin(moonLongitude));
   const hourAngle =

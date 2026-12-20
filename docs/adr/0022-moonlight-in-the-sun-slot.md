@@ -23,6 +23,11 @@ Automatic exposure is widened to reach it: the metering floor goes from 1e-4 to
 radiance and needs a gain near 6e4). Both are chosen empirically, with no
 fixed source, to cover moonlight with a margin.
 
+Known cost: automatic exposure brings any dark frame to the same key, so a
+moonlit night reads about as bright as day, and so does a moonless deep
+twilight (sun near -10 to -18 degrees). A night-adaptation key that falls with
+the metered luminance would read darker; it is not done here.
+
 ## Rejected
 
 - A second directional light in every pass: it touches the shadow, water, fog
@@ -41,6 +46,9 @@ These approximate a real moon and are deliberate:
 - No orbital inclination (about 5 degrees) or parallax (about 1 degree), so the
   position is good to a few degrees.
 - The disc is full whatever the phase: no crescent shape, no earthshine, no stars.
+- The frame buffers that hold unexposed radiance (`rgba16float`: TAA history,
+  illumination, a-trous) quantise moonlight to f16 subnormal steps (about 6e-8),
+  which can band at the highest gains; pre-exposing them is not done here.
 - Allen's law is fitted to phase angles up to about 150 degrees; near new moon
   it gives about 3e-4 of full, which is still dark.
 - Where the sun and moon skies are nearly equal the choice can step the sky by
