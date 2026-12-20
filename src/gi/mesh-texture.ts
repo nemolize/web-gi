@@ -1,3 +1,5 @@
+import { srgbToLinear } from "@/gi/tone";
+
 export const MESH_ATLAS_MAX = 2048;
 export const MESH_TILE_MAX = 256;
 const TILE_ORIGIN_STRIDE = 4096;
@@ -92,4 +94,52 @@ export const sampleMeshTexel = (
     b: texture.atlas[at + 2] ?? 0,
     a: texture.atlas[at + 3] ?? 0,
   };
+};
+
+/** `r`, `g`, `b` in linear light 0..1; `a` in atlas byte units, unrounded. */
+export type FilteredTexel = {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly a: number;
+};
+
+const wrap = (index: number, size: number): number =>
+  ((index % size) + size) % size;
+
+/** Bilinear lookup that repeats inside the tile; mirrors `meshTexelTaps`. */
+export const sampleMeshTexelBilinear = (
+  texture: MeshTexture,
+  tile: MeshTile,
+  u: number,
+  v: number,
+): FilteredTexel => {
+  const px = (u - Math.floor(u)) * tile.width - 0.5;
+  const py = (1 - v - Math.floor(1 - v)) * tile.height - 0.5;
+  const x0 = Math.floor(px);
+  const y0 = Math.floor(py);
+  const wx = px - x0;
+  const wy = py - y0;
+  const xs = [wrap(x0, tile.width), wrap(x0 + 1, tile.width)] as const;
+  const ys = [wrap(y0, tile.height), wrap(y0 + 1, tile.height)] as const;
+  const weights = [
+    (1 - wx) * (1 - wy),
+    wx * (1 - wy),
+    (1 - wx) * wy,
+    wx * wy,
+  ] as const;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let a = 0;
+  [ys[0], ys[0], ys[1], ys[1]].forEach((y, i) => {
+    const x = xs[i % 2] ?? 0;
+    const weight = weights[i] ?? 0;
+    const at = ((tile.y + (y ?? 0)) * texture.atlasSide + tile.x + x) * 4;
+    r += weight * srgbToLinear((texture.atlas[at] ?? 0) / 255);
+    g += weight * srgbToLinear((texture.atlas[at + 1] ?? 0) / 255);
+    b += weight * srgbToLinear((texture.atlas[at + 2] ?? 0) / 255);
+    a += weight * (texture.atlas[at + 3] ?? 0);
+  });
+  return { r, g, b, a };
 };
