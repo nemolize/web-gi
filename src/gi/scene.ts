@@ -204,7 +204,7 @@ export type Scene = {
   readonly occluderClusterCount: number;
   readonly mesh?: SceneMesh;
   readonly world?: MeshWorld;
-  /** Fog over a daylight scene (`sky.atmosphere`), rendered by Reference PT only (`docs/medium.md`). */
+  /** Fog over a daylight scene (`sky.atmosphere`), rendered by every method but ReSTIR BDPT (`docs/medium.md`). */
   readonly fog?: Fog;
 };
 

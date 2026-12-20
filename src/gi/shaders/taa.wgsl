@@ -143,7 +143,6 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     settled = centreSurface && interior(pixel, centrePosition, centre.xyz, centre.w);
   }
   if (settled && (centreSurface || taaParams.mode == TAA_STILL)) {
-    // The sample count (w) is 0 when there is no history.
     let source = historySource(pixel, centrePosition, centre.xyz);
     if (source.z == 1u) {
       history = textureLoad(texHistory, source.xy, 0);

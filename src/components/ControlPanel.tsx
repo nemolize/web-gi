@@ -410,10 +410,10 @@ const SettingsSections = memo(
               Visibility is how far a distant object stays distinguishable: the
               smaller, the denser the fog. Layer height is how fast the fog
               thins upward: the density falls to 37% every layer height. It
-              replaces the scene&apos;s own fog, and only daylight scenes show
-              it. Scattering limit caps how often a light path may scatter in
-              the fog. The default is a fast preview, darker in a dense fog; the
-              maximum is the reference level, many times slower.
+              replaces the scene&apos;s own fog. Scattering limit caps how often
+              a light path may scatter in the fog. The default is a fast
+              preview, darker in a dense fog; the maximum is the reference
+              level, many times slower.
             </p>
             {bdpt && (
               <p className="text-xs text-neutral-400">

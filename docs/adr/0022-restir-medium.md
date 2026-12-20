@@ -27,8 +27,12 @@ camera move; the light a camera ray scatters on its way to the surface is not.
   modules that ask for the medium (`createTracedModule`). `tracePath` stays the
   vacuum loop BDPT's `skySunRadiance` still uses. This keeps ADR 0021's second
   copy of the surface logic: ADR 0021 left the choice between folding it into
-  `tracePath` and keeping it to #624, and a fold would have put the medium's
-  state into every pipeline's hot loop, BDPT's included.
+  `tracePath` and keeping it to #624. An `override` would not have removed the
+  copy, because the two loops differ in structure (a hero channel and ratio per
+  path, medium vertices with their own light sampling); sharing the surface step
+  means restructuring both, which no measurement here asks for. The copy ends
+  when `tracePath` is rewritten to carry medium vertices, or when BDPT gains the
+  medium.
 - **The camera segment is split from the surface.** A pixel is
   `transmittance * (illumination * albedo + emission) + inscatter`. The
   transmittance is analytic (`mediumTransmittance`, for an escaping ray the
@@ -199,8 +203,9 @@ and its float32 history, which the first daylight scene builds. The history is
 - The scatter branch of a surface's first segment is one sample per pixel and
   frame, not reused by the reservoirs or between pixels; the temporal and
   a-trous passes filter it with the rest of the illumination.
-- While the camera moves, the in-scatter carries at most four frames, so a dense
-  fog is noisy until the camera stops. A scene with live water resets TAA's
+- While the camera moves, the in-scatter of a surface pixel carries at most four
+  frames and that of a sky pixel none, so a dense fog is noisy until the camera
+  stops. A scene with live water resets TAA's
   history every frame, so there it stays noisy.
 - Every in-scatter sample is clamped to the half-float range the TAA output
   keeps, and a surface's light to `MAX_ILLUMINATION`, as before.
@@ -210,3 +215,6 @@ and its float32 history, which the first daylight scene builds. The history is
   fallback illumination the TAA pass uses for a pixel with no matching lighting
   neighbour returns the whole path rather than the enabled terms, while the
   medium is on.
+- With `taa` off, a pixel whose traced hit matches no lighting texel (a mesh
+  silhouette) takes a fresh one-sample path every frame, since the pass keeps no
+  surface history then; it may flicker. Not measured.

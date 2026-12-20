@@ -41,7 +41,6 @@ fn sampledAtmosphereIllumination(x: vec3f, n: vec3f) -> vec3f {
   return skyRadiance(dir) * (cosine / (cosine + max(dir.y, 0.0))) * 2.0 * skyFogTransmittance(x, dir);
 }
 
-/** The fog an escaping ray crosses before it sees the sky; 1 when the medium is off. */
 fn skyFogTransmittance(x: vec3f, dir: vec3f) -> f32 {
   return select(1.0, fogEscapeTransmittance(x, dir), mediumOn());
 }
@@ -122,7 +121,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   rngInit(pixel, uni.frame, 12u);
   illumination += unreusedDeltaIllumination(x, n);
   illumination += unreusedSkyIllumination(x, n);
-  if (mediumOn()) {
+  if (mediumOn() && (uni.flags & FLAG_GI_ENABLED) != 0u) {
     illumination += mediumInscatterIllumination(x, n);
   }
 

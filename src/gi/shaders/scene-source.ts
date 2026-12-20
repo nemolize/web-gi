@@ -104,7 +104,6 @@ const MEDIUM_HOOKS = [
   ],
 ] as const;
 
-/** Only callers that ask keep the medium; BDPT and the rest compile the vacuum shader. */
 const withMediumHooks = (source: string): string => {
   let hooked = source;
   for (const [marker, code] of MEDIUM_HOOKS) {

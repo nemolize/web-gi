@@ -2,7 +2,6 @@
 // them (docs/medium.md, docs/adr/0021): coefficients, transmittance and phase
 // functions. The tracking and the path integrator are in `medium-path.wgsl`.
 
-/** The medium is on for this frame's method and scene. */
 fn mediumOn() -> bool {
   return uni.mediumScale.z > 0.5;
 }
@@ -133,7 +132,6 @@ fn fogEscapeTransmittance(start: vec3f, dir: vec3f) -> f32 {
   return fogTransmittance(start, dir, fogEscapeLength(start, dir));
 }
 
-/** The factor a segment from `origin` along unit `dir` of squared length `dist2` multiplies the light it carries by. */
 fn mediumSegmentTransmittance(origin: vec3f, dir: vec3f, dist2: f32) -> vec3f {
   if (!mediumOn()) {
     return vec3f(1.0);

@@ -417,6 +417,11 @@ export const useGiRenderer = (
             lastReportedInstalledScene = currentStats.shownScene;
             lastPresentedScene = currentStats.presentedScene;
             setStats(currentStats);
+            if (!currentStats.daylight) {
+              setSettings((current) =>
+                current.fogEnabled ? { ...current, ...FOG_DEFAULTS } : current,
+              );
+            }
             const { shownScene, sceneLoadFailure } = currentStats;
             if (
               sceneLoadFailure !== null &&

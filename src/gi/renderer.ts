@@ -104,6 +104,7 @@ import {
   sunMatters,
 } from "@/gi/scene";
 import { createSceneBufferLedger } from "@/gi/scene-buffer-ledger";
+import { DEFAULT_SCENE_CONTROLS } from "@/gi/scene-controls";
 import type { RenderSettings } from "@/gi/settings";
 import {
   activeAntiAliasing,
@@ -1476,8 +1477,8 @@ export class GiRenderer {
     };
   }
 
-  setSettings(requested: RenderSettings): void {
-    const next = withFogMethod(requested);
+  setSettings(settings: RenderSettings): void {
+    const next = withFogMethod(settings);
     if (this.bdptFrameActive) {
       const requested = this.bdptDeferredSettings ?? this.settings;
       if (JSON.stringify(requested) !== JSON.stringify(next)) {
@@ -3438,10 +3439,16 @@ export class GiRenderer {
       maxBounces: settings.maxBounces,
       sunAzimuthDeg: settings.sunAzimuthDeg,
       sunElevationDeg: settings.sunElevationDeg,
-      fogEnabled: settings.fogEnabled,
-      fogVisibilityMetres: settings.fogVisibilityMetres,
-      fogScaleHeightMetres: settings.fogScaleHeightMetres,
-      fogScatterLimit: settings.fogScatterLimit,
+      fog: settings.fogEnabled
+        ? [
+            settings.fogVisibilityMetres,
+            settings.fogScaleHeightMetres,
+            settings.fogScatterLimit,
+          ]
+        : null,
+      sceneControls: Object.keys(DEFAULT_SCENE_CONTROLS).map((key) =>
+        Reflect.get(settings, key),
+      ),
       width: targets.width,
       height: targets.height,
       camera: basis,
@@ -3502,8 +3509,9 @@ export class GiRenderer {
   }
 
   private async captureLinearImageNow(
-    composited: boolean,
+    requestedComposited: boolean,
   ): Promise<LinearImage | null> {
+    const composited = requestedComposited || this.accumulatesMediumInTaa();
     await this.bdptPresentation;
     const targets = this.targets;
     if (
@@ -3511,12 +3519,10 @@ export class GiRenderer {
       targets === null ||
       this.deviceIsLost ||
       this.accumFrames === 0 ||
-      ((composited || this.accumulatesMediumInTaa()) &&
-        !this.taaPreviousRecorded)
+      (composited && !this.taaPreviousRecorded)
     ) {
       return null;
     }
-    composited ||= this.accumulatesMediumInTaa();
 
     const capture = this.ensureCapture(targets);
     const pipelines = this.ensureCapturePipelines();
