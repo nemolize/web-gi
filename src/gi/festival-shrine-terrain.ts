@@ -1,3 +1,4 @@
+import { AVENUE } from "@/gi/festival-shrine-map";
 import { materialId, MATERIALS } from "@/gi/festival-shrine-materials";
 import type { Builder, Point, ShapeSink } from "@/gi/festival-shrine-shapes";
 import {
@@ -6,7 +7,7 @@ import {
   appendShadedMesh,
   jitter,
 } from "@/gi/festival-shrine-shapes";
-import { nearWater, PONDS, STREAM_PATHS } from "@/gi/festival-shrine-water";
+import { PONDS, STREAM_PATHS } from "@/gi/festival-shrine-water";
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
 
@@ -63,133 +64,25 @@ export const terrainHeight = (x: number, z: number): number => {
 export type Pad = readonly [number, number, number];
 
 export const ESTATE_PADS: readonly Pad[] = [
-  [-19, 50, 8],
-  [27, 46, 8],
-  [-25, 96, 8],
-  [26, 88, 8],
-  [-26, 140, 8],
-  [24, 138, 8],
-  [-25, 176, 8],
-  [18, 178, 8],
-  [-18, 86, 7],
-  [14.5, 76, 7],
-  [-16.5, 128, 7],
-  [19, 122, 7],
-  [-17, 152, 7],
-  [18, 158, 7],
-  [-17.5, 190, 7],
-  [19, 186, 8],
+  [-48, -8, 8],
+  [48, -12, 8],
+  [-42, -23, 7],
+  [42, -22, 7],
 ];
 
-type StreetSpec = {
-  readonly x: number;
-  readonly zMin: number;
-  readonly spacing: number;
-};
+export const PADS: readonly Pad[] = ESTATE_PADS;
 
-const TOWN_JOIN_Z = 114;
-const TOWN_END_Z = 196;
-const TOWN_FRONTAGE = 7.5;
-const TOWN_PAD_RADIUS = 6.5;
-const TOWN_STEP = 6;
-
-const TOWN_STREET_SPECS: readonly StreetSpec[] = [
-  ...([-57, -75, -93, 58, 76, 94] as const).map((x): StreetSpec => ({
-    x,
-    zMin: TOWN_JOIN_Z,
-    spacing: 15,
-  })),
-  ...([-112, -130, 112, 130] as const).map((x): StreetSpec => ({
-    x,
-    zMin: -85,
-    spacing: 20,
-  })),
-];
-
-export type TownSite = {
-  readonly pad: Pad;
-  readonly toward: 1 | -1;
-  readonly streetX: number;
-};
-
-type Point2 = readonly [number, number];
-
-const dryRun = (
-  x: number,
-  from: number,
-  limit: number,
-  step: number,
-): Point2[] => {
-  const points: Point2[] = [];
-  for (let z = from; step > 0 ? z <= limit : z >= limit; z += step) {
-    if (nearWater(x, z, 3)) break;
-    points.push([x, z]);
-  }
-  return points;
-};
-
-const streetPoints = ({ x, zMin }: StreetSpec): Point2[] => [
-  ...dryRun(x, TOWN_JOIN_Z - TOWN_STEP, zMin, -TOWN_STEP).reverse(),
-  ...dryRun(x, TOWN_JOIN_Z, TOWN_END_Z, TOWN_STEP),
-];
-
-const CROSS_STREET_FROM = 94;
-const CROSS_STREET_TO = 130;
-
-export const TOWN_STREETS: readonly (readonly Point2[])[] = [
-  ...TOWN_STREET_SPECS.map(streetPoints),
-  ...([-1, 1] as const).map((side): Point2[] => {
-    const points: Point2[] = [];
-    for (let x = CROSS_STREET_FROM; x <= CROSS_STREET_TO; x += TOWN_STEP) {
-      if (nearWater(side * x, TOWN_JOIN_Z, 3)) break;
-      points.push([side * x, TOWN_JOIN_Z]);
-    }
-    return points;
-  }),
-].filter((points) => points.length >= 2);
-
-export const TOWN_SITES: readonly TownSite[] = TOWN_STREET_SPECS.flatMap(
-  (spec) => {
-    const street = streetPoints(spec);
-    const first = street[0];
-    const last = street[street.length - 1];
-    if (first === undefined || last === undefined) return [];
-    const sites: TownSite[] = [];
-    for (const side of [-1, 1] as const)
-      for (let z = first[1] + 14; z <= last[1] - 4; z += spec.spacing) {
-        if (Math.abs(z - TOWN_JOIN_Z) < 10) continue;
-        const x = spec.x + side * TOWN_FRONTAGE;
-        const clear =
-          !nearWater(x, z, TOWN_PAD_RADIUS) &&
-          ESTATE_PADS.every(
-            ([px, pz, r]) =>
-              Math.hypot(x - px, z - pz) > r + TOWN_PAD_RADIUS + 1,
-          );
-        if (clear)
-          sites.push({
-            pad: [x, z, TOWN_PAD_RADIUS],
-            toward: side < 0 ? 1 : -1,
-            streetX: spec.x,
-          });
-      }
-    return sites;
-  },
-);
-
-export const PADS: readonly Pad[] = [
-  ...ESTATE_PADS,
-  ...TOWN_SITES.map(({ pad }) => pad),
-];
+const AVENUE_Z = AVENUE.z;
+const AVENUE_HALF_WIDTH = AVENUE.halfWidth;
 
 export const padPathPoints = ([px, pz]: Pad): (readonly [number, number])[] => {
-  const side = px < 0 ? -1 : 1;
-  const roadX = side * 5.4;
-  const steps = Math.max(2, Math.round(Math.abs(px - roadX) / 2.5));
+  const edge = AVENUE_Z + Math.sign(pz - AVENUE_Z) * AVENUE_HALF_WIDTH;
+  const steps = Math.max(2, Math.round(Math.abs(pz - edge) / 2.5));
   return Array.from(
     { length: steps + 1 },
     (_, i): readonly [number, number] => {
       const t = i / steps;
-      return [px + (roadX - px) * t, pz + 1.2 * Math.sin(Math.PI * t * 2)];
+      return [px + 1.2 * Math.sin(Math.PI * t * 2), pz + (edge - pz) * t];
     },
   );
 };
@@ -204,7 +97,7 @@ const padMask = (x: number, z: number): number =>
 // Covers the 6 m terrain mesh's interpolation error (measured up to ~9 cm).
 const ROAD_LIFT = 0.22;
 
-const AREA = [-150, 150, -105, 200] as const;
+const AREA = [-84, 84, -114, 54] as const;
 const CELL = 6;
 const FLOOR = 0.0005;
 

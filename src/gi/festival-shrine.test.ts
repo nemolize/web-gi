@@ -14,22 +14,8 @@ import {
   WATER_ID,
 } from "@/gi/festival-shrine";
 import { MATERIAL_NAMES } from "@/gi/festival-shrine-materials";
-import {
-  connectorPoints,
-  FAR_END,
-  FAR_LANES,
-  LANE_GAP,
-  laneCurve,
-  NEAR_LANES,
-  onFarLane,
-  STALLS,
-} from "@/gi/festival-shrine-props";
-import {
-  curveOffset,
-  ESTATE_PADS,
-  padPathPoints,
-  PADS,
-} from "@/gi/festival-shrine-terrain";
+import { STALLS } from "@/gi/festival-shrine-props";
+import { ESTATE_PADS, padPathPoints, PADS } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
 import { makeSceneMesh, type TriangleMesh } from "@/gi/mesh";
 import { buildFestivalShrineScene, meshSceneFitsDevice } from "@/gi/scene";
@@ -335,8 +321,8 @@ describe("Festival shrine camera preset", () => {
 });
 
 describe("Festival shrine market and lanterns", () => {
-  it("runs a market of hundreds of stalls with uneven sizes, none standing in water", () => {
-    expect(STALLS.length).toBeGreaterThan(300);
+  it("runs a market of dozens of stalls with uneven sizes, none standing in water", () => {
+    expect(STALLS.length).toBeGreaterThan(40);
     expect(STALLS.filter(({ cx, cz }) => nearWater(cx, cz, 0))).toEqual([]);
   });
 
@@ -368,7 +354,7 @@ const materialIdOf = (name: (typeof MATERIAL_NAMES)[number]): number =>
   MATERIAL_NAMES.indexOf(name);
 
 describe("Festival shrine estate", () => {
-  it("runs the paved road to the edge of the map", () => {
+  it("runs the paved road to the south edge of the compact map", () => {
     const { positions, materialIds } = shrine.mesh;
     const paving = Array.from(materialIds)
       .map((id, t) => ({ id, t }))
@@ -376,43 +362,8 @@ describe("Festival shrine estate", () => {
     const reach = Math.max(
       ...paving.map(({ t }) => positions[t * 9 + 2] ?? -Infinity),
     );
-    expect(reach * 10).toBeGreaterThan(190);
-  });
-});
-
-describe("Festival shrine lanes", () => {
-  it("keeps every lane and its link to the road clear of water", () => {
-    const wet: string[] = [];
-    FAR_LANES.forEach(({ x, from }, lane) => {
-      for (const side of [-1, 1] as const)
-        for (let z = from; z > FAR_END; z -= 2) {
-          const px =
-            side * (x + LANE_GAP / 2) + curveOffset(laneCurve(side), z);
-          if (nearWater(px, z, 1.2)) wet.push(`lane ${lane} at z=${z}`);
-        }
-    });
-    for (const side of [-1, 1] as const)
-      for (const [x, z] of connectorPoints(side))
-        if (nearWater(x, z, 1.2)) wet.push(`link at ${x},${z}`);
-    expect(wet).toEqual([]);
-  });
-});
-
-describe("Festival shrine lane clearance", () => {
-  it("keeps every stall off the far lanes", () => {
-    expect(STALLS.filter(({ cx, cz }) => onFarLane(cx, cz, 0))).toEqual([]);
-  });
-
-  it("keeps neighbouring far lanes a stall apart everywhere", () => {
-    for (const side of [-1, 1] as const)
-      for (let z = 100; z > FAR_END; z -= 2) {
-        const xs = FAR_LANES.map(
-          ({ x }) =>
-            side * (x + LANE_GAP / 2) + curveOffset(laneCurve(side), z),
-        ).sort((a, b) => a - b);
-        for (let i = 1; i < xs.length; i++)
-          expect((xs[i] ?? 0) - (xs[i - 1] ?? 0)).toBeGreaterThan(10);
-      }
+    expect(reach * 10).toBeGreaterThan(48);
+    expect(reach * 10).toBeLessThanOrEqual(52);
   });
 });
 
@@ -425,20 +376,11 @@ describe("Festival shrine buildings", () => {
         `pad ${x},${z} by stalls`,
       ).toEqual([]);
     }
-    expect(PADS.length).toBeGreaterThanOrEqual(16);
+    expect(PADS.length).toBe(4);
   });
 });
 
 describe("Festival shrine walkways", () => {
-  it("joins every side lane to the road, keeping stalls off it", () => {
-    for (const [x0, x1, z0, z1] of NEAR_LANES) {
-      expect(Math.min(Math.abs(x0), Math.abs(x1))).toBeLessThanOrEqual(5.4);
-      expect(
-        STALLS.filter((s) => s.cx > x0 && s.cx < x1 && s.cz > z0 && s.cz < z1),
-      ).toEqual([]);
-    }
-  });
-
   it("gives every building a dry path to the road with no stall on it", () => {
     for (const pad of ESTATE_PADS) {
       const path = padPathPoints(pad);

@@ -3,6 +3,7 @@ import {
   STALL_KINDS,
   type StallKind,
 } from "@/gi/festival-shrine-goods";
+import { AVENUE, MAP_X } from "@/gi/festival-shrine-map";
 import {
   LANTERN_FRAME_ID,
   LANTERN_PAPER_ID,
@@ -193,21 +194,15 @@ type StallRow = {
 };
 
 const STALL_STEP = 3.3;
+const SANDO_CLEAR = 8.5;
+const BRIDGE_CLEARANCE = 3.2;
 
-export const NEAR_LANES: readonly (readonly [
-  number,
-  number,
-  number,
-  number,
-])[] = [
-  [-42, -5.4, -1.7, 1.7],
-  [5.4, 42, 12.3, 15.7],
-  [-42, -5.4, 6.3, 9.7],
-  [5.4, 42, 20.3, 23.7],
-];
-
-const onNearLane = (x: number, z: number): boolean =>
-  NEAR_LANES.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+const onAvenueEdge = (x: number, z: number): boolean =>
+  Math.abs(z - AVENUE.z) < AVENUE.halfWidth + 5 &&
+  (Math.abs(x) < SANDO_CLEAR ||
+    [-AVENUE.halfWidth, 0, AVENUE.halfWidth].some((dz) =>
+      nearWater(x, AVENUE.z + dz, BRIDGE_CLEARANCE),
+    ));
 
 const onPadPath = (x: number, z: number): boolean =>
   ESTATE_PADS.some((pad) =>
@@ -229,7 +224,26 @@ const nearCurve = (index: number): Curve =>
     phase: 0,
   };
 
+const AVENUE_ROW_OFFSET = 5.4;
+const AVENUE_CURVE: Curve = { amplitude: 0.5, wavelength: 18, phase: 0.4 };
+
 const STALL_ROWS: readonly StallRow[] = [
+  {
+    axis: "z",
+    fixed: AVENUE.z - AVENUE_ROW_OFFSET,
+    front: 1,
+    from: -MAP_X + 2,
+    to: MAP_X - 2,
+    curve: AVENUE_CURVE,
+  },
+  {
+    axis: "z",
+    fixed: AVENUE.z + AVENUE_ROW_OFFSET,
+    front: -1,
+    from: -MAP_X + 2,
+    to: MAP_X - 2,
+    curve: AVENUE_CURVE,
+  },
   {
     axis: "x",
     fixed: -8.5,
@@ -247,170 +261,6 @@ const STALL_ROWS: readonly StallRow[] = [
     curve: nearCurve(1),
   },
   { axis: "x", fixed: 10, front: -1, from: -20, to: -34, curve: nearCurve(2) },
-  {
-    axis: "z",
-    fixed: 2.5,
-    front: -1,
-    from: -12.5,
-    to: -34,
-    curve: nearCurve(3),
-  },
-  {
-    axis: "z",
-    fixed: -2.5,
-    front: 1,
-    from: -12.5,
-    to: -34,
-    curve: nearCurve(3),
-  },
-  {
-    axis: "z",
-    fixed: 16.5,
-    front: -1,
-    from: 12.5,
-    to: 34,
-    curve: nearCurve(0),
-  },
-  { axis: "z", fixed: 11.5, front: 1, from: 12.5, to: 34, curve: nearCurve(0) },
-  {
-    axis: "z",
-    fixed: 10.5,
-    front: -1,
-    from: -12.5,
-    to: -34,
-    curve: nearCurve(1),
-  },
-  {
-    axis: "z",
-    fixed: 5.5,
-    front: 1,
-    from: -12.5,
-    to: -34,
-    curve: nearCurve(1),
-  },
-  {
-    axis: "z",
-    fixed: 24.5,
-    front: -1,
-    from: 12.5,
-    to: 34,
-    curve: nearCurve(2),
-  },
-  { axis: "z", fixed: 19.5, front: 1, from: 12.5, to: 34, curve: nearCurve(2) },
-];
-
-const FAR_KEEP_CLEAR: readonly (readonly [number, number, number, number])[] = [
-  [26, 34, -42, -26],
-];
-const FAR_STEP = 4.5;
-export const FAR_LANES = [
-  { x: 40, from: 112 },
-  { x: 54, from: 112 },
-  { x: 68, from: 112 },
-  { x: 82, from: 112 },
-] as const;
-export const LANE_GAP = 5;
-export const LANE_WIDTH = 1.9;
-export const FAR_END = -96;
-export const AVENUE_FAR_FROM = 190;
-
-export const laneCurve = (side: 1 | -1): Curve => ({
-  amplitude: 5,
-  wavelength: 50,
-  phase: side < 0 ? 2.4 : 0,
-});
-
-export const onFarLane = (x: number, z: number, margin: number): boolean =>
-  FAR_LANES.some(({ x: laneX, from }) =>
-    ([-1, 1] as const).some(
-      (side) =>
-        z < from &&
-        z > FAR_END &&
-        Math.abs(
-          x - (side * (laneX + LANE_GAP / 2) + curveOffset(laneCurve(side), z)),
-        ) <
-          LANE_WIDTH + margin,
-    ),
-  );
-
-export const CONNECTOR_Z = 112;
-const ROAD_JOIN_Z = 117;
-const ROAD_JOIN_X = 6;
-const CONNECTOR_STEPS = 8;
-
-export const connectorPoints = (
-  side: 1 | -1,
-): (readonly [number, number])[] => {
-  const heads: (readonly [number, number])[] = FAR_LANES.map(({ x }) => [
-    side * (x + LANE_GAP / 2) + curveOffset(laneCurve(side), CONNECTOR_Z),
-    CONNECTOR_Z,
-  ]);
-  const stops = [
-    ...heads.reverse(),
-    [side * ROAD_JOIN_X, ROAD_JOIN_Z] as const,
-  ];
-  const points: (readonly [number, number])[] = [];
-  stops.forEach((from, i) => {
-    const to = stops[i + 1];
-    if (to === undefined) return;
-    for (let step = 0; step < CONNECTOR_STEPS; step++) {
-      const t = step / CONNECTOR_STEPS;
-      points.push([
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t + 1.8 * Math.sin(Math.PI * t),
-      ]);
-    }
-  });
-  const last = stops[stops.length - 1];
-  if (last !== undefined) points.push(last);
-  return points;
-};
-
-const CONNECTORS = [1, -1].flatMap((side) =>
-  connectorPoints(side === 1 ? 1 : -1),
-);
-
-const onConnector = (x: number, z: number): boolean =>
-  CONNECTORS.some(([px, pz]) => Math.hypot(px - x, pz - z) < 3.4);
-
-const FAR_ROWS: readonly StallRow[] = [
-  ...FAR_LANES.flatMap(({ x, from }) =>
-    (
-      [
-        [1, -1],
-        [-1, 1],
-      ] as const
-    ).flatMap(([side, inward]): StallRow[] => {
-      const curve = laneCurve(side);
-      return [
-        { axis: "x", fixed: side * x, front: side, from, to: FAR_END, curve },
-        {
-          axis: "x",
-          fixed: side * (x + LANE_GAP),
-          front: inward,
-          from,
-          to: FAR_END,
-          curve,
-        },
-      ];
-    }),
-  ),
-  {
-    axis: "x",
-    fixed: -8.5,
-    front: 1,
-    from: AVENUE_FAR_FROM,
-    to: 29,
-    curve: { amplitude: 0.7, wavelength: 18, phase: 0.4 },
-  },
-  {
-    axis: "x",
-    fixed: 8.5,
-    front: -1,
-    from: AVENUE_FAR_FROM,
-    to: 29,
-    curve: { amplitude: 0.7, wavelength: 21, phase: 2.1 },
-  },
 ];
 
 const rowPositions = ({ from, to }: StallRow, step: number): number[] => {
@@ -418,8 +268,6 @@ const rowPositions = ({ from, to }: StallRow, step: number): number[] => {
   const count = Math.floor(Math.abs(to - from) / step) + 1;
   return Array.from({ length: count }, (_, i) => from + direction * i * step);
 };
-
-const FAR_CLEARANCE = 2.2;
 
 const unitHash = (a: number, b: number, k: number): number => {
   let h =
@@ -490,23 +338,8 @@ export const STALLS: readonly StallSite[] = [
         ({ cx, cz }) =>
           !nearWater(cx, cz, 1.8) &&
           !gapAt(cx, cz) &&
-          !onNearLane(cx, cz) &&
+          !onAvenueEdge(cx, cz) &&
           !onPadPath(cx, cz),
-      ),
-  ),
-  ...FAR_ROWS.flatMap((row) =>
-    rowPositions(row, FAR_STEP)
-      .map((along) => siteOf(row, along, true))
-      .filter(
-        ({ cx, cz }) =>
-          !gapAt(cx, cz) &&
-          !onConnector(cx, cz) &&
-          !onNearLane(cx, cz) &&
-          !onPadPath(cx, cz) &&
-          !nearWater(cx, cz, FAR_CLEARANCE) &&
-          !FAR_KEEP_CLEAR.some(
-            ([x0, x1, z0, z1]) => cx > x0 && cx < x1 && cz > z0 && cz < z1,
-          ),
       ),
   ),
 ];

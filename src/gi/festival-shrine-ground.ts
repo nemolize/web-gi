@@ -1,14 +1,5 @@
 import { materialId, MATERIALS } from "@/gi/festival-shrine-materials";
-import {
-  connectorPoints,
-  FAR_END,
-  FAR_LANES,
-  LANE_GAP,
-  LANE_WIDTH,
-  laneCurve,
-  NEAR_LANES,
-  STALLS,
-} from "@/gi/festival-shrine-props";
+import { STALLS } from "@/gi/festival-shrine-props";
 import type { Builder, Point } from "@/gi/festival-shrine-shapes";
 import {
   appendBox,
@@ -18,12 +9,9 @@ import {
   jitter,
 } from "@/gi/festival-shrine-shapes";
 import { STREAM_GAP } from "@/gi/festival-shrine-structures";
-import { appendRibbon, curveOffset } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
-
-const LANE_SAMPLE = 2.5;
 
 type Rect = readonly [number, number, number, number];
 
@@ -85,19 +73,6 @@ const scaled = (
   ...mesh,
   positions: mesh.positions.map((v) => v * factor),
 });
-
-export const appendLanes = ({ sink }: Builder): void => {
-  for (const [x0, x1, z0, z1] of NEAR_LANES)
-    appendQuadFacing(
-      sink,
-      materialId("gravel"),
-      [x0, 0.012, z0],
-      [x0, 0.012, z1],
-      [x1, 0.012, z1],
-      [x1, 0.012, z0],
-      [0, 1, 0],
-    );
-};
 
 export const appendGrass = ({ sink, random }: Builder): void => {
   let placed = 0;
@@ -217,34 +192,26 @@ export const BAMBOO: readonly (readonly [number, number])[] = [
   [-30, 4],
 ];
 
-export const appendHills = ({ sink, random }: Builder): void => {
-  for (let i = 0; i < 9; i++) {
-    const x = -150 + i * 38 + jitter(random, 8);
-    const z = -180 - random() * 25;
+const HILLS: readonly (readonly [number, number, number, number])[] = [
+  [-70, -100, 26, 20],
+  [-40, -104, 24, 18],
+  [-8, -106, 28, 24],
+  [26, -102, 26, 20],
+  [58, -100, 26, 19],
+  [80, -96, 18, 15],
+];
+
+export const appendHills = ({ sink }: Builder): void => {
+  for (const [cx, cz, radius, height] of HILLS)
     appendFrustum(sink, materialId("hill"), {
-      cx: x,
-      cz: z,
+      cx,
+      cz,
       y0: -2,
-      y1: 18 + random() * 28,
-      r0: 55 + random() * 25,
-      r1: 6 + random() * 10,
+      y1: height,
+      r0: radius,
+      r1: radius * 0.18,
       sides: 16,
       smooth: true,
       topCap: true,
     });
-  }
-};
-
-export const appendFarLanes = (builder: Builder): void => {
-  for (const side of [-1, 1] as const)
-    appendRibbon(builder, connectorPoints(side), LANE_WIDTH);
-  FAR_LANES.forEach(({ x, from }) => {
-    for (const side of [-1, 1] as const) {
-      const curve = laneCurve(side);
-      const points: (readonly [number, number])[] = [];
-      for (let z = from; z > FAR_END; z -= LANE_SAMPLE)
-        points.push([side * (x + LANE_GAP / 2) + curveOffset(curve, z), z]);
-      appendRibbon(builder, points, LANE_WIDTH);
-    }
-  });
 };

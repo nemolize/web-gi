@@ -18,13 +18,11 @@ import {
   ESTATE_PADS,
   padPathPoints,
   PADS,
-  TOWN_SITES,
-  TOWN_STREETS,
 } from "@/gi/festival-shrine-terrain";
 import { nearWater } from "@/gi/festival-shrine-water";
 
 const ROAD_START = 30;
-const MAP_EDGE = 198;
+const MAP_EDGE = 52;
 const ROAD_HALF_WIDTH = 3;
 const POLE_SPACING = 9;
 const JOINT_SPACING = 2;
@@ -196,40 +194,6 @@ const appendEmaDo = (builder: Builder, cx: number, cz: number): void => {
   );
 };
 
-const appendKura = (builder: Builder, cx: number, cz: number): void => {
-  const { sink } = builder;
-  appendBox(
-    sink,
-    materialId("plaster"),
-    [cx - 2.6, 0, cz - 2],
-    [cx + 2.6, 3.6, cz + 2],
-    false,
-  );
-  appendBox(
-    sink,
-    materialId("darkWood"),
-    [cx - 2.65, 0, cz - 2.05],
-    [cx + 2.65, 0.6, cz + 2.05],
-    false,
-  );
-  appendBox(
-    sink,
-    materialId("darkWood"),
-    [cx - 0.7, 0.6, cz + 1.99],
-    [cx + 0.7, 2.7, cz + 2.08],
-    false,
-  );
-  appendHipRoof(
-    builder,
-    materialId("roofTileB"),
-    [cx - 3.5, cx + 3.5],
-    [cz - 2.9, cz + 2.9],
-    3.6,
-    1.7,
-    1.3,
-  );
-};
-
 const appendChaya = (builder: Builder, cx: number, cz: number): void => {
   const { sink } = builder;
   appendBox(
@@ -329,104 +293,6 @@ const appendSessha = (builder: Builder, cx: number, cz: number): void => {
     appendToro(builder, [cx + toRoad * 4, cz + side * 2.6]);
 };
 
-const appendMachiya = (builder: Builder, cx: number, cz: number): void => {
-  const { sink } = builder;
-  for (let unit = 0; unit < 3; unit++) {
-    const x0 = cx - 4.8 + unit * 3.2;
-    const x1 = x0 + 3.1;
-    const depth = 3 + (unit % 2) * 0.6;
-    appendBox(
-      sink,
-      materialId("darkWood"),
-      [x0, 0, cz - depth],
-      [x1, 2.6, cz + depth],
-      false,
-    );
-    appendBox(
-      sink,
-      materialId("plaster"),
-      [x0 + 0.05, 2.6, cz - depth + 0.1],
-      [x1 - 0.05, 4.6, cz + depth - 0.1],
-      false,
-    );
-    appendHipRoof(
-      builder,
-      materialId(unit === 1 ? "roofTileB" : "roofTile"),
-      [x0 - 0.2, x1 + 0.2],
-      [cz - depth - 0.5, cz + depth + 0.5],
-      4.6,
-      1.3,
-      0.8,
-    );
-    for (let slat = 0; slat < 6; slat++)
-      appendBox(
-        sink,
-        materialId("lanternFrame"),
-        [x0 + 0.3 + slat * 0.42, 0.4, cz + depth],
-        [x0 + 0.36 + slat * 0.42, 2.3, cz + depth + 0.06],
-        false,
-      );
-    appendBox(
-      sink,
-      materialId(unit === 1 ? "clothRed" : "indigo"),
-      [x0 + 0.5, 1.7, cz + depth + 0.08],
-      [x1 - 0.5, 2.5, cz + depth + 0.11],
-      false,
-    );
-  }
-};
-
-const appendYagura = (builder: Builder, cx: number, cz: number): void => {
-  const { sink } = builder;
-  appendBox(
-    sink,
-    materialId("darkWood"),
-    [cx - 2.4, 0, cz - 2.4],
-    [cx + 2.4, 2.2, cz + 2.4],
-    false,
-  );
-  appendBox(
-    sink,
-    materialId("goodsPale"),
-    [cx - 2.5, 2.2, cz - 2.5],
-    [cx + 2.5, 2.3, cz + 2.5],
-    false,
-  );
-  for (const x of [-2.2, 2.2])
-    for (const z of [-2.2, 2.2])
-      post(builder, "vermilion", cx + x, cz + z, 5.2, 0.12);
-  appendHipRoof(
-    builder,
-    materialId("roofTile"),
-    [cx - 3.3, cx + 3.3],
-    [cz - 3.3, cz + 3.3],
-    5.2,
-    1.6,
-    1.4,
-  );
-  for (let i = 0; i < 6; i++)
-    appendQuadFacing(
-      sink,
-      materialId(i % 2 === 0 ? "clothRed" : "clothWhite"),
-      [cx - 2.2 + i * 0.73, 4.3, cz + 2.28],
-      [cx - 2.2 + (i + 1) * 0.73, 4.3, cz + 2.28],
-      [cx - 2.2 + (i + 1) * 0.73, 3.1, cz + 2.28],
-      [cx - 2.2 + i * 0.73, 3.1, cz + 2.28],
-      [0, 0, 1],
-    );
-  appendFrustum(sink, materialId("clothRed"), {
-    cx,
-    cz,
-    y0: 2.3,
-    y1: 3,
-    r0: 0.7,
-    r1: 0.7,
-    sides: 8,
-    smooth: true,
-    topCap: true,
-  });
-};
-
 type Site = {
   readonly pad: number;
   readonly build: (builder: Builder, cx: number, cz: number) => void;
@@ -455,50 +321,7 @@ const SITES: readonly Site[] = [
   { pad: 1, build: appendSessha },
   { pad: 2, build: appendShoro },
   { pad: 3, build: appendEmaDo },
-  { pad: 4, build: turned(appendKura, 1) },
-  { pad: 5, build: turned(appendChaya, -1) },
-  { pad: 6, build: appendSessha },
-  { pad: 7, build: appendShoro },
-  { pad: 8, build: appendMachiya },
-  { pad: 9, build: appendYagura },
-  { pad: 10, build: appendMachiya },
-  { pad: 11, build: turned(appendKura, -1) },
-  { pad: 12, build: appendSessha },
-  { pad: 13, build: appendMachiya },
-  { pad: 14, build: appendYagura },
-  { pad: 15, build: turned(appendChaya, -1) },
 ];
-
-const TOWN_BUILDINGS: readonly Site["build"][] = [
-  appendMachiya,
-  appendChaya,
-  appendKura,
-  appendMachiya,
-  appendYagura,
-  appendChaya,
-];
-
-const STREET_HALF_WIDTH = 1.9;
-
-export const appendTown = (builder: Builder): void => {
-  for (const street of TOWN_STREETS)
-    appendRibbon(builder, street, STREET_HALF_WIDTH);
-  TOWN_SITES.forEach(({ pad: [x, z], toward, streetX }, i) => {
-    const build = TOWN_BUILDINGS[i % TOWN_BUILDINGS.length];
-    if (build === undefined) return;
-    turned(build, toward)(builder, x, z);
-    const mid = (x + streetX) / 2;
-    appendRibbon(
-      builder,
-      [
-        [x, z],
-        [mid, z],
-        [streetX, z],
-      ],
-      1.1,
-    );
-  });
-};
 
 export const appendPadPaths = (builder: Builder): void => {
   for (const pad of ESTATE_PADS) appendRibbon(builder, padPathPoints(pad), 1.1);
@@ -520,7 +343,7 @@ const nearStall = (x: number, z: number): boolean =>
 const free = (x: number, z: number): boolean =>
   !nearWater(x, z, 3) && !nearPad(x, z, 2) && !nearStall(x, z);
 
-const ESTATE_AREA = [-140, 140, -95, 195] as const;
+const ESTATE_AREA = [-82, 82, -112, 52] as const;
 
 const scatter = (
   builder: Builder,

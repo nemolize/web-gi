@@ -54,7 +54,7 @@ type Span = {
   readonly rail: MaterialName;
 };
 
-const appendArchBridge = ({ sink }: Builder, span: Span): void => {
+export const appendArchBridge = ({ sink }: Builder, span: Span): void => {
   const { from, to, rise, halfWidth, segments } = span;
   const point = (t: number, lift: number): Point => [
     from[0] + (to[0] - from[0]) * t,

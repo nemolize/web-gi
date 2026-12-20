@@ -15,28 +15,27 @@ import {
   appendPadPaths,
   appendRoadExtension,
   appendRoadPoles,
-  appendTown,
   appendWilds,
 } from "@/gi/festival-shrine-estate";
 import { appendExtras } from "@/gi/festival-shrine-extras";
 import { appendPondGarden } from "@/gi/festival-shrine-garden";
 import {
   appendBambooClump,
-  appendFarLanes,
   appendGrass,
   appendGravelAndKerbs,
   appendHills,
-  appendLanes,
   appendMaple,
   appendPetals,
   BAMBOO,
   MAPLES,
 } from "@/gi/festival-shrine-ground";
+import { MAP_X, MAP_Z_NORTH, MAP_Z_SOUTH } from "@/gi/festival-shrine-map";
 import {
   MATERIAL_NAMES,
   materialId,
   MATERIALS,
 } from "@/gi/festival-shrine-materials";
+import { appendWaterMills } from "@/gi/festival-shrine-mill";
 import {
   appendCrossLanterns,
   appendHaidenOrnament,
@@ -52,7 +51,12 @@ import {
   STALLS,
   TREES,
 } from "@/gi/festival-shrine-props";
-import type { Builder, TriangleRange } from "@/gi/festival-shrine-shapes";
+import { appendAvenue, appendAvenueBridges } from "@/gi/festival-shrine-roads";
+import type {
+  Builder,
+  Point,
+  TriangleRange,
+} from "@/gi/festival-shrine-shapes";
 import {
   appendQuadFacing,
   createSink,
@@ -115,7 +119,7 @@ export type FestivalParts = {
   readonly decorations: readonly TriangleRange[];
 };
 
-const GROUND_EXTENT = 200;
+const MAP_SIDE_DEPTH = 8;
 
 const POLE_ROWS_Z = [7, 0, -12, -18, -30] as const;
 const POLE_X = 3.7;
@@ -156,12 +160,44 @@ export const makeFestivalShrine = (
   appendQuadFacing(
     sink,
     materialId("ground"),
-    [-GROUND_EXTENT, 0, -GROUND_EXTENT],
-    [-GROUND_EXTENT, 0, GROUND_EXTENT],
-    [GROUND_EXTENT, 0, GROUND_EXTENT],
-    [GROUND_EXTENT, 0, -GROUND_EXTENT],
+    [-MAP_X, 0, MAP_Z_NORTH],
+    [-MAP_X, 0, MAP_Z_SOUTH],
+    [MAP_X, 0, MAP_Z_SOUTH],
+    [MAP_X, 0, MAP_Z_NORTH],
     [0, 1, 0],
   );
+  const walls: readonly (readonly [Point, Point, Point])[] = [
+    [
+      [-MAP_X, 0, MAP_Z_SOUTH],
+      [MAP_X, 0, MAP_Z_SOUTH],
+      [0, 0, 1],
+    ],
+    [
+      [MAP_X, 0, MAP_Z_SOUTH],
+      [MAP_X, 0, MAP_Z_NORTH],
+      [1, 0, 0],
+    ],
+    [
+      [MAP_X, 0, MAP_Z_NORTH],
+      [-MAP_X, 0, MAP_Z_NORTH],
+      [0, 0, -1],
+    ],
+    [
+      [-MAP_X, 0, MAP_Z_NORTH],
+      [-MAP_X, 0, MAP_Z_SOUTH],
+      [-1, 0, 0],
+    ],
+  ];
+  for (const [from, to, outward] of walls)
+    appendQuadFacing(
+      sink,
+      materialId("rock"),
+      from,
+      [from[0], -MAP_SIDE_DEPTH, from[2]],
+      [to[0], -MAP_SIDE_DEPTH, to[2]],
+      to,
+      outward,
+    );
   const approach = part(builder, () => {
     appendApproach(builder);
   });
@@ -199,8 +235,6 @@ export const makeFestivalShrine = (
 
   const detail: Builder = { sink, random: makeRandom(seed ^ 0xd37a11) };
   appendGravelAndKerbs(detail);
-  appendLanes(detail);
-  appendFarLanes(detail);
   appendGrass(detail);
   appendPetals(detail);
   for (const [x, z] of MAPLES) appendMaple(detail, x, z);
@@ -219,10 +253,12 @@ export const makeFestivalShrine = (
   appendBridgesAndIslands(detail);
   appendPondGarden(detail);
   appendTerrain(detail);
+  appendAvenue(detail);
+  appendAvenueBridges(detail);
+  appendWaterMills(detail);
   appendRoadExtension(detail);
   appendEstateBuildings(detail);
   appendPadPaths(detail);
-  appendTown(detail);
   appendWilds(detail);
   appendKomaKame(detail, -4.4, -46, 1);
   appendKomaKame(detail, 4.4, -46, 1);
