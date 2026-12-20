@@ -286,52 +286,54 @@ export const appendStringLanterns = ({ sink, random }: Builder): void => {
 
 const CROSS_ROPE_Z = [7, -12, -30] as const;
 
-export const appendCrossLanterns = ({ sink, random }: Builder): void => {
-  for (const z of CROSS_ROPE_Z) {
-    const x0 = -POLE_X;
-    const x1 = POLE_X;
-    const sag = (u: number): number => ROPE_Y + 0.15 - 0.45 * 4 * u * (1 - u);
-    const segments = 12;
-    for (let i = 0; i < segments; i++) {
-      const ua = i / segments;
-      const ub = (i + 1) / segments;
-      const y = Math.min(sag(ua), sag(ub));
-      appendBox(
-        sink,
-        materialId("straw"),
-        [x0 + (x1 - x0) * ua, y - 0.012, z - 0.012],
-        [x0 + (x1 - x0) * ub, y + 0.02, z + 0.012],
-        false,
-      );
-    }
-    for (let i = 1; i <= 9; i++) {
-      const u = i / 10;
-      const x = x0 + (x1 - x0) * u + jitter(random, 0.04);
-      const top = sag(u);
-      appendBox(
-        sink,
-        materialId("lanternFrame"),
-        [x - 0.18, top - 0.55, z - 0.18],
-        [x + 0.18, top - 0.51, z + 0.18],
-        false,
-      );
-      appendFrustum(sink, materialId("lanternPaper"), {
-        cx: x,
-        cz: z,
-        y0: top - 0.85,
-        y1: top - 0.51,
-        r0: 0.14,
-        r1: 0.16,
-        sides: 6,
-        smooth: true,
-      });
-      appendBox(
-        sink,
-        materialId("lanternFrame"),
-        [x - 0.12, top - 0.89, z - 0.12],
-        [x + 0.12, top - 0.85, z + 0.12],
-        false,
-      );
-    }
+export const appendCrossRope = ({ sink, random }: Builder, z: number): void => {
+  const x0 = -POLE_X;
+  const x1 = POLE_X;
+  const sag = (u: number): number => ROPE_Y + 0.15 - 0.45 * 4 * u * (1 - u);
+  const segments = 12;
+  for (let i = 0; i < segments; i++) {
+    const ua = i / segments;
+    const ub = (i + 1) / segments;
+    const y = Math.min(sag(ua), sag(ub));
+    appendBox(
+      sink,
+      materialId("straw"),
+      [x0 + (x1 - x0) * ua, y - 0.012, z - 0.012],
+      [x0 + (x1 - x0) * ub, y + 0.02, z + 0.012],
+      false,
+    );
   }
+  for (let i = 1; i <= 9; i++) {
+    const u = i / 10;
+    const x = x0 + (x1 - x0) * u + jitter(random, 0.04);
+    const top = sag(u);
+    appendBox(
+      sink,
+      materialId("lanternFrame"),
+      [x - 0.18, top - 0.55, z - 0.18],
+      [x + 0.18, top - 0.51, z + 0.18],
+      false,
+    );
+    appendFrustum(sink, materialId("lanternPaper"), {
+      cx: x,
+      cz: z,
+      y0: top - 0.85,
+      y1: top - 0.51,
+      r0: 0.14,
+      r1: 0.16,
+      sides: 6,
+      smooth: true,
+    });
+    appendBox(
+      sink,
+      materialId("lanternFrame"),
+      [x - 0.12, top - 0.89, z - 0.12],
+      [x + 0.12, top - 0.85, z + 0.12],
+      false,
+    );
+  }
+};
+
+export const appendCrossLanterns = (builder: Builder): void => {
+  for (const z of CROSS_ROPE_Z) appendCrossRope(builder, z);
 };

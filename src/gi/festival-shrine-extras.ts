@@ -13,7 +13,7 @@ import {
   part,
 } from "@/gi/festival-shrine-shapes";
 
-const NOBORI_Z = [3, -22, -28, -34] as const;
+const NOBORI_Z = [3, -22, -28, -34, 13, 22, 31, 40, 49] as const;
 const NOBORI_POLE_X = 5.2;
 const NOBORI_COLOURS: readonly MaterialName[] = [
   "indigo",

@@ -10,6 +10,7 @@ import {
   appendTemizuya,
   SANMON_Z,
 } from "@/gi/festival-shrine-compound";
+import { appendEntrance } from "@/gi/festival-shrine-entrance";
 import {
   appendEstateBuildings,
   appendPadPaths,
@@ -266,6 +267,7 @@ export const makeFestivalShrine = (
   appendAvenue(detail);
   appendAvenueBridges(detail);
   appendWaterMills(detail);
+  appendEntrance(detail);
   appendRoadExtension(detail);
   appendEstateBuildings(detail);
   appendPadPaths(detail);
