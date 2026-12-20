@@ -199,7 +199,7 @@ export const HAZE_SUN = { sunAzimuthDeg: 180, sunElevationDeg: 45 };
 
 export const HAZE_EYE = vec3(0, 0.01, 0);
 
-export const HAZE_ALBEDO = { dark: 0.05, light: 0.9 };
+export const HAZE_ALBEDO = { dark: 0.05, light: 0.9, ground: 0.3 };
 
 export const HAZE_TARGETS = [
   { distance: 0.01, yawDeg: -12 },
@@ -241,9 +241,20 @@ export const GLASS_SLAB = { from: 20, to: 80 };
 export const hazeScene = (
   targets: readonly HazeTarget[] = HAZE_TARGETS,
   glassSlab = false,
+  groundDepthKm?: number,
 ): Scene => {
   const sink: Triangles = { positions: [], materialIds: [] };
   const toward = vec3(0, 0, -1);
+  if (groundDepthKm !== undefined) {
+    addQuad(
+      sink,
+      vec3(-400, -groundDepthKm, -400),
+      vec3(800, 0, 0),
+      vec3(0, 0, 800),
+      2,
+      vec3(0, 1, 0),
+    );
+  }
   for (const { distance, yawDeg } of targets) {
     const direction = hazeTargetDirection(yawDeg);
     const centre = add(HAZE_EYE, scale(direction, distance / direction.z));
@@ -271,6 +282,14 @@ export const hazeScene = (
       },
       {
         albedo: vec3(HAZE_ALBEDO.light, HAZE_ALBEDO.light, HAZE_ALBEDO.light),
+        emission: vec3(0, 0, 0),
+      },
+      {
+        albedo: vec3(
+          HAZE_ALBEDO.ground,
+          HAZE_ALBEDO.ground,
+          HAZE_ALBEDO.ground,
+        ),
         emission: vec3(0, 0, 0),
       },
     ],

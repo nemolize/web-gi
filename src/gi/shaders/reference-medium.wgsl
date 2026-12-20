@@ -261,9 +261,14 @@ fn mediumPathRadiance(start: PathStart, hero: u32) -> vec3f {
         mediumLightEstimate(pos, incoming, m) + mediumSunEstimate(pos, incoming, m)
       );
       if (mediumEvents > eventLimit) {
-        // Closure: a chain that was heading for open sky is taken to reach it (ADR 0021).
+        // Closure: a chain heading for open sky is taken to reach it, lit as a deep layer (ADR 0021).
         if (!traceScene(pos, incoming).hit) {
-          radiance += pathWeight(throughput, ratio) * skyRadiance(incoming);
+          var deepLayerSun = vec3f(0.0);
+          if (!traceEnvironmentOccluded(pos, uni.sunDirection.xyz)) {
+            deepLayerSun = uni.sunIrradiance.xyz * sunFogTransmittance(pos)
+              * max(uni.sunDirection.y, 0.0) * INV_PI;
+          }
+          radiance += pathWeight(throughput, ratio) * (skyRadiance(incoming) + deepLayerSun);
         }
         break;
       }

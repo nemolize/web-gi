@@ -57,16 +57,19 @@ its colour, and a scene could not declare fog (#623, part of #618).
   numbers (not verified): the deficit shrinks as a power of the cap (about `N^-0.9` from three
   points), 2048 is provisional, not converged, and a white furnace test without
   a ground would show whether the tail is a random walk in the unbounded layer.
-  A path that reaches the limit adds, besides the light at its last vertex, the
-  sky radiance in the direction it was heading when that ray leaves the scene
-  without a hit, as an approximate remainder (a
-  white furnace would make it exact; a deliberate bias that vanishes as the
-  limit grows, since fewer paths reach it). Mean brightness on `outdoor` at
-  visibility 300 / 100 / 30 m, against 0.670 / 0.808 / 0.911 at limit 2048
-  without it: limit 8 gives 0.537 / 0.632 / 0.525, limit 32 gives 0.590 /
-  0.708 / 0.795 and limit 128 gives 0.641 / 0.772 / 0.871, that is 20 to 42 %,
-  10 to 13 % and 4 to 5 % darker. It narrows the gap but does not close it: it
-  misses the sun's glow inside a dense fog. Cheaper ways to end the chains (an approximate residual with Russian
+  A path that reaches the limit (a local lamp's light gets no closure) adds, besides the light at its last vertex, an
+  approximate remainder when its heading ray leaves the scene without a hit: the
+  sky radiance in that direction plus the sun's irradiance, fog-attenuated, times
+  `sin(elevation) / pi` (the radiance a deep conservative layer returns: all it
+  receives), if the sun is not blocked there. Whether a ground that cannot
+  run out removes the heavy tail itself was not measured. A white furnace makes the sky term exact; both are deliberate
+  biases that vanish as the limit grows, since fewer paths reach it. Brightness
+  as a fraction of the limit-2048 value on `outdoor` at visibility 300 / 100 /
+  30 m: limit 8 gives 0.86 / 0.86 / 0.65 (0.80 / 0.78 / 0.56 with the sky term
+  alone, 0.47 / 0.43 without any closure at 100 m), limit 32 gives 0.89 / 0.88 /
+  0.88 and limit 128 about 0.96. At limit 2048 the closure adds about 2 %. It
+  narrows the gap but does not close it: the dense fog's multiple scattering is
+  not a one-line equilibrium. Cheaper ways to end the chains (an approximate residual with Russian
   roulette, a radiative-transfer table) were not tried.
 
 ## Rejected
@@ -122,8 +125,12 @@ On the Fold5, fog at the 128 limit is 62 times the no-fog frame (30 times on the
 - A ray that escapes reads the sky as seen from the reference height, as the
   sky does everywhere else.
 - The airlight of a 100 km path was 20 to 26 % brighter than the sky table's
-  horizon radiance in the test case, with the colour within 5 %. The cause is
-  not isolated: the flat layer, a scene with no ground and the table's own
-  multiple-scattering approximation all differ from a spherical atmosphere.
+  horizon radiance in the test case, with the colour within 5 %. With a ground 3 km below, the
+  three channels read 1.13 / 1.08 / 1.16 of the horizon (1.20 / 1.21 / 1.26
+  without one); a ground 20 and 75 km below reads higher than none (1.20 / 1.19
+  / 1.33 and 1.27 / 1.30 / 1.43). So the ground is not a clean explanation. The
+  cause is not isolated: candidates are the air column below the reference
+  height (its density stays constant) and the table's multiple-scattering
+  approximation.
 - No ground lies below the reference height: density there stays constant
   and a ray escaping downward reads the sky at the horizon.
