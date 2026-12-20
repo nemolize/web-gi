@@ -33,6 +33,20 @@ The observer stands on the ground at the scene's reference height, whatever the 
 - the sky is blue overhead at noon, redder around a low sun, and its zenith dims monotonically through sunset, civil twilight (about 1e-4 of noon) and astronomical twilight (about 1e-6), staying finite and above zero at -20 degrees;
 - multiple scattering lifts the overhead blue at noon by about two thirds, which is Hillaire's approximation with an isotropic phase and a bright 0.3-albedo ground, not a Monte Carlo reference.
 
+## The moon
+
+After dark the moon takes the sun's directional-light slot (`sunDirection`, `sunIrradiance` and the sky table), so every pass lights, shadows and draws it as it does the sun; the two have almost the same angular radius. `skyLight` (`sky-light.ts`) picks the holder: whichever body gives the sky table the larger mean luminance, the sun on a tie, and the moon is compared only while the sun is below the horizon.
+
+- Position: `lunarAngles` (`moon.ts`) puts the moon on the ecliptic, east of the sun by 360 degrees times `moonAgeDays` over 29.53, and converts it with the sun's own hour-angle and horizon code.
+- Brightness: the incident irradiance is the sun's times `10^-5.6` (the magnitude gap between the sun, -26.74, and the full moon, -12.74) times Allen's phase law, `10^(-0.4 (0.026 a + 4e-9 a^4))` for phase angle `a` in degrees, about a tenth at a quarter. The atmosphere then extinguishes it and scatters it into the sky exactly as sunlight.
+- The panel's "Moon age" sets the phase (default 14.77 days, a full moon). Scenes without an atmosphere model are untouched.
+
+Moonlight is about 10^-5.6 of sunlight, so automatic exposure has to reach that far: its metering floor is 1e-8 and its gain ceiling 1e6 (`tone.ts`, `meter.wgsl`), where daylight needs a gain near 1. Outdoor scene at 21:00 on the equinox, 20 degrees north; full moon (left) and new moon (right), whose moon is below the horizon.
+
+![Outdoor scene under a full moon](images/moonlight-full-moon.png) ![Outdoor scene at new moon](images/moonlight-new-moon.png)
+
+[ADR 0022](adr/0022-moonlight-in-the-sun-slot.md) names what this leaves out.
+
 ## Known biases
 
 - The medium is the clean air of Hillaire (2020). Its sky is darker and bluer than Preetham's turbidity 2.5, which had a hazier aerosol load.

@@ -5,6 +5,7 @@ import { cameraBasis, DEFAULT_CAMERA, primaryRayDirection } from "@/gi/camera";
 import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import { buildScene, sunDirection } from "@/gi/scene";
+import { DEFAULT_SETTINGS } from "@/gi/settings";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
@@ -130,8 +131,10 @@ const skyAt = (hour: number) => {
   const data = createUniformData();
   const view = new DataView(data);
   writeSkyAndSun(view, scene, {
+    ...DEFAULT_SETTINGS,
     sunAzimuthDeg: angles.azimuthDeg,
     sunElevationDeg: angles.elevationDeg,
+    moonAgeDays: 0,
   });
   const lane = SKY_LANES_OFFSET + 3 * 16;
   const irradiance = [

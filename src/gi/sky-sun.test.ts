@@ -112,6 +112,10 @@ const uniformStructBytes = (): number => uniformLayout().bytes;
 const definitions = (source: string, name: string): number =>
   [...source.matchAll(new RegExp(`fn ${name}\\(`, "g"))].length;
 
+const withoutMoon = (
+  sun: Pick<typeof DEFAULT_SETTINGS, "sunAzimuthDeg" | "sunElevationDeg">,
+) => ({ ...DEFAULT_SETTINGS, ...sun, moonAgeDays: 0 });
+
 describe("Uniforms buffer", () => {
   it("is exactly as large as the WGSL struct", () => {
     expect(UNIFORM_BYTES).toBe(uniformStructBytes());
@@ -174,7 +178,11 @@ describe("Uniforms buffer", () => {
   it("writes the sky and the sun at the declared lanes", () => {
     const scene = buildScene("windowRoom");
     const view = new DataView(createUniformData());
-    writeSkyAndSun(view, scene, { sunAzimuthDeg: 0, sunElevationDeg: 90 });
+    writeSkyAndSun(
+      view,
+      scene,
+      withoutMoon({ sunAzimuthDeg: 0, sunElevationDeg: 90 }),
+    );
     const lane = (index: number) =>
       [0, 4, 8].map((o) =>
         view.getFloat32(SKY_LANES_OFFSET + index * 16 + o, true),
@@ -193,7 +201,11 @@ describe("Uniforms buffer", () => {
   it("attenuates the incident sun once, whatever the scene's own sun lane holds", () => {
     const scene = buildScene("outdoor");
     const view = new DataView(createUniformData());
-    writeSkyAndSun(view, scene, { sunAzimuthDeg: 0, sunElevationDeg: 30 });
+    writeSkyAndSun(
+      view,
+      scene,
+      withoutMoon({ sunAzimuthDeg: 0, sunElevationDeg: 30 }),
+    );
     const written = [0, 4, 8].map((o) =>
       view.getFloat32(SKY_LANES_OFFSET + 3 * 16 + o, true),
     );
@@ -208,10 +220,11 @@ describe("Uniforms buffer", () => {
   it("carries the share of the disc above the horizon beside the irradiance, and 1 without an atmosphere", () => {
     const lane = (scene: ReturnType<typeof buildScene>, elevation: number) => {
       const view = new DataView(createUniformData());
-      writeSkyAndSun(view, scene, {
-        sunAzimuthDeg: 0,
-        sunElevationDeg: elevation,
-      });
+      writeSkyAndSun(
+        view,
+        scene,
+        withoutMoon({ sunAzimuthDeg: 0, sunElevationDeg: elevation }),
+      );
       return view.getFloat32(SKY_LANES_OFFSET + 3 * 16 + 12, true);
     };
     expect(lane(buildScene("outdoor"), 0)).toBeCloseTo(0.5, 6);
@@ -225,7 +238,11 @@ describe("Uniforms buffer", () => {
   it("writes the sky table the shader reads, and turns the sun off below the horizon", () => {
     const scene = buildScene("outdoor");
     const view = new DataView(createUniformData());
-    writeSkyAndSun(view, scene, { sunAzimuthDeg: 0, sunElevationDeg: -10 });
+    writeSkyAndSun(
+      view,
+      scene,
+      withoutMoon({ sunAzimuthDeg: 0, sunElevationDeg: -10 }),
+    );
     const written = new Float32Array(
       view.buffer,
       SKY_LUT_OFFSET,

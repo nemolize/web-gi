@@ -8,9 +8,9 @@ export const TONE_PEAK = 0.98;
 
 export const AUTO_EXPOSURE_KEY = 0.18;
 export const AUTO_EXPOSURE_MIN = 0.01;
-export const AUTO_EXPOSURE_MAX = 1000;
+export const AUTO_EXPOSURE_MAX = 1e6;
 export const AUTO_EXPOSURE_BLEND = 0.08;
-export const METER_LUMINANCE_MIN = 1e-4;
+export const METER_LUMINANCE_MIN = 1e-8;
 export const METER_LUMINANCE_MAX = 1e3;
 export const METER_WEIGHT_FLOOR = 0.01;
 export const METER_WEIGHT_POWER = 4;

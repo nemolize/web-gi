@@ -1,6 +1,7 @@
 import { FESTIVAL_SHRINE_TIME } from "@/gi/festival-shrine";
 import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
 import { INSTANCING_FIXTURE_TIME } from "@/gi/instancing-fixtures";
+import { FULL_MOON_AGE_DAYS } from "@/gi/moon";
 import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { SelectableScene } from "@/gi/scene";
 import {
@@ -66,6 +67,7 @@ export type RenderSettings = SceneControlSettings & {
   readonly sunElevationDeg: number;
   readonly sunDayOfYear: number;
   readonly sunHour: number;
+  readonly moonAgeDays: number;
   readonly latitudeDeg: number;
   readonly longitudeDeg: number;
   /** Replaces the scene's own fog in Reference PT on a daylight scene (`docs/medium.md`). */
@@ -239,6 +241,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   sunElevationDeg: DEFAULT_SUN.elevationDeg,
   sunDayOfYear: 172,
   sunHour: 15,
+  moonAgeDays: FULL_MOON_AGE_DAYS,
   latitudeDeg: TOKYO.latitudeDeg,
   longitudeDeg: TOKYO.longitudeDeg,
   fogEnabled: false,
@@ -573,6 +576,7 @@ const SUN_KEYS = [
   "sunElevationDeg",
   "sunDayOfYear",
   "sunHour",
+  "moonAgeDays",
   "latitudeDeg",
   "longitudeDeg",
 ] as const satisfies readonly (keyof RenderSettings)[];

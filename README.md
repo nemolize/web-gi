@@ -75,7 +75,8 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   cannot recover, the coverage of features narrower than a pixel.
 - The **Sun** section places the sun by latitude, longitude, date and time of
   day (the clock of the time zone nearest the longitude); scenes with a sun and
-  sky respond.
+  sky respond. After dark the moon lights the scene while it is up; the Moon age
+  setting picks the phase.
 - **Pins** also show a setting at the top right of the view, for quick changes. Scene and Time of day start pinned; the choice is kept in the browser.
   A section's pin button pins every setting it shows. Scene-specific settings cannot be pinned.
 - Settings sections, and their groups among the pins, fold from their headings; the folds are kept in the browser.

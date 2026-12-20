@@ -760,7 +760,12 @@ describe("sceneChangePatch", () => {
 
 describe("sunOnlyChange", () => {
   it("is true only when nothing but the sun, place and time differ", () => {
-    const moved = { ...DEFAULT_SETTINGS, sunHour: 9, latitudeDeg: 10 };
+    const moved = {
+      ...DEFAULT_SETTINGS,
+      sunHour: 9,
+      latitudeDeg: 10,
+      moonAgeDays: 3,
+    };
     expect(sunOnlyChange(DEFAULT_SETTINGS, moved)).toBe(true);
     expect(sunOnlyChange(DEFAULT_SETTINGS, { ...moved, exposure: 2 })).toBe(
       false,

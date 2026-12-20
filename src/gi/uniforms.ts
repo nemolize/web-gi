@@ -1,8 +1,3 @@
-import {
-  atmosphereModel,
-  sunIrradianceAtGround,
-  sunVisibleFraction,
-} from "@/gi/atmosphere";
 import { fogFromVisibility } from "@/gi/medium";
 import type { Scene } from "@/gi/scene";
 import { scenePrototypes, sunDirection } from "@/gi/scene";
@@ -17,7 +12,9 @@ import {
   FOG_SCALE_HEIGHT_RANGE,
   FOG_VISIBILITY_RANGE,
 } from "@/gi/settings";
-import { SKY_LUT_TEXELS, skyTable } from "@/gi/sky-table";
+import type { SkyLightSettings } from "@/gi/sky-light";
+import { skyLight } from "@/gi/sky-light";
+import { SKY_LUT_TEXELS } from "@/gi/sky-table";
 
 export const RESERVOIR_STRIDE_OFFSET = 288;
 export const WATER_PHASE_OFFSET = 292;
@@ -51,7 +48,7 @@ export const sceneFlags = (
 export const writeSkyAndSun = (
   view: DataView,
   scene: Scene,
-  settings: Pick<RenderSettings, "sunAzimuthDeg" | "sunElevationDeg">,
+  settings: SkyLightSettings,
 ): void => {
   const lane = (
     index: number,
@@ -68,28 +65,24 @@ export const writeSkyAndSun = (
   };
   const { horizon, zenith, atmosphere } = scene.sky;
   lane(0, horizon.x, horizon.y, horizon.z, atmosphere ? 1 : 0);
-  const elevation = clampSunElevation(settings.sunElevationDeg);
-  const toSun = sunDirection(
+  let toSun = sunDirection(
     clampSunAzimuth(settings.sunAzimuthDeg),
-    elevation,
+    clampSunElevation(settings.sunElevationDeg),
   );
-  lane(2, toSun.x, toSun.y, toSun.z);
   let { irradiance } = scene.sun;
   let visible = 1;
   if (atmosphere !== undefined) {
-    irradiance = sunIrradianceAtGround(
-      atmosphereModel(),
-      elevation,
-      scene.sun.irradiance,
-    );
-    const table = skyTable(atmosphereModel(), elevation, scene.sun.irradiance);
+    const light = skyLight(scene.sun.irradiance, settings);
+    toSun = sunDirection(light.azimuthDeg, light.elevationDeg);
+    irradiance = light.irradiance;
     new Float32Array(
       view.buffer,
       view.byteOffset + SKY_LUT_OFFSET,
-      table.length,
-    ).set(table);
-    visible = sunVisibleFraction(elevation);
+      light.table.length,
+    ).set(light.table);
+    visible = light.visible;
   }
+  lane(2, toSun.x, toSun.y, toSun.z);
   lane(1, zenith.x, zenith.y, zenith.z);
   lane(3, irradiance.x, irradiance.y, irradiance.z, visible);
 };
