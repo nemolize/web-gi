@@ -1,5 +1,3 @@
-import { srgbToLinear } from "@/gi/tone";
-
 export const MESH_ATLAS_MAX = 2048;
 export const MESH_TILE_MAX = 256;
 const TILE_ORIGIN_STRIDE = 4096;
@@ -73,12 +71,12 @@ export const meshTileValid = (tile: MeshTile, atlasSide: number): boolean =>
 const wrap = (index: number, size: number): number =>
   ((index % size) + size) % size;
 
-type Tap = { readonly at: number; readonly weight: number };
+export type Tap = { readonly at: number; readonly weight: number };
 
 /** Mirrors `meshTexelTaps` in the shader. */
-const bilinearTaps = (
-  texture: MeshTexture,
+export const bilinearTaps = (
   tile: MeshTile,
+  atlasSide: number,
   u: number,
   v: number,
 ): readonly Tap[] => {
@@ -95,7 +93,7 @@ const bilinearTaps = (
     [1, 1],
   ].map(([dx = 0, dy = 0]) => ({
     at:
-      ((tile.y + wrap(y0 + dy, tile.height)) * texture.atlasSide +
+      ((tile.y + wrap(y0 + dy, tile.height)) * atlasSide +
         tile.x +
         wrap(x0 + dx, tile.width)) *
       4,
@@ -104,44 +102,19 @@ const bilinearTaps = (
 };
 
 /** Blended alpha in atlas byte units (0..255), unrounded. */
+export const blendAlpha = (
+  taps: readonly Tap[],
+  byteAt: (offset: number) => number,
+): number =>
+  taps.reduce((sum, { at, weight }) => sum + weight * byteAt(at + 3), 0);
+
 export const sampleMeshAlphaBilinear = (
   texture: MeshTexture,
   tile: MeshTile,
   u: number,
   v: number,
 ): number =>
-  bilinearTaps(texture, tile, u, v).reduce(
-    (sum, { at, weight }) => sum + weight * (texture.atlas[at + 3] ?? 0),
-    0,
+  blendAlpha(
+    bilinearTaps(tile, texture.atlasSide, u, v),
+    (offset) => texture.atlas[offset] ?? 0,
   );
-
-export type LinearColour = {
-  readonly r: number;
-  readonly g: number;
-  readonly b: number;
-};
-
-/** Linear light, alpha-weighted so no transparent texel colours a cutout edge. */
-export const sampleMeshColourBilinear = (
-  texture: MeshTexture,
-  tile: MeshTile,
-  u: number,
-  v: number,
-): LinearColour => {
-  const taps = bilinearTaps(texture, tile, u, v).map(({ at, weight }) => ({
-    at,
-    weight: weight * ((texture.atlas[at + 3] ?? 0) / 255),
-  }));
-  const total = taps.reduce((sum, { weight }) => sum + weight, 0);
-  const plain = total <= 1e-6;
-  const used = plain ? bilinearTaps(texture, tile, u, v) : taps;
-  const scale = plain ? 1 : 1 / total;
-  const channel = (offset: number): number =>
-    used.reduce(
-      (sum, { at, weight }) =>
-        sum +
-        weight * scale * srgbToLinear((texture.atlas[at + offset] ?? 0) / 255),
-      0,
-    );
-  return { r: channel(0), g: channel(1), b: channel(2) };
-};

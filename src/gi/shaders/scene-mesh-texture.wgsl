@@ -83,9 +83,8 @@ fn meshTexelLinear(base: u32, offset: u32) -> vec3f {
   ) / 255.0);
 }
 
-// Taps are weighted by alpha, so the colour stored under a transparent texel
-// never reaches a visible cutout edge; opaque tiles hold alpha 255 and blend
-// plainly. Mirrors `sampleMeshColourBilinear`.
+// Alpha-weighted so colour under a transparent texel never reaches a cutout
+// edge. Mirrors `blendColour` in `mesh-texture.test-helper.ts`.
 fn meshTexturedAlbedo(headerRecord: Cluster, tri: u32, material: Cluster, b1: f32, b2: f32) -> vec3f {
   let taps = meshTexelTaps(headerRecord, material, meshTriangleUv(headerRecord, tri, b1, b2));
   let base = u32(headerRecord.hi.y);

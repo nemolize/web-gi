@@ -8,14 +8,19 @@ import { meshLayout, meshShadingStride, packMeshRegion } from "@/gi/mesh-pack";
 import type { MeshTexture, MeshTile } from "@/gi/mesh-texture";
 import {
   atlasFloatCount,
+  bilinearTaps,
+  blendAlpha,
   encodeTileOrigin,
   encodeTileShape,
   MESH_ALPHA_OPAQUE,
   packAtlasBytes,
   sampleMeshAlphaBilinear,
-  sampleMeshColourBilinear,
   unpackAtlasByte,
 } from "@/gi/mesh-texture";
+import {
+  blendColour,
+  sampleMeshColourBilinear,
+} from "@/gi/mesh-texture.test-helper";
 import { traceMeshClosest, traceMeshOccluded } from "@/gi/mesh-trace";
 import textureWgsl from "@/gi/shaders/scene-mesh-texture.wgsl?raw";
 import { srgbToLinear } from "@/gi/tone";
@@ -313,55 +318,18 @@ describe("the packed region the shader reads", () => {
       const value = lane(atlasBase + (word >> 3), word & 7);
       return Math.floor(value / 2 ** (8 * (offset % 3))) & 255;
     };
-    const px = (u - Math.floor(u)) * width - 0.5;
-    const py = (1 - v - Math.floor(1 - v)) * height - 0.5;
-    const x0 = Math.floor(px);
-    const y0 = Math.floor(py);
-    const wrap = (i: number, n: number) => ((i % n) + n) % n;
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    let a = 0;
-    let coverage = 0;
-    const plain: number[][] = [];
-    for (const [dx, dy] of [
-      [0, 0],
-      [1, 0],
-      [0, 1],
-      [1, 1],
-    ] as const) {
-      const weight =
-        (dx === 0 ? 1 - (px - x0) : px - x0) *
-        (dy === 0 ? 1 - (py - y0) : py - y0);
-      const x = (origin & 4095) + wrap(x0 + dx, width);
-      const y = (origin >> 12) + wrap(y0 + dy, height);
-      const at = (y * side + x) * 4;
-      const covered = weight * (byteAt(at + 3) / 255);
-      coverage += covered;
-      r += covered * srgbToLinear(byteAt(at) / 255);
-      g += covered * srgbToLinear(byteAt(at + 1) / 255);
-      b += covered * srgbToLinear(byteAt(at + 2) / 255);
-      a += weight * byteAt(at + 3);
-      plain.push([weight, byteAt(at), byteAt(at + 1), byteAt(at + 2)]);
-    }
-    if (coverage <= 1e-6) {
-      const mixPlain = (channel: number): number =>
-        plain.reduce(
-          (sum, tap) =>
-            sum + (tap[0] ?? 0) * srgbToLinear((tap[channel] ?? 0) / 255),
-          0,
-        );
-      r = mixPlain(1);
-      g = mixPlain(2);
-      b = mixPlain(3);
-      coverage = 1;
-    }
-    return {
-      r: r / coverage,
-      g: g / coverage,
-      b: b / coverage,
-      a,
+    const tile = {
+      x: origin & 4095,
+      y: origin >> 12,
+      width,
+      height,
       masked: (shape & 0x20000) !== 0,
+    };
+    const taps = bilinearTaps(tile, side, u, v);
+    return {
+      ...blendColour(taps, byteAt),
+      a: blendAlpha(taps, byteAt),
+      masked: tile.masked,
     };
   };
 
