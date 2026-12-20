@@ -23,13 +23,6 @@ export type MeshTexture = {
   readonly tiles: readonly (MeshTile | undefined)[];
 };
 
-export type Texel = {
-  readonly r: number;
-  readonly g: number;
-  readonly b: number;
-  readonly a: number;
-};
-
 /**
  * Three atlas bytes per float, so every lane stays an exact integer below
  * 2^24 and no texel can turn into a NaN on the GPU.
@@ -75,21 +68,53 @@ export const meshTileValid = (tile: MeshTile, atlasSide: number): boolean =>
   tile.x + tile.width <= atlasSide &&
   tile.y + tile.height <= atlasSide;
 
-export const sampleMeshTexel = (
+const wrap = (index: number, size: number): number =>
+  ((index % size) + size) % size;
+
+export type Tap = { readonly at: number; readonly weight: number };
+
+/** Mirrors `meshTexelTaps` in the shader. */
+export const bilinearTaps = (
+  tile: MeshTile,
+  atlasSide: number,
+  u: number,
+  v: number,
+): readonly Tap[] => {
+  const px = (u - Math.floor(u)) * tile.width - 0.5;
+  const py = (1 - v - Math.floor(1 - v)) * tile.height - 0.5;
+  const x0 = Math.floor(px);
+  const y0 = Math.floor(py);
+  const wx = px - x0;
+  const wy = py - y0;
+  return [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ].map(([dx = 0, dy = 0]) => ({
+    at:
+      ((tile.y + wrap(y0 + dy, tile.height)) * atlasSide +
+        tile.x +
+        wrap(x0 + dx, tile.width)) *
+      4,
+    weight: (dx === 0 ? 1 - wx : wx) * (dy === 0 ? 1 - wy : wy),
+  }));
+};
+
+/** Blended alpha in atlas byte units (0..255), unrounded. */
+export const blendAlpha = (
+  taps: readonly Tap[],
+  byteAt: (offset: number) => number,
+): number =>
+  taps.reduce((sum, { at, weight }) => sum + weight * byteAt(at + 3), 0);
+
+export const sampleMeshAlphaBilinear = (
   texture: MeshTexture,
   tile: MeshTile,
   u: number,
   v: number,
-): Texel => {
-  const fu = u - Math.floor(u);
-  const fv = 1 - v - Math.floor(1 - v);
-  const x = tile.x + Math.min(Math.floor(fu * tile.width), tile.width - 1);
-  const y = tile.y + Math.min(Math.floor(fv * tile.height), tile.height - 1);
-  const at = (y * texture.atlasSide + x) * 4;
-  return {
-    r: texture.atlas[at] ?? 0,
-    g: texture.atlas[at + 1] ?? 0,
-    b: texture.atlas[at + 2] ?? 0,
-    a: texture.atlas[at + 3] ?? 0,
-  };
-};
+): number =>
+  blendAlpha(
+    bilinearTaps(tile, texture.atlasSide, u, v),
+    (offset) => texture.atlas[offset] ?? 0,
+  );
