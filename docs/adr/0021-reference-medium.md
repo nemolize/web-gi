@@ -125,12 +125,12 @@ On the Fold5, fog at the 128 limit is 62 times the no-fog frame (30 times on the
 - A ray that escapes reads the sky as seen from the reference height, as the
   sky does everywhere else.
 - The airlight of a 100 km path was 20 to 26 % brighter than the sky table's
-  horizon radiance in the test case, with the colour within 5 %. About half of that is
-  the missing ground: a downward ray that escapes reads the horizon sky, which
-  is brighter than a ground. With a ground 3 km below the three channels read
-  1.13 / 1.08 / 1.16 of the horizon (1.20 / 1.21 / 1.26 without it); a deeper
-  ground leaves more downward directions past the quad's 400 km edge and reads
-  higher (1.20 / 1.19 / 1.33 at 20 km). The rest (cause not isolated: the
-  table's own multiple-scattering approximation is one candidate).
+  horizon radiance in the test case, with the colour within 5 %. With a ground 3 km below, the
+  three channels read 1.13 / 1.08 / 1.16 of the horizon (1.20 / 1.21 / 1.26
+  without one); a ground 20 and 75 km below reads higher than none (1.20 / 1.19
+  / 1.33 and 1.27 / 1.30 / 1.43). So the ground is not a clean explanation. The
+  cause is not isolated: candidates are the air column below the reference
+  height (its density stays constant) and the table's multiple-scattering
+  approximation.
 - No ground lies below the reference height: density there stays constant
   and a ray escaping downward reads the sky at the horizon.
