@@ -26,6 +26,12 @@ describe("Festival shrine terrain", () => {
     for (const [x, z] of PADS) expect(terrainHeight(x, z)).toBe(0);
   });
 
+  it("keeps the whole east-west avenue level so no soil covers it", () => {
+    for (let x = -82; x <= 82; x += 2)
+      for (let z = 3 - 3.5; z <= 3 + 3.5; z += 1)
+        expect(terrainHeight(x, z), `x=${x} z=${z}`).toBe(0);
+  });
+
   it("rolls into hills away from them, and never digs below the plain", () => {
     const heights = grid(-140, 140, -90, 190, 5).map(([x, z]) =>
       terrainHeight(x, z),

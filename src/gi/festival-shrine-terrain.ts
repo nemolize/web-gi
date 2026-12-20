@@ -113,11 +113,18 @@ export const padPathPoints = ([px, pz]: Pad): (readonly [number, number])[] => {
   );
 };
 
+const AVENUE_VERGE = 1.5;
+const AVENUE_RAMP = 8;
+
 const padMask = (x: number, z: number): number =>
   PADS.reduce(
     (mask, [px, pz, r]) =>
       Math.min(mask, smooth(r, r + 10, Math.hypot(x - px, z - pz))),
-    1,
+    smooth(
+      AVENUE.halfWidth + AVENUE_VERGE,
+      AVENUE.halfWidth + AVENUE_VERGE + AVENUE_RAMP,
+      Math.abs(z - AVENUE.z),
+    ),
   );
 
 // Covers the 6 m terrain mesh's interpolation error (measured up to ~9 cm).
