@@ -45,15 +45,20 @@ export const onAvenueBridge = (x: number): boolean =>
 export const appendAvenue = ({ sink }: Builder): void => {
   const y = 0.02;
   const { z, halfWidth, x0, x1 } = AVENUE;
-  appendQuadFacing(
-    sink,
-    materialId("pavingC"),
-    [x0, y, z - halfWidth],
-    [x0, y, z + halfWidth],
-    [x1, y, z + halfWidth],
-    [x1, y, z - halfWidth],
-    [0, 1, 0],
-  );
+  let start = x0;
+  for (const [a, b] of [...AVENUE_BRIDGES, [x1, x1] as const]) {
+    if (a > start)
+      appendQuadFacing(
+        sink,
+        materialId("pavingC"),
+        [start, y, z - halfWidth],
+        [start, y, z + halfWidth],
+        [a, y, z + halfWidth],
+        [a, y, z - halfWidth],
+        [0, 1, 0],
+      );
+    start = b;
+  }
 };
 
 export const appendAvenueBridges = (builder: Builder): void => {

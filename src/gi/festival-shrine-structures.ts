@@ -15,14 +15,17 @@ const TILE_LENGTH = 2;
 const TILE_GAP = 0.08;
 const TILE_COLUMNS = 4;
 const TILE_HEIGHT = 0.06;
-export const STREAM_GAP = [-16.6, -13.4] as const;
+export const STREAM_GAPS: readonly (readonly [number, number])[] = [
+  [-16.6, -13.4],
+  [14.2, 17.4],
+];
 
 export const appendApproach = ({ sink, random }: Builder): void => {
   const columnWidth = (2 * APPROACH_HALF_WIDTH) / TILE_COLUMNS;
   const rows = Math.round((APPROACH_NEAR_Z - APPROACH_FAR_Z) / TILE_LENGTH);
   for (let row = 0; row < rows; row++) {
     const z1 = APPROACH_NEAR_Z - row * TILE_LENGTH;
-    if (z1 > STREAM_GAP[0] && z1 - TILE_LENGTH < STREAM_GAP[1]) continue;
+    if (STREAM_GAPS.some(([a, b]) => z1 > a && z1 - TILE_LENGTH < b)) continue;
     for (let column = 0; column < TILE_COLUMNS; column++) {
       const x0 = -APPROACH_HALF_WIDTH + column * columnWidth;
       const tile = Math.floor(random() * 3);

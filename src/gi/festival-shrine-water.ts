@@ -1,3 +1,4 @@
+import { hillHeight } from "@/gi/festival-shrine-hills";
 import {
   materialId,
   MATERIALS,
@@ -14,8 +15,9 @@ import {
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
 
-export const WATER_LEVEL = 0.04;
+export const WATER_LEVEL = -0.2;
 const ISLAND_LEVEL = 0.1;
+const RIVER_MOUNTAIN_CUT = 0.3;
 
 export type Blob = {
   readonly cx: number;
@@ -425,6 +427,18 @@ export const STREAMS: readonly Stream[] = [
     ],
     width: 1.3,
   },
+  {
+    points: [
+      [-12, 15.4],
+      [-7, 15.9],
+      [-3, 16.1],
+      [0, 15.8],
+      [3, 16.1],
+      [7, 15.9],
+      [12, 15.4],
+    ],
+    width: 2,
+  },
 ];
 
 export const radiusAt = (blob: Blob, theta: number): number =>
@@ -481,10 +495,44 @@ const spline = (points: Stream["points"], perSegment: number): Point[] => {
   return out;
 };
 
-export const STREAM_PATHS = STREAMS.map((s) => ({
-  path: spline(s.points, 4),
-  width: s.width,
-}));
+export const STREAM_PATHS = STREAMS.map((s) => {
+  const dry = s.points.filter(
+    ([x, z]) => hillHeight(x, z) < RIVER_MOUNTAIN_CUT,
+  );
+  return { path: dry.length >= 2 ? spline(dry, 4) : [], width: s.width };
+});
+
+const segmentDistance = (x: number, z: number, a: Point, b: Point): number => {
+  const dx = b[0] - a[0];
+  const dz = b[2] - a[2];
+  const length = dx * dx + dz * dz;
+  const t =
+    length === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / length));
+  return Math.hypot(x - a[0] - t * dx, z - a[2] - t * dz);
+};
+
+export const waterSignedDistance = (x: number, z: number): number => {
+  let best = Infinity;
+  for (const pond of PONDS) {
+    const dx = (x - pond.cx) / pond.rx;
+    const dz = (z - pond.cz) / pond.rz;
+    best = Math.min(
+      best,
+      (Math.hypot(dx, dz) - radiusAt(pond, Math.atan2(dz, dx))) *
+        Math.min(pond.rx, pond.rz),
+    );
+  }
+  for (const { path, width } of STREAM_PATHS)
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i];
+      const b = path[i + 1];
+      if (a !== undefined && b !== undefined)
+        best = Math.min(best, segmentDistance(x, z, a, b) - width / 2);
+    }
+  return best;
+};
 
 export const nearWater = (x: number, z: number, margin: number): boolean =>
   PONDS.some((pond) => insideBlob(pond, x, z, margin)) ||
@@ -494,10 +542,7 @@ export const nearWater = (x: number, z: number, margin: number): boolean =>
 
 const UP: Point = [0, 1, 0];
 
-export const appendWaterSurfaces = (
-  { sink }: Builder,
-  surfaceAt: (x: number, z: number) => number = () => WATER_LEVEL,
-): void => {
+export const appendWaterSurfaces = ({ sink }: Builder): void => {
   for (const pond of PONDS) {
     const ring = outline(pond, 28);
     ring.forEach((a, i) => {
@@ -521,9 +566,8 @@ export const appendWaterSurfaces = (
       const len = Math.hypot(dx, dz) || 1;
       const nx = (-dz / len) * (width / 2);
       const nz = (dx / len) * (width / 2);
-      const y = Math.max(WATER_LEVEL, surfaceAt(p[0], p[2]));
-      const left: Point = [p[0] + nx, y, p[2] + nz];
-      const right: Point = [p[0] - nx, y, p[2] - nz];
+      const left: Point = [p[0] + nx, WATER_LEVEL, p[2] + nz];
+      const right: Point = [p[0] - nx, WATER_LEVEL, p[2] - nz];
       return { left, right };
     });
     for (let i = 0; i + 1 < edges.length; i++) {

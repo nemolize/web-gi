@@ -9,7 +9,7 @@ import {
   appendShadedMesh,
   jitter,
 } from "@/gi/festival-shrine-shapes";
-import { STREAM_GAP } from "@/gi/festival-shrine-structures";
+import { STREAM_GAPS } from "@/gi/festival-shrine-structures";
 import { nearWater } from "@/gi/festival-shrine-water";
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
@@ -27,23 +27,32 @@ const clearOf = (x: number, z: number): boolean =>
     ([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1,
   ) && !STALLS.some((stall) => Math.hypot(x - stall.cx, z - stall.cz) < 2.6);
 
+const dryRuns = (from: number, to: number): (readonly [number, number])[] => {
+  const runs: (readonly [number, number])[] = [];
+  let start = from;
+  for (const [a, b] of [...STREAM_GAPS].sort((p, q) => p[0] - q[0])) {
+    if (a > start) runs.push([start, a]);
+    start = Math.max(start, b);
+  }
+  if (to > start) runs.push([start, to]);
+  return runs;
+};
+
 export const appendGravelAndKerbs = ({ sink, random }: Builder): void => {
   for (const side of [-1, 1]) {
     const x0 = side * 3.1;
     const x1 = side * 5.4;
-    appendQuadFacing(
-      sink,
-      materialId("gravel"),
-      [Math.min(x0, x1), 0.012, -48],
-      [Math.min(x0, x1), 0.012, 30],
-      [Math.max(x0, x1), 0.012, 30],
-      [Math.max(x0, x1), 0.012, -48],
-      [0, 1, 0],
-    );
-    for (const [za, zb] of [
-      [-48, STREAM_GAP[0]],
-      [STREAM_GAP[1], 30],
-    ] as const)
+    const spans = dryRuns(-48, 30);
+    for (const [za, zb] of spans) {
+      appendQuadFacing(
+        sink,
+        materialId("gravel"),
+        [Math.min(x0, x1), 0.012, za],
+        [Math.min(x0, x1), 0.012, zb],
+        [Math.max(x0, x1), 0.012, zb],
+        [Math.max(x0, x1), 0.012, za],
+        [0, 1, 0],
+      );
       appendBox(
         sink,
         materialId("paving"),
@@ -51,6 +60,7 @@ export const appendGravelAndKerbs = ({ sink, random }: Builder): void => {
         [Math.min(x0, x1) + 0.08, 0.11, zb],
         false,
       );
+    }
   }
   const pebble = icosphere(vec3(0, 0, 0), 1, 0, MATERIALS.gravel, true);
   for (let i = 0; i < 90; i++) {

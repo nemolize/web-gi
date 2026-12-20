@@ -251,6 +251,15 @@ export const appendBridgesAndIslands = (builder: Builder): void => {
     rail: "vermilion",
   });
   appendArchBridge(builder, {
+    from: [0, 13.2],
+    to: [0, 18.4],
+    rise: 0.7,
+    halfWidth: 2.2,
+    segments: 8,
+    deck: "darkWood",
+    rail: "vermilion",
+  });
+  appendArchBridge(builder, {
     from: [16.6, -17.8],
     to: [20.8, -17.8],
     rise: 0.45,

@@ -1,13 +1,25 @@
-import { AVENUE, millHillRaw, MILLS } from "@/gi/festival-shrine-map";
+import {
+  AVENUE,
+  MAP_X,
+  MAP_Z_NORTH,
+  MAP_Z_SOUTH,
+  millHillRaw,
+  MILLS,
+} from "@/gi/festival-shrine-map";
 import { materialId, MATERIALS } from "@/gi/festival-shrine-materials";
-import type { Builder, Point, ShapeSink } from "@/gi/festival-shrine-shapes";
+import type { Builder, Point } from "@/gi/festival-shrine-shapes";
 import {
   appendFrustum,
   appendQuadFacing,
   appendShadedMesh,
   jitter,
 } from "@/gi/festival-shrine-shapes";
-import { PONDS, STREAM_PATHS } from "@/gi/festival-shrine-water";
+import {
+  PONDS,
+  STREAM_PATHS,
+  WATER_LEVEL,
+  waterSignedDistance,
+} from "@/gi/festival-shrine-water";
 import { vec3 } from "@/gi/math";
 import { icosphere } from "@/gi/mesh-shapes";
 
@@ -111,61 +123,70 @@ const padMask = (x: number, z: number): number =>
 // Covers the 6 m terrain mesh's interpolation error (measured up to ~9 cm).
 const ROAD_LIFT = 0.22;
 
-const AREA = [-84, 84, -114, 54] as const;
-const CELL = 6;
-const FLOOR = 0.0005;
+const CELL = 1.5;
+const BANK_BASE = 1.2;
+const BANK_PER_METRE = 1.2;
+const BED_DEPTH = 0.6;
+const BED_RAMP = 1.5;
+const HILL_SURFACE = 0.05;
 
-const pushVertex = (
-  sink: ShapeSink,
-  x: number,
-  z: number,
-  lift: number,
-): void => {
-  const h = (a: number, b: number): number => terrainHeight(a, b);
-  const e = 0.6;
-  const nx = h(x - e, z) - h(x + e, z);
-  const nz = h(x, z - e) - h(x, z + e);
-  const length = Math.hypot(nx, 2 * e, nz);
-  sink.positions.push(x, h(x, z) + lift, z);
-  sink.normals.push(nx / length, (2 * e) / length, nz / length);
+export const groundHeight = (x: number, z: number): number => {
+  const base = terrainHeight(x, z);
+  const d = waterSignedDistance(x, z);
+  if (d < 0) return WATER_LEVEL - BED_DEPTH * smooth(0, BED_RAMP, -d);
+  const bank = BANK_BASE + BANK_PER_METRE * base;
+  return WATER_LEVEL + (base - WATER_LEVEL) * smooth(0, bank, d);
 };
 
 export const appendTerrain = ({ sink }: Builder): void => {
-  const material = materialId("hill");
-  const columns = Math.round((AREA[1] - AREA[0]) / CELL);
-  const rows = Math.round((AREA[3] - AREA[2]) / CELL);
-  const heights = (i: number, j: number): number =>
-    terrainHeight(AREA[0] + i * CELL, AREA[2] + j * CELL);
+  const columns = Math.round((2 * MAP_X) / CELL);
+  const rows = Math.round((MAP_Z_SOUTH - MAP_Z_NORTH) / CELL);
+  const stride = columns + 1;
+  const heights = new Float32Array(stride * (rows + 1));
+  const raised = new Uint8Array(stride * (rows + 1));
+  for (let j = 0; j <= rows; j++)
+    for (let i = 0; i <= columns; i++) {
+      const x = -MAP_X + i * CELL;
+      const z = MAP_Z_NORTH + j * CELL;
+      heights[j * stride + i] = groundHeight(x, z);
+      raised[j * stride + i] = terrainHeight(x, z) > HILL_SURFACE ? 1 : 0;
+    }
+  const at = (i: number, j: number): number =>
+    heights[
+      Math.min(rows, Math.max(0, j)) * stride +
+        Math.min(columns, Math.max(0, i))
+    ] ?? 0;
+  const push = (i: number, j: number): void => {
+    const nx = at(i - 1, j) - at(i + 1, j);
+    const nz = at(i, j - 1) - at(i, j + 1);
+    const length = Math.hypot(nx, 2 * CELL, nz);
+    sink.positions.push(-MAP_X + i * CELL, at(i, j), MAP_Z_NORTH + j * CELL);
+    sink.normals.push(nx / length, (2 * CELL) / length, nz / length);
+  };
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < columns; i++) {
-      const corners = [
-        heights(i, j),
-        heights(i + 1, j),
-        heights(i + 1, j + 1),
-        heights(i, j + 1),
-      ];
-      if (Math.max(...corners) < FLOOR) continue;
-      const x0 = AREA[0] + i * CELL;
-      const z0 = AREA[2] + j * CELL;
-      const quad: readonly (readonly [number, number])[] =
+      const hill =
+        (raised[j * stride + i] ?? 0) + (raised[(j + 1) * stride + i + 1] ?? 0);
+      const material = materialId(hill > 0 ? "hill" : "ground");
+      const corners: readonly (readonly [number, number])[] =
         (i + j) % 2 === 0
           ? [
-              [x0, z0],
-              [x0, z0 + CELL],
-              [x0 + CELL, z0 + CELL],
-              [x0, z0],
-              [x0 + CELL, z0 + CELL],
-              [x0 + CELL, z0],
+              [i, j],
+              [i, j + 1],
+              [i + 1, j + 1],
+              [i, j],
+              [i + 1, j + 1],
+              [i + 1, j],
             ]
           : [
-              [x0, z0],
-              [x0, z0 + CELL],
-              [x0 + CELL, z0],
-              [x0 + CELL, z0],
-              [x0, z0 + CELL],
-              [x0 + CELL, z0 + CELL],
+              [i, j],
+              [i, j + 1],
+              [i + 1, j],
+              [i + 1, j],
+              [i, j + 1],
+              [i + 1, j + 1],
             ];
-      for (const [x, z] of quad) pushVertex(sink, x, z, 0.01);
+      for (const [ci, cj] of corners) push(ci, cj);
       sink.materialIds.push(material, material);
     }
 };
