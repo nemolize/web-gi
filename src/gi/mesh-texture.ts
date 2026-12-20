@@ -25,13 +25,6 @@ export type MeshTexture = {
   readonly tiles: readonly (MeshTile | undefined)[];
 };
 
-export type Texel = {
-  readonly r: number;
-  readonly g: number;
-  readonly b: number;
-  readonly a: number;
-};
-
 /**
  * Three atlas bytes per float, so every lane stays an exact integer below
  * 2^24 and no texel can turn into a NaN on the GPU.
@@ -77,69 +70,78 @@ export const meshTileValid = (tile: MeshTile, atlasSide: number): boolean =>
   tile.x + tile.width <= atlasSide &&
   tile.y + tile.height <= atlasSide;
 
-export const sampleMeshTexel = (
-  texture: MeshTexture,
-  tile: MeshTile,
-  u: number,
-  v: number,
-): Texel => {
-  const fu = u - Math.floor(u);
-  const fv = 1 - v - Math.floor(1 - v);
-  const x = tile.x + Math.min(Math.floor(fu * tile.width), tile.width - 1);
-  const y = tile.y + Math.min(Math.floor(fv * tile.height), tile.height - 1);
-  const at = (y * texture.atlasSide + x) * 4;
-  return {
-    r: texture.atlas[at] ?? 0,
-    g: texture.atlas[at + 1] ?? 0,
-    b: texture.atlas[at + 2] ?? 0,
-    a: texture.atlas[at + 3] ?? 0,
-  };
-};
-
-/** `r`, `g`, `b` in linear light 0..1; `a` in atlas byte units, unrounded. */
-export type FilteredTexel = {
-  readonly r: number;
-  readonly g: number;
-  readonly b: number;
-  readonly a: number;
-};
-
 const wrap = (index: number, size: number): number =>
   ((index % size) + size) % size;
 
-/** Bilinear lookup that repeats inside the tile; mirrors `meshTexelTaps`. */
-export const sampleMeshTexelBilinear = (
+type Tap = { readonly at: number; readonly weight: number };
+
+/** Mirrors `meshTexelTaps` in the shader. */
+const bilinearTaps = (
   texture: MeshTexture,
   tile: MeshTile,
   u: number,
   v: number,
-): FilteredTexel => {
+): readonly Tap[] => {
   const px = (u - Math.floor(u)) * tile.width - 0.5;
   const py = (1 - v - Math.floor(1 - v)) * tile.height - 0.5;
   const x0 = Math.floor(px);
   const y0 = Math.floor(py);
   const wx = px - x0;
   const wy = py - y0;
-  const xs = [wrap(x0, tile.width), wrap(x0 + 1, tile.width)] as const;
-  const ys = [wrap(y0, tile.height), wrap(y0 + 1, tile.height)] as const;
-  const weights = [
-    (1 - wx) * (1 - wy),
-    wx * (1 - wy),
-    (1 - wx) * wy,
-    wx * wy,
-  ] as const;
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  let a = 0;
-  [ys[0], ys[0], ys[1], ys[1]].forEach((y, i) => {
-    const x = xs[i % 2] ?? 0;
-    const weight = weights[i] ?? 0;
-    const at = ((tile.y + (y ?? 0)) * texture.atlasSide + tile.x + x) * 4;
-    r += weight * srgbToLinear((texture.atlas[at] ?? 0) / 255);
-    g += weight * srgbToLinear((texture.atlas[at + 1] ?? 0) / 255);
-    b += weight * srgbToLinear((texture.atlas[at + 2] ?? 0) / 255);
-    a += weight * (texture.atlas[at + 3] ?? 0);
-  });
-  return { r, g, b, a };
+  return [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ].map(([dx = 0, dy = 0]) => ({
+    at:
+      ((tile.y + wrap(y0 + dy, tile.height)) * texture.atlasSide +
+        tile.x +
+        wrap(x0 + dx, tile.width)) *
+      4,
+    weight: (dx === 0 ? 1 - wx : wx) * (dy === 0 ? 1 - wy : wy),
+  }));
+};
+
+/** Blended alpha in atlas byte units (0..255), unrounded. */
+export const sampleMeshAlphaBilinear = (
+  texture: MeshTexture,
+  tile: MeshTile,
+  u: number,
+  v: number,
+): number =>
+  bilinearTaps(texture, tile, u, v).reduce(
+    (sum, { at, weight }) => sum + weight * (texture.atlas[at + 3] ?? 0),
+    0,
+  );
+
+export type LinearColour = {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+};
+
+/** Linear light, alpha-weighted so no transparent texel colours a cutout edge. */
+export const sampleMeshColourBilinear = (
+  texture: MeshTexture,
+  tile: MeshTile,
+  u: number,
+  v: number,
+): LinearColour => {
+  const taps = bilinearTaps(texture, tile, u, v).map(({ at, weight }) => ({
+    at,
+    weight: weight * ((texture.atlas[at + 3] ?? 0) / 255),
+  }));
+  const total = taps.reduce((sum, { weight }) => sum + weight, 0);
+  const plain = total <= 1e-6;
+  const used = plain ? bilinearTaps(texture, tile, u, v) : taps;
+  const scale = plain ? 1 : 1 / total;
+  const channel = (offset: number): number =>
+    used.reduce(
+      (sum, { at, weight }) =>
+        sum +
+        weight * scale * srgbToLinear((texture.atlas[at + offset] ?? 0) / 255),
+      0,
+    );
+  return { r: channel(0), g: channel(1), b: channel(2) };
 };

@@ -18,9 +18,8 @@ fn meshAtlasByte(base: u32, offset: u32) -> u32 {
   return (u32(value) >> ((offset % 3u) * 8u)) & 255u;
 }
 
-// The four texels a bilinear lookup blends, as atlas byte offsets, and the
-// blend weights. Repeat wrap stays inside the tile, so a neighbour tile never
-// bleeds in; V up as in OBJ. Mirrors `sampleMeshTexelBilinear`.
+// Repeat wrap stays inside the tile, so a neighbour tile never bleeds in; V up
+// as in OBJ. Mirrors `bilinearTaps` in `mesh-texture.ts`.
 struct MeshTexelTaps {
   o00: u32,
   o10: u32,
@@ -36,10 +35,9 @@ fn meshTexelTaps(headerRecord: Cluster, material: Cluster, uv: vec2f) -> MeshTex
     i32((shape & MESH_TILE_SIDE_MASK) + 1u),
     i32(((shape >> MESH_TILE_HEIGHT_SHIFT) & MESH_TILE_SIDE_MASK) + 1u),
   );
-  // Texel centres sit at half-integers, so a lookup at a centre reads one texel.
   let p = fract(vec2f(uv.x, 1.0 - uv.y)) * vec2f(size) - vec2f(0.5);
   let base = floor(p);
-  let i0 = (vec2i(base) + size) % size;
+  let i0 = clamp((vec2i(base) + size) % size, vec2i(0), size - vec2i(1));
   let i1 = (i0 + vec2i(1)) % size;
   let originX = origin & MESH_TILE_ORIGIN_MASK;
   let originY = origin >> MESH_TILE_ORIGIN_SHIFT;
@@ -61,8 +59,6 @@ fn meshTriangleUv(headerRecord: Cluster, tri: u32, b1: f32, b2: f32) -> vec2f {
   return meshShading[row] * (1.0 - b1 - b2) + meshShading[row + 1u] * b1 + meshShading[row + 2u] * b2;
 }
 
-// Alpha is blended as 0..255 and not rounded, so the cutout edge follows the
-// filtered value; traversal, shadow rays and shading all decide it here.
 fn meshOpaqueAt(headerIndex: u32, tri: u32, materialId: u32, b1: f32, b2: f32) -> bool {
   let headerRecord = clusters[headerIndex];
   let material = clusters[u32(headerRecord.lo.z) + materialId];
@@ -87,13 +83,26 @@ fn meshTexelLinear(base: u32, offset: u32) -> vec3f {
   ) / 255.0);
 }
 
-// Blends in linear light, so a black and a white texel meet at linear 0.5.
+// Taps are weighted by alpha, so the colour stored under a transparent texel
+// never reaches a visible cutout edge; opaque tiles hold alpha 255 and blend
+// plainly. Mirrors `sampleMeshColourBilinear`.
 fn meshTexturedAlbedo(headerRecord: Cluster, tri: u32, material: Cluster, b1: f32, b2: f32) -> vec3f {
   let taps = meshTexelTaps(headerRecord, material, meshTriangleUv(headerRecord, tri, b1, b2));
   let base = u32(headerRecord.hi.y);
-  return mix(
-    mix(meshTexelLinear(base, taps.o00), meshTexelLinear(base, taps.o10), taps.weight.x),
-    mix(meshTexelLinear(base, taps.o01), meshTexelLinear(base, taps.o11), taps.weight.x),
-    taps.weight.y,
-  );
+  let wx = taps.weight.x;
+  let wy = taps.weight.y;
+  let bilinear = vec4f((1.0 - wx) * (1.0 - wy), wx * (1.0 - wy), (1.0 - wx) * wy, wx * wy);
+  let alpha = vec4f(
+    f32(meshAtlasByte(base, taps.o00 + 3u)),
+    f32(meshAtlasByte(base, taps.o10 + 3u)),
+    f32(meshAtlasByte(base, taps.o01 + 3u)),
+    f32(meshAtlasByte(base, taps.o11 + 3u)),
+  ) / 255.0;
+  let covered = bilinear * alpha;
+  let total = covered.x + covered.y + covered.z + covered.w;
+  let k = select(bilinear, covered / total, total > 1e-6);
+  return meshTexelLinear(base, taps.o00) * k.x
+    + meshTexelLinear(base, taps.o10) * k.y
+    + meshTexelLinear(base, taps.o01) * k.z
+    + meshTexelLinear(base, taps.o11) * k.w;
 }

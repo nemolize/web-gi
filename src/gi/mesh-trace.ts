@@ -3,7 +3,7 @@ import { vec3 } from "@/gi/math";
 import type { SceneMesh } from "@/gi/mesh";
 import { gatherByOrder, MESH_NODE_FLOATS } from "@/gi/mesh";
 import { toLocalDirection, toLocalPoint } from "@/gi/mesh-instances";
-import { MESH_ALPHA_OPAQUE, sampleMeshTexelBilinear } from "@/gi/mesh-texture";
+import { MESH_ALPHA_OPAQUE, sampleMeshAlphaBilinear } from "@/gi/mesh-texture";
 import { TOP_LEVEL_NODE_FLOATS } from "@/gi/mesh-top-level";
 import type { MeshWorld } from "@/gi/mesh-world";
 
@@ -106,7 +106,7 @@ const opaqueAt = (
     w * (uvs[at] ?? 0) + u * (uvs[at + 2] ?? 0) + v * (uvs[at + 4] ?? 0);
   const tv =
     w * (uvs[at + 1] ?? 0) + u * (uvs[at + 3] ?? 0) + v * (uvs[at + 5] ?? 0);
-  return sampleMeshTexelBilinear(texture, tile, tu, tv).a >= MESH_ALPHA_OPAQUE;
+  return sampleMeshAlphaBilinear(texture, tile, tu, tv) >= MESH_ALPHA_OPAQUE;
 };
 
 const mirrorArrays = (sceneMesh: SceneMesh) => {

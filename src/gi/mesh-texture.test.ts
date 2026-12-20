@@ -12,8 +12,8 @@ import {
   encodeTileShape,
   MESH_ALPHA_OPAQUE,
   packAtlasBytes,
-  sampleMeshTexel,
-  sampleMeshTexelBilinear,
+  sampleMeshAlphaBilinear,
+  sampleMeshColourBilinear,
   unpackAtlasByte,
 } from "@/gi/mesh-texture";
 import { traceMeshClosest, traceMeshOccluded } from "@/gi/mesh-trace";
@@ -98,17 +98,19 @@ describe("texel lookup", () => {
   if (tile === undefined) throw new Error("tile");
 
   it("reads V up from the top row and wraps UVs by repeat", () => {
-    expect(sampleMeshTexel(texture, tile, 0.25, 0.75).r).toBe(10);
-    expect(sampleMeshTexel(texture, tile, 0.75, 0.75).r).toBe(20);
-    expect(sampleMeshTexel(texture, tile, 0.25, 0.25).r).toBe(30);
-    expect(sampleMeshTexel(texture, tile, 1.25, 0.25).r).toBe(30);
-    expect(sampleMeshTexel(texture, tile, -0.75, -0.75).r).toBe(30);
+    const red = (u: number, v: number) =>
+      sampleMeshColourBilinear(texture, tile, u, v).r;
+    expect(red(0.25, 0.75)).toBeCloseTo(srgbToLinear(10 / 255), 9);
+    expect(red(0.75, 0.75)).toBeCloseTo(srgbToLinear(20 / 255), 9);
+    expect(red(0.25, 0.25)).toBeCloseTo(srgbToLinear(30 / 255), 9);
+    expect(red(1.25, 0.25)).toBeCloseTo(srgbToLinear(30 / 255), 9);
+    expect(red(-0.75, -0.75)).toBeCloseTo(srgbToLinear(30 / 255), 9);
   });
 
   it("opens at alpha 128 and not at 127", () => {
     expect(MESH_ALPHA_OPAQUE).toBe(128);
-    expect(sampleMeshTexel(texture, tile, 0.25, 0.25).a).toBe(128);
-    expect(sampleMeshTexel(texture, tile, 0.75, 0.25).a).toBe(127);
+    expect(sampleMeshAlphaBilinear(texture, tile, 0.25, 0.25)).toBe(128);
+    expect(sampleMeshAlphaBilinear(texture, tile, 0.75, 0.25)).toBe(127);
   });
 
   describe("bilinear lookup", () => {
@@ -142,14 +144,17 @@ describe("texel lookup", () => {
         gray(150, 40),
         gray(255, 255),
       ]);
-      const at = sampleMeshTexelBilinear(texture, tile, 0.75, 0.75);
+      const at = sampleMeshColourBilinear(texture, tile, 0.75, 0.75);
       expect(at.r).toBeCloseTo(srgbToLinear(100 / 255), 9);
-      expect(at.a).toBeCloseTo(200, 9);
+      expect(sampleMeshAlphaBilinear(texture, tile, 0.75, 0.75)).toBeCloseTo(
+        200,
+        9,
+      );
     });
 
     it("meets black and white at linear 0.5", () => {
       const [texture, tile] = tileTexture(2, 1, [gray(0, 255), gray(255, 255)]);
-      const mid = sampleMeshTexelBilinear(texture, tile, 0.5, 0.5);
+      const mid = sampleMeshColourBilinear(texture, tile, 0.5, 0.5);
       expect(mid.r).toBeCloseTo(0.5, 9);
       expect(mid.b).toBeCloseTo(0.5, 9);
     });
@@ -160,13 +165,23 @@ describe("texel lookup", () => {
           gray(i === 0 ? 0 : i === 2 ? 255 : 128, 255),
         ),
       ]);
-      const seam = sampleMeshTexelBilinear(texture, tile, 0, 0.9);
-      const wrapped = sampleMeshTexelBilinear(texture, tile, 1, 0.9);
+      const seam = sampleMeshColourBilinear(texture, tile, 0, 0.9);
+      const wrapped = sampleMeshColourBilinear(texture, tile, 1, 0.9);
       expect(seam.r).toBeCloseTo(wrapped.r, 12);
       expect(seam.r).toBeCloseTo((srgbToLinear(0) + srgbToLinear(1)) / 2, 9);
       expect(seam.g).toBeCloseTo(seam.r, 9);
-      const corner = sampleMeshTexelBilinear(texture, tile, -1.0, 2.0);
+      const corner = sampleMeshColourBilinear(texture, tile, -1.0, 2.0);
       expect(corner.g).toBeCloseTo(corner.r, 9);
+    });
+
+    it("leaves out the colour under transparent texels at a cutout edge", () => {
+      const [texture, tile] = tileTexture(2, 1, [gray(255, 255), gray(0, 0)]);
+      for (const u of [0.5, 0.6, 0.7]) {
+        expect(sampleMeshColourBilinear(texture, tile, u, 0.5).r).toBeCloseTo(
+          1,
+          9,
+        );
+      }
     });
 
     it("works for a single texel", () => {
@@ -176,20 +191,17 @@ describe("texel lookup", () => {
         [-2.4, 7.1],
         [0, 0],
       ] as const) {
-        expect(sampleMeshTexelBilinear(texture, tile, u, v).a).toBeCloseTo(
-          90,
-          9,
-        );
+        expect(sampleMeshAlphaBilinear(texture, tile, u, v)).toBeCloseTo(90, 9);
       }
     });
 
     it("keeps alpha unrounded, so 127.5 stays closed and 128 opens", () => {
       const [texture, tile] = tileTexture(2, 1, [gray(0, 127), gray(0, 128)]);
-      const half = sampleMeshTexelBilinear(texture, tile, 0.5, 0.5);
-      expect(half.a).toBeCloseTo(127.5, 9);
-      expect(half.a >= MESH_ALPHA_OPAQUE).toBe(false);
+      const half = sampleMeshAlphaBilinear(texture, tile, 0.5, 0.5);
+      expect(half).toBeCloseTo(127.5, 9);
+      expect(half >= MESH_ALPHA_OPAQUE).toBe(false);
       expect(
-        sampleMeshTexelBilinear(texture, tile, 0.75, 0.5).a,
+        sampleMeshAlphaBilinear(texture, tile, 0.75, 0.5),
       ).toBeGreaterThanOrEqual(MESH_ALPHA_OPAQUE);
     });
   });
@@ -220,6 +232,12 @@ describe("a masked card in the CPU ray mirror", () => {
     const [ro, rd] = ray(0.25, 0.25);
     expect(traceMeshClosest(half, ro, rd)?.t).toBeCloseTo(5);
     expect(traceMeshClosest(half, vec3(0.75, 0.25, 5), rd)?.t).toBeCloseTo(6);
+  });
+
+  it("cuts the card where the blended alpha drops below the threshold", () => {
+    const corner = makeSceneMesh(cardAndWall([255, 0, 0, 0]));
+    expect(traceMeshClosest(corner, ...ray(0.25, 0.75))?.t).toBeCloseTo(5);
+    expect(traceMeshClosest(corner, ...ray(0.45, 0.55))?.t).toBeCloseTo(6);
   });
 
   it("lets a shadow ray stop short of the wall or reach it", () => {
@@ -304,6 +322,8 @@ describe("the packed region the shader reads", () => {
     let g = 0;
     let b = 0;
     let a = 0;
+    let coverage = 0;
+    const plain: number[][] = [];
     for (const [dx, dy] of [
       [0, 0],
       [1, 0],
@@ -316,12 +336,33 @@ describe("the packed region the shader reads", () => {
       const x = (origin & 4095) + wrap(x0 + dx, width);
       const y = (origin >> 12) + wrap(y0 + dy, height);
       const at = (y * side + x) * 4;
-      r += weight * srgbToLinear(byteAt(at) / 255);
-      g += weight * srgbToLinear(byteAt(at + 1) / 255);
-      b += weight * srgbToLinear(byteAt(at + 2) / 255);
+      const covered = weight * (byteAt(at + 3) / 255);
+      coverage += covered;
+      r += covered * srgbToLinear(byteAt(at) / 255);
+      g += covered * srgbToLinear(byteAt(at + 1) / 255);
+      b += covered * srgbToLinear(byteAt(at + 2) / 255);
       a += weight * byteAt(at + 3);
+      plain.push([weight, byteAt(at), byteAt(at + 1), byteAt(at + 2)]);
     }
-    return { r, g, b, a, masked: (shape & 0x20000) !== 0 };
+    if (coverage <= 1e-6) {
+      const mixPlain = (channel: number): number =>
+        plain.reduce(
+          (sum, tap) =>
+            sum + (tap[0] ?? 0) * srgbToLinear((tap[channel] ?? 0) / 255),
+          0,
+        );
+      r = mixPlain(1);
+      g = mixPlain(2);
+      b = mixPlain(3);
+      coverage = 1;
+    }
+    return {
+      r: r / coverage,
+      g: g / coverage,
+      b: b / coverage,
+      a,
+      masked: (shape & 0x20000) !== 0,
+    };
   };
 
   it("blends the same texels as the typed bilinear lookup", () => {
@@ -341,7 +382,11 @@ describe("the packed region the shader reads", () => {
       [1.25, -0.25],
       [-0.6, 2.4],
     ] as const) {
-      const expected = sampleMeshTexelBilinear(texture, tile, u, v);
+      const colour = sampleMeshColourBilinear(texture, tile, u, v);
+      const expected = {
+        ...colour,
+        a: sampleMeshAlphaBilinear(texture, tile, u, v),
+      };
       const got = packedBilinear(packed, 0, u, v, layout.materials);
       for (const channel of ["r", "g", "b", "a"] as const) {
         expect(got[channel]).toBeCloseTo(expected[channel], 9);
