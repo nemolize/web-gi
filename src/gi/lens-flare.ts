@@ -1,38 +1,27 @@
-// CPU mirror of the aperture model in `present.wgsl`'s lens flare; `lens-flare.test.ts`
-// pins each constant to its WGSL twin and checks the model against the exact diffraction integral.
-//
-// The flare is the sun's irradiance spread by the lens's point-spread function (PSF), the squared
-// Fourier transform of the aperture (Fraunhofer diffraction), averaged over each pixel.
+// CPU mirror of `shaders/lens-flare.wgsl`; `lens-flare.test.ts` pins its constants. Model: ADR 0023.
 
-/** Blade counts the panel offers; 0 is a circular aperture. */
-export const LENS_FLARE_BLADES = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
-export type LensFlareBlades = (typeof LENS_FLARE_BLADES)[number];
-export const DEFAULT_LENS_FLARE_BLADES: LensFlareBlades = 6;
+import type { LensFlareBlades } from "@/gi/settings";
 
-export const isLensFlareBlades = (value: unknown): value is LensFlareBlades =>
-  LENS_FLARE_BLADES.some((blades) => blades === value);
-
-export const activeLensFlareBlades = (value: number): LensFlareBlades =>
-  isLensFlareBlades(value) ? value : DEFAULT_LENS_FLARE_BLADES;
-
-/** The camera is a pinhole, so the lens is assumed: a full-frame sensor behind an f/8 stop. */
+/** The camera is a pinhole, so the lens is assumed; see ADR 0023. */
 export const SENSOR_HEIGHT = 0.024;
 export const APERTURE_F_NUMBER = 8;
 /** Dominant wavelengths of the sRGB red, green and blue primaries, in metres. */
 export const WAVELENGTH_RED = 611e-9;
 export const WAVELENGTH_GREEN = 549e-9;
 export const WAVELENGTH_BLUE = 464e-9;
+/** Past this the series is accurate to about 1e-5, and the rational form's `z^8` nears the f32 range. */
+export const SINE_INTEGRAL_SERIES_FROM = 20;
 /** Half an 8-bit step of sRGB's linear toe: a flare below it changes no displayed value. */
 export const FLARE_CUTOFF = 0.5 / (255 * 12.92);
 
-export type Vec2 = readonly [number, number];
+export type Vec2 = readonly [x: number, y: number];
 
 export const pupilRadius = (tanHalfFov: number): number =>
   SENSOR_HEIGHT / (4 * APERTURE_F_NUMBER * tanHalfFov);
 
 /** Auxiliary functions of the sine integral (Abramowitz and Stegun 5.2.38-39), for `z` of at least 1. */
 const sineIntegralF = (z: number): number => {
-  if (z > 20) {
+  if (z > SINE_INTEGRAL_SERIES_FROM) {
     const w = 1 / (z * z);
     return (1 - 2 * w + 24 * w * w) / z;
   }
@@ -48,7 +37,7 @@ const sineIntegralF = (z: number): number => {
 };
 
 const sineIntegralG = (z: number): number => {
-  if (z > 20) {
+  if (z > SINE_INTEGRAL_SERIES_FROM) {
     const w = 1 / (z * z);
     return (1 - 6 * w + 120 * w * w) * w;
   }
@@ -79,7 +68,7 @@ export const sineIntegral = (z: number): number => {
 const sincSquaredTail = (x: number): number => {
   const z = 2 * x;
   const s = Math.sin(x);
-  if (z < 1) return Math.PI / 2 - sineIntegral(z) + (s * s) / x;
+  if (z < 1) return Math.PI / 2 - sineIntegral(z) + (x === 0 ? 0 : (s * s) / x);
   return (
     sineIntegralF(z) * Math.cos(z) +
     sineIntegralG(z) * Math.sin(z) +
@@ -107,13 +96,18 @@ export const boxedSincSquared = (x: number, h: number): number => {
 export const edgeAngle = (blades: number, edge: number): number =>
   (2 * Math.PI * edge) / blades;
 
-/** Pixel-averaged PSF per steradian: vertices add incoherently, a circle takes the Airy envelope; see ADR 0023. */
+/** Half-width of the box that blurs an edge as much as a pixel and a uniform source disc together. */
+export const edgeSoftness = (pixelHalf: number, sourceRadius: number): number =>
+  Math.sqrt(pixelHalf * pixelHalf + 0.75 * sourceRadius * sourceRadius);
+
+/** Pixel-averaged PSF per steradian of a source disc of `sourceRadius`; see ADR 0023. */
 export const aperturePsf = (
   blades: LensFlareBlades,
   theta: Vec2,
   wavelength: number,
   pupil: number,
   pixelAngle: number,
+  sourceRadius: number,
 ): number => {
   const rho2 = theta[0] * theta[0] + theta[1] * theta[1];
   const rho = Math.sqrt(rho2);
@@ -127,12 +121,13 @@ export const aperturePsf = (
   const area = (blades / 2) * pupil * pupil * Math.sin(2 * half);
   if (rho2 === 0) return area / (wavelength * wavelength);
   const length = 2 * pupil * Math.sin(half);
-  const softening = wavelength / (Math.PI * length);
+  const crossTermSoftening = wavelength / (Math.PI * length);
   const amplitude = (n: Vec2, t: Vec2): number => {
     const along = theta[0] * n[0] + theta[1] * n[1];
     const across = theta[0] * t[0] + theta[1] * t[1];
     return (
-      (along * across) / (rho2 * (across * across + softening * softening))
+      (along * across) /
+      (rho2 * (across * across + crossTermSoftening * crossTermSoftening))
     );
   };
   let sum = 0;
@@ -145,13 +140,10 @@ export const aperturePsf = (
     const along = theta[0] * n[0] + theta[1] * n[1];
     const across = theta[0] * t[0] + theta[1] * t[1];
     const x = (Math.PI * length * across) / wavelength;
+    const pixelHalf =
+      0.5 * pixelAngle * Math.max(Math.abs(t[0]), Math.abs(t[1]));
     const h =
-      (Math.PI *
-        length *
-        0.5 *
-        pixelAngle *
-        Math.max(Math.abs(t[0]), Math.abs(t[1]))) /
-      wavelength;
+      (Math.PI * length * edgeSoftness(pixelHalf, sourceRadius)) / wavelength;
     sum += (along * along * boxedSincSquared(x, h)) / (rho2 * rho2);
     const own = amplitude(n, t);
     cross += edge === 0 ? 0 : own * previous;
@@ -170,39 +162,6 @@ export const aperturePsf = (
     (length * length * sum) / (4 * Math.PI * Math.PI * area) -
     (2 * cross * wavelength * wavelength) / ((2 * Math.PI) ** 4 * area);
   return Math.min(Math.max(psf, 0), area / (wavelength * wavelength));
-};
-
-export const exactPolygonPsf = (
-  blades: number,
-  theta: Vec2,
-  wavelength: number,
-  pupil: number,
-): number => {
-  const half = Math.PI / blades;
-  const area = (blades / 2) * pupil * pupil * Math.sin(2 * half);
-  const length = 2 * pupil * Math.sin(half);
-  const apothem = pupil * Math.cos(half);
-  const k: Vec2 = [
-    (2 * Math.PI * theta[0]) / wavelength,
-    (2 * Math.PI * theta[1]) / wavelength,
-  ];
-  const k2 = k[0] * k[0] + k[1] * k[1];
-  let re = 0;
-  let im = 0;
-  for (let edge = 0; edge < blades; edge++) {
-    const angle = edgeAngle(blades, edge);
-    const n: Vec2 = [Math.cos(angle), Math.sin(angle)];
-    const t: Vec2 = [-n[1], n[0]];
-    const kn = k[0] * n[0] + k[1] * n[1];
-    const kt = k[0] * t[0] + k[1] * t[1];
-    const arg = (kt * length) / 2;
-    const sinc = arg === 0 ? 1 : Math.sin(arg) / arg;
-    const phase = -kn * apothem;
-    const weight = (kn * length * sinc) / k2;
-    re += -weight * Math.sin(phase);
-    im += weight * Math.cos(phase);
-  }
-  return (re * re + im * im) / (area * wavelength * wavelength);
 };
 
 export const ghostDistance = (
@@ -224,3 +183,6 @@ export const ghostDistance = (
   }
   return farthest - circumradius * Math.cos(half);
 };
+
+export const ghostCoverage = (distance: number, edge: number): number =>
+  Math.min(Math.max(0.5 - distance / (2 * edge), 0), 1);

@@ -126,6 +126,7 @@ import temporalWgsl from "@/gi/shaders/denoise-temporal.wgsl?raw";
 import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
 import { composeRasterGbuffer } from "@/gi/shaders/gbuffer-source";
 import illuminationFallbackWgsl from "@/gi/shaders/illumination-fallback.wgsl?raw";
+import lensFlareWgsl from "@/gi/shaders/lens-flare.wgsl?raw";
 import lightingGbufferWgsl from "@/gi/shaders/lighting-gbuffer.wgsl?raw";
 import upsampleWgsl from "@/gi/shaders/lighting-upsample.wgsl?raw";
 import meshRasterWgsl from "@/gi/shaders/mesh-raster.wgsl?raw";
@@ -1316,7 +1317,7 @@ export class GiRenderer {
     const presentModule = createReportedModule(
       device,
       "present",
-      `${commonWgsl}\n${presentWgsl}`,
+      `${commonWgsl}\n${lensFlareWgsl}\n${presentWgsl}`,
     );
     const present = (
       label: string,

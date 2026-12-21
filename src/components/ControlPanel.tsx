@@ -13,7 +13,6 @@ import { formatDayOfYear, formatHour } from "@/components/format";
 import { Pinnable } from "@/components/Pinnable";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
 import { SceneCredit } from "@/components/SceneCredit";
-import { LENS_FLARE_BLADES } from "@/gi/lens-flare";
 import { clamp } from "@/gi/math";
 import { meshSceneSource } from "@/gi/mesh-models";
 import { FULL_MOON_AGE_DAYS, MOON_AGE_RANGE } from "@/gi/moon";
@@ -36,6 +35,7 @@ import {
   antiAliasingApplies,
   EXPOSURE_RANGE,
   LATITUDE_RANGE,
+  LENS_FLARE_BLADES,
   LIGHTING_DIVISORS,
   LONGITUDE_RANGE,
   sceneChangePatch,

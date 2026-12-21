@@ -18,7 +18,7 @@ display-only. It travels in `Uniforms.flags` (four bits from
 `LENS_FLARE_BLADES_SHIFT`); a value outside the list reads as 6.
 
 The spikes are the sun's exposed irradiance (`flareState[1]`, the disc's own
-radiance cap included) times the PSF of a regular N-gon (`present.wgsl`,
+radiance cap included) times the PSF of a regular N-gon (`shaders/lens-flare.wgsl`,
 mirrored by `lens-flare.ts`):
 
 - Closed form: each edge contributes `(k . n) L sinc(k . t L / 2)` to the
@@ -28,31 +28,57 @@ mirrored by `lens-flare.ts`):
   the two edges at each vertex. Each spike's width is kept by averaging its
   `sinc^2` profile over the pixel's chord, using the sine integral's rational
   approximation.
-- Per RGB channel at the sRGB primaries' dominant wavelengths. The pattern's
-  angular scale follows `lambda / pupil`, so the channels differ only in the
-  width of a spike and the cap, which sit below a pixel at this field of view;
-  expect no visible colour fringe.
+- Per RGB channel at the sRGB primaries' dominant wavelengths. A spike narrower
+  than a pixel is averaged over the pixel, so its brightness scales with its
+  width: about 1.3 times stronger in red than in blue, which tints the spikes
+  warm (measured on the CPU mirror), while the pattern's angular scale follows
+  `lambda / pupil`.
 - A circle takes the envelope of the Airy pattern, `4 / (pi x^3)`. Both shapes
   are capped at the on-axis peak, `aperture area / lambda^2`.
 
-The ghosts keep their layout, tints and gain, and take the aperture's outline
-(a regular N-gon, or a disc) with the same area as the Gaussian each replaces.
+The sun is not a point. Its disc (the radius the renderer already draws) blurs
+a spike across its axis and a ghost's edge, which is what separates a real
+flare from the ideal one: at 29 degrees and 1080p the disc is about 19 pixels
+across, so a spike a pixel wide becomes about 16 pixels wide at 200 pixels out
+and its peak falls to about 1/13 (energy conserved). A spike's blur is a box
+with the variance of the disc's projection (`3/4 R^2`, closed form, no LUT). A
+ghost images the disc scaled by `|1 - k|`, `k` being how far it sits along the
+line to the frame centre, so ghosts nearer the sun stay sharper than far ones.
+The disc is taken as uniform: a limb-darkened sun is about 10% narrower, and its
+coefficients were not checked here.
+
+The ghosts keep their layout and tints, and take the aperture's outline (a
+regular N-gon, or a disc) with the same area as the Gaussian each replaces.
+Their brightness follows the sun's exposed irradiance like the spikes, through
+one empirical gain (`GHOST_RADIANCE_PER_IRRADIANCE`).
+
+The earlier saturation cap on the flare's strength is gone: it saturated at a
+noon sun, so noon is unchanged, and it made the moon's flare weaker than its
+irradiance share ([#693](https://github.com/nemolize/web-gi/issues/693)). A
+full moon now flares in proportion to its exposed irradiance, as it does in a
+long exposure at night.
 
 ## Deliberate approximations
 
 - The camera is a pinhole, so the lens is assumed: a 24 mm sensor height behind
   an f/8 stop. The focal length follows from the field of view. These are named
-  assumptions, not tuned values; the f-number sets only the sub-pixel spike
-  width and the peak cap. Not measured against a reference lens.
+  assumptions; the f-number sets the spike width and the peak cap, and because a
+  spike narrower than a pixel is averaged over it, spike brightness grows with
+  the f-number (f/8 is about 1.9 times f/4). It is the one knob that plays the
+  role of the removed spike gain. f/8 is a typical stopped-down value, not
+  matched to the old star's look. Not measured against a reference lens.
+- The cross term between the two edges at a vertex is softened by
+  `lambda / (pi * edge length)` (`crossTermSoftening`) so it stays finite along
+  a spike, where the exact amplitude diverges and the `sinc` profile takes over.
+- Per-pixel cost is not measured: at full flare strength the cutoff gate culls no
+  in-frame pixel, so every pixel evaluates the model while the sun is in view.
 - Angles use the tangent plane at the sun (`theta = offset * 2 * tanHalfFov`),
   which stretches slightly toward the frame's corners.
-- The flare's strength gate (`visible * fade * brightness`, with
-  `FLARE_FULL_LUMINANCE`) is unchanged and not physical; it keeps the moon from
-  flaring as the exposure gain climbs ([ADR 0022](0022-moonlight-in-the-sun-slot.md)).
 - Inside about one pixel of the sun the model is capped, and the sun's own disc
-  (about four pixels across) covers that region.
-- Ghost layout, tints and gain keep their earlier empirical values, with no
-  fixed source.
+  (several pixels across, about 19 at 29 degrees and 1080p) covers that region.
+- Ghost layout and tints keep their earlier empirical values, and the ghost gain
+  is calibrated by eye to the earlier noon look (`GHOST_RADIANCE_PER_IRRADIANCE`),
+  with no fixed source.
 
 ## Rejected
 

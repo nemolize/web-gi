@@ -17,8 +17,6 @@ import {
   AUTO_EXPOSURE_MAX,
   AUTO_EXPOSURE_MIN,
   displayCode,
-  FLARE_FULL_LUMINANCE,
-  flareBrightness,
   GLARE_NEAR_GAIN,
   GLARE_TEXEL_MAX,
   GLARE_THRESHOLD,
@@ -65,7 +63,6 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [meterWgsl, "METER_WEIGHT_FLOOR", METER_WEIGHT_FLOOR],
     [meterWgsl, "METER_WEIGHT_POWER", METER_WEIGHT_POWER],
     [commonWgsl, "GLARE_THRESHOLD", GLARE_THRESHOLD],
-    [commonWgsl, "FLARE_FULL_LUMINANCE", FLARE_FULL_LUMINANCE],
     [commonWgsl, "GLARE_NEAR_GAIN", GLARE_NEAR_GAIN],
     [commonWgsl, "GLARE_WIDE_GAIN", GLARE_WIDE_GAIN],
     [commonWgsl, "GLARE_TEXEL_MAX", GLARE_TEXEL_MAX],
@@ -231,25 +228,6 @@ const displayedLuminance = (radiance: number, exposure: number): number => {
   const code = displayCode(radiance, exposure) / 255;
   return srgbToLinear(code);
 };
-
-describe("lens flare strength", () => {
-  it("is full for the noon sun at its metered exposure and a fraction for the full moon at the gain ceiling", () => {
-    const noon = skyAt(12);
-    const noonStrength = flareBrightness(
-      luminanceOf(
-        noon.irradiance[0] ?? 0,
-        noon.irradiance[1] ?? 0,
-        noon.irradiance[2] ?? 0,
-      ),
-      targetExposure(frameAt(12).all) ?? Number.NaN,
-    );
-    expect(noonStrength).toBe(1);
-    const moonIrradiance = 7 * 10 ** -5.6;
-    const moon = flareBrightness(moonIrradiance, AUTO_EXPOSURE_MAX);
-    expect(moon).toBeGreaterThan(0);
-    expect(moon).toBeLessThan(0.5);
-  });
-});
 
 describe("automatic exposure on the outdoor scene", () => {
   const noon = frameAt(12);

@@ -4,7 +4,6 @@ import {
   COMPARISON_MATRIX_BUDGET,
   COMPARISON_MATRIX_PROBE_BUDGET,
 } from "@/gi/comparison-matrix";
-import { LENS_FLARE_BLADES } from "@/gi/lens-flare";
 import {
   activeAntiAliasing,
   activeLightingDivisor,
@@ -26,6 +25,7 @@ import {
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
   harmlessChange,
+  LENS_FLARE_BLADES,
   LENS_FLARE_BLADES_SHIFT,
   LIGHTING_DIVISOR_SHIFT,
   LIGHTING_DIVISORS,

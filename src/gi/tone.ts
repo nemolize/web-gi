@@ -21,18 +21,6 @@ export const SUN_SOLID_ANGLE = 6.72e-5;
 export const SUN_DISC_MAX = 30000;
 
 export const GLARE_THRESHOLD = 1;
-export const FLARE_FULL_LUMINANCE = 6000;
-/** Mirrors the brightness factor in `glare-flare.wgsl`: the disc's peak exposed luminance over `FLARE_FULL_LUMINANCE`. */
-export const flareBrightness = (
-  discIrradianceLuminance: number,
-  exposure: number,
-): number =>
-  Math.min(
-    (Math.min(discIrradianceLuminance / SUN_SOLID_ANGLE, SUN_DISC_MAX) *
-      exposure) /
-      FLARE_FULL_LUMINANCE,
-    1,
-  );
 
 export const GLARE_NEAR_GAIN = 0.01;
 export const GLARE_WIDE_GAIN = 0.01;

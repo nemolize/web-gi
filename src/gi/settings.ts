@@ -1,11 +1,6 @@
 import { FESTIVAL_SHRINE_TIME } from "@/gi/festival-shrine";
 import { GENERATED_TERRAIN_TIME } from "@/gi/generated-terrain";
 import { INSTANCING_FIXTURE_TIME } from "@/gi/instancing-fixtures";
-import {
-  activeLensFlareBlades,
-  DEFAULT_LENS_FLARE_BLADES,
-  type LensFlareBlades,
-} from "@/gi/lens-flare";
 import { FULL_MOON_AGE_DAYS } from "@/gi/moon";
 import { ROOFTOP_CITY_TIME } from "@/gi/rooftop-city";
 import type { SelectableScene } from "@/gi/scene";
@@ -31,6 +26,14 @@ export type AutoComparisonMode = ComparisonMode | MatrixPreset;
 
 export const ANTI_ALIASING_MODES = ["off", "fxaa", "smaa", "taa"] as const;
 export type AntiAliasing = (typeof ANTI_ALIASING_MODES)[number];
+
+export const LENS_FLARE_BLADES = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+export type LensFlareBlades = (typeof LENS_FLARE_BLADES)[number];
+export const DEFAULT_LENS_FLARE_BLADES: LensFlareBlades = 6;
+
+export const activeLensFlareBlades = (blades: number): LensFlareBlades =>
+  LENS_FLARE_BLADES.find((allowed) => allowed === blades) ??
+  DEFAULT_LENS_FLARE_BLADES;
 
 export type RenderSettings = SceneControlSettings & {
   readonly scene: SelectableScene;

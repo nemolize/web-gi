@@ -1,28 +1,33 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  activeLensFlareBlades,
   APERTURE_F_NUMBER,
   aperturePsf,
   boxedSincSquared,
-  DEFAULT_LENS_FLARE_BLADES,
   edgeAngle,
-  exactPolygonPsf,
+  edgeSoftness,
   FLARE_CUTOFF,
+  ghostCoverage,
   ghostDistance,
-  LENS_FLARE_BLADES,
-  type LensFlareBlades,
   pupilRadius,
   SENSOR_HEIGHT,
+  SINE_INTEGRAL_SERIES_FROM,
   sineIntegral,
   type Vec2,
   WAVELENGTH_BLUE,
   WAVELENGTH_GREEN,
   WAVELENGTH_RED,
 } from "@/gi/lens-flare";
-import { LENS_FLARE_BLADES_SHIFT } from "@/gi/settings";
+import { exactPolygonPsf } from "@/gi/lens-flare.test-helper";
+import {
+  activeLensFlareBlades,
+  DEFAULT_LENS_FLARE_BLADES,
+  LENS_FLARE_BLADES,
+  LENS_FLARE_BLADES_SHIFT,
+  type LensFlareBlades,
+} from "@/gi/settings";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
-import presentWgsl from "@/gi/shaders/present.wgsl?raw";
+import lensFlareWgsl from "@/gi/shaders/lens-flare.wgsl?raw";
 import { wgslConstant } from "@/gi/wgsl-constant.test-helper";
 
 const TAN_HALF_FOV = Math.tan(Math.PI / 6);
@@ -35,7 +40,7 @@ const polar = (radius: number, angle: number): Vec2 => [
 ];
 
 const psfAt = (blades: LensFlareBlades, theta: Vec2): number =>
-  aperturePsf(blades, theta, WAVELENGTH_GREEN, PUPIL, PIXEL_ANGLE);
+  aperturePsf(blades, theta, WAVELENGTH_GREEN, PUPIL, PIXEL_ANGLE, 0);
 
 describe("the WGSL constants the flare mirror pins", () => {
   it.each([
@@ -44,8 +49,9 @@ describe("the WGSL constants the flare mirror pins", () => {
     ["WAVELENGTH_RED", WAVELENGTH_RED],
     ["WAVELENGTH_GREEN", WAVELENGTH_GREEN],
     ["WAVELENGTH_BLUE", WAVELENGTH_BLUE],
+    ["SINE_INTEGRAL_SERIES_FROM", SINE_INTEGRAL_SERIES_FROM],
   ])("%s", (name, value) => {
-    expect(wgslConstant(presentWgsl, name)).toBe(value);
+    expect(wgslConstant(lensFlareWgsl, name)).toBe(value);
   });
 
   it("LENS_FLARE_BLADES_SHIFT", () => {
@@ -55,7 +61,7 @@ describe("the WGSL constants the flare mirror pins", () => {
   });
 
   it("mirrors the cutoff expression", () => {
-    expect(presentWgsl).toContain(
+    expect(lensFlareWgsl).toContain(
       "const FLARE_CUTOFF: f32 = 0.5 / (255.0 * 12.92);",
     );
     expect(FLARE_CUTOFF).toBeCloseTo(1.518e-4, 7);
@@ -108,6 +114,16 @@ describe("the pixel-averaged transverse profile", () => {
     const h = 400;
     const total = boxedSincSquared(0, h) * 2 * h;
     expect(total).toBeCloseTo(Math.PI, 2);
+  });
+});
+
+describe("the transverse profile at a pixel edge", () => {
+  it("stays finite where a pixel edge sits exactly on the spike's axis", () => {
+    for (const h of [0.5, 4, 400]) {
+      expect(Number.isFinite(boxedSincSquared(h, h))).toBe(true);
+      expect(Number.isFinite(boxedSincSquared(-h, h))).toBe(true);
+    }
+    expect(boxedSincSquared(0, 4)).toBeCloseTo(boxedSincSquared(1e-9, 4), 6);
   });
 });
 
@@ -191,7 +207,7 @@ describe("the closed form against the exact diffraction integral", () => {
         }
       }
       const ratio =
-        aperturePsf(blades, centre, wavelength, PUPIL, pixel) /
+        aperturePsf(blades, centre, wavelength, PUPIL, pixel, 0) /
         (total / (grid * grid));
       expect(ratio).toBeGreaterThan(0.8);
       expect(ratio).toBeLessThan(1.25);
@@ -215,6 +231,42 @@ describe("the closed form against the exact diffraction integral", () => {
     }
     expect(total).toBeGreaterThan(0.93);
     expect(total).toBeLessThan(1.05);
+  });
+});
+
+describe("the sun's disc blurs the spikes and the ghost edges", () => {
+  const SUN_RADIUS = 0.0046;
+  const across = (blades: LensFlareBlades, sourceRadius: number): number[] =>
+    Array.from({ length: 4001 }, (_, i) =>
+      aperturePsf(
+        blades,
+        [0.1, (i - 2000) * PIXEL_ANGLE * 0.05],
+        WAVELENGTH_GREEN,
+        PUPIL,
+        PIXEL_ANGLE,
+        sourceRadius,
+      ),
+    );
+
+  it("widens a spike across its axis without changing the energy it carries", () => {
+    const point = across(4, 0);
+    const disc = across(4, SUN_RADIUS);
+    const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+    expect(sum(disc) / sum(point)).toBeCloseTo(1, 1);
+    expect(Math.max(...disc)).toBeLessThan(0.3 * Math.max(...point));
+    const half = (values: number[]) =>
+      values.filter((v) => v > Math.max(...values) / 2).length;
+    expect(half(disc)).toBeGreaterThan(5 * half(point));
+  });
+
+  it("softens a ghost's edge in proportion to |1 - k|, and leaves a pixel's width as the floor", () => {
+    const pixel = 0.5 / 1080;
+    expect(edgeSoftness(pixel, 0)).toBe(pixel);
+    expect(edgeSoftness(0, 0.018)).toBeCloseTo(2 * edgeSoftness(0, 0.009), 9);
+    expect(ghostCoverage(0, 0.01)).toBe(0.5);
+    expect(ghostCoverage(-0.02, 0.01)).toBe(1);
+    expect(ghostCoverage(0.02, 0.01)).toBe(0);
+    expect(ghostCoverage(0.005, 0.01)).toBeCloseTo(0.25, 9);
   });
 });
 
