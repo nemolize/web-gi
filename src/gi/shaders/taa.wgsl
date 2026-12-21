@@ -195,7 +195,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let tile = pixel >> vec2u(3u);
     let turn = (tile.x & 1u) + 2u * (tile.y & 1u);
     let refresh = historyMedium.w <= 0.0 || (uni.frame & 3u) == turn;
-    let segment = mediumCameraSegment(direction, hit, refresh);
+    let segment = mediumCameraSegment(direction, hit);
     radiance = radiance * segment.transmittance;
     inscatter = clamp(segment.inscatter, vec3f(0.0), vec3f(TAA_MAX_RADIANCE));
     keepMedium = !refresh;
