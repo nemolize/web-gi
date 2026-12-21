@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "../../node_modules/@nemolize/frame-ui/dist";
 
 @custom-variant short (@media (max-height: 32rem));
 @custom-variant short-wide (

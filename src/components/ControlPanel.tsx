@@ -1,3 +1,4 @@
+import { Segmented, Select, Slider, Toggle } from "@nemolize/frame-ui";
 import { X } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -7,7 +8,7 @@ import {
   useState,
 } from "react";
 
-import { Section, Slider } from "@/components/controls";
+import { Section } from "@/components/controls";
 import { formatDayOfYear, formatHour, formatMetres } from "@/components/format";
 import { Pinnable } from "@/components/Pinnable";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
@@ -67,117 +68,9 @@ const sceneOptions = (active: SelectableScene) =>
     )
     .map((value) => ({ value, label: SCENE_LABELS[value] }));
 
-type ToggleProps = {
-  readonly label: string;
-  readonly checked: boolean;
-  readonly disabled: boolean;
-  readonly onChange: (checked: boolean) => void;
-};
-
 const FOCUSABLE_CONTROL_SELECTOR =
   'a[href]:not([tabindex="-1"]), button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const DESKTOP_MEDIA_QUERY = "(min-width: 64rem)";
-
-const Toggle = ({ label, checked, disabled, onChange }: ToggleProps) => (
-  <label
-    className={`flex items-center gap-2 text-sm ${
-      disabled ? "text-neutral-600" : "text-neutral-200"
-    }`}
-  >
-    <input
-      type="checkbox"
-      checked={checked}
-      disabled={disabled}
-      onChange={(event) => {
-        onChange(event.target.checked);
-      }}
-      className="size-4 accent-sky-400"
-    />
-    {label}
-  </label>
-);
-
-type SegmentedProps<T extends string> = {
-  readonly label: string;
-  readonly value: T;
-  readonly options: readonly { readonly value: T; readonly label: string }[];
-  readonly onChange: (value: T) => void;
-};
-
-const Segmented = <T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: SegmentedProps<T>) => (
-  <div className="text-sm text-neutral-200">
-    <span className="block">{label}</span>
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="mt-1 flex flex-wrap overflow-hidden rounded border border-neutral-700"
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          onClick={() => {
-            onChange(option.value);
-          }}
-          className={`grow basis-0 px-0.5 py-1 text-xs ${
-            option.value === value
-              ? "bg-sky-500 text-white"
-              : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  </div>
-);
-
-type SelectProps<T extends string> = {
-  readonly label: string;
-  readonly disabled?: boolean;
-  readonly value: T;
-  readonly options: readonly { readonly value: T; readonly label: string }[];
-  readonly onChange: (value: T) => void;
-};
-
-const Select = <T extends string>({
-  label,
-  disabled = false,
-  value,
-  options,
-  onChange,
-}: SelectProps<T>) => (
-  <label className="block text-sm text-neutral-200">
-    <span>{label}</span>
-    <select
-      // Without it the accessible name is the label plus every option's text,
-      // because the label wraps the select's own subtree.
-      aria-label={label}
-      value={value}
-      disabled={disabled}
-      onChange={(event) => {
-        const selected = options.find(
-          (option) => option.value === event.target.value,
-        );
-        if (selected !== undefined) onChange(selected.value);
-      }}
-      className="mt-1 w-full rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-xs text-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  </label>
-);
 
 export type ControlPanelProps = {
   readonly settings: RenderSettings;
