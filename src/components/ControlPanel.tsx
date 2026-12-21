@@ -252,7 +252,6 @@ const SettingsSections = memo(
               <Toggle
                 label="Enabled"
                 checked={settings.fogEnabled}
-                disabled={false}
                 onChange={(fogEnabled) => {
                   updateSettings({ fogEnabled });
                 }}
@@ -581,7 +580,6 @@ const SettingsSections = memo(
             <Toggle
               label="Automatic brightness"
               checked={settings.autoExposure}
-              disabled={false}
               onChange={(autoExposure) => {
                 updateSettings(
                   autoExposure
@@ -656,7 +654,6 @@ const SettingsSections = memo(
             <Toggle
               label="Glare"
               checked={settings.glare}
-              disabled={false}
               onChange={(glare) => {
                 updateSettings({ glare });
               }}
@@ -666,7 +663,6 @@ const SettingsSections = memo(
             <Toggle
               label="Lens flare"
               checked={settings.lensFlare}
-              disabled={false}
               onChange={(lensFlare) => {
                 updateSettings({ lensFlare });
               }}
@@ -680,7 +676,6 @@ const SettingsSections = memo(
             <Toggle
               label="Joysticks"
               checked={joysticksVisible}
-              disabled={false}
               onChange={onJoysticksVisibleChange}
             />
           </Pinnable>
