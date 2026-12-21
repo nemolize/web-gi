@@ -1,4 +1,3 @@
-// The flare grows with the disc's exposed luminance, as lens scatter does, up to full strength at `FLARE_FULL_LUMINANCE`: a daylit sun gets all of it, a moon a fraction.
 // No ray is traced: the disc's pixels in the linear image are the test, so anything in front of the sun takes the flare with it.
 
 @group(1) @binding(0) var texColor: texture_2d<f32>;
@@ -35,8 +34,7 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   var hit = 0.0;
   if (inside) {
     let pixel = vec2u(clamp(projected.xy * resolution + offset, vec2f(0.0), resolution - vec2f(1.0)));
-    let exposed = luminance(exposedRadiance(pixel));
-    hit = select(0.0, min(exposed / FLARE_FULL_LUMINANCE, 1.0), exposed > GLARE_THRESHOLD);
+    hit = select(0.0, 1.0, luminance(exposedRadiance(pixel)) > GLARE_THRESHOLD);
   }
   seen[slot] = hit;
   counted[slot] = select(0.0, 1.0, inside);
@@ -51,6 +49,9 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     total += counted[i];
   }
   let visible = select(0.0, hits / total, total > 0.0);
+  let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
+  let discLuminance = luminance(min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX))) * uni.exposure;
+  let brightness = min(discLuminance / FLARE_FULL_LUMINANCE, 1.0);
   let fade = 1.0 - smoothstep(FLARE_FADE_START, 1.0, ndc);
-  flareState[0] = vec4f(projected.xy, visible * fade, 0.0);
+  flareState[0] = vec4f(projected.xy, visible * fade * brightness, 0.0);
 }

@@ -14,7 +14,7 @@ import { SceneControlsSection } from "@/components/SceneControlsSection";
 import { SceneCredit } from "@/components/SceneCredit";
 import { clamp } from "@/gi/math";
 import { meshSceneSource } from "@/gi/mesh-models";
-import { MOON_AGE_RANGE } from "@/gi/moon";
+import { FULL_MOON_AGE_DAYS, MOON_AGE_RANGE } from "@/gi/moon";
 import type { SelectableScene } from "@/gi/scene";
 import {
   BENCHMARK_ONLY_SCENES,
@@ -348,7 +348,8 @@ const SettingsSections = memo(
             nearest the longitude. The sun is drawn at its true size, about half
             a degree across; the glare makes it easy to find. Sunlight through
             glass casts no caustics. After dark the moon lights the scene when
-            it is up; its age counts days since new moon (about 14.8 is full).
+            it is up; its age counts days since new moon (about{" "}
+            {FULL_MOON_AGE_DAYS.toFixed(1)} is full).
           </p>
         </Section>
 

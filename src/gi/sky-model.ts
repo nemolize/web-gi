@@ -47,7 +47,6 @@ export const horizontalAngles = (
 
 export const OBLIQUITY = 23.44 * RAD;
 
-/** Sun's ecliptic longitude in radians: 0 at the equinox, day 81. */
 export const solarEclipticLongitude = (dayOfYear: number): number =>
   ((360 * (dayOfYear - 81)) / 365) * RAD;
 
@@ -57,8 +56,7 @@ const solarDeclination = (dayOfYear: number): number =>
 /**
  * Sun azimuth (about +Y from +Z, west negative, the room's +Z side being south)
  * and elevation for a day of the year and a clock hour of the time zone whose
- * meridian (a multiple of 15 degrees) is nearest the longitude. The hour is
- * corrected for the longitude's offset from it and for the equation of time.
+ * meridian (a multiple of 15 degrees) is nearest the longitude.
  */
 export const solarAngles = (
   dayOfYear: number,

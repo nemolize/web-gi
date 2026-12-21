@@ -24,6 +24,15 @@ radiance, so a gain of 1e4 shows it at about 0.03: dim but visible. The ceiling
 is deliberately below the 6e4 that would key it to mid grey, which made a moonlit
 night read as bright as day. Both are chosen empirically, with no fixed source.
 
+A gain ceiling of 1e4 (1e3 before) also keys frames that need a gain between
+1e3 and 1e4 to mid grey, where the old ceiling left them darker: civil twilight
+at sun elevation about -2.5 to -5 degrees, and dim scenes without an atmosphere.
+
+The lens flare scales with the disc's peak exposed luminance up to
+`FLARE_FULL_LUMINANCE` (6000, chosen empirically, no fixed source): it is a
+non-physical saturation point so a noon sun keeps the full flare, where lens
+scatter itself never saturates.
+
 ## Rejected
 
 - A second directional light in every pass: it touches the shadow, water, fog

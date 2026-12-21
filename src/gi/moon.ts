@@ -27,7 +27,7 @@ export const moonPhaseAngleDeg = (moonAgeDays: number): number => {
   return 180 - Math.abs(wrapped);
 };
 
-/** Brightness of the moon relative to the full moon, from the phase angle (Allen's magnitude law). */
+/** Brightness relative to the full moon (Allen's magnitude law). */
 export const moonPhaseFactor = (phaseAngleDeg: number): number =>
   10 ** (-0.4 * (0.026 * phaseAngleDeg + 4e-9 * phaseAngleDeg ** 4));
 
@@ -49,7 +49,7 @@ export const lunarAngles = (
 ): { readonly azimuthDeg: number; readonly elevationDeg: number } => {
   const sunLongitude = solarEclipticLongitude(dayOfYear);
   const moonLongitude = sunLongitude + elongationDeg(moonAgeDays) * RAD;
-  const declination = Math.asin(Math.sin(OBLIQUITY) * Math.sin(moonLongitude));
+  const declination = OBLIQUITY * Math.sin(moonLongitude);
   const hourAngle =
     solarHourAngle(dayOfYear, clockHour, location) +
     rightAscension(sunLongitude) -
