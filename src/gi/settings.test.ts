@@ -759,7 +759,7 @@ describe("sceneChangePatch", () => {
 });
 
 describe("sunOnlyChange", () => {
-  it("is true only when nothing but the sun, place and time differ", () => {
+  it("is true only when nothing but the sun, moon, place and time differ", () => {
     const moved = {
       ...DEFAULT_SETTINGS,
       sunHour: 9,

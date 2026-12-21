@@ -18,6 +18,7 @@ import {
   AUTO_EXPOSURE_MIN,
   displayCode,
   FLARE_FULL_LUMINANCE,
+  flareBrightness,
   GLARE_NEAR_GAIN,
   GLARE_TEXEL_MAX,
   GLARE_THRESHOLD,
@@ -230,6 +231,25 @@ const displayedLuminance = (radiance: number, exposure: number): number => {
   const code = displayCode(radiance, exposure) / 255;
   return srgbToLinear(code);
 };
+
+describe("lens flare strength", () => {
+  it("is full for the noon sun at its metered exposure and a fraction for the full moon at the gain ceiling", () => {
+    const noon = skyAt(12);
+    const noonStrength = flareBrightness(
+      luminanceOf(
+        noon.irradiance[0] ?? 0,
+        noon.irradiance[1] ?? 0,
+        noon.irradiance[2] ?? 0,
+      ),
+      targetExposure(frameAt(12).all) ?? Number.NaN,
+    );
+    expect(noonStrength).toBe(1);
+    const moonIrradiance = 7 * 10 ** -5.6;
+    const moon = flareBrightness(moonIrradiance, AUTO_EXPOSURE_MAX);
+    expect(moon).toBeGreaterThan(0);
+    expect(moon).toBeLessThan(0.5);
+  });
+});
 
 describe("automatic exposure on the outdoor scene", () => {
   const noon = frameAt(12);

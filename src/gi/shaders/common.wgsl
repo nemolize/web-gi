@@ -591,6 +591,7 @@ fn toneCurve(x: vec3f) -> vec3f {
 
 /** Exposed luminance (radiance x exposure) above which a pixel counts as the lit sun disc for the flare. Mirrored by `tone.ts`. */
 const GLARE_THRESHOLD: f32 = 1.0;
+/** Exposed luminance of the disc at which the flare is full strength; chosen empirically, no fixed source, so a noon sun reaches it and the moon does not. Mirrored by `tone.ts`. */
 const FLARE_FULL_LUMINANCE: f32 = 6000.0;
 /** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */
 const GLARE_NEAR_GAIN: f32 = 0.01;
