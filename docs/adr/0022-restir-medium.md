@@ -49,7 +49,10 @@ camera move; the light a camera ray scatters on its way to the surface is not.
   `taa` off it runs in a mode without the sub-pixel offset and without surface
   history (`taaParams.surfaces` is 0), so FXAA and SMAA still apply to the
   result and the surface light is what it was. The in-scatter has its own float32
-  history, averaged over up to `maxHistory` still frames. The half-float surface
+  history, averaged over up to `maxHistory` still frames. With a still camera
+  one 8 x 8 tile in four takes a new sample per frame (a pixel with no history
+  always does), so whole workgroups skip the path; each tile refreshes every
+  fourth frame and the others keep their history. The half-float surface
   history could not carry it: its samples are too noisy, and its 1/32 weight
   stops averaging at 32 samples. A linear capture reads the pass's output, since
   the medium exists nowhere else.
@@ -218,3 +221,10 @@ and its float32 history, which the first daylight scene builds. The history is
 - With `taa` off, a pixel whose traced hit matches no lighting texel (a mesh
   silhouette) takes a fresh one-sample path every frame, since the pass keeps no
   surface history then; it may flicker. Not measured.
+- The tile rule trades convergence for frame time: on `outdoor` (visibility
+  300 m, limit 8, 960 x 720) the frame went from 18.4 ms (visibility 100 m, before
+  the rule) to 8.4 ms, the TAA pass from 15.6 to 4.4 ms, while a still image
+  collects a quarter of the in-scatter samples per frame. In the 4 s window of
+  `restir-medium.spec.js` the dense-fog relative L2 went from 0.027 to 0.047 and
+  the luminance ratio stayed at 0.998. The two figures are from different fog
+  settings and are not a like-for-like pair.
