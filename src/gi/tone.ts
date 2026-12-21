@@ -39,6 +39,31 @@ export const toneCurve = (x: number): number => {
   return TONE_KNEE_OUT + shoulder * (rise / (1 + rise));
 };
 
+export type Rgb = readonly [number, number, number];
+
+const smoothstep = (low: number, high: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - low) / (high - low)));
+  return t * t * (3 - 2 * t);
+};
+
+export const toneCurveRgb = ([r, g, b]: Rgb): Rgb => {
+  const v: Rgb = [Math.max(r, 0), Math.max(g, 0), Math.max(b, 0)];
+  const original: Rgb = [toneCurve(v[0]), toneCurve(v[1]), toneCurve(v[2])];
+  const peak = Math.max(v[0], v[1], v[2]);
+  if (!(peak > TONE_KNEE_IN)) return original;
+  const mappedPeak = Math.max(original[0], original[1], original[2]);
+  const scale = TONE_KNEE_IN / peak;
+  const keep = mappedPeak / acesFilmic(TONE_KNEE_IN);
+  const white = smoothstep(TONE_KNEE_OUT, TONE_PEAK, mappedPeak);
+  const channel = (c: number, curved: number): number =>
+    acesFilmic(c * scale) * keep * (1 - white) + curved * white;
+  return [
+    channel(v[0], original[0]),
+    channel(v[1], original[1]),
+    channel(v[2], original[2]),
+  ];
+};
+
 export const linearToSrgb = (c: number): number =>
   c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
 

@@ -21,12 +21,14 @@ import {
   GLARE_NEAR_GAIN,
   GLARE_TEXEL_MAX,
   GLARE_WIDE_GAIN,
+  linearToSrgb,
   luminanceOf,
   METER_LUMINANCE_MAX,
   METER_LUMINANCE_MIN,
   METER_WEIGHT_FLOOR,
   METER_WEIGHT_POWER,
   type MeterSample,
+  type Rgb,
   smoothExposure,
   srgbToLinear,
   SUN_COS_RADIUS,
@@ -40,6 +42,7 @@ import {
   TONE_KNEE_SLOPE,
   TONE_PEAK,
   toneCurve,
+  toneCurveRgb,
 } from "@/gi/tone";
 import {
   createUniformData,
@@ -118,6 +121,120 @@ describe("the display curve", () => {
 
   it("never encodes to pure white", () => {
     expect(displayCode(1e6, 1)).toBeLessThan(255);
+  });
+});
+
+const codes = (rgb: readonly number[]) =>
+  rgb.map((c) => Math.round(linearToSrgb(c) * 255));
+
+const redOverBlue = ([r, , b]: readonly number[]): number =>
+  (r ?? 0) - (b ?? 0);
+
+describe("the display curve on colour", () => {
+  it("equals the per-channel curve while every channel is at or below the knee", () => {
+    for (const rgb of [
+      [0.01, 0.2, 0.9],
+      [TONE_KNEE_IN, 0.5, 0.1],
+      [0, 0, 0],
+    ] as const) {
+      const expected = rgb.map(toneCurve);
+      toneCurveRgb(rgb).forEach((c, i) => {
+        expect(c).toBeCloseTo(expected[i] ?? NaN, 12);
+      });
+    }
+  });
+
+  it("equals the per-channel curve for any grey", () => {
+    for (let exponent = -3; exponent <= 5; exponent += 0.25) {
+      const v = 10 ** exponent;
+      for (const c of toneCurveRgb([v, v, v])) {
+        expect(c).toBeCloseTo(toneCurve(v), 12);
+      }
+    }
+  });
+
+  it("keeps the largest channel where the per-channel curve puts it and stays below the peak", () => {
+    for (const rgb of [
+      [3.6, 2.7, 1.2],
+      [50, 5, 0.5],
+      [1e5, 2e4, 1e3],
+    ] as const) {
+      const out = toneCurveRgb(rgb);
+      expect(Math.max(...out)).toBeCloseTo(toneCurve(Math.max(...rgb)), 6);
+      for (const c of out) expect(c).toBeLessThan(TONE_PEAK);
+    }
+  });
+
+  it("is continuous across the knee", () => {
+    const below = toneCurveRgb([TONE_KNEE_IN, 0.6, 0.2]);
+    const above = toneCurveRgb([TONE_KNEE_IN * 1.000001, 0.6, 0.2]);
+    below.forEach((c, i) => expect(above[i]).toBeCloseTo(c, 4));
+  });
+
+  it("leaves a bright sun disc white but gives a coloured sky more than ten codes between red and blue", () => {
+    const disc = codes(toneCurveRgb([2e4, 1.9e4, 1.2e4]));
+    expect(Math.min(...disc)).toBeGreaterThanOrEqual(248);
+    const sky = codes(toneCurveRgb([3.619, 2.718, 1.167]));
+    expect(redOverBlue(sky)).toBeGreaterThan(20);
+    const before = codes([3.619, 2.718, 1.167].map(toneCurve));
+    expect(redOverBlue(before)).toBeLessThan(15);
+  });
+});
+
+const BROWSER_METERED_EXPOSURE = 2;
+
+describe("the low sun seen head on at 18:00", () => {
+  const washedShare = (map: (rgb: Rgb) => readonly number[]) => {
+    const { angles, toSun, sky } = skyAt(18);
+    const camera = {
+      ...DEFAULT_CAMERA,
+      yaw: Math.atan2(-toSun.x, -toSun.z),
+      pitch: 0,
+    };
+    const basis = cameraBasis(camera, 4 / 3);
+    const grid = 40;
+    const rays: { dir: Vec3; upper: boolean }[] = [];
+    for (let row = 0; row < grid; row++) {
+      for (let column = 0; column < grid; column++) {
+        const dir = primaryRayDirection(
+          basis,
+          ((column + 0.5) / grid) * 2 - 1,
+          1 - ((row + 0.5) / grid) * 2,
+        );
+        rays.push({ dir, upper: row < grid / 2 });
+      }
+    }
+    const exposure = BROWSER_METERED_EXPOSURE;
+    let washed = 0;
+    let count = 0;
+    for (const { dir, upper } of rays) {
+      const dot = dir.x * toSun.x + dir.y * toSun.y + dir.z * toSun.z;
+      if (!upper || dir.y < 0 || dot > Math.cos(0.01)) continue;
+      const radiance = sky(dir);
+      const out = codes(
+        map([
+          radiance.x * exposure,
+          radiance.y * exposure,
+          radiance.z * exposure,
+        ]),
+      );
+      count++;
+      if (Math.min(...out) >= 230 && Math.max(...out) - Math.min(...out) <= 10)
+        washed++;
+    }
+    expect(angles.elevationDeg).toBeCloseTo(10.08, 1);
+    return washed / count;
+  };
+
+  it("washes out far less of the sky than the per-channel curve", () => {
+    const before = washedShare(([r, g, b]) => [
+      toneCurve(r),
+      toneCurve(g),
+      toneCurve(b),
+    ]);
+    const after = washedShare(toneCurveRgb);
+    expect(before).toBeGreaterThan(0.25);
+    expect(after).toBeLessThanOrEqual(0.2);
   });
 });
 

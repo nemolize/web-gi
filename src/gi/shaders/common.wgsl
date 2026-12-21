@@ -584,12 +584,26 @@ const TONE_KNEE_OUT: f32 = 0.8;
 const TONE_KNEE_SLOPE: f32 = 0.2148;
 const TONE_PEAK: f32 = 0.98;
 
-fn toneCurve(x: vec3f) -> vec3f {
+fn toneCurvePerChannel(x: vec3f) -> vec3f {
   let v = max(x, vec3f(0.0));
   let shoulder = TONE_PEAK - TONE_KNEE_OUT;
   let rise = log(max(v, vec3f(TONE_KNEE_IN)) / TONE_KNEE_IN) * (TONE_KNEE_SLOPE / shoulder);
   let above = vec3f(TONE_KNEE_OUT) + shoulder * (rise / (vec3f(1.0) + rise));
   return select(acesFilmic(v), above, v > vec3f(TONE_KNEE_IN));
+}
+
+// Mirrored by `toneCurveRgb` in `tone.ts`. Past the knee the largest channel is curved and the
+// others keep their ratios to it, so a coloured sky stays coloured; the sun disc still goes white (ADR 0023).
+fn toneCurve(x: vec3f) -> vec3f {
+  let v = max(x, vec3f(0.0));
+  let peak = max(max(v.x, v.y), v.z);
+  let original = toneCurvePerChannel(v);
+  if (!(peak > TONE_KNEE_IN)) {
+    return original;
+  }
+  let mappedPeak = max(max(original.x, original.y), original.z);
+  let preserved = acesFilmic(v * (TONE_KNEE_IN / peak)) * (mappedPeak / acesFilmic(vec3f(TONE_KNEE_IN)).x);
+  return mix(preserved, original, smoothstep(TONE_KNEE_OUT, TONE_PEAK, mappedPeak));
 }
 
 /** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */
