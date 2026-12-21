@@ -2,26 +2,27 @@ import { describe, expect, it, vi } from "vitest";
 
 import { assembleRendererPipelines, runCompletionBatches } from "@/gi/renderer";
 
+const layouts = {
+  capture: { label: "capture" },
+  meter: { label: "meter" },
+  gbuffer: { label: "gbuffer" },
+  gbufferRaster: { label: "gbuffer-raster" },
+  resample: { label: "resample" },
+  spatial: { label: "spatial" },
+  shade: { label: "shade" },
+  pathTrace: { label: "path-trace" },
+  reference: { label: "reference" },
+  temporal: { label: "temporal" },
+  atrous: { label: "atrous" },
+  lightingGbuffer: { label: "lighting-gbuffer" },
+  upsample: { label: "lighting-upsample" },
+  taa: { label: "taa" },
+  presentRestir: { label: "present-restir" },
+  presentReference: { label: "present-reference" },
+};
+
 describe("optional renderer pipelines", () => {
   it("defers the path-trace pipeline until its getter is requested", () => {
-    const layouts = {
-      capture: { label: "capture" },
-      meter: { label: "meter" },
-      gbuffer: { label: "gbuffer" },
-      gbufferRaster: { label: "gbuffer-raster" },
-      resample: { label: "resample" },
-      spatial: { label: "spatial" },
-      shade: { label: "shade" },
-      pathTrace: { label: "path-trace" },
-      reference: { label: "reference" },
-      temporal: { label: "temporal" },
-      atrous: { label: "atrous" },
-      lightingGbuffer: { label: "lighting-gbuffer" },
-      upsample: { label: "lighting-upsample" },
-      taa: { label: "taa" },
-      presentRestir: { label: "present-restir" },
-      presentReference: { label: "present-reference" },
-    };
     const compute = vi.fn((label: string) => ({ label }));
     const present = vi.fn((label: string) => ({ label }));
     const pipelines = assembleRendererPipelines(
@@ -40,6 +41,27 @@ describe("optional renderer pipelines", () => {
     expect(pipelines.getPathTracePipeline()).toEqual({ label: "path-trace" });
     expect(
       compute.mock.calls.filter(([label]) => label === "path-trace"),
+    ).toHaveLength(1);
+  });
+
+  it("defers the reference pipeline until its getter is requested", () => {
+    const compute = vi.fn((label: string) => ({ label }));
+    const pipelines = assembleRendererPipelines(
+      layouts,
+      true,
+      compute,
+      (label: string) => ({ label }),
+    );
+
+    expect(compute.mock.calls.map(([label]) => label)).not.toContain(
+      "reference",
+    );
+    expect(pipelines.getReferencePipeline()).toEqual({ label: "reference" });
+    expect(pipelines.getReferencePipeline()).toBe(
+      pipelines.getReferencePipeline(),
+    );
+    expect(
+      compute.mock.calls.filter(([label]) => label === "reference"),
     ).toHaveLength(1);
   });
 });

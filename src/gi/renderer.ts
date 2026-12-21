@@ -416,7 +416,7 @@ type TraversalPipelines<TCompute extends object> = {
   readonly getGiSpatialPipeline: (samples: number) => TCompute;
   readonly shade: TCompute;
   readonly getPathTracePipeline: () => TCompute;
-  readonly reference: TCompute;
+  readonly getReferencePipeline: () => TCompute;
   readonly getUpsamplePipeline: () => TCompute;
   readonly getTaaPipeline: () => TCompute;
 };
@@ -588,6 +588,7 @@ const assembleTraversalPipelines = <
   compute: ComputePipelineFactory<TLayout, TCompute>,
 ): TraversalPipelines<TCompute> => {
   let pathTracePipeline: TCompute | null = null;
+  let referencePipeline: TCompute | null = null;
   let upsamplePipeline: TCompute | null = null;
   let taaPipeline: TCompute | null = null;
   let gbufferRasterPipeline: TCompute | null = null;
@@ -621,11 +622,14 @@ const assembleTraversalPipelines = <
       );
       return pathTracePipeline;
     },
-    reference: compute(
-      "reference",
-      `${waterWgsl}\n${referenceWgsl}`,
-      layouts.reference,
-    ),
+    getReferencePipeline: () => {
+      referencePipeline ??= compute(
+        "reference",
+        `${waterWgsl}\n${referenceWgsl}`,
+        layouts.reference,
+      );
+      return referencePipeline;
+    },
     getUpsamplePipeline: () => {
       upsamplePipeline ??= compute(
         "lighting-upsample",
@@ -762,6 +766,25 @@ const createTracedModule = (
     `${commonWgsl}\n${composeScene(true, withSphereBvh, false, false, instanced)}\n${body}`,
   );
 
+const sceneComputeDescriptor = (
+  device: GPUDevice,
+  sceneLayout: GPUBindGroupLayout,
+  withSphereBvh: boolean,
+  instanced: boolean,
+  label: string,
+  body: string,
+  passLayout: GPUBindGroupLayout,
+): GPUComputePipelineDescriptor => ({
+  label,
+  layout: device.createPipelineLayout({
+    bindGroupLayouts: [sceneLayout, passLayout],
+  }),
+  compute: {
+    module: createTracedModule(device, label, body, withSphereBvh, instanced),
+    entryPoint: "main",
+  },
+});
+
 const createSceneCompute =
   (
     device: GPUDevice,
@@ -770,22 +793,17 @@ const createSceneCompute =
     instanced = false,
   ): ComputePipelineFactory<GPUBindGroupLayout, GPUComputePipeline> =>
   (label, body, passLayout) =>
-    device.createComputePipeline({
-      label,
-      layout: device.createPipelineLayout({
-        bindGroupLayouts: [sceneLayout, passLayout],
-      }),
-      compute: {
-        module: createTracedModule(
-          device,
-          label,
-          body,
-          withSphereBvh,
-          instanced,
-        ),
-        entryPoint: "main",
-      },
-    });
+    device.createComputePipeline(
+      sceneComputeDescriptor(
+        device,
+        sceneLayout,
+        withSphereBvh,
+        instanced,
+        label,
+        body,
+        passLayout,
+      ),
+    );
 
 type ShaderVariant = {
   readonly pipelines: Pipelines;
@@ -918,6 +936,7 @@ export class GiRenderer {
     format: GPUTextureFormat,
     settings: RenderSettings,
     tiledAtrous: boolean,
+    layouts: Layouts,
     report?: (line: string) => void,
     bdptDispatchPixels = 0,
   ) {
@@ -929,7 +948,7 @@ export class GiRenderer {
     this.bdptDispatchPixels = bdptDispatchPixels;
     this.atrousVariant = tiledAtrous ? "tiled-16" : "fallback";
     this.pixelBudget = GiRenderer.learnedPixelBudget;
-    this.layouts = GiRenderer.createLayouts(device);
+    this.layouts = layouts;
     this.format = format;
     this.tiledAtrous = tiledAtrous;
     this.variant = this.shaderVariant(false);
@@ -1120,6 +1139,13 @@ export class GiRenderer {
     console.info(
       `[web-gi] a-trous: ${tiledAtrous ? "16x16 tiled (24 KiB workgroup storage)" : "8x8 texture fallback"}`,
     );
+    const layouts = GiRenderer.createLayouts(device);
+    await GiRenderer.compilePipelinesInParallel(
+      device,
+      layouts,
+      tiledAtrous,
+      settings,
+    );
     return new GiRenderer(
       device,
       context,
@@ -1127,9 +1153,53 @@ export class GiRenderer {
       format,
       settings,
       tiledAtrous,
+      layouts,
       report,
       bdptDispatchPixelLimit(window.location.search, adapter.info),
     );
+  }
+
+  /**
+   * Synchronous creation compiles one pipeline at a time; the async API runs in
+   * parallel and the constructor's identical calls then reuse the result.
+   */
+  private static async compilePipelinesInParallel(
+    device: GPUDevice,
+    layouts: Layouts,
+    tiledAtrous: boolean,
+    settings: RenderSettings,
+  ): Promise<void> {
+    const compiling: Promise<GPUComputePipeline>[] = [];
+    const compute: ComputePipelineFactory<
+      GPUBindGroupLayout,
+      Promise<GPUComputePipeline>
+    > = (label, body, passLayout) => {
+      const pipeline = device.createComputePipelineAsync(
+        sceneComputeDescriptor(
+          device,
+          layouts.scene,
+          false,
+          false,
+          label,
+          body,
+          passLayout,
+        ),
+      );
+      compiling.push(pipeline);
+      return pipeline;
+    };
+    const pipelines = assembleRendererPipelines(
+      layouts,
+      tiledAtrous,
+      compute,
+      () => ({}),
+    );
+    if (settings.mode === "reference") pipelines.getReferencePipeline();
+    else if (activeLightingDivisor(settings) > 1) {
+      pipelines.getLightingGbufferPipeline();
+      pipelines.getUpsamplePipeline();
+    }
+    await Promise.allSettled(compiling);
   }
 
   private static createLayouts(device: GPUDevice): Layouts {
@@ -2732,7 +2802,11 @@ export class GiRenderer {
       dispatch(pipeline, passBindGroup, label, workgroupSize, lightingSize);
     };
     if (reference) {
-      dispatch(traversal.reference, at(targets.reference, parity), "reference");
+      dispatch(
+        traversal.getReferencePipeline(),
+        at(targets.reference, parity),
+        "reference",
+      );
     } else {
       const transition = this.presentationTransition;
       if (transition?.pending === true) {
