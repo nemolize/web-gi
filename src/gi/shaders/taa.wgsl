@@ -189,30 +189,17 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     radiance = primarySkyRadiance(direction);
   }
   var inscatter = vec3f(0.0);
-  var keepMedium = false;
   if (mediumOn()) {
-    // A still camera refreshes one 8 x 8 tile in four per frame, so whole workgroups skip the sample; the history carries the rest.
-    let tile = pixel >> vec2u(3u);
-    let turn = (tile.x & 1u) + 2u * (tile.y & 1u);
-    let refresh = historyMedium.w <= 0.0 || (uni.frame & 3u) == turn;
     let segment = mediumCameraSegment(direction, hit);
     radiance = radiance * segment.transmittance;
     inscatter = clamp(segment.inscatter, vec3f(0.0), vec3f(TAA_MAX_RADIANCE));
-    keepMedium = !refresh;
   }
   radiance = clamp(radiance, vec3f(0.0), vec3f(TAA_MAX_RADIANCE));
 
   let count = min(history.w + 1.0, TAA_MAX_FRAMES);
   let blended = select(radiance, mix(history.xyz, radiance, 1.0 / count), history.w > 0.0);
-  let countMedium = select(
-    min(historyMedium.w + 1.0, max(f32(uni.maxHistory), TAA_MAX_FRAMES)),
-    historyMedium.w,
-    keepMedium,
-  );
-  var blendedMedium = select(inscatter, mix(historyMedium.xyz, inscatter, 1.0 / countMedium), historyMedium.w > 0.0);
-  if (keepMedium) {
-    blendedMedium = historyMedium.xyz;
-  }
+  let countMedium = min(historyMedium.w + 1.0, max(f32(uni.maxHistory), TAA_MAX_FRAMES));
+  let blendedMedium = select(inscatter, mix(historyMedium.xyz, inscatter, 1.0 / countMedium), historyMedium.w > 0.0);
   textureStore(outHistory, pixel, vec4f(blended, count));
   textureStore(outHistoryMedium, pixel, vec4f(blendedMedium, select(0.0, countMedium, mediumOn())));
   textureStore(outColor, pixel, vec4f(blended + blendedMedium, 1.0));
