@@ -7,3 +7,5 @@ allowBuilds:
   lefthook: true
   sharp: true
   workerd: true
+minimumReleaseAgeExclude:
+  - '@nemolize/frame-ui@0.1.1'

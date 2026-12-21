@@ -1,6 +1,7 @@
+import { Slider } from "@nemolize/frame-ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { Section, Slider } from "@/components/controls";
+import { Section } from "@/components/controls";
 import {
   type SceneControl,
   type SceneControlSection,
