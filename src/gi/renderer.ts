@@ -694,6 +694,55 @@ export const assembleRendererPipelines = <
   };
 };
 
+/**
+ * Compiles that fail are left out so the constructor compiles them itself and
+ * reports the error; a lost device ends the wait, since its promises may never settle.
+ */
+export const collectPrecompiled = async (
+  compiling: ReadonlyMap<string, Promise<GPUComputePipeline>>,
+  lost: Promise<unknown>,
+): Promise<PrecompiledPipelines> => {
+  const precompiled = new Map<string, GPUComputePipeline>();
+  const settled = Promise.all(
+    [...compiling].map(async ([label, pipeline]) => {
+      try {
+        precompiled.set(label, await pipeline);
+      } catch {
+        // left for the constructor's synchronous call to report
+      }
+    }),
+  );
+  await Promise.race([settled, lost]);
+  return new Map(precompiled);
+};
+
+export const requestStartupPipelines = <
+  TCompute extends object,
+  TRender extends object,
+>(
+  pipelines: RendererPipelines<TCompute, TRender>,
+  settings: RenderSettings,
+): void => {
+  if (settings.mode === "reference") {
+    pipelines.getReferencePipeline();
+    return;
+  }
+  if (activeLightingDivisor(settings) > 1) {
+    pipelines.getLightingGbufferPipeline();
+    pipelines.getUpsamplePipeline();
+  }
+  if (settings.mode === "path-traced") pipelines.getPathTracePipeline();
+  if (activeAntiAliasing(settings) === "taa") pipelines.getTaaPipeline();
+  if (
+    settings.mode === "restir" &&
+    settings.restirMethod !== "bdpt" &&
+    settings.spatialSamples > 8
+  ) {
+    pipelines.getGiSpatialPipeline(settings.spatialSamples);
+    pipelines.getDiSpatialPipeline(settings.spatialSamples);
+  }
+};
+
 const camerasEqual = (a: OrbitCamera, b: OrbitCamera): boolean =>
   a.target.x === b.target.x &&
   a.target.y === b.target.y &&
@@ -785,14 +834,18 @@ const sceneComputeDescriptor = (
   },
 });
 
-const createSceneCompute =
+type PrecompiledPipelines = ReadonlyMap<string, GPUComputePipeline>;
+
+export const createSceneCompute =
   (
     device: GPUDevice,
     sceneLayout: GPUBindGroupLayout,
     withSphereBvh = false,
     instanced = false,
+    precompiled?: PrecompiledPipelines,
   ): ComputePipelineFactory<GPUBindGroupLayout, GPUComputePipeline> =>
   (label, body, passLayout) =>
+    precompiled?.get(label) ??
     device.createComputePipeline(
       sceneComputeDescriptor(
         device,
@@ -831,6 +884,7 @@ export class GiRenderer {
   private readonly tiledAtrous: boolean;
   private readonly shaderVariants = new Map<boolean, ShaderVariant>();
   private variant: ShaderVariant;
+  private readonly precompiled: PrecompiledPipelines;
   private readonly antiAliasing: DisplayAntiAliasing;
   private readonly atrousVariant: AtrousVariant;
   private readonly atrousWorkgroupSize: number;
@@ -937,6 +991,7 @@ export class GiRenderer {
     settings: RenderSettings,
     tiledAtrous: boolean,
     layouts: Layouts,
+    precompiled: PrecompiledPipelines,
     report?: (line: string) => void,
     bdptDispatchPixels = 0,
   ) {
@@ -949,6 +1004,7 @@ export class GiRenderer {
     this.atrousVariant = tiledAtrous ? "tiled-16" : "fallback";
     this.pixelBudget = GiRenderer.learnedPixelBudget;
     this.layouts = layouts;
+    this.precompiled = precompiled;
     this.format = format;
     this.tiledAtrous = tiledAtrous;
     this.variant = this.shaderVariant(false);
@@ -1140,7 +1196,7 @@ export class GiRenderer {
       `[web-gi] a-trous: ${tiledAtrous ? "16x16 tiled (24 KiB workgroup storage)" : "8x8 texture fallback"}`,
     );
     const layouts = GiRenderer.createLayouts(device);
-    await GiRenderer.compilePipelinesInParallel(
+    const precompiled = await GiRenderer.compilePipelinesInParallel(
       device,
       layouts,
       tiledAtrous,
@@ -1154,6 +1210,7 @@ export class GiRenderer {
       settings,
       tiledAtrous,
       layouts,
+      precompiled,
       report,
       bdptDispatchPixelLimit(window.location.search, adapter.info),
     );
@@ -1161,15 +1218,15 @@ export class GiRenderer {
 
   /**
    * Synchronous creation compiles one pipeline at a time; the async API runs in
-   * parallel and the constructor's identical calls then reuse the result.
+   * parallel and its results are handed to the constructor.
    */
   private static async compilePipelinesInParallel(
     device: GPUDevice,
     layouts: Layouts,
     tiledAtrous: boolean,
     settings: RenderSettings,
-  ): Promise<void> {
-    const compiling: Promise<GPUComputePipeline>[] = [];
+  ): Promise<PrecompiledPipelines> {
+    const compiling = new Map<string, Promise<GPUComputePipeline>>();
     const compute: ComputePipelineFactory<
       GPUBindGroupLayout,
       Promise<GPUComputePipeline>
@@ -1185,21 +1242,14 @@ export class GiRenderer {
           passLayout,
         ),
       );
-      compiling.push(pipeline);
+      compiling.set(label, pipeline);
       return pipeline;
     };
-    const pipelines = assembleRendererPipelines(
-      layouts,
-      tiledAtrous,
-      compute,
-      () => ({}),
+    requestStartupPipelines(
+      assembleRendererPipelines(layouts, tiledAtrous, compute, () => ({})),
+      settings,
     );
-    if (settings.mode === "reference") pipelines.getReferencePipeline();
-    else if (activeLightingDivisor(settings) > 1) {
-      pipelines.getLightingGbufferPipeline();
-      pipelines.getUpsamplePipeline();
-    }
-    await Promise.allSettled(compiling);
+    return collectPrecompiled(compiling, device.lost);
   }
 
   private static createLayouts(device: GPUDevice): Layouts {
@@ -1361,6 +1411,7 @@ export class GiRenderer {
         this.format,
         this.tiledAtrous,
         instanced,
+        instanced ? undefined : this.precompiled,
       ),
       glare: createGlarePipelines(
         this.device,
@@ -1381,8 +1432,15 @@ export class GiRenderer {
     format: GPUTextureFormat,
     tiledAtrous: boolean,
     instanced: boolean,
+    precompiled: PrecompiledPipelines | undefined,
   ): Pipelines {
-    const compute = createSceneCompute(device, layouts.scene, false, instanced);
+    const compute = createSceneCompute(
+      device,
+      layouts.scene,
+      false,
+      instanced,
+      precompiled,
+    );
     const presentModule = createReportedModule(
       device,
       "present",

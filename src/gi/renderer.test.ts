@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { assembleRendererPipelines, runCompletionBatches } from "@/gi/renderer";
+import {
+  assembleRendererPipelines,
+  requestStartupPipelines,
+  runCompletionBatches,
+} from "@/gi/renderer";
+import { DEFAULT_SETTINGS, type RenderSettings } from "@/gi/settings";
 
 const layouts = {
   capture: { label: "capture" },
@@ -63,6 +68,50 @@ describe("optional renderer pipelines", () => {
     expect(
       compute.mock.calls.filter(([label]) => label === "reference"),
     ).toHaveLength(1);
+  });
+});
+
+describe("startup pipeline requests", () => {
+  const requested = (patch: Partial<RenderSettings>): string[] => {
+    const compute = vi.fn((label: string) => ({ label }));
+    const pipelines = assembleRendererPipelines(
+      layouts,
+      true,
+      compute,
+      (label: string) => ({ label }),
+    );
+    const eager = compute.mock.calls.length;
+    requestStartupPipelines(pipelines, { ...DEFAULT_SETTINGS, ...patch });
+    return compute.mock.calls.slice(eager).map(([label]) => label);
+  };
+
+  it("asks for the lighting pipelines the default settings dispatch", () => {
+    expect(requested({})).toEqual(["lighting-gbuffer", "lighting-upsample"]);
+  });
+
+  it("asks only for the reference pipeline in reference mode", () => {
+    expect(requested({ mode: "reference" })).toEqual(["reference"]);
+  });
+
+  it("adds the path-trace and TAA pipelines when selected", () => {
+    const labels = requested({ mode: "path-traced", antiAliasing: "taa" });
+    expect(labels).toContain("path-trace");
+    expect(labels).toContain("taa");
+  });
+
+  it("asks for the extended spatial pipelines only where the frame dispatches them", () => {
+    const extended = ["restir-gi-spatial-32", "restir-di-spatial-32"];
+    expect(requested({ spatialSamples: 32 })).toEqual(
+      expect.arrayContaining(extended),
+    );
+    for (const patch of [
+      { mode: "path-traced" as const },
+      { restirMethod: "bdpt" as const },
+    ]) {
+      expect(requested({ ...patch, spatialSamples: 32 })).not.toEqual(
+        expect.arrayContaining(extended),
+      );
+    }
   });
 });
 
