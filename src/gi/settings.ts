@@ -29,7 +29,7 @@ export type AntiAliasing = (typeof ANTI_ALIASING_MODES)[number];
 
 export const LENS_FLARE_BLADES = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 export type LensFlareBlades = (typeof LENS_FLARE_BLADES)[number];
-export const DEFAULT_LENS_FLARE_BLADES: LensFlareBlades = 6;
+export const DEFAULT_LENS_FLARE_BLADES: LensFlareBlades = 0;
 
 export const activeLensFlareBlades = (blades: number): LensFlareBlades =>
   LENS_FLARE_BLADES.find((allowed) => allowed === blades) ??

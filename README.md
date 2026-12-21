@@ -65,7 +65,7 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   bounce depth, accumulation window, resolution scale, and exposure. Automatic
   brightness meters the exposure from the frame; glare and lens flare (each can be turned off) only change how the image is shown; the exposure slider applies
   when it is off.
-- **Lens flare aperture** (`6 blades` by default; `Circular` and `3` to `12 blades` too) sets the shape of the flare's spikes and ghosts: even blade counts give that many spikes, odd counts twice as many, and a circle gives none; see
+- **Lens flare aperture** (`Circular` by default; `3` to `12 blades` too) sets the shape of the flare's spikes and ghosts: even blade counts give that many spikes, odd counts twice as many, and a circle gives none; see
   [ADR 0023](docs/adr/0023-lens-flare-aperture-diffraction.md).
 - **Anti-aliasing** (`FXAA` by default; `Off` and `SMAA` too) filters the
   tone-mapped image on the way to the screen, so it costs no rays and leaves

@@ -69,14 +69,14 @@ describe("the WGSL constants the flare mirror pins", () => {
 });
 
 describe("the blade list", () => {
-  it("offers a circle and 3 to 12 blades, defaulting to today's six", () => {
+  it("offers a circle and 3 to 12 blades, defaulting to a circle", () => {
     expect(LENS_FLARE_BLADES).toEqual([0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(DEFAULT_LENS_FLARE_BLADES).toBe(6);
+    expect(DEFAULT_LENS_FLARE_BLADES).toBe(0);
   });
 
   it("falls back to the default outside the list", () => {
     for (const bad of [1, 2, 13, -1, 6.5, Number.NaN]) {
-      expect(activeLensFlareBlades(bad)).toBe(6);
+      expect(activeLensFlareBlades(bad)).toBe(DEFAULT_LENS_FLARE_BLADES);
     }
     for (const good of LENS_FLARE_BLADES) {
       expect(activeLensFlareBlades(good)).toBe(good);

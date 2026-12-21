@@ -13,9 +13,9 @@ The ghosts of a real lens are images of the same stop.
 
 ## Decision
 
-The `lensFlareBlades` setting (0 = circular, 3 to 12 blades, default 6) is
+The `lensFlareBlades` setting (0 = circular, 3 to 12 blades, default 0) is
 display-only. It travels in `Uniforms.flags` (four bits from
-`LENS_FLARE_BLADES_SHIFT`); a value outside the list reads as 6.
+`LENS_FLARE_BLADES_SHIFT`); a value outside the list reads as the default.
 
 The spikes are the sun's exposed irradiance (`flareState[1]`, the disc's own
 radiance cap included) times the PSF of a regular N-gon (`shaders/lens-flare.wgsl`,

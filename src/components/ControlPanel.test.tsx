@@ -220,7 +220,7 @@ describe("anti-aliasing selector", () => {
 describe("lens flare aperture selector", () => {
   const select = () => screen.getByLabelText("Lens flare aperture");
 
-  it("offers a circle and 3 to 12 blades under the Lens flare toggle, defaulting to six", () => {
+  it("offers a circle and 3 to 12 blades under the Lens flare toggle, defaulting to a circle", () => {
     const updateSettings = renderPanel();
     expect(
       within(select())
@@ -239,7 +239,7 @@ describe("lens flare aperture selector", () => {
       "11 blades",
       "12 blades",
     ]);
-    expect(select()).toHaveValue("6");
+    expect(select()).toHaveValue("0");
     expect(
       screen.getByLabelText("Lens flare").compareDocumentPosition(select()) &
         Node.DOCUMENT_POSITION_FOLLOWING,

@@ -640,7 +640,7 @@ describe("packFlags", () => {
         FLAG_GLARE |
         FLAG_LENS_FLARE |
         (2 << LIGHTING_DIVISOR_SHIFT) |
-        (6 << LENS_FLARE_BLADES_SHIFT),
+        (0 << LENS_FLARE_BLADES_SHIFT),
     );
   });
 
@@ -879,8 +879,8 @@ it("treats only glare, lens flare and anti-aliasing changes as display-only", ()
   ).toBe(false);
 });
 
-it("defaults the lens flare to six blades, treats a change as display-only, and sends it to the flags beside the lighting divisor", () => {
-  expect(DEFAULT_SETTINGS.lensFlareBlades).toBe(6);
+it("defaults the lens flare to a circular aperture, treats a change as display-only, and sends it to the flags beside the lighting divisor", () => {
+  expect(DEFAULT_SETTINGS.lensFlareBlades).toBe(0);
   for (const lensFlareBlades of LENS_FLARE_BLADES) {
     const next = { ...DEFAULT_SETTINGS, lensFlareBlades };
     expect(requiresAccumulationReset(DEFAULT_SETTINGS, next)).toBe(false);
@@ -894,12 +894,12 @@ it("defaults the lens flare to six blades, treats a change as display-only, and 
   }
 });
 
-it("falls back to six blades for a value outside the list", () => {
+it("falls back to a circular aperture for a value outside the list", () => {
   for (const bad of [1, 2, 13, 99, 6.5, -3]) {
     const settings = Object.assign({}, DEFAULT_SETTINGS, {
       lensFlareBlades: bad,
     });
-    expect(packFlags(settings) >>> LENS_FLARE_BLADES_SHIFT).toBe(6);
+    expect(packFlags(settings) >>> LENS_FLARE_BLADES_SHIFT).toBe(0);
   }
 });
 
