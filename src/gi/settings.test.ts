@@ -1001,21 +1001,3 @@ it("tells the shaders when Denoised PT is selected", () => {
   expect(traced & FLAG_PATH_TRACED).toBe(FLAG_PATH_TRACED);
   expect(packFlags(DEFAULT_SETTINGS) & FLAG_PATH_TRACED).toBe(0);
 });
-
-describe("fog settings", () => {
-  it("restart accumulation when changed", () => {
-    for (const change of [
-      { fogEnabled: true },
-      { fogVisibilityMetres: 500 },
-      { fogScaleHeightMetres: 50 },
-      { fogScatterLimit: 16 },
-    ]) {
-      expect(
-        requiresAccumulationReset(DEFAULT_SETTINGS, {
-          ...DEFAULT_SETTINGS,
-          ...change,
-        }),
-      ).toBe(true);
-    }
-  });
-});

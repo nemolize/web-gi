@@ -9,7 +9,7 @@ import {
 } from "react";
 
 import { Section } from "@/components/controls";
-import { formatDayOfYear, formatHour, formatMetres } from "@/components/format";
+import { formatDayOfYear, formatHour } from "@/components/format";
 import { Pinnable } from "@/components/Pinnable";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
 import { SceneCredit } from "@/components/SceneCredit";
@@ -34,9 +34,6 @@ import {
   ANTI_ALIASING_MODES,
   antiAliasingApplies,
   EXPOSURE_RANGE,
-  FOG_SCALE_HEIGHT_RANGE,
-  FOG_SCATTER_LIMIT_RANGE,
-  FOG_VISIBILITY_RANGE,
   LATITUDE_RANGE,
   LIGHTING_DIVISORS,
   LONGITUDE_RANGE,
@@ -245,76 +242,6 @@ const SettingsSections = memo(
             {FULL_MOON_AGE_DAYS.toFixed(1)} is full).
           </p>
         </Section>
-
-        {settings.mode === "reference" && (
-          <Section title="Fog" pinSection="Fog">
-            <Pinnable id="fogEnabled" label="Enabled" group="Fog">
-              <Toggle
-                label="Enabled"
-                checked={settings.fogEnabled}
-                onChange={(fogEnabled) => {
-                  updateSettings({ fogEnabled });
-                }}
-              />
-            </Pinnable>
-            {settings.fogEnabled && (
-              <>
-                <Pinnable id="fogVisibility" label="Visibility" group="Fog">
-                  <Slider
-                    label="Visibility"
-                    value={settings.fogVisibilityMetres}
-                    min={FOG_VISIBILITY_RANGE.min}
-                    max={FOG_VISIBILITY_RANGE.max}
-                    step={5}
-                    format={formatMetres}
-                    onChange={(fogVisibilityMetres) => {
-                      updateSettings({ fogVisibilityMetres });
-                    }}
-                  />
-                </Pinnable>
-                <Pinnable id="fogScaleHeight" label="Layer height" group="Fog">
-                  <Slider
-                    label="Layer height"
-                    value={settings.fogScaleHeightMetres}
-                    min={FOG_SCALE_HEIGHT_RANGE.min}
-                    max={FOG_SCALE_HEIGHT_RANGE.max}
-                    step={1}
-                    format={formatMetres}
-                    onChange={(fogScaleHeightMetres) => {
-                      updateSettings({ fogScaleHeightMetres });
-                    }}
-                  />
-                </Pinnable>
-                <Pinnable
-                  id="fogScatterLimit"
-                  label="Scattering limit"
-                  group="Fog"
-                >
-                  <Slider
-                    label="Scattering limit"
-                    value={settings.fogScatterLimit}
-                    min={FOG_SCATTER_LIMIT_RANGE.min}
-                    max={FOG_SCATTER_LIMIT_RANGE.max}
-                    step={1}
-                    format={(value) => String(value)}
-                    onChange={(fogScatterLimit) => {
-                      updateSettings({ fogScatterLimit });
-                    }}
-                  />
-                </Pinnable>
-              </>
-            )}
-            <p className="text-xs text-neutral-400">
-              Visibility is how far a distant object stays distinguishable: the
-              smaller, the denser the fog. Layer height is how fast the fog
-              thins upward: the density falls to 37% every layer height. It
-              replaces the scene&apos;s own fog, and only daylight scenes show
-              it. Scattering limit caps how often a light path may scatter in
-              the fog. The default is a fast preview, darker in a dense fog; the
-              maximum is the reference level, many times slower.
-            </p>
-          </Section>
-        )}
 
         <Section
           title={bdpt ? "Direct light" : "Direct light (ReSTIR DI)"}

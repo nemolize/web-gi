@@ -5,10 +5,6 @@ export const PIN_SECTIONS = [
     ids: ["latitude", "longitude", "date", "sunHour", "moonAge"],
   },
   {
-    title: "Fog",
-    ids: ["fogEnabled", "fogVisibility", "fogScaleHeight", "fogScatterLimit"],
-  },
-  {
     title: "Direct light",
     ids: ["diEnabled", "diTemporal", "diSpatial", "diCandidates"],
   },

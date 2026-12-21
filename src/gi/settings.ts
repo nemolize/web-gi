@@ -70,18 +70,7 @@ export type RenderSettings = SceneControlSettings & {
   readonly moonAgeDays: number;
   readonly latitudeDeg: number;
   readonly longitudeDeg: number;
-  /** Replaces the scene's own fog in Reference PT on a daylight scene (`docs/medium.md`). */
-  readonly fogEnabled: boolean;
-  readonly fogVisibilityMetres: number;
-  readonly fogScaleHeightMetres: number;
-  /** Scatter events a path may take in the panel's fog; fewer is faster and darker. */
-  readonly fogScatterLimit: number;
 };
-
-export const FOG_VISIBILITY_RANGE = { min: 5, max: 10_000 } as const;
-export const FOG_SCALE_HEIGHT_RANGE = { min: 1, max: 1000 } as const;
-export const FOG_SCATTER_LIMIT_RANGE = { min: 1, max: 2048 } as const;
-export const FOG_SCATTER_LIMIT_DEFAULT = 8;
 
 export const SUN_AZIMUTH_RANGE = { min: -180, max: 180 } as const;
 export const SUN_ELEVATION_RANGE = { min: -20, max: 90 } as const;
@@ -244,10 +233,6 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   moonAgeDays: FULL_MOON_AGE_DAYS,
   latitudeDeg: TOKYO.latitudeDeg,
   longitudeDeg: TOKYO.longitudeDeg,
-  fogEnabled: false,
-  fogVisibilityMetres: 1000,
-  fogScaleHeightMetres: 100,
-  fogScatterLimit: FOG_SCATTER_LIMIT_DEFAULT,
   ...DEFAULT_SCENE_CONTROLS,
 };
 
@@ -565,10 +550,6 @@ const ACCUMULATION_KEYS = [
   "maxBounces",
   "resolutionScale",
   "lightingDivisor",
-  "fogEnabled",
-  "fogVisibilityMetres",
-  "fogScaleHeightMetres",
-  "fogScatterLimit",
 ] as const satisfies readonly (keyof RenderSettings)[];
 
 const SUN_KEYS = [

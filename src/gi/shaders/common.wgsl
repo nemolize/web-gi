@@ -74,8 +74,6 @@ struct Uniforms {
   sunIrradiance: vec4f, // xyz = irradiance on a surface facing the sun; w = share of the disc above the horizon (1 when no atmosphere)
   reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
   waterPhase: f32,      // fraction of a ripple cycle; negative fixes the phase at zero
-  mediumScale: vec4f,   // Reference PT only: x = metres per scene unit, y = reference height (scene y), z = 1 when the medium is on
-  mediumFog: vec4f,     // x = fog extinction per metre at the reference height (0 = no fog), y = scale height in metres, z = scatter events a path may take (0 = the shader's own limit)
   skyTable: array<vec4f, SKY_LUT_TEXELS>, // xyz = atmosphere radiance by view elevation row and sun-relative azimuth column
 }
 
