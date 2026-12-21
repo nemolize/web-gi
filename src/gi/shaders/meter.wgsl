@@ -16,7 +16,7 @@ const METER_WEIGHT_FLOOR: f32 = 0.01;
 const METER_WEIGHT_POWER: f32 = 4.0;
 const AUTO_EXPOSURE_KEY: f32 = 0.18;
 const AUTO_EXPOSURE_MIN: f32 = 0.01;
-const AUTO_EXPOSURE_MAX: f32 = 1000000.0;
+const AUTO_EXPOSURE_MAX: f32 = 10000.0;
 const AUTO_EXPOSURE_BLEND: f32 = 0.08;
 
 var<workgroup> sums: array<f32, METER_SLOTS>;

@@ -19,14 +19,10 @@ the horizon. The moon's position is the ecliptic point at its elongation from
 the sun; its brightness is `10^-5.6` of the sun's times Allen's phase law.
 
 Automatic exposure is widened to reach it: the metering floor goes from 1e-4 to
-1e-8 and the gain ceiling from 1000 to 1e6 (a moonlit ground is about 3e-6
-radiance and needs a gain near 6e4). Both are chosen empirically, with no
-fixed source, to cover moonlight with a margin.
-
-Known cost: automatic exposure brings any dark frame to the same key, so a
-moonlit night reads about as bright as day, and so does a moonless deep
-twilight (sun near -10 to -18 degrees). A night-adaptation key that falls with
-the metered luminance would read darker; it is not done here.
+1e-8 and the gain ceiling from 1000 to 1e4. A moonlit ground is about 3e-6
+radiance, so a gain of 1e4 shows it at about 0.03: dim but visible. The ceiling
+is deliberately below the 6e4 that would key it to mid grey, which made a moonlit
+night read as bright as day. Both are chosen empirically, with no fixed source.
 
 ## Rejected
 
