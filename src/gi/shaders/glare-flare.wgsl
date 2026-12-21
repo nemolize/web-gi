@@ -3,8 +3,8 @@
 @group(1) @binding(0) var texColor: texture_2d<f32>;
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
 @group(1) @binding(2) var texEmission: texture_2d<f32>;
-// xy = the sun's screen UV, z = flare strength in 0..1.
-@group(1) @binding(3) var<storage, read_write> flareState: array<vec4f, 1>;
+// [0]: xy = the sun's screen UV, z = flare strength in 0..1. [1]: xyz = the sun's exposed irradiance.
+@group(1) @binding(3) var<storage, read_write> flareState: array<vec4f, 2>;
 
 /** The flare is full strength while the sun is this far inside the frame (NDC), and gone at the edge. */
 const FLARE_FADE_START: f32 = 0.7;
@@ -54,4 +54,5 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   let brightness = min(discLuminance / FLARE_FULL_LUMINANCE, 1.0);
   let fade = 1.0 - smoothstep(FLARE_FADE_START, 1.0, ndc);
   flareState[0] = vec4f(projected.xy, visible * fade * brightness, 0.0);
+  flareState[1] = vec4f(min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * SUN_SOLID_ANGLE * uni.exposure, 0.0);
 }

@@ -13,6 +13,7 @@ import { formatDayOfYear, formatHour } from "@/components/format";
 import { Pinnable } from "@/components/Pinnable";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
 import { SceneCredit } from "@/components/SceneCredit";
+import { LENS_FLARE_BLADES } from "@/gi/lens-flare";
 import { clamp } from "@/gi/math";
 import { meshSceneSource } from "@/gi/mesh-models";
 import { FULL_MOON_AGE_DAYS, MOON_AGE_RANGE } from "@/gi/moon";
@@ -592,6 +593,25 @@ const SettingsSections = memo(
               checked={settings.lensFlare}
               onChange={(lensFlare) => {
                 updateSettings({ lensFlare });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="lensFlareBlades" label="Lens flare aperture">
+            <Select<string>
+              label="Lens flare aperture"
+              value={String(settings.lensFlareBlades)}
+              disabled={!settings.lensFlare}
+              options={LENS_FLARE_BLADES.map((blades) => ({
+                value: String(blades),
+                label: blades === 0 ? "Circular" : `${String(blades)} blades`,
+              }))}
+              onChange={(selected) => {
+                const lensFlareBlades = LENS_FLARE_BLADES.find(
+                  (blades) => String(blades) === selected,
+                );
+                if (lensFlareBlades !== undefined) {
+                  updateSettings({ lensFlareBlades });
+                }
               }}
             />
           </Pinnable>

@@ -35,6 +35,7 @@ export const PIN_SECTIONS = [
       "antiAliasing",
       "glare",
       "lensFlare",
+      "lensFlareBlades",
       "joysticks",
     ],
   },

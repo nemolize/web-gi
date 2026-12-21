@@ -4,6 +4,7 @@ import {
   COMPARISON_MATRIX_BUDGET,
   COMPARISON_MATRIX_PROBE_BUDGET,
 } from "@/gi/comparison-matrix";
+import { LENS_FLARE_BLADES } from "@/gi/lens-flare";
 import {
   activeAntiAliasing,
   activeLightingDivisor,
@@ -25,6 +26,7 @@ import {
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
   harmlessChange,
+  LENS_FLARE_BLADES_SHIFT,
   LIGHTING_DIVISOR_SHIFT,
   LIGHTING_DIVISORS,
   type LightingDivisor,
@@ -637,7 +639,8 @@ describe("packFlags", () => {
         FLAG_PT_FALLBACK |
         FLAG_GLARE |
         FLAG_LENS_FLARE |
-        (2 << LIGHTING_DIVISOR_SHIFT),
+        (2 << LIGHTING_DIVISOR_SHIFT) |
+        (6 << LENS_FLARE_BLADES_SHIFT),
     );
   });
 
@@ -876,6 +879,30 @@ it("treats only glare, lens flare and anti-aliasing changes as display-only", ()
   ).toBe(false);
 });
 
+it("defaults the lens flare to six blades, treats a change as display-only, and sends it to the flags beside the lighting divisor", () => {
+  expect(DEFAULT_SETTINGS.lensFlareBlades).toBe(6);
+  for (const lensFlareBlades of LENS_FLARE_BLADES) {
+    const next = { ...DEFAULT_SETTINGS, lensFlareBlades };
+    expect(requiresAccumulationReset(DEFAULT_SETTINGS, next)).toBe(false);
+    expect(displayOnlyChange(DEFAULT_SETTINGS, next)).toBe(true);
+    expect(taaHistoryInvalidated(DEFAULT_SETTINGS, next)).toBe(false);
+    const flags = packFlags(next);
+    expect(flags >>> LENS_FLARE_BLADES_SHIFT).toBe(lensFlareBlades);
+    expect((flags >>> LIGHTING_DIVISOR_SHIFT) & 7).toBe(
+      activeLightingDivisor(next),
+    );
+  }
+});
+
+it("falls back to six blades for a value outside the list", () => {
+  for (const bad of [1, 2, 13, 99, 6.5, -3]) {
+    const settings = Object.assign({}, DEFAULT_SETTINGS, {
+      lensFlareBlades: bad,
+    });
+    expect(packFlags(settings) >>> LENS_FLARE_BLADES_SHIFT).toBe(6);
+  }
+});
+
 it("defaults anti-aliasing to FXAA and treats its change as display-only", () => {
   expect(DEFAULT_SETTINGS.antiAliasing).toBe("fxaa");
   const next = { ...DEFAULT_SETTINGS, antiAliasing: "smaa" } as const;
@@ -972,7 +999,7 @@ describe("lighting divisor", () => {
   ] as const)("with %o is %i", (patch, divisor) => {
     const settings = { ...with4, ...patch };
     expect(activeLightingDivisor(settings)).toBe(divisor);
-    expect(packFlags(settings) >>> LIGHTING_DIVISOR_SHIFT).toBe(divisor);
+    expect((packFlags(settings) >>> LIGHTING_DIVISOR_SHIFT) & 7).toBe(divisor);
   });
 
   it("is on at half by default", () => {

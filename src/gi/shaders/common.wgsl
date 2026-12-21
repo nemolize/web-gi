@@ -206,6 +206,8 @@ const FLAG_PATH_TRACED: u32 = 32768u;
 const LIGHTING_DIVISOR_SHIFT: u32 = 16u;
 const FLAG_HAS_WATER: u32 = 524288u;
 const FLAG_HAS_MIRROR: u32 = 1048576u;
+/** The lens flare's blade count sits in the four bits from here up; 0 is a circular aperture. */
+const LENS_FLARE_BLADES_SHIFT: u32 = 21u;
 
 /** A power of two the G-buffer's half-float marker holds exactly; glass shapes stay below it (`MIRROR_MATERIAL` in `scene.ts`). */
 const MIRROR_MATERIAL: u32 = 2048u;
