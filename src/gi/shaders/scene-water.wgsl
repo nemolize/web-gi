@@ -82,13 +82,9 @@ fn waterSunLobe(
   return peak * (0.5 * INV_PI) * pow(cosine, exponent);
 }
 
-struct WaterReflectionLobe {
-  direction: vec3f,
-  tilted: vec3f,
-  lostVariance: vec3f,
-}
-
-fn waterReflectionLobe(hit: HitInfo, incoming: vec3f) -> WaterReflectionLobe {
+// Keep visible reflections out of light sampling and secondary paths.
+fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
+  if (!waterReflectionEnabled(hit)) { return vec3f(0.0); }
   let p = hit.pos.xz;
   let phase = max(uni.waterPhase, 0.0) * (2.0 * PI);
   // Reference averages inside the pixel, so it keeps every ripple to stay the ground truth.
@@ -124,29 +120,16 @@ fn waterReflectionLobe(hit: HitInfo, incoming: vec3f) -> WaterReflectionLobe {
   let rippledNormal = normalize(tilted);
   let rippledDirection = reflect(incoming, rippledNormal);
   let direction = select(reflect(incoming, hit.normal), rippledDirection, dot(rippledDirection, hit.normal) > 0.0);
-  return WaterReflectionLobe(direction, tilted, ripples.lostVariance);
-}
-
-/** What a ray reflected by water carries, before the Fresnel weight; `sunScale` dims the sun it shows. */
-fn waterReflectedRadiance(incoming: vec3f, lobe: WaterReflectionLobe, reflected: HitInfo, sunScale: f32) -> vec3f {
-  let direction = lobe.direction;
+  let reflected = traceScene(hit.pos + hit.normal * originOffset(hit.pos), direction);
   var radiance: vec3f;
   // Water on a slope is lit as level, so a grazing ray can run back into it.
   if (reflected.hit && !reflected.water) {
-    let sunlight = sunScale * uni.sunIrradiance.xyz * (max(dot(reflected.normal, uni.sunDirection.xyz), 0.0) * INV_PI);
+    let sunlight = uni.sunIrradiance.xyz * (max(dot(reflected.normal, uni.sunDirection.xyz), 0.0) * INV_PI);
     let skylight = skyRadiance(vec3f(0.0, 1.0, 0.0)) * 0.35;
     radiance = reflected.emission + reflected.albedo * (sunlight + skylight);
   } else {
-    let sun = waterSunLobe(direction, incoming, lobe.tilted, lobe.lostVariance, 192.0);
-    radiance = skyRadiance(direction) + sunScale * uni.sunIrradiance.xyz * sun;
+    let sun = waterSunLobe(direction, incoming, tilted, ripples.lostVariance, 192.0);
+    radiance = skyRadiance(direction) + uni.sunIrradiance.xyz * sun;
   }
-  return radiance;
-}
-
-// Keep visible reflections out of light sampling and secondary paths.
-fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
-  if (!waterReflectionEnabled(hit)) { return vec3f(0.0); }
-  let lobe = waterReflectionLobe(hit, incoming);
-  let reflected = traceScene(hit.pos + hit.normal * originOffset(hit.pos), lobe.direction);
-  return waterReflectedRadiance(incoming, lobe, reflected, 1.0) * waterFresnel(dot(hit.normal, -incoming));
+  return radiance * waterFresnel(dot(hit.normal, -incoming));
 }

@@ -28,11 +28,6 @@ fn smallTotalLightPower() -> f32 {
   return sceneSmall[0].z;
 }
 
-/** Area pdf of sampling a point on an emitter of this radiance (ADR 0020). */
-fn emitterPdfArea(emission: vec3f) -> f32 {
-  return safeDiv(luminance(emission) * PI, smallTotalLightPower());
-}
-
 fn smallLightBase() -> u32 {
   return u32(sceneSmall[0].x);
 }
@@ -676,8 +671,7 @@ fn glassScatterDirection(
 
 /**
  * The last allowed diffuse vertex still sends one ray to see whether it
- * escapes; a finite-surface hit there ends the path. Reference PT's
- * `mediumPathRadiance` (`reference-medium.wgsl`) is this loop's twin.
+ * escapes; a finite-surface hit there ends the path.
  */
 fn tracePath(
   startPos: vec3f,

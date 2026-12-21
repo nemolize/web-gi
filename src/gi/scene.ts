@@ -24,8 +24,7 @@ import {
   sub,
   vec3,
 } from "@/gi/math";
-import type { Fog, SceneScale } from "@/gi/medium";
-import { assertFog } from "@/gi/medium";
+import type { SceneScale } from "@/gi/medium";
 import { mengerSponge } from "@/gi/menger-sponge";
 import type { MeshMaterial, SceneMesh, TriangleMesh } from "@/gi/mesh";
 import { makeSceneMesh, MESH_RECORD_LIMIT, triangleCount } from "@/gi/mesh";
@@ -204,17 +203,6 @@ export type Scene = {
   readonly occluderClusterCount: number;
   readonly mesh?: SceneMesh;
   readonly world?: MeshWorld;
-  /** Fog over a daylight scene (`sky.atmosphere`), rendered by Reference PT only (`docs/medium.md`). */
-  readonly fog?: Fog;
-};
-
-/** Declares fog on a daylight scene; anything else has no scale to give the extinction metres. */
-export const withFog = (scene: Scene, fog: Fog): Scene => {
-  if (scene.sky.atmosphere === undefined) {
-    throw new RangeError("Only a daylight scene can declare fog");
-  }
-  assertFog(fog);
-  return { ...scene, fog };
 };
 
 export const SCENE_VARIANTS = [

@@ -9,9 +9,6 @@ export const formatDayOfYear = (day: number): string => {
   return "12/31";
 };
 
-export const formatMetres = (metres: number): string =>
-  metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${String(metres)} m`;
-
 export const formatHour = (hour: number): string => {
   const minutes = Math.round(hour * 60);
   const pad = (value: number): string => String(value).padStart(2, "0");

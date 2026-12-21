@@ -41,8 +41,6 @@ import {
 } from "@/gi/sky-table";
 import {
   createUniformData,
-  MEDIUM_FOG_OFFSET,
-  MEDIUM_SCALE_OFFSET,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
   SKY_LANES_OFFSET,
@@ -130,11 +128,6 @@ describe("Uniforms buffer", () => {
 
   it("writes the water phase where the WGSL struct declares it", () => {
     expect(uniformLayout().offsets["waterPhase"]).toBe(WATER_PHASE_OFFSET);
-  });
-
-  it("writes the medium lanes where the WGSL struct declares them", () => {
-    expect(uniformLayout().offsets["mediumScale"]).toBe(MEDIUM_SCALE_OFFSET);
-    expect(uniformLayout().offsets["mediumFog"]).toBe(MEDIUM_FOG_OFFSET);
   });
 
   it("writes the sky table where the WGSL struct declares it, as many texels as the shader reads", () => {
