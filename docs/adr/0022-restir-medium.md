@@ -228,3 +228,9 @@ and its float32 history, which the first daylight scene builds. The history is
   `restir-medium.spec.js` the dense-fog relative L2 went from 0.027 to 0.047 and
   the luminance ratio stayed at 0.998. The two figures are from different fog
   settings and are not a like-for-like pair.
+- `shade`'s first-segment in-scatter takes the same tile rule, at four times the
+  weight on the tile whose turn it is, so its mean is unchanged and only its
+  variance grows. Same settings (`outdoor`, ReSTIR GI, 960 x 720, visibility
+  300 m, limit 8), desktop GPU: `shade` 1.69 to 0.66 ms, the frame 8.19 to
+  7.13 ms; `restir-medium.spec.js` passes, the dense-fog relative L2 of ReSTIR
+  GI 0.047 before and after. Not measured on a phone.

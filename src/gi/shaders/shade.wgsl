@@ -122,7 +122,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   illumination += unreusedDeltaIllumination(x, n);
   illumination += unreusedSkyIllumination(x, n);
   if (mediumOn() && (uni.flags & FLAG_GI_ENABLED) != 0u) {
-    illumination += mediumInscatterIllumination(x, n);
+    // One 8 x 8 tile in four per frame takes the sample at four times the weight: the mean is unchanged, and whole workgroups skip the trace.
+    let tile = pixel >> vec2u(3u);
+    if ((uni.frame & 3u) == (tile.x & 1u) + 2u * (tile.y & 1u)) {
+      illumination += 4.0 * mediumInscatterIllumination(x, n);
+    }
   }
 
   illumination = min(illumination, vec3f(MAX_ILLUMINATION));
