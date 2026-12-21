@@ -436,14 +436,13 @@ fn mediumCameraSegment(dir: vec3f, hit: HitInfo, sampleInscatter: bool) -> Camer
   if (hit.hit) {
     segment.transmittance = mediumTransmittance(uni.cam.pos.xyz, dir, hit.t);
   }
-  if (!sampleInscatter) {
-    return segment;
-  }
-  let event = trackMedium(uni.cam.pos.xyz, dir, hit.hit, hit.t, hero);
-  if (event.kind == MEDIUM_SCATTER) {
-    segment.inscatter = mediumPathRadiance(
-      scatterStart(dir, hit.hit, vec3f(1.0), vec3f(1.0), event), hero, uni.maxBounces + 1u,
-    );
+  if (sampleInscatter) {
+    let event = trackMedium(uni.cam.pos.xyz, dir, hit.hit, hit.t, hero);
+    if (event.kind == MEDIUM_SCATTER) {
+      segment.inscatter = mediumPathRadiance(
+        scatterStart(dir, hit.hit, vec3f(1.0), vec3f(1.0), event), hero, uni.maxBounces + 1u,
+      );
+    }
   }
   return segment;
 }
