@@ -45,6 +45,8 @@ Moonlight is about 10^-5.6 of sunlight, so automatic exposure has to reach that 
 
 ![Outdoor scene under a full moon](images/moonlight-full-moon.png) ![Outdoor scene at new moon](images/moonlight-new-moon.png)
 
+The lens flare grows with the exposed luminance of the disc, as lens scatter does, and reaches full strength at `FLARE_FULL_LUMINANCE` (`tone.ts`): a daylit sun gets all of it, the moon a fraction.
+
 [ADR 0022](adr/0022-moonlight-in-the-sun-slot.md) names what this leaves out.
 
 ## Known biases
