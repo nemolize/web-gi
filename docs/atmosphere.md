@@ -41,9 +41,11 @@ After dark the moon takes the sun's directional-light slot (`sunDirection`, `sun
 - Brightness: the incident irradiance is the sun's times `10^-5.6` (the magnitude gap between the sun, -26.74, and the full moon, -12.74) times Allen's phase law, `10^(-0.4 (0.026 a + 4e-9 a^4))` for phase angle `a` in degrees, about a tenth at a quarter. The atmosphere then extinguishes it and scatters it into the sky exactly as sunlight.
 - The panel's "Moon age" sets the phase (default 14.77 days, a full moon). Scenes without an atmosphere model are untouched.
 
-Moonlight is about 10^-5.6 of sunlight, so automatic exposure has to reach that far: its metering floor is 1e-8 and its gain ceiling 1e6 (`tone.ts`, `meter.wgsl`), where daylight needs a gain near 1. Outdoor scene at 21:00 on the equinox, 20 degrees north; full moon (left) and new moon (right), whose moon is below the horizon.
+Moonlight is about 10^-5.6 of sunlight, so automatic exposure has to reach that far: its metering floor is 1e-8 and its gain ceiling 1e4 (`tone.ts`, `meter.wgsl`), where daylight needs a gain near 1. The ceiling is below the gain that would bring a moonlit ground to a mid grey (about 6e4), so a moonlit night stays visibly darker than day. Outdoor scene at night on the equinox, 20 degrees north; full moon (left, 23:00) and new moon (right, 21:00), whose moon is below the horizon.
 
 ![Outdoor scene under a full moon](images/moonlight-full-moon.png) ![Outdoor scene at new moon](images/moonlight-new-moon.png)
+
+The lens flare grows with the exposed luminance of the disc, as lens scatter does, and reaches full strength at `FLARE_FULL_LUMINANCE` (`tone.ts`): a daylit sun gets all of it, the moon a fraction.
 
 [ADR 0022](adr/0022-moonlight-in-the-sun-slot.md) names what this leaves out.
 

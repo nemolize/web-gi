@@ -8,7 +8,7 @@ export const TONE_PEAK = 0.98;
 
 export const AUTO_EXPOSURE_KEY = 0.18;
 export const AUTO_EXPOSURE_MIN = 0.01;
-export const AUTO_EXPOSURE_MAX = 1e6;
+export const AUTO_EXPOSURE_MAX = 1e4;
 export const AUTO_EXPOSURE_BLEND = 0.08;
 export const METER_LUMINANCE_MIN = 1e-8;
 export const METER_LUMINANCE_MAX = 1e3;
@@ -21,6 +21,7 @@ export const SUN_SOLID_ANGLE = 6.72e-5;
 export const SUN_DISC_MAX = 30000;
 
 export const GLARE_THRESHOLD = 1;
+export const FLARE_FULL_LUMINANCE = 6000;
 export const GLARE_NEAR_GAIN = 0.01;
 export const GLARE_WIDE_GAIN = 0.01;
 export const GLARE_TEXEL_MAX = 60000;
