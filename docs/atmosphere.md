@@ -45,7 +45,7 @@ Moonlight is about 10^-5.6 of sunlight, so automatic exposure has to reach that 
 
 ![Outdoor scene under a full moon](images/moonlight-full-moon.png) ![Outdoor scene at new moon](images/moonlight-new-moon.png)
 
-The lens flare is the sun's (or moon's) exposed irradiance spread by the lens, so the moon's flare is its irradiance share of the sun's ([ADR 0023](adr/0023-lens-flare-aperture-diffraction.md)).
+The lens flare is the sun's (or moon's) exposed irradiance spread by the lens, so the moon's flare is about its irradiance share of the sun's, scaled by how much of its disc stays above the glare threshold ([ADR 0023](adr/0023-lens-flare-aperture-diffraction.md)).
 
 [ADR 0022](adr/0022-moonlight-in-the-sun-slot.md) names what this leaves out.
 

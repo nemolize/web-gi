@@ -18,7 +18,9 @@ display-only. It travels in `Uniforms.flags` (four bits from
 `LENS_FLARE_BLADES_SHIFT`); a value outside the list reads as the default.
 
 The spikes are the sun's exposed irradiance (`flareState[1]`, the disc's own
-radiance cap included) times the PSF of a regular N-gon (`shaders/lens-flare.wgsl`,
+radiance cap included) times the flare strength (`flareState[0].z`: the
+above-threshold share of the disc times the frame-edge fade) times the PSF of a
+regular N-gon (`shaders/lens-flare.wgsl`,
 mirrored by `lens-flare.ts`):
 
 - Closed form: each edge contributes `(k . n) L sinc(k . t L / 2)` to the
@@ -56,7 +58,10 @@ The earlier saturation cap on the flare's strength is gone: it saturated at a
 noon sun, so noon is unchanged, and it made the moon's flare weaker than its
 irradiance share ([#693](https://github.com/nemolize/web-gi/issues/693)). A
 full moon now flares in proportion to its exposed irradiance, as it does in a
-long exposure at night.
+long exposure at night, times the share of its disc that is both unblocked and
+above `GLARE_THRESHOLD` once exposed (`glare-flare.wgsl`). That share depends on
+the disc's brightness, so it is about 0.6 at #693's full-moon estimate and steps
+as exposure settles; making it an occlusion-only test is left to #693.
 
 ## Deliberate approximations
 
