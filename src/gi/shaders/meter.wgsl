@@ -3,7 +3,7 @@
 @group(1) @binding(0) var texColor: texture_2d<f32>;
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
 @group(1) @binding(2) var texEmission: texture_2d<f32>;
-// x = the applied exposure, seeded from the slider; y = 1 once metered.
+// x = the applied exposure, seeded from the slider; y = 1 once metered; z = seconds since the previous presented frame.
 @group(1) @binding(3) var<storage, read_write> exposureState: array<f32, 4>;
 
 const METER_THREADS: u32 = 16u;
@@ -17,7 +17,8 @@ const METER_WEIGHT_POWER: f32 = 4.0;
 const AUTO_EXPOSURE_KEY: f32 = 0.18;
 const AUTO_EXPOSURE_MIN: f32 = 0.01;
 const AUTO_EXPOSURE_MAX: f32 = 10000.0;
-const AUTO_EXPOSURE_BLEND: f32 = 0.08;
+const AUTO_EXPOSURE_TAU_BRIGHTEN: f32 = 0.2;
+const AUTO_EXPOSURE_TAU_DARKEN: f32 = 1.0;
 
 var<workgroup> sums: array<f32, METER_SLOTS>;
 var<workgroup> weights: array<f32, METER_SLOTS>;
@@ -74,11 +75,11 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     let desired = clamp(AUTO_EXPOSURE_KEY / exp(logAverage), AUTO_EXPOSURE_MIN, AUTO_EXPOSURE_MAX);
     let previous = exposureState[0];
     let metered = exposureState[1] > 0.5 && previous > 0.0;
-    exposureState[0] = select(
-      desired,
-      exp(mix(log(max(previous, AUTO_EXPOSURE_MIN)), log(desired), AUTO_EXPOSURE_BLEND)),
-      metered,
-    );
+    let logPrevious = log(max(previous, AUTO_EXPOSURE_MIN));
+    let logDesired = log(desired);
+    let tau = select(AUTO_EXPOSURE_TAU_DARKEN, AUTO_EXPOSURE_TAU_BRIGHTEN, logDesired < logPrevious);
+    let blend = 1.0 - exp(-max(exposureState[2], 0.0) / tau);
+    exposureState[0] = select(desired, exp(logPrevious + (logDesired - logPrevious) * blend), metered);
     exposureState[1] = 1.0;
   }
 }

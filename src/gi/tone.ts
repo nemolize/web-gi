@@ -9,7 +9,9 @@ export const TONE_PEAK = 0.98;
 export const AUTO_EXPOSURE_KEY = 0.18;
 export const AUTO_EXPOSURE_MIN = 0.01;
 export const AUTO_EXPOSURE_MAX = 1e4;
-export const AUTO_EXPOSURE_BLEND = 0.08;
+/** Chosen empirically, no fixed source; 0.2 s equals the old 8%-per-frame blend at 60 fps. */
+export const AUTO_EXPOSURE_TAU_BRIGHTEN = 0.2;
+export const AUTO_EXPOSURE_TAU_DARKEN = 1;
 export const METER_LUMINANCE_MIN = 1e-8;
 export const METER_LUMINANCE_MAX = 1e3;
 export const METER_WEIGHT_FLOOR = 0.01;
@@ -97,21 +99,27 @@ export const targetExposure = (
   );
 };
 
-/** One metered frame: the first snaps to the target, later ones blend in log space. */
-export function smoothExposure(previous: number | null, target: number): number;
+/** Snaps on the first metered frame, then approaches the target in log space over `dt` seconds. */
+export function smoothExposure(
+  previous: number | null,
+  target: number,
+  dt: number,
+): number;
 export function smoothExposure(
   previous: number | null,
   target: number | null,
+  dt: number,
 ): number | null;
 export function smoothExposure(
   previous: number | null,
   target: number | null,
+  dt: number,
 ): number | null {
   if (target === null) return previous;
   if (previous === null || !(previous > 0)) return target;
-  return Math.exp(
-    Math.log(Math.max(previous, AUTO_EXPOSURE_MIN)) *
-      (1 - AUTO_EXPOSURE_BLEND) +
-      Math.log(target) * AUTO_EXPOSURE_BLEND,
-  );
+  const from = Math.log(Math.max(previous, AUTO_EXPOSURE_MIN));
+  const to = Math.log(target);
+  const tau = to < from ? AUTO_EXPOSURE_TAU_BRIGHTEN : AUTO_EXPOSURE_TAU_DARKEN;
+  const blend = 1 - Math.exp(-Math.max(dt, 0) / tau);
+  return Math.exp(from + (to - from) * blend);
 }
