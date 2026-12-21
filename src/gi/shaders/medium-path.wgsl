@@ -430,17 +430,19 @@ struct CameraMedium {
 }
 
 /** The camera segment's medium: the analytic transmittance and one in-scatter sample, whose sum with `transmittance * radiance` is Reference PT's estimate. */
-fn mediumCameraSegment(dir: vec3f, hit: HitInfo) -> CameraMedium {
+fn mediumCameraSegment(dir: vec3f, hit: HitInfo, sampleInscatter: bool) -> CameraMedium {
   let hero = min(u32(rand() * 3.0), 2u);
-  let event = trackMedium(uni.cam.pos.xyz, dir, hit.hit, hit.t, hero);
   var segment = CameraMedium(vec3f(fogEscapeTransmittance(uni.cam.pos.xyz, dir)), vec3f(0.0));
   if (hit.hit) {
     segment.transmittance = mediumTransmittance(uni.cam.pos.xyz, dir, hit.t);
   }
-  if (event.kind == MEDIUM_SCATTER) {
-    segment.inscatter = mediumPathRadiance(
-      scatterStart(dir, hit.hit, vec3f(1.0), vec3f(1.0), event), hero, uni.maxBounces + 1u,
-    );
+  if (sampleInscatter) {
+    let event = trackMedium(uni.cam.pos.xyz, dir, hit.hit, hit.t, hero);
+    if (event.kind == MEDIUM_SCATTER) {
+      segment.inscatter = mediumPathRadiance(
+        scatterStart(dir, hit.hit, vec3f(1.0), vec3f(1.0), event), hero, uni.maxBounces + 1u,
+      );
+    }
   }
   return segment;
 }
