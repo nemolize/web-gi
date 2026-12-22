@@ -109,11 +109,11 @@ test("ReSTIR resolves glass-first diffuse paths without direct-light reservoirs"
       const normal = texture([0, 1, 0, 0]);
       const output = device.createTexture({
         size: [size, size],
-        format: "rgba32float",
+        format: "rgba16float",
         usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC,
       });
       const staging = device.createBuffer({
-        size: size * size * 16,
+        size: size * size * 8,
         usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
       });
       const module = device.createShaderModule({ code });
@@ -155,19 +155,24 @@ test("ReSTIR resolves glass-first diffuse paths without direct-light reservoirs"
         pass.end();
         encoder.copyTextureToBuffer(
           { texture: output },
-          { buffer: staging, bytesPerRow: size * 16 },
+          { buffer: staging, bytesPerRow: size * 8 },
           [size, size],
         );
         device.queue.submit([encoder.finish()]);
         await staging.mapAsync(GPUMapMode.READ);
-        const data = new Float32Array(staging.getMappedRange());
+        const data = new Uint16Array(staging.getMappedRange());
         const rgb = [0, 0, 0];
         let finite = true;
         for (let i = 0; i < data.length; i += 4) {
           for (let channel = 0; channel < 3; channel++) {
-            const value = data[i + channel];
-            finite &&= Number.isFinite(value) && value >= 0;
-            rgb[channel] += value;
+            const bits = data[i + channel];
+            const exponent = (bits >> 10) & 31;
+            const mantissa = bits & 1023;
+            finite &&= exponent !== 31 && (bits & 32768) === 0;
+            rgb[channel] +=
+              exponent === 0
+                ? mantissa * 2 ** -24
+                : (1 + mantissa / 1024) * 2 ** (exponent - 15);
           }
         }
         staging.unmap();

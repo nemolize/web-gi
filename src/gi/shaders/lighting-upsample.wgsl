@@ -4,7 +4,7 @@
 @group(1) @binding(0) var texFiltered: texture_2d<f32>;
 @group(1) @binding(1) var texDepth: texture_2d<f32>;
 @group(1) @binding(2) var texNormal: texture_2d<f32>;
-@group(1) @binding(3) var outIllumination: texture_storage_2d<rgba32float, write>;
+@group(1) @binding(3) var outIllumination: texture_storage_2d<rgba16float, write>;
 
 const PLANE_TOLERANCE: f32 = 0.02;
 const NORMAL_TOLERANCE: f32 = 0.9;

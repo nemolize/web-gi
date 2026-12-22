@@ -1,7 +1,6 @@
 // Resources that only reduced-resolution lighting uses: its own copy of the G-buffer
 // and the render-sized illumination the upsample writes.
 
-import { RADIANCE_FORMAT } from "@/gi/radiance-format";
 import {
   FINEST_REDUCED_DIVISOR,
   type RenderSize,
@@ -54,7 +53,7 @@ export const createReducedLightingTargets = (
     texture(`lighting-normal-${String(p)}`, "rgba16float", lighting),
   );
   const albedo = texture("lighting-albedo", "rgba8unorm", lighting);
-  const upsampled = texture("upsampled", RADIANCE_FORMAT, size);
+  const upsampled = texture("upsampled", "rgba16float", size);
   const upsampledView = upsampled.createView();
 
   const group = (

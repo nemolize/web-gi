@@ -1,5 +1,5 @@
 @group(1) @binding(0) var<storage, read> reservoirs: array<BdptReservoirPair>;
-@group(1) @binding(1) var output: texture_storage_2d<rgba32float, write>;
+@group(1) @binding(1) var output: texture_storage_2d<rgba16float, write>;
 
 fn bdptRadiance(reservoir: BdptReplayReservoir) -> vec3f {
   return reservoir.path.sample.contributionMis.xyz * reservoir.path.sample.contributionMis.w * reservoir.path.contributionWeight;

@@ -58,18 +58,6 @@ pixels, over 10 frames (at rest: 627 to 705):
 On a 960x720 view the range did not change. The meter pass went from under 0.01
 to 0.07 ms (median GPU time, `e2e-tests/bdpt-timing.spec.js`).
 
-## Radiance is stored in 32 bits
-
-Every image that holds scene radiance is `rgba32float`. A moonlit scene is
-about 1e-6 render units, where half float has steps of 6e-8: shadows came out
-mottled and the sky slightly banded. In the Outdoor scene at 23:00 the green
-channel held about 270 distinct values, and over 200,000 with 32 bits. The
-timing E2E shows no frame time difference, and the targets of a 720x540 frame
-grow from 87.5 to 111.3 MB. Memory on a phone was not measured.
-
-Rejected: scaling radiance by a per-frame pre-exposure, which has to be carried
-through temporal history and the reservoirs.
-
 ## Not modelled
 
 - Rod vision. Below about 5.6 cd/m2 the eye loses colour, and the paper models

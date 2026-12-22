@@ -79,7 +79,6 @@ import {
 } from "@/gi/mesh-trace-probe";
 import type { MeshRasterDraw } from "@/gi/mesh-world-pack";
 import type { GpuFrameSample } from "@/gi/performance";
-import { RADIANCE_FORMAT } from "@/gi/radiance-format";
 import type { RenderSize } from "@/gi/render-size";
 import {
   allocatedLightingDivisor,
@@ -330,6 +329,7 @@ const EXPOSURE_STATE_BYTES = 4 * (TONE_SAMPLE_SLOT + 2 * TONE_SAMPLES);
 
 const readOnlyStorage: Binding = { kind: "readOnlyStorage" };
 const storageBinding: Binding = { kind: "storage" };
+const floatTexture: Binding = { kind: "texture", sampleType: "float" };
 const rawTexture: Binding = {
   kind: "texture",
   sampleType: "unfilterable-float",
@@ -1315,7 +1315,7 @@ export class GiRenderer {
         storageTexture("r32float"),
         storageTexture("rgba16float"),
         storageTexture("rgba8unorm"),
-        storageTexture(RADIANCE_FORMAT),
+        storageTexture("rgba16float"),
       ]),
       meshRaster: createLayout(
         device,
@@ -1327,81 +1327,81 @@ export class GiRenderer {
         storageTexture("r32float"),
         storageTexture("rgba16float"),
         storageTexture("rgba8unorm"),
-        storageTexture(RADIANCE_FORMAT),
+        storageTexture("rgba16float"),
         uintTexture,
       ]),
       resample: createLayout(device, "resample", compute, [
         rawTexture,
+        floatTexture,
+        floatTexture,
         rawTexture,
-        rawTexture,
-        rawTexture,
-        rawTexture,
+        floatTexture,
         readOnlyStorage,
         storageBinding,
       ]),
       spatial: createLayout(device, "spatial", compute, [
         rawTexture,
-        rawTexture,
-        rawTexture,
+        floatTexture,
+        floatTexture,
         readOnlyStorage,
         storageBinding,
       ]),
       shade: createLayout(device, "shade", compute, [
         rawTexture,
-        rawTexture,
+        floatTexture,
         readOnlyStorage,
         readOnlyStorage,
-        storageTexture(RADIANCE_FORMAT),
+        storageTexture("rgba16float"),
       ]),
       pathTrace: createLayout(device, "path-trace", compute, [
         rawTexture,
-        rawTexture,
-        storageTexture(RADIANCE_FORMAT),
+        floatTexture,
+        storageTexture("rgba16float"),
       ]),
       reference: createLayout(device, "reference", compute, [
         rawTexture,
         storageTexture("rgba32float"),
       ]),
       temporal: createLayout(device, "temporal", compute, [
+        floatTexture,
         rawTexture,
+        floatTexture,
         rawTexture,
-        rawTexture,
-        rawTexture,
-        rawTexture,
+        floatTexture,
         rawTexture,
         storageTexture("rgba32float"),
-        rawTexture,
-        rawTexture,
+        floatTexture,
+        floatTexture,
       ]),
       atrous: createLayout(device, "atrous", compute, [
         rawTexture,
         rawTexture,
-        rawTexture,
-        storageTexture(RADIANCE_FORMAT),
+        floatTexture,
+        storageTexture("rgba16float"),
         uniformBinding,
       ]),
       lightingGbuffer: createLayout(device, "lighting-gbuffer", compute, [
         rawTexture,
-        rawTexture,
-        rawTexture,
+        floatTexture,
+        floatTexture,
         storageTexture("r32float"),
         storageTexture("rgba16float"),
         storageTexture("rgba8unorm"),
       ]),
       upsample: createLayout(device, "lighting-upsample", compute, [
+        floatTexture,
         rawTexture,
-        rawTexture,
-        rawTexture,
-        storageTexture(RADIANCE_FORMAT),
+        floatTexture,
+        storageTexture("rgba16float"),
       ]),
       taa: createTaaLayout(device),
       presentUniform: createLayout(device, "present-uniform", fragment, [
         uniformBinding,
       ]),
       presentRestir: createLayout(device, "present-restir", fragment, [
-        rawTexture,
-        rawTexture,
-        rawTexture,
+        floatTexture,
+        floatTexture,
+        floatTexture,
         rawTexture,
       ]),
       presentReference: createLayout(device, "present-reference", fragment, [
@@ -2202,12 +2202,14 @@ export class GiRenderer {
       format: "depth32float",
       usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
-    const emission = texture("emission", RADIANCE_FORMAT, 1);
-    const illumination = texture("illumination", RADIANCE_FORMAT, 1);
-    // f32 because the accumulator is a running mean: at a long history length the
-    // per-frame increment falls under half precision's resolution and it stalls.
+    const emission = texture("emission", "rgba16float", 1);
+    const illumination = texture("illumination", "rgba16float", 1);
+    // f32 because the accumulator is a running mean: at a long history length
+    // the per-frame increment falls under half precision's resolution and the
+    // average stalls below the converged value. rgba32float is unfilterable, so
+    // every layout entry that samples this texture binds it as `rawTexture`.
     const history = texture("history", "rgba32float", 2);
-    const atrous = texture("atrous", RADIANCE_FORMAT, 2);
+    const atrous = texture("atrous", "rgba16float", 2);
     const reference = texture("reference", "rgba32float", 2);
 
     const storage = (label: string, stride: number): GPUBuffer =>

@@ -2,7 +2,7 @@
 @group(1) @binding(1) var texNormal: texture_2d<f32>;
 @group(1) @binding(2) var<storage, read> diReservoirs: array<DiReservoir>;
 @group(1) @binding(3) var<storage, read> giReservoirs: array<GiReservoir>;
-@group(1) @binding(4) var outIllumination: texture_storage_2d<rgba32float, write>;
+@group(1) @binding(4) var outIllumination: texture_storage_2d<rgba16float, write>;
 
 fn unreusedDeltaIllumination(x: vec3f, n: vec3f) -> vec3f {
   let glassEnabled = (uni.flags & FLAG_HAS_GLASS) != 0u && (uni.flags & FLAG_PT_FALLBACK) != 0u;

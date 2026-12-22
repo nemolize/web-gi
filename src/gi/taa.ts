@@ -2,7 +2,6 @@
 
 import type { CameraBasis } from "@/gi/camera";
 import type { Vec3 } from "@/gi/math";
-import { RADIANCE_FORMAT } from "@/gi/radiance-format";
 
 export const TAA_FRESH = 0;
 export const TAA_STILL = 1;
@@ -66,7 +65,7 @@ export const createTaaTargets = (
     device.createTexture({
       label,
       size,
-      format: RADIANCE_FORMAT,
+      format: "rgba16float",
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
   const history = [texture("taa-history-0"), texture("taa-history-1")];
@@ -133,21 +132,21 @@ export const createTaaLayout = (device: GPUDevice): GPUBindGroupLayout => {
   const storage = (binding: number): GPUBindGroupLayoutEntry => ({
     binding,
     visibility: compute,
-    storageTexture: { access: "write-only", format: RADIANCE_FORMAT },
+    storageTexture: { access: "write-only", format: "rgba16float" },
   });
   return device.createBindGroupLayout({
     label: "taa",
     entries: [
-      texture(0, "unfilterable-float"),
+      texture(0, "float"),
       texture(1, "unfilterable-float"),
-      texture(2, "unfilterable-float"),
+      texture(2, "float"),
       texture(3, "unfilterable-float"),
-      texture(4, "unfilterable-float"),
-      texture(5, "unfilterable-float"),
+      texture(4, "float"),
+      texture(5, "float"),
       storage(6),
       storage(7),
       { binding: 8, visibility: compute, buffer: { type: "uniform" } },
-      texture(9, "unfilterable-float"),
+      texture(9, "float"),
     ],
   });
 };

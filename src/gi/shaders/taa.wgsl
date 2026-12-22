@@ -6,8 +6,8 @@
 @group(1) @binding(3) var texPrevDepth: texture_2d<f32>;
 @group(1) @binding(4) var texPrevNormal: texture_2d<f32>;
 @group(1) @binding(5) var texHistory: texture_2d<f32>;
-@group(1) @binding(6) var outHistory: texture_storage_2d<rgba32float, write>;
-@group(1) @binding(7) var outColor: texture_storage_2d<rgba32float, write>;
+@group(1) @binding(6) var outHistory: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(7) var outColor: texture_storage_2d<rgba16float, write>;
 struct TaaParams {
   mode: u32,
   padding0: u32,
