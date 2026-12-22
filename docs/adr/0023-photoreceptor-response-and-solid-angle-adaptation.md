@@ -49,6 +49,12 @@ curve never reaches 1, so the sun disc is the only thing that clips to white.
   invert the response at the display's adaptation instead of showing `R`
   directly. Here `R` is written straight to the display as linear light, so the
   result reads softer and hazier than the old curve.
+- Mid tones: the adaptation luminance is shown at a response of 0.5, so in Outdoor
+  at 18:00 facing the sun the ground and objects come out about 18 codes lighter
+  and the sky about 20 darker than with the old curve (the whole-frame mean is
+  unchanged). Matching the ground (a response of about 0.41) leaves the sky
+  darker and is a tuned value; mapping the adaptation luminance to 0.27, the old
+  curve's mid grey, darkened both. Not tuned.
 - Radiance has no absolute unit (ADR 0015), so `AUTO_EXPOSURE_KEY` stays a
   relative unit, not a calibrated one.
 - Moonlit ground gets brighter (display code about 38 to 76 in a CPU
