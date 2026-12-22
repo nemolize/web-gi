@@ -12,9 +12,6 @@ const METER_GRID: f32 = f32(METER_THREADS * METER_STRIDE);
 const METER_SLOTS: u32 = METER_THREADS * METER_THREADS;
 const METER_LUMINANCE_MIN: f32 = 1e-8;
 const METER_LUMINANCE_MAX: f32 = 1e3;
-const METER_WEIGHT_FLOOR: f32 = 0.01;
-const METER_WEIGHT_POWER: f32 = 4.0;
-const AUTO_EXPOSURE_KEY: f32 = 0.18;
 const AUTO_EXPOSURE_MIN: f32 = 0.01;
 const AUTO_EXPOSURE_MAX: f32 = 10000.0;
 const AUTO_EXPOSURE_TAU_BRIGHTEN: f32 = 0.2;
@@ -50,9 +47,10 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
       if (finite < METER_LUMINANCE_MIN) {
         continue;
       }
-      // Lower rows count more: the ground sets the exposure, the sky does not.
-      let v = (cell.y + 0.5) / METER_GRID;
-      let w = METER_WEIGHT_FLOOR + (1.0 - METER_WEIGHT_FLOOR) * pow(v, METER_WEIGHT_POWER);
+      // Each sample counts by the solid angle it covers, so the metered average is that of the visual field.
+      let ray = viewRay(uni.cam, vec2f((cell.x + 0.5) / METER_GRID * 2.0 - 1.0, 1.0 - (cell.y + 0.5) / METER_GRID * 2.0));
+      let invLength = inverseSqrt(dot(ray, ray));
+      let w = invLength * invLength * invLength;
       sum += w * log(clamp(finite, METER_LUMINANCE_MIN, METER_LUMINANCE_MAX));
       weight += w;
     }

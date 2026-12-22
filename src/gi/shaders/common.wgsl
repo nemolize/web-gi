@@ -556,15 +556,6 @@ fn giReservoirCapM(r: GiReservoir, cap: f32) -> GiReservoir {
 
 // ---------------------------------------------------------------- display
 
-fn acesFilmic(x: vec3f) -> vec3f {
-  let a = 2.51;
-  let b = 0.03;
-  let c = 2.43;
-  let d = 0.59;
-  let e = 0.14;
-  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3f(0.0), vec3f(1.0));
-}
-
 fn linearToSrgb(c: vec3f) -> vec3f {
   let lo = c * 12.92;
   let hi = 1.055 * pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.4)) - 0.055;
@@ -577,33 +568,14 @@ fn srgbToLinear(c: vec3f) -> vec3f {
   return select(hi, lo, c <= vec3f(0.04045));
 }
 
-// Display curve, mirrored by `toneCurve` in `tone.ts` (constants pinned by
-// `tone.test.ts`). The shoulder never reaches TONE_PEAK, so the sun keeps a gradient.
-const TONE_KNEE_IN: f32 = 0.982353;
-const TONE_KNEE_OUT: f32 = 0.8;
-const TONE_KNEE_SLOPE: f32 = 0.2148;
-const TONE_PEAK: f32 = 0.98;
+// Photoreceptor response with half saturation at the adaptation luminance, which exposure maps
+// to AUTO_EXPOSURE_KEY (ADR 0023). Mirrored by `toneCurve` in `tone.ts`; constants pinned by `tone.test.ts`.
+const AUTO_EXPOSURE_KEY: f32 = 0.18;
+const TONE_RESPONSE_EXPONENT: f32 = 0.73;
 
-fn toneCurvePerChannel(x: vec3f) -> vec3f {
-  let v = max(x, vec3f(0.0));
-  let shoulder = TONE_PEAK - TONE_KNEE_OUT;
-  let rise = log(max(v, vec3f(TONE_KNEE_IN)) / TONE_KNEE_IN) * (TONE_KNEE_SLOPE / shoulder);
-  let above = vec3f(TONE_KNEE_OUT) + shoulder * (rise / (vec3f(1.0) + rise));
-  return select(acesFilmic(v), above, v > vec3f(TONE_KNEE_IN));
-}
-
-// Mirrored by `toneCurveRgb` in `tone.ts`. Past the knee the largest channel is curved and the
-// others keep their ratios to it, so a coloured sky stays coloured; the sun disc still goes white (ADR 0023).
 fn toneCurve(x: vec3f) -> vec3f {
-  let v = max(x, vec3f(0.0));
-  let peak = max(max(v.x, v.y), v.z);
-  let original = toneCurvePerChannel(v);
-  if (!(peak > TONE_KNEE_IN)) {
-    return original;
-  }
-  let mappedPeak = max(max(original.x, original.y), original.z);
-  let preserved = acesFilmic(v * (TONE_KNEE_IN / peak)) * (mappedPeak / acesFilmic(vec3f(TONE_KNEE_IN)).x);
-  return mix(preserved, original, smoothstep(TONE_KNEE_OUT, TONE_PEAK, mappedPeak));
+  let relative = pow(max(x, vec3f(0.0)) / AUTO_EXPOSURE_KEY, vec3f(TONE_RESPONSE_EXPONENT));
+  return relative / (vec3f(1.0) + relative);
 }
 
 /** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */
