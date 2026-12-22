@@ -64,7 +64,8 @@ the flare is the exposed irradiance times the lens response and nothing else
 moon against the sun, and the radiance cap also weakened a noon sun: the
 irradiance it stands for is about 2.0, against about 7.0 before the
 atmosphere. A full moon now flares as it does in a long exposure at night, and
-a noon sun flares about three times as strong as before.
+a noon sun's spikes are about three times as strong as before (its ghosts are
+weaker, below).
 
 `visible` is the only other factor, and it no longer depends on brightness: it
 is the share of the disc's area (samples counted equally) whose pixel holds at
@@ -97,7 +98,8 @@ blocked sun keeps a small residue of flare.
 - Ghost layout and tints keep their earlier empirical values. The ghost energy
   is a physical estimate, not a measurement: 12 surfaces and 0.5 percent per
   surface are typical, not those of a particular lens, and transmission losses
-  are ignored. It is about 4 to 18 times weaker than the earlier gain, which was
+  are ignored. It is about 5 times weaker than the earlier gain at 29 degrees and about 25
+  times at 62 degrees (the ratio grows with `tanHalfFov^2`), which was
   set by eye to the noon look. A real prescription is issue 695.
 
 ## Rejected
