@@ -109,7 +109,7 @@ export const runBatchedProbe = (page, workgroupSize, cap) =>
         const run = async (limit) => {
           const texture = device.createTexture({
             size: [width, height],
-            format: "rgba16float",
+            format: "rgba32float",
             usage: GPUTextureUsage.STORAGE_BINDING,
           });
           const runtime = await createBdptRuntime(

@@ -3,7 +3,7 @@
 
 @group(1) @binding(0) var texDepth: texture_2d<f32>;
 @group(1) @binding(1) var texNormal: texture_2d<f32>;
-@group(1) @binding(2) var outIllumination: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(2) var outIllumination: texture_storage_2d<rgba32float, write>;
 
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {

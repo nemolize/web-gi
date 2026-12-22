@@ -3,7 +3,7 @@
 @group(1) @binding(0) var outDepth: texture_storage_2d<r32float, write>;
 @group(1) @binding(1) var outNormal: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(2) var outAlbedo: texture_storage_2d<rgba8unorm, write>;
-@group(1) @binding(3) var outEmission: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(3) var outEmission: texture_storage_2d<rgba32float, write>;
 
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {

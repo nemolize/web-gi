@@ -6,6 +6,7 @@ import {
   dispatchBdptPipeline,
   recordBdptDispatch,
 } from "@/gi/bdpt/pipeline";
+import { RADIANCE_FORMAT } from "@/gi/radiance-format";
 import resolve from "@/gi/shaders/bdpt-resolve.wgsl?raw";
 import skyResolve from "@/gi/shaders/bdpt-sky-resolve.wgsl?raw";
 import water from "@/gi/shaders/scene-water.wgsl?raw";
@@ -46,7 +47,7 @@ export const createBdptRuntime = async (
         {
           binding: 1,
           visibility: GPUShaderStage.COMPUTE,
-          storageTexture: { access: "write-only", format: "rgba16float" },
+          storageTexture: { access: "write-only", format: RADIANCE_FORMAT },
         },
       ],
     });
@@ -142,7 +143,7 @@ export const createBdptSkyRuntime = async (
       {
         binding: 1,
         visibility: GPUShaderStage.COMPUTE,
-        storageTexture: { access: "write-only", format: "rgba16float" },
+        storageTexture: { access: "write-only", format: RADIANCE_FORMAT },
       },
     ],
   });
