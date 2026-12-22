@@ -51,8 +51,10 @@ coefficients were not checked here.
 
 The ghosts keep their layout and tints, and take the aperture's outline (a
 regular N-gon, or a disc) with the same area as the Gaussian each replaces.
-Their brightness follows the sun's exposed irradiance like the spikes, through
-one empirical gain (`GHOST_RADIANCE_PER_IRRADIANCE`).
+Their brightness follows the sun's exposed irradiance like the spikes. The four
+share the energy of every two-reflection path of a 12-surface lens: 66 pairs at
+`R^2` each, `R` being 0.5 percent per coated surface, so about 0.17 percent of
+the irradiance in total, spread over each ghost's own solid angle.
 
 The earlier saturation cap on the flare's strength is gone, and so is the cap
 on the disc radiance the flare used (`SUN_DISC_MAX`, which still limits the
@@ -92,9 +94,11 @@ blocked sun keeps a small residue of flare.
   which stretches slightly toward the frame's corners.
 - Inside about one pixel of the sun the model is capped, and the sun's own disc
   (several pixels across, about 19 at 29 degrees and 1080p) covers that region.
-- Ghost layout and tints keep their earlier empirical values, and the ghost gain
-  is calibrated by eye to the earlier noon look (`GHOST_RADIANCE_PER_IRRADIANCE`),
-  with no fixed source.
+- Ghost layout and tints keep their earlier empirical values. The ghost energy
+  is a physical estimate, not a measurement: 12 surfaces and 0.5 percent per
+  surface are typical, not those of a particular lens, and transmission losses
+  are ignored. It is about 4 to 18 times weaker than the earlier gain, which was
+  set by eye to the noon look. A real prescription is issue 695.
 
 ## Rejected
 

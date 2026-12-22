@@ -34,14 +34,20 @@ fn bilinear(tex: texture_2d<f32>, pixel: vec2f, scale: u32) -> vec3f {
 // ------------------------------------------------------------ lens flare
 // Aperture optics are in `lens-flare.wgsl`; ghosts keep their earlier layout and tints.
 
-/** Ghost radiance per unit of the sun's exposed irradiance, in 1/sr: the reflectance of a ghost path over its solid angle. Chosen empirically, no fixed source. */
-const GHOST_RADIANCE_PER_IRRADIANCE: f32 = 0.35;
+/** Reflectance of one multi-coated air-glass surface, typically 0.2 to 0.5 percent. */
+const GHOST_SURFACE_REFLECTANCE: f32 = 0.005;
+/** Air-glass surfaces of a typical camera lens; an assumption, not a measured prescription (issue 695). */
+const GHOST_LENS_SURFACES: f32 = 12.0;
+const GHOST_PAIRS: f32 = GHOST_LENS_SURFACES * (GHOST_LENS_SURFACES - 1.0) / 2.0;
+/** The four drawn ghosts share the energy of every two-reflection path (`GHOST_PAIRS` of them, each `R^2` of the source's), as a fraction of its irradiance. */
+const GHOST_ENERGY: f32 = GHOST_PAIRS * GHOST_SURFACE_REFLECTANCE * GHOST_SURFACE_REFLECTANCE / 4.0;
 
 /** A ghost at `k` times the way to the frame centre images the sun's disc scaled by `|1 - k|`; its edge is that blurred. */
 fn ghost(blades: u32, sourceHeight: f32, pixelHeight: f32, offset: vec2f, k: f32, toCentre: vec2f, size: f32, tint: vec3f) -> vec3f {
   let edge = edgeSoftness(0.5 * pixelHeight, abs(1.0 - k) * sourceHeight);
   let coverage = clamp(0.5 - ghostDistance(blades, offset - toCentre * k, size) / (2.0 * edge), 0.0, 1.0);
-  return tint * coverage;
+  let solidAngle = PI * size * size * 4.0 * camTanHalfFov(uni.cam) * camTanHalfFov(uni.cam);
+  return tint * coverage * GHOST_ENERGY / solidAngle;
 }
 
 fn flareLight(pixel: vec2f) -> vec3f {
@@ -74,7 +80,7 @@ fn flareLight(pixel: vec2f) -> vec3f {
       aperturePsf(blades, theta, WAVELENGTH_BLUE, pupil, pixelAngle, sourceRadius),
     );
   }
-  return state.z * (GHOST_RADIANCE_PER_IRRADIANCE * irradiance * ghosts + diffraction);
+  return state.z * (irradiance * ghosts + diffraction);
 }
 
 fn glareLight(pixel: vec2f) -> vec3f {
