@@ -16,7 +16,9 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
 - Units: `SOLAR_IRRADIANCE` (ADR 0015) stands for 133,334 lx (Darula, Kittler
   and Gueymard 2005), so radiance reads in cd/m2.
 - Histogram: 100 bins of ln luminance over the frame's range, each of the
-  meter's samples weighted by the solid angle it covers.
+  meter's samples weighted by the solid angle it covers. A sample is the mean
+  radiance of its whole cell in the 64x64 grid, as the paper averages about one
+  degree per sample.
 - Ceiling (eq. 7c, thresholds of table 1): a bin gets no more display range
   than keeps scene contrast from looking stronger than it would in the scene.
 - A scene that fits the display's range is scaled linearly.
@@ -39,6 +41,25 @@ than before. In `e2e-tests/auto-exposure.spec.js` the ground at dusk is about
 half as bright as at noon, and the Cornell box wall chroma is about 59 (the
 previous look was asserted above 65).
 
+## The sun's disc on an unjittered pixel
+
+A pixel centre that is not jittered (the G-buffer, and TAA while the camera
+moves) averages the sun's disc over its area, and the lens flare's visibility
+test compares against the same average.
+
+Area of the white region around the sun on a 390x292 view while panning, in
+pixels, over 10 frames (at rest: 627 to 705):
+
+| Meter sample | Disc in the pixel | Panning    |
+| ------------ | ----------------- | ---------- |
+| one pixel    | centre only       | 592 to 799 |
+| one pixel    | area average      | 23 to 170  |
+| cell mean    | centre only       | 520 to 718 |
+| cell mean    | area average      | 640 to 690 |
+
+On a 960x720 view the range did not change. The meter pass went from under 0.01
+to 0.07 ms (median GPU time, `e2e-tests/bdpt-timing.spec.js`).
+
 ## Not modelled
 
 - The paper's veiling glare (the renderer's own glare stands in) and loss of
@@ -46,7 +67,8 @@ previous look was asserted above 65).
 - The display's luminances are assumed, not measured.
 - Emitters of scenes without a sun were authored without units, so their
   absolute levels are not realistic.
-- The paper measures on 1 degree foveal samples; the meter samples a 64x64 grid.
+- The paper measures on 1 degree foveal samples; a cell of the meter's grid is
+  only about that size, and varies with the field of view.
 
 ## Rejected
 

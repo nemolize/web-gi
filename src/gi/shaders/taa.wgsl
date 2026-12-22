@@ -167,7 +167,12 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     radiance = light.xyz * select(albedo, vec3f(1.0), hit.materialIndex > 0u)
       + hit.emission + visibleWaterReflection(hit, direction);
   } else {
-    radiance = primarySkyRadiance(direction);
+    // A settled pixel averages its area through the jitter instead.
+    if (settled) {
+      radiance = primarySkyRadiance(direction);
+    } else {
+      radiance = primarySkyPixel(position);
+    }
   }
   radiance = clamp(radiance, vec3f(0.0), vec3f(TAA_MAX_RADIANCE));
 

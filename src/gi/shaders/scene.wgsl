@@ -435,16 +435,46 @@ fn sunDiscClipped(dir: vec3f) -> bool {
   return uni.sunIrradiance.w < 1.0 && dir.y < 0.0;
 }
 
-fn primarySkyRadiance(dir: vec3f) -> vec3f {
-  var radiance = skyRadiance(dir);
+fn sunDisc(dir: vec3f) -> vec3f {
   let cosine = dot(dir, uni.sunDirection.xyz);
-  if (cosine > SUN_COS_RADIUS && !sunDiscClipped(dir)) {
-    let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
-    let profile = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
-    let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
-    radiance += min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * profile;
+  if (cosine <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
+    return vec3f(0.0);
   }
-  return radiance;
+  let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
+  let profile = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
+  let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
+  return min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * profile;
+}
+
+fn primarySkyRadiance(dir: vec3f) -> vec3f {
+  return skyRadiance(dir) + sunDisc(dir);
+}
+
+fn positionRayDir(position: vec2f) -> vec3f {
+  let uv = position / vec2f(uni.resolution);
+  return primaryRayDir(uni.cam, vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0));
+}
+
+const SUN_PIXEL_SAMPLES: u32 = 8u;
+
+/**
+ * `primarySkyRadiance` for an unjittered pixel centred on `position`, with the disc averaged over the
+ * pixel: a disc a few pixels across changes size and shape as its centre moves between pixel centres.
+ */
+fn primarySkyPixel(position: vec2f) -> vec3f {
+  let dir = positionRayDir(position);
+  let reach = sqrt(2.0 * (1.0 - SUN_COS_RADIUS)) + distance(positionRayDir(position + vec2f(0.5)), dir);
+  if (distance(dir, uni.sunDirection.xyz) > reach) {
+    return skyRadiance(dir);
+  }
+  var disc = vec3f(0.0);
+  for (var j = 0u; j < SUN_PIXEL_SAMPLES; j++) {
+    for (var i = 0u; i < SUN_PIXEL_SAMPLES; i++) {
+      let offset = (vec2f(f32(i), f32(j)) + vec2f(0.5)) / f32(SUN_PIXEL_SAMPLES) - vec2f(0.5);
+      disc += sunDisc(positionRayDir(position + offset));
+    }
+  }
+  return skyRadiance(dir) + disc / f32(SUN_PIXEL_SAMPLES * SUN_PIXEL_SAMPLES);
 }
 
 /**

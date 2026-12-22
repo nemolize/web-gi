@@ -334,7 +334,9 @@ describe("sky and sun in the shaders", () => {
   });
 
   it("shows the sky on an escaped primary ray in every technique", () => {
-    expect(gbufferWgsl).toContain("vec4f(primarySkyRadiance(primaryDir), 0.0)");
+    expect(gbufferWgsl).toContain(
+      "vec4f(primarySkyPixel(vec2f(pixel) + vec2f(0.5)), 0.0)",
+    );
     expect(referenceWgsl).toContain(
       "var radiance = primarySkyRadiance(primaryDirection);",
     );
