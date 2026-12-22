@@ -19,7 +19,7 @@ display-only. It travels in `Uniforms.flags` (four bits from
 
 The spikes are the sun's exposed irradiance (`flareState[1]`, uncapped: the
 cap on the drawn disc's radiance does not apply) times the flare strength (`flareState[0].z`: the
-profile-weighted unblocked share of the disc times the frame-edge fade) times the PSF of a
+unblocked share of the disc's area times the frame-edge fade) times the PSF of a
 regular N-gon (`shaders/lens-flare.wgsl`,
 mirrored by `lens-flare.ts`):
 
@@ -65,11 +65,14 @@ atmosphere. A full moon now flares as it does in a long exposure at night, and
 a noon sun flares about three times as strong as before.
 
 `visible` is the only other factor, and it no longer depends on brightness: it
-is the share of the disc, weighted by the drawn radial profile, whose pixel
-holds at least `DISC_VISIBLE_FRACTION` of what the unblocked disc draws there
-(`glare-flare.wgsl`). A blocker holds almost none of it. The earlier test
-counted pixels above a fixed luminance, which gave about 0.6 at the full-moon
-estimate and stepped as exposure settled.
+is the share of the disc's area (samples counted equally) whose pixel holds at
+least `DISC_VISIBLE_FRACTION` of what the unblocked disc draws there
+(`glare-flare.wgsl`). A sun partly below the horizon is not drawn there, so
+those samples fail and the share follows the area `flareState[1]` was divided
+by. The earlier test counted pixels above a fixed luminance, which gave about
+0.6 at the full-moon estimate and stepped as exposure settled. Near the limb
+the drawn disc is dim, so a lit blocker can pass those few samples; a fully
+blocked sun keeps a small residue of flare.
 
 ## Deliberate approximations
 

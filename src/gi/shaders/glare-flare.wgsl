@@ -47,7 +47,7 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   var weight = 0.0;
   if (inside) {
     let point = clamp(projected.xy * resolution + offset, vec2f(0.0), resolution - vec2f(1.0));
-    weight = discProfile(offset, trueRadius);
+    weight = select(0.0, 1.0, dot(offset, offset) < trueRadius * trueRadius);
     let toPixelCentre = floor(point) + 0.5 - projected.xy * resolution;
     let drawn = luminance(min(discRadiance, vec3f(SUN_DISC_MAX))) * discProfile(toPixelCentre, trueRadius) * uni.exposure;
     hit = select(0.0, weight, luminance(exposedRadiance(vec2u(point))) >= drawn * DISC_VISIBLE_FRACTION);
