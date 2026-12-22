@@ -10,7 +10,7 @@
 // Glare halos and the flare state; see `glare.ts`.
 @group(2) @binding(0) var glareNear: texture_2d<f32>;
 @group(2) @binding(1) var glareWide: texture_2d<f32>;
-@group(2) @binding(2) var<storage, read> flareState: array<vec4f, 1>;
+@group(2) @binding(2) var<storage, read> flareState: array<vec4f, 2>;
 
 @vertex
 fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -32,17 +32,22 @@ fn bilinear(tex: texture_2d<f32>, pixel: vec2f, scale: u32) -> vec3f {
 }
 
 // ------------------------------------------------------------ lens flare
-// Distances are in render heights, centred on the sun; colours are exposed linear light.
+// Aperture optics are in `lens-flare.wgsl`; ghosts keep their earlier layout and tints.
 
-const GHOST_GAIN: f32 = 0.3;
-const STAR_GAIN: f32 = 2.0;
-const STAR_CORE: f32 = 0.01;
-const STAR_LENGTH: f32 = 0.22;
-const STAR_SHARPNESS: f32 = 24.0;
+/** Reflectance of one multi-coated air-glass surface, typically 0.2 to 0.5 percent. */
+const GHOST_SURFACE_REFLECTANCE: f32 = 0.005;
+/** Air-glass surfaces of a typical camera lens; an assumption, not a measured prescription (issue 695). */
+const GHOST_LENS_SURFACES: f32 = 12.0;
+const GHOST_PAIRS: f32 = GHOST_LENS_SURFACES * (GHOST_LENS_SURFACES - 1.0) / 2.0;
+/** The four drawn ghosts share the energy of every two-reflection path (`GHOST_PAIRS` of them, each `R^2` of the source's), as a fraction of its irradiance. */
+const GHOST_ENERGY: f32 = GHOST_PAIRS * GHOST_SURFACE_REFLECTANCE * GHOST_SURFACE_REFLECTANCE / 4.0;
 
-fn ghost(offset: vec2f, along: vec2f, size: f32, tint: vec3f) -> vec3f {
-  let d = length(offset - along);
-  return tint * exp(-(d * d) / (size * size));
+/** A ghost at `k` times the way to the frame centre images the sun's disc scaled by `|1 - k|`; its edge is that blurred. */
+fn ghost(blades: u32, sourceHeight: f32, pixelHeight: f32, offset: vec2f, k: f32, toCentre: vec2f, size: f32, tint: vec3f) -> vec3f {
+  let edge = edgeSoftness(0.5 * pixelHeight, abs(1.0 - k) * sourceHeight);
+  let coverage = clamp(0.5 - ghostDistance(blades, offset - toCentre * k, size) / (2.0 * edge), 0.0, 1.0);
+  let solidAngle = PI * size * size * 4.0 * camTanHalfFov(uni.cam) * camTanHalfFov(uni.cam);
+  return tint * coverage * GHOST_ENERGY / solidAngle;
 }
 
 fn flareLight(pixel: vec2f) -> vec3f {
@@ -50,18 +55,32 @@ fn flareLight(pixel: vec2f) -> vec3f {
   if (state.z <= 0.0) {
     return vec3f(0.0);
   }
+  let blades = lensFlareBlades();
   let resolution = vec2f(uni.resolution);
   let scale = vec2f(resolution.x / resolution.y, 1.0);
   let offset = (pixel / resolution - state.xy) * scale;
+  let pixelHeight = 1.0 / resolution.y;
   let toCentre = (vec2f(0.5) - state.xy) * scale;
-  var ghosts = ghost(offset, toCentre * 0.45, 0.05, vec3f(1.0, 0.8, 0.6));
-  ghosts += ghost(offset, toCentre * 0.9, 0.09, vec3f(0.6, 0.8, 1.0));
-  ghosts += ghost(offset, toCentre * 1.5, 0.04, vec3f(0.7, 1.0, 0.7));
-  ghosts += ghost(offset, toCentre * 2.1, 0.12, vec3f(1.0, 0.7, 0.9));
-  let r = length(offset);
-  let spokes = pow(abs(cos(3.0 * atan2(offset.y, offset.x))), STAR_SHARPNESS);
-  let star = vec3f(1.0, 0.95, 0.85) * (spokes * exp(-r / STAR_LENGTH) / (1.0 + r / STAR_CORE));
-  return state.z * (GHOST_GAIN * ghosts + STAR_GAIN * star);
+  let tanHalfFov = camTanHalfFov(uni.cam);
+  let sourceRadius = flareState[1].w;
+  let sourceHeight = sourceRadius / (2.0 * tanHalfFov);
+  var ghosts = ghost(blades, sourceHeight, pixelHeight, offset, 0.45, toCentre, 0.05, vec3f(1.0, 0.8, 0.6));
+  ghosts += ghost(blades, sourceHeight, pixelHeight, offset, 0.9, toCentre, 0.09, vec3f(0.6, 0.8, 1.0));
+  ghosts += ghost(blades, sourceHeight, pixelHeight, offset, 1.5, toCentre, 0.04, vec3f(0.7, 1.0, 0.7));
+  ghosts += ghost(blades, sourceHeight, pixelHeight, offset, 2.1, toCentre, 0.12, vec3f(1.0, 0.7, 0.9));
+  let pupil = SENSOR_HEIGHT / (4.0 * APERTURE_F_NUMBER * tanHalfFov);
+  let theta = offset * 2.0 * tanHalfFov;
+  let pixelAngle = 2.0 * tanHalfFov / resolution.y;
+  let irradiance = flareState[1].xyz;
+  var diffraction = vec3f(0.0);
+  if (maxComponent(irradiance) * aperturePsfBound(blades, theta, pupil) >= FLARE_CUTOFF) {
+    diffraction = irradiance * vec3f(
+      aperturePsf(blades, theta, WAVELENGTH_RED, pupil, pixelAngle, sourceRadius),
+      aperturePsf(blades, theta, WAVELENGTH_GREEN, pupil, pixelAngle, sourceRadius),
+      aperturePsf(blades, theta, WAVELENGTH_BLUE, pupil, pixelAngle, sourceRadius),
+    );
+  }
+  return state.z * (irradiance * ghosts + diffraction);
 }
 
 fn glareLight(pixel: vec2f) -> vec3f {

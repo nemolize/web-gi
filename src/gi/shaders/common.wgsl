@@ -206,6 +206,7 @@ const FLAG_PATH_TRACED: u32 = 32768u;
 const LIGHTING_DIVISOR_SHIFT: u32 = 16u;
 const FLAG_HAS_WATER: u32 = 524288u;
 const FLAG_HAS_MIRROR: u32 = 1048576u;
+const LENS_FLARE_BLADES_SHIFT: u32 = 21u;
 
 /** A power of two the G-buffer's half-float marker holds exactly; glass shapes stay below it (`MIRROR_MATERIAL` in `scene.ts`). */
 const MIRROR_MATERIAL: u32 = 2048u;
@@ -338,6 +339,10 @@ fn surfaceDepth(cam: Camera, pos: vec3f) -> f32 {
 
 fn lightingDivisor() -> u32 {
   return max((uni.flags >> LIGHTING_DIVISOR_SHIFT) & 7u, 1u);
+}
+
+fn lensFlareBlades() -> u32 {
+  return (uni.flags >> LENS_FLARE_BLADES_SHIFT) & 15u;
 }
 
 /** Active extent of the lighting passes. Mirrored by `resolveLightingSize` in render-size.ts. */
@@ -587,10 +592,6 @@ fn toneCurve(x: vec3f) -> vec3f {
   return select(acesFilmic(v), above, v > vec3f(TONE_KNEE_IN));
 }
 
-/** Exposed luminance (radiance x exposure) above which a pixel counts as the lit sun disc for the flare. Mirrored by `tone.ts`. */
-const GLARE_THRESHOLD: f32 = 1.0;
-/** Exposed luminance of the disc at which the flare is full strength; chosen empirically, no fixed source, so a noon sun reaches it and the moon does not. Mirrored by `tone.ts`. */
-const FLARE_FULL_LUMINANCE: f32 = 6000.0;
 /** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */
 const GLARE_NEAR_GAIN: f32 = 0.01;
 const GLARE_WIDE_GAIN: f32 = 0.01;

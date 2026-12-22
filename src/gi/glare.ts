@@ -10,7 +10,7 @@ const GLARE_WIDE_SIGMA = 0.1;
 const NEAR_PIXELS = 4;
 const WIDE_PIXELS = 16;
 const HALO_FORMAT: GPUTextureFormat = "rgba16float";
-const FLARE_STATE_BYTES = 16;
+const FLARE_STATE_BYTES = 32;
 const WORKGROUP = 8;
 
 export type GlareLayouts = {

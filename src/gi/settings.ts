@@ -27,6 +27,14 @@ export type AutoComparisonMode = ComparisonMode | MatrixPreset;
 export const ANTI_ALIASING_MODES = ["off", "fxaa", "smaa", "taa"] as const;
 export type AntiAliasing = (typeof ANTI_ALIASING_MODES)[number];
 
+export const LENS_FLARE_BLADES = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+export type LensFlareBlades = (typeof LENS_FLARE_BLADES)[number];
+export const DEFAULT_LENS_FLARE_BLADES: LensFlareBlades = 0;
+
+export const activeLensFlareBlades = (blades: number): LensFlareBlades =>
+  LENS_FLARE_BLADES.find((allowed) => allowed === blades) ??
+  DEFAULT_LENS_FLARE_BLADES;
+
 export type RenderSettings = SceneControlSettings & {
   readonly scene: SelectableScene;
   readonly mode: RenderMode;
@@ -62,6 +70,7 @@ export type RenderSettings = SceneControlSettings & {
   readonly exposure: number;
   readonly glare: boolean;
   readonly lensFlare: boolean;
+  readonly lensFlareBlades: LensFlareBlades;
   readonly antiAliasing: AntiAliasing;
   readonly sunAzimuthDeg: number;
   readonly sunElevationDeg: number;
@@ -225,6 +234,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   exposure: 1,
   glare: true,
   lensFlare: true,
+  lensFlareBlades: DEFAULT_LENS_FLARE_BLADES,
   antiAliasing: "fxaa",
   sunAzimuthDeg: DEFAULT_SUN.azimuthDeg,
   sunElevationDeg: DEFAULT_SUN.elevationDeg,
@@ -496,6 +506,7 @@ export const FLAG_PATH_TRACED = 1 << 15;
 export const LIGHTING_DIVISOR_SHIFT = 16;
 export const FLAG_HAS_WATER = 1 << 19;
 export const FLAG_HAS_MIRROR = 1 << 20;
+export const LENS_FLARE_BLADES_SHIFT = 21;
 export const LIGHTING_DIVISORS = [1, 2, 3, 4] as const;
 export type LightingDivisor = (typeof LIGHTING_DIVISORS)[number];
 
@@ -532,7 +543,9 @@ export const packFlags = (settings: RenderSettings): number =>
   (settings.mode === "path-traced" ? FLAG_PATH_TRACED : 0) |
   (settings.glare ? FLAG_GLARE : 0) |
   (settings.lensFlare ? FLAG_LENS_FLARE : 0) |
-  (activeLightingDivisor(settings) * 2 ** LIGHTING_DIVISOR_SHIFT);
+  (activeLightingDivisor(settings) * 2 ** LIGHTING_DIVISOR_SHIFT +
+    activeLensFlareBlades(settings.lensFlareBlades) *
+      2 ** LENS_FLARE_BLADES_SHIFT);
 
 const ACCUMULATION_KEYS = [
   "scene",
@@ -574,7 +587,12 @@ export const sunOnlyChange = (
   );
 };
 
-const DISPLAY_KEYS: readonly string[] = ["glare", "lensFlare", "antiAliasing"];
+const DISPLAY_KEYS: readonly string[] = [
+  "glare",
+  "lensFlare",
+  "lensFlareBlades",
+  "antiAliasing",
+];
 
 export const antiAliasingApplies = (
   settings: Pick<RenderSettings, "mode" | "restirMethod">,

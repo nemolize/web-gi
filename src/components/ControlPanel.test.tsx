@@ -217,6 +217,45 @@ describe("anti-aliasing selector", () => {
   });
 });
 
+describe("lens flare aperture selector", () => {
+  const select = () => screen.getByLabelText("Lens flare aperture");
+
+  it("offers a circle and 3 to 12 blades under the Lens flare toggle, defaulting to a circle", () => {
+    const updateSettings = renderPanel();
+    expect(
+      within(select())
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "Circular",
+      "3 blades",
+      "4 blades",
+      "5 blades",
+      "6 blades",
+      "7 blades",
+      "8 blades",
+      "9 blades",
+      "10 blades",
+      "11 blades",
+      "12 blades",
+    ]);
+    expect(select()).toHaveValue("0");
+    expect(
+      screen.getByLabelText("Lens flare").compareDocumentPosition(select()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    fireEvent.change(select(), { target: { value: "0" } });
+    expect(updateSettings).toHaveBeenLastCalledWith({ lensFlareBlades: 0 });
+    fireEvent.change(select(), { target: { value: "9" } });
+    expect(updateSettings).toHaveBeenLastCalledWith({ lensFlareBlades: 9 });
+  });
+
+  it("is disabled while the lens flare is off", () => {
+    renderPanel({ ...DEFAULT_SETTINGS, lensFlare: false });
+    expect(select()).toBeDisabled();
+  });
+});
+
 describe("the Bistro scene", () => {
   it("shows its CC BY credit while Bistro is presented", () => {
     renderPanel();

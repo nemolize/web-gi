@@ -35,6 +35,7 @@ import {
   antiAliasingApplies,
   EXPOSURE_RANGE,
   LATITUDE_RANGE,
+  LENS_FLARE_BLADES,
   LIGHTING_DIVISORS,
   LONGITUDE_RANGE,
   sceneChangePatch,
@@ -592,6 +593,25 @@ const SettingsSections = memo(
               checked={settings.lensFlare}
               onChange={(lensFlare) => {
                 updateSettings({ lensFlare });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="lensFlareBlades" label="Lens flare aperture">
+            <Select<string>
+              label="Lens flare aperture"
+              value={String(settings.lensFlareBlades)}
+              disabled={!settings.lensFlare}
+              options={LENS_FLARE_BLADES.map((blades) => ({
+                value: String(blades),
+                label: blades === 0 ? "Circular" : `${String(blades)} blades`,
+              }))}
+              onChange={(selected) => {
+                const lensFlareBlades = LENS_FLARE_BLADES.find(
+                  (blades) => String(blades) === selected,
+                );
+                if (lensFlareBlades !== undefined) {
+                  updateSettings({ lensFlareBlades });
+                }
               }}
             />
           </Pinnable>
