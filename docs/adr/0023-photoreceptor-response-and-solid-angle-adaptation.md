@@ -17,9 +17,14 @@ Adaptation luminance `A` is the log-average of luminance over the visual field,
 each sample weighted by the solid angle it covers (cosine to the view axis,
 cubed). Exposure scales radiance so `A` maps to `AUTO_EXPOSURE_KEY`, and the
 display curve is a photoreceptor (Naka-Rushton) response with its half
-saturation at the adaptation luminance, per channel:
+saturation at the adaptation luminance, applied to the pixel's luminance:
 
-`R = x^n / (1 + x^n)`, `x = (exposure * C) / AUTO_EXPOSURE_KEY`, `n = 0.73`.
+`R = x^n / (1 + x^n)`, `x = (exposure * Y) / AUTO_EXPOSURE_KEY`, `n = 0.73`.
+
+The channels keep their ratios (`C' = C * R / Y`), so hue and saturation survive;
+a channel pushed past 1 is pulled toward the grey of the same luminance. Applied
+per channel instead, the response halved the saturation of ordinary surfaces
+(grass 0.55 to 0.27) because it is flat in the mid tones.
 
 `n = 0.73` is Hunt's value, a slight reduction of the cellular measurements of
 Valeton and van Norren (Pattanaik et al., "Time-Dependent Visual Adaptation for

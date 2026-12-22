@@ -176,6 +176,6 @@ test.describe("automatic exposure", () => {
       const [r, g, b] = [image.data[i], image.data[i + 1], image.data[i + 2]];
       chroma += Math.max(r, g, b) - Math.min(r, g, b);
     }
-    expect(chroma / (image.width * image.height)).toBeGreaterThan(30);
+    expect(chroma / (image.width * image.height)).toBeGreaterThan(65);
   });
 });

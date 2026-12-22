@@ -573,9 +573,26 @@ fn srgbToLinear(c: vec3f) -> vec3f {
 const AUTO_EXPOSURE_KEY: f32 = 0.18;
 const TONE_RESPONSE_EXPONENT: f32 = 0.73;
 
+fn toneResponse(x: f32) -> f32 {
+  let relative = pow(max(x, 0.0) / AUTO_EXPOSURE_KEY, TONE_RESPONSE_EXPONENT);
+  return relative / (1.0 + relative);
+}
+
+// The response acts on luminance and the channels keep their ratios, so hue and saturation
+// survive. A channel pushed past 1 is pulled toward the pixel's grey of the same luminance.
 fn toneCurve(x: vec3f) -> vec3f {
-  let relative = pow(max(x, vec3f(0.0)) / AUTO_EXPOSURE_KEY, vec3f(TONE_RESPONSE_EXPONENT));
-  return relative / (vec3f(1.0) + relative);
+  let v = max(x, vec3f(0.0));
+  let y = luminance(v);
+  if (!(y > 0.0)) {
+    return vec3f(0.0);
+  }
+  let shown = toneResponse(y);
+  let mapped = v * (shown / y);
+  let peak = max(max(mapped.x, mapped.y), mapped.z);
+  if (peak <= 1.0) {
+    return mapped;
+  }
+  return vec3f(shown) + (mapped - vec3f(shown)) * ((1.0 - shown) / (peak - shown));
 }
 
 /** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */

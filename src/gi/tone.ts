@@ -27,6 +27,28 @@ export const toneCurve = (x: number): number => {
   return relative / (1 + relative);
 };
 
+export type Rgb = readonly [number, number, number];
+
+export const toneCurveRgb = ([r, g, b]: Rgb): Rgb => {
+  const v: Rgb = [Math.max(r, 0), Math.max(g, 0), Math.max(b, 0)];
+  const y = luminanceOf(v[0], v[1], v[2]);
+  if (!(y > 0)) return [0, 0, 0];
+  const shown = toneCurve(y);
+  const mapped: Rgb = [
+    (v[0] * shown) / y,
+    (v[1] * shown) / y,
+    (v[2] * shown) / y,
+  ];
+  const peak = Math.max(mapped[0], mapped[1], mapped[2]);
+  if (peak <= 1) return mapped;
+  const pull = (1 - shown) / (peak - shown);
+  return [
+    shown + (mapped[0] - shown) * pull,
+    shown + (mapped[1] - shown) * pull,
+    shown + (mapped[2] - shown) * pull,
+  ];
+};
+
 export const linearToSrgb = (c: number): number =>
   c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
 

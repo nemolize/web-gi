@@ -39,6 +39,7 @@ import {
   targetExposure,
   TONE_RESPONSE_EXPONENT,
   toneCurve,
+  toneCurveRgb,
 } from "@/gi/tone";
 import {
   createUniformData,
@@ -114,12 +115,46 @@ describe("the display curve", () => {
     }
   });
 
-  it("keeps a coloured sky coloured where a hard shoulder collapses it", () => {
+  it("shows the luminance the response gives and keeps the channel ratios", () => {
+    for (const rgb of [
+      [0.05, 0.12, 0.02],
+      [0.3, 0.2, 0.1],
+      [0.01, 0.02, 0.08],
+    ] as const) {
+      const out = toneCurveRgb(rgb);
+      const y = lumaOf(rgb);
+      expect(lumaOf(out)).toBeCloseTo(toneCurve(y), 12);
+      expect(out[0] / out[1]).toBeCloseTo(rgb[0] / rgb[1], 9);
+      expect(out[2] / out[1]).toBeCloseTo(rgb[2] / rgb[1], 9);
+    }
+  });
+
+  it("maps greys exactly as the scalar response and zero to zero", () => {
+    for (const v of [0.001, 0.18, 2, 500]) {
+      for (const c of toneCurveRgb([v, v, v])) {
+        expect(c).toBeCloseTo(toneCurve(v), 12);
+      }
+    }
+    expect(toneCurveRgb([0, 0, 0])).toEqual([0, 0, 0]);
+  });
+
+  it("pulls an out-of-range channel toward grey of equal luminance, never past white", () => {
+    const rgb = [0.01, 0.02, 3] as const;
+    const out = toneCurveRgb(rgb);
+    expect(Math.max(...out)).toBeLessThanOrEqual(1 + 1e-12);
+    expect(Math.min(...out)).toBeGreaterThanOrEqual(0);
+    expect(lumaOf(out)).toBeCloseTo(toneCurve(lumaOf(rgb)), 12);
+  });
+
+  it("keeps a coloured sky coloured", () => {
     const sky = [3.619, 2.718, 1.167].map((c) => c * AUTO_EXPOSURE_KEY);
-    const shown = codes(sky.map(toneCurve));
-    expect(redOverBlue(shown)).toBeGreaterThan(20);
+    const shown = codes(toneCurveRgb([sky[0] ?? 0, sky[1] ?? 0, sky[2] ?? 0]));
+    expect(redOverBlue(shown)).toBeGreaterThan(40);
   });
 });
+
+const lumaOf = (c: readonly number[]): number =>
+  luminanceOf(c[0] ?? 0, c[1] ?? 0, c[2] ?? 0);
 
 const codes = (rgb: readonly number[]) =>
   rgb.map((c) => Math.round(linearToSrgb(c) * 255));
@@ -274,9 +309,11 @@ describe("the low sun seen head on at 18:00", () => {
     expect(ground).toBeLessThan(190);
     const washed = upperSky.filter((radiance) => {
       const out = codes(
-        [radiance.x, radiance.y, radiance.z].map((c) =>
-          toneCurve(c * exposure),
-        ),
+        toneCurveRgb([
+          radiance.x * exposure,
+          radiance.y * exposure,
+          radiance.z * exposure,
+        ]),
       );
       return (
         Math.min(...out) >= 230 && Math.max(...out) - Math.min(...out) <= 10
