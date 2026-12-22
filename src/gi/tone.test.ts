@@ -41,9 +41,6 @@ import {
   DISPLAY_WHITE,
   displayLuminanceOf,
   HISTOGRAM_BINS,
-  MESOPIC_HIGH,
-  MESOPIC_LOW,
-  perceivedRgb,
   SOLAR_ILLUMINANCE_LUX,
   SOLAR_IRRADIANCE_UNITS,
   thresholdAt,
@@ -68,8 +65,6 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [toneCommonWgsl, "DISPLAY_BLACK", DISPLAY_BLACK],
     [toneCommonWgsl, "HISTOGRAM_BINS", HISTOGRAM_BINS],
     [toneCommonWgsl, "WORLD_LUMINANCE_FLOOR", WORLD_LUMINANCE_FLOOR],
-    [toneCommonWgsl, "MESOPIC_LOW", MESOPIC_LOW],
-    [toneCommonWgsl, "MESOPIC_HIGH", MESOPIC_HIGH],
     [meterWgsl, "TONE_SAMPLE_SLOT", TONE_SAMPLE_SLOT],
     [meterWgsl, "AUTO_EXPOSURE_MIN", AUTO_EXPOSURE_MIN],
     [meterWgsl, "AUTO_EXPOSURE_MAX", AUTO_EXPOSURE_MAX],
@@ -180,10 +175,15 @@ describe("the tone reproduction operator", () => {
     expect(ratio).toBeCloseTo(10, 6);
   });
 
-  it("drops colour below the mesopic range and keeps it above", () => {
-    const night = perceivedRgb([0.001, 0.002, 0.004]);
-    expect(night[0]).toBeCloseTo(night[2], 12);
-    expect(perceivedRgb([10, 20, 40])).toEqual([10, 20, 40]);
+  it("keeps a moonlit surface's colour", () => {
+    const curve = toneCurveOf([
+      { luminance: 0.001, weight: 1 },
+      { luminance: 0.03, weight: 1 },
+    ]);
+    if (curve === null) throw new Error("no curve");
+    const [r, g, b] = toneMapRgb([0.004, 0.012, 0.002], curve);
+    expect(g / r).toBeCloseTo(3, 10);
+    expect(r / b).toBeCloseTo(2, 10);
   });
 });
 

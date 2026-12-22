@@ -11,33 +11,11 @@ export const DISPLAY_BLACK = 4;
 export const HISTOGRAM_BINS = 100;
 const HISTOGRAM_TOLERANCE = 0.025;
 export const WORLD_LUMINANCE_FLOOR = 1e-4;
-export const MESOPIC_LOW = 0.0056;
-export const MESOPIC_HIGH = 5.6;
 
 export type Rgb = readonly [number, number, number];
 
 export const luminanceOf = (r: number, g: number, b: number): number =>
   0.2126 * r + 0.7152 * g + 0.0722 * b;
-
-/** Larson et al. eq. 13, from linear sRGB. */
-export const scotopicOf = ([r, g, b]: Rgb): number => {
-  const x = 0.4124 * r + 0.3576 * g + 0.1805 * b;
-  if (!(x > 0)) return 0;
-  const y = luminanceOf(r, g, b);
-  const z = 0.0193 * r + 0.1192 * g + 0.9505 * b;
-  return Math.max(y * (1.33 * (1 + (y + z) / x) - 1.68), 0);
-};
-
-/** Colour fades to the rods' grey across the mesopic range. */
-export const perceivedRgb = (rgb: Rgb): Rgb => {
-  const y = luminanceOf(rgb[0], rgb[1], rgb[2]);
-  const cones = Math.min(
-    Math.max((y - MESOPIC_LOW) / (MESOPIC_HIGH - MESOPIC_LOW), 0),
-    1,
-  );
-  const rods = scotopicOf(rgb) * (1 - cones);
-  return [rods + rgb[0] * cones, rods + rgb[1] * cones, rods + rgb[2] * cones];
-};
 
 /** Just noticeable difference at adaptation `la`: Ferwerda's fit, Larson et al. table 1. */
 export const thresholdAt = (la: number): number => {
@@ -184,11 +162,11 @@ export const intoGamut = (rgb: Rgb): Rgb => {
 
 /** `rgb` in cd/m2 to linear display values. */
 export const toneMapRgb = (rgb: Rgb, curve: ToneCurve): Rgb => {
-  const seen = perceivedRgb([
+  const seen: Rgb = [
     Math.max(rgb[0], 0),
     Math.max(rgb[1], 0),
     Math.max(rgb[2], 0),
-  ]);
+  ];
   const y = luminanceOf(seen[0], seen[1], seen[2]);
   if (!(y > 0)) return [0, 0, 0];
   const linear = Math.max(

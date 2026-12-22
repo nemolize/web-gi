@@ -64,8 +64,8 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
       let ray = viewRay(uni.cam, vec2f((cell.x + 0.5) / METER_GRID * 2.0 - 1.0, 1.0 - (cell.y + 0.5) / METER_GRID * 2.0));
       let invLength = inverseSqrt(dot(ray, ray));
       let w = invLength * invLength * invLength;
-      // The tone histogram takes each sample as the eye sees it, in cd/m2.
-      let seen = luminance(perceivedRgb(radiance * LUMINANCE_PER_UNIT));
+      // The tone histogram takes each sample in cd/m2.
+      let seen = luminance(radiance) * LUMINANCE_PER_UNIT;
       let sampleSlot = TONE_SAMPLE_SLOT + 2u * ((lid.y * METER_STRIDE + j) * u32(METER_GRID) + lid.x * METER_STRIDE + i);
       let counted = seen > 0.0 && seen < 1e30;
       exposureState[sampleSlot] = log(max(select(0.0, seen, counted), WORLD_LUMINANCE_FLOOR));

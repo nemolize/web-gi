@@ -22,8 +22,6 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
 - Ceiling (eq. 7c, thresholds of table 1): a bin gets no more display range
   than keeps scene contrast from looking stronger than it would in the scene.
 - A scene that fits the display's range is scaled linearly.
-- Colour fades to the rods' grey across the mesopic range (0.0056 to 5.6 cd/m2,
-  eq. 13 for the scotopic luminance).
 - Display: 4 to 125 cd/m2 (Pattanaik et al. 2000, section 4.3).
 
 The curve is built on the CPU from samples read back from the meter, so it
@@ -36,7 +34,7 @@ still metered for glare and the lens flare.
 ## Measured effect
 
 Outdoor facing the sun at 18:00 keeps a coloured sky and visible shadowed
-faces. A full-moon night is visible and grey. Noon reads darker and more muted
+faces. A full-moon night is visible, with the colours of its surfaces. Noon reads darker and more muted
 than before. In `e2e-tests/auto-exposure.spec.js` the ground at dusk is about
 half as bright as at noon, and the Cornell box wall chroma is about 59 (the
 previous look was asserted above 65).
@@ -74,6 +72,10 @@ through temporal history and the reservoirs.
 
 ## Not modelled
 
+- Rod vision. Below about 5.6 cd/m2 the eye loses colour, and the paper models
+  it (eq. 13); a moonlit scene then comes out grey. It was built and removed
+  because a lit scene should keep its colour: the picture shows the radiance's
+  own colour, as a long camera exposure would.
 - The paper's veiling glare (the renderer's own glare stands in) and loss of
   acuity.
 - The display's luminances are assumed, not measured.
