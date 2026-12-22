@@ -1,5 +1,5 @@
-// Ward Larson, Rushmeier and Piatko 1997 (ADR 0024): the curve, and the CPU mirror of
-// `shaders/tone-map.wgsl`. Luminances are in cd/m2; `tone.test.ts` pins the shared constants.
+// Ward Larson, Rushmeier and Piatko 1997 (ADR 0024): the curve, and the CPU mirror of how
+// `shaders/tone-map.wgsl` applies it. Luminances are in cd/m2; `tone.test.ts` pins the shared constants.
 
 /** Extraterrestrial solar illuminance in lux (Darula, Kittler and Gueymard 2005). */
 export const SOLAR_ILLUMINANCE_LUX = 133334;
