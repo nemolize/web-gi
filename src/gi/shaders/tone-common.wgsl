@@ -1,4 +1,4 @@
-// Shared by the histogram and the display shader. Luminances are in cd/m2;
+// Shared by the meter and the display shader. Luminances are in cd/m2;
 // `tone.test.ts` pins the constants to `tone-map.ts`.
 
 const SOLAR_ILLUMINANCE_LUX: f32 = 133334.0;

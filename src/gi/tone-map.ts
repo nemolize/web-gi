@@ -1,6 +1,5 @@
-// CPU mirror of `shaders/tone-histogram.wgsl` and `shaders/tone-map.wgsl`: Ward Larson,
-// Rushmeier and Piatko 1997 (ADR 0024). Luminances are in cd/m2; `tone.test.ts` pins the
-// constants to their WGSL twins.
+// Ward Larson, Rushmeier and Piatko 1997 (ADR 0024): the curve, and the CPU mirror of
+// `shaders/tone-map.wgsl`. Luminances are in cd/m2; `tone.test.ts` pins the shared constants.
 
 /** Extraterrestrial solar illuminance in lux (Darula, Kittler and Gueymard 2005). */
 export const SOLAR_ILLUMINANCE_LUX = 133334;
@@ -10,7 +9,7 @@ export const SOLAR_IRRADIANCE_UNITS = 7;
 export const DISPLAY_WHITE = 125;
 export const DISPLAY_BLACK = 4;
 export const HISTOGRAM_BINS = 100;
-export const HISTOGRAM_TOLERANCE = 0.025;
+const HISTOGRAM_TOLERANCE = 0.025;
 export const WORLD_LUMINANCE_FLOOR = 1e-4;
 export const MESOPIC_LOW = 0.0056;
 export const MESOPIC_HIGH = 5.6;

@@ -145,7 +145,6 @@ import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
 import taaWgsl from "@/gi/shaders/taa.wgsl?raw";
 import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
-import toneHistogramWgsl from "@/gi/shaders/tone-histogram.wgsl?raw";
 import toneMapWgsl from "@/gi/shaders/tone-map.wgsl?raw";
 import { usesSphereBvh } from "@/gi/sphere-bvh";
 import {
@@ -159,11 +158,17 @@ import {
   type TaaTargets,
   writeTaaMode,
 } from "@/gi/taa";
+import { AUTO_EXPOSURE_TAU_BRIGHTEN } from "@/gi/tone";
+import {
+  createToneCurveReadback,
+  TONE_SAMPLE_SLOT,
+  TONE_SAMPLES,
+  writeToneCurve,
+} from "@/gi/tone-curve-readback";
 import {
   createUniformData,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
-  TONE_CURVE_BYTES,
   TONE_CURVE_OFFSET,
   UNIFORM_BYTES,
   WATER_PHASE_OFFSET,
@@ -319,10 +324,8 @@ type Binding =
 const uniformBinding: Binding = { kind: "uniform" };
 const EXPOSURE_UNIFORM_OFFSET = 176;
 const EXPOSURE_DT_OFFSET = 8;
-/** The range and table inside the exposure state; layout in `tone-histogram.wgsl`. */
-const TONE_CURVE_STATE_OFFSET = 16;
 /** x = exposure, y = 1 once metered, z = frame seconds. */
-const EXPOSURE_STATE_BYTES = 4 * (112 + 2 * 4096);
+const EXPOSURE_STATE_BYTES = 4 * (TONE_SAMPLE_SLOT + 2 * TONE_SAMPLES);
 
 const readOnlyStorage: Binding = { kind: "readOnlyStorage" };
 const storageBinding: Binding = { kind: "storage" };
@@ -681,11 +684,7 @@ export const assembleRendererPipelines = <
       return lightingGbufferPipeline;
     },
     snapshot: compute("snapshot", snapshotWgsl, layouts.capture),
-    meter: compute(
-      "meter",
-      `${toneCommonWgsl}\n${toneHistogramWgsl}\n${meterWgsl}`,
-      layouts.meter,
-    ),
+    meter: compute("meter", `${toneCommonWgsl}\n${meterWgsl}`, layouts.meter),
     di: compute("restir-di", diWgsl, layouts.resample),
     getDiSpatialPipeline: assembleSpatialPipeline(
       "restir-di-spatial",
@@ -906,6 +905,9 @@ export class GiRenderer {
   private readonly exposureBuffer: GPUBuffer;
   private exposureArmed = false;
   private readonly exposureReadback: ReturnType<typeof createExposureReadback>;
+  private readonly toneCurveReadback: ReturnType<
+    typeof createToneCurveReadback
+  >;
   private readonly presentUniformBindGroup: GPUBindGroup;
   private readonly atrousBuffers: readonly GPUBuffer[];
   private readonly uniformData = createUniformData();
@@ -1042,6 +1044,7 @@ export class GiRenderer {
         GPUBufferUsage.COPY_DST,
     });
     this.exposureReadback = createExposureReadback(device, settings.exposure);
+    this.toneCurveReadback = createToneCurveReadback(device);
     this.presentUniformBindGroup = createBindGroup(
       device,
       this.layouts.presentUniform,
@@ -2620,6 +2623,7 @@ export class GiRenderer {
     if (!this.settings.autoExposure) {
       this.exposureArmed = false;
       this.exposureReadback.reset(this.settings.exposure);
+      this.toneCurveReadback.reset();
       return;
     }
     if (!this.exposureArmed) {
@@ -2630,6 +2634,7 @@ export class GiRenderer {
       );
       this.exposureArmed = true;
       this.exposureReadback.reset(this.settings.exposure);
+      this.toneCurveReadback.reset();
     }
     this.copyExposureToUniforms(encoder);
   }
@@ -2641,13 +2646,6 @@ export class GiRenderer {
       this.uniformBuffer,
       EXPOSURE_UNIFORM_OFFSET,
       4,
-    );
-    encoder.copyBufferToBuffer(
-      this.exposureBuffer,
-      TONE_CURVE_STATE_OFFSET,
-      this.uniformBuffer,
-      TONE_CURVE_OFFSET,
-      TONE_CURVE_BYTES,
     );
   }
 
@@ -2704,6 +2702,17 @@ export class GiRenderer {
     view.setFloat32(212, transition?.size.height ?? 1, true);
     view.setFloat32(216, blend, true);
     writeSkyAndSun(view, this.scene, this.settings);
+    writeToneCurve(
+      view,
+      TONE_CURVE_OFFSET,
+      this.settings.autoExposure
+        ? this.toneCurveReadback.next(
+            1 - Math.exp(-this.lastFrameMs / 1000 / AUTO_EXPOSURE_TAU_BRIGHTEN),
+          )
+        : null,
+    );
+    if (!this.settings.autoExposure)
+      view.setFloat32(TONE_CURVE_OFFSET + 8, 0, true);
     view.setUint32(RESERVOIR_STRIDE_OFFSET, targets.reservoirStride, true);
     const waterPhase =
       this.hasLiveWater() && !this.comparisonInProgress
@@ -3018,6 +3027,7 @@ export class GiRenderer {
           pass.end();
           this.copyExposureToUniforms(encoder);
           this.exposureReadback.record(encoder, this.exposureBuffer);
+          this.toneCurveReadback.record(encoder, this.exposureBuffer);
         }
         if (this.settings.glare || this.settings.lensFlare) {
           const pass = encoder.beginComputePass(timestampWrites("glare"));
@@ -3094,6 +3104,7 @@ export class GiRenderer {
       this.accumFrames += 1;
       this.historyFrames += 1;
       this.exposureReadback.flush();
+      this.toneCurveReadback.flush();
     };
     if (tiled && this.bdpt !== null) {
       commands.push({
@@ -3838,6 +3849,7 @@ export class GiRenderer {
     this.uniformBuffer.destroy();
     this.exposureBuffer.destroy();
     this.exposureReadback.destroy();
+    this.toneCurveReadback.destroy();
     this.antiAliasing.destroy();
     for (const buffer of this.atrousBuffers) buffer.destroy();
     if (this.passProbe !== null) {

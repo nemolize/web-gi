@@ -10,7 +10,6 @@ import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
-import toneHistogramWgsl from "@/gi/shaders/tone-histogram.wgsl?raw";
 import { solarAngles } from "@/gi/sky-model";
 import { skyRadianceFromTable, skyTable } from "@/gi/sky-table";
 import {
@@ -36,12 +35,12 @@ import {
   sunDiscProfile,
   targetExposure,
 } from "@/gi/tone";
+import { TONE_SAMPLE_SLOT } from "@/gi/tone-curve-readback";
 import {
   DISPLAY_BLACK,
   DISPLAY_WHITE,
   displayLuminanceOf,
   HISTOGRAM_BINS,
-  HISTOGRAM_TOLERANCE,
   MESOPIC_HIGH,
   MESOPIC_LOW,
   perceivedRgb,
@@ -71,7 +70,7 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [toneCommonWgsl, "WORLD_LUMINANCE_FLOOR", WORLD_LUMINANCE_FLOOR],
     [toneCommonWgsl, "MESOPIC_LOW", MESOPIC_LOW],
     [toneCommonWgsl, "MESOPIC_HIGH", MESOPIC_HIGH],
-    [toneHistogramWgsl, "HISTOGRAM_TOLERANCE", HISTOGRAM_TOLERANCE],
+    [meterWgsl, "TONE_SAMPLE_SLOT", TONE_SAMPLE_SLOT],
     [meterWgsl, "AUTO_EXPOSURE_MIN", AUTO_EXPOSURE_MIN],
     [meterWgsl, "AUTO_EXPOSURE_MAX", AUTO_EXPOSURE_MAX],
     [meterWgsl, "AUTO_EXPOSURE_TAU_BRIGHTEN", AUTO_EXPOSURE_TAU_BRIGHTEN],

@@ -6,6 +6,8 @@
 // x = the applied exposure, seeded from the slider; y = 1 once metered; z = seconds since the previous presented frame.
 @group(1) @binding(3) var<storage, read_write> exposureState: array<f32>;
 
+// From TONE_SAMPLE_SLOT, one (ln luminance, solid-angle weight) pair per sample for the tone curve.
+const TONE_SAMPLE_SLOT: u32 = 4u;
 const METER_THREADS: u32 = 16u;
 const METER_STRIDE: u32 = 4u;
 const METER_GRID: f32 = f32(METER_THREADS * METER_STRIDE);
@@ -45,7 +47,7 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
       let ray = viewRay(uni.cam, vec2f((cell.x + 0.5) / METER_GRID * 2.0 - 1.0, 1.0 - (cell.y + 0.5) / METER_GRID * 2.0));
       let invLength = inverseSqrt(dot(ray, ray));
       let w = invLength * invLength * invLength;
-      // Each sample lands in the tone histogram as the eye sees it, in cd/m2.
+      // The tone histogram takes each sample as the eye sees it, in cd/m2.
       let seen = luminance(perceivedRgb(max(radiance, vec3f(0.0)) * LUMINANCE_PER_UNIT));
       let sampleSlot = TONE_SAMPLE_SLOT + 2u * ((lid.y * METER_STRIDE + j) * u32(METER_GRID) + lid.x * METER_STRIDE + i);
       let counted = seen > 0.0 && seen < 1e30;
@@ -64,7 +66,6 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   sums[slot] = sum;
   weights[slot] = weight;
   workgroupBarrier();
-  storageBarrier();
   for (var stride = METER_SLOTS / 2u; stride > 0u; stride >>= 1u) {
     if (slot < stride) {
       sums[slot] += sums[slot + stride];
@@ -86,6 +87,5 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     let blend = 1.0 - exp(-max(exposureState[2], 0.0) / tau);
     exposureState[0] = select(desired, exp(logPrevious + (logDesired - logPrevious) * blend), metered);
     exposureState[1] = 1.0;
-    buildToneCurve(select(1.0, 1.0 - exp(-max(exposureState[2], 0.0) / AUTO_EXPOSURE_TAU_BRIGHTEN), metered));
   }
 }

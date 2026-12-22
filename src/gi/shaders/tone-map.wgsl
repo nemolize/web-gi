@@ -1,4 +1,4 @@
-// Applies the curve `tone-histogram.wgsl` builds (Ward Larson, Rushmeier and Piatko 1997,
+// Applies the curve `tone-map.ts` builds (Ward Larson, Rushmeier and Piatko 1997,
 // ADR 0024). Mirrored by `tone-map.ts`.
 
 fn intoGamut(rgb: vec3f) -> vec3f {

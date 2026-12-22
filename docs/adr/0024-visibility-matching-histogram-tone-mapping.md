@@ -24,8 +24,10 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
   eq. 13 for the scotopic luminance).
 - Display: 4 to 125 cd/m2 (Pattanaik et al. 2000, section 4.3).
 
-The curve is eased over time with the brightening time constant of the
-exposure. Manual exposure shows the exposed radiance linearly. Exposure is
+The curve is built on the CPU from samples read back from the meter, so it
+follows the picture a few frames behind, and is eased over time with the
+brightening time constant of the exposure. Building it in one GPU invocation
+took about 2.5 ms of a 10 ms frame and was rejected. Manual exposure shows the exposed radiance linearly. Exposure is
 still metered for glare and the lens flare.
 
 ## Measured effect
