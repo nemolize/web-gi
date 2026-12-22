@@ -17,7 +17,7 @@ The observer stands on the ground at the scene's reference height, whatever the 
 
 ## One irradiance, extinguished once
 
-`SOLAR_IRRADIANCE` is the irradiance on a surface facing the sun outside the atmosphere: 7 in every channel, equal-energy white, in render units. The unit is defined by that number: a Lambertian surface of albedo `a` facing an unattenuated sun has radiance `a * 7 / pi`, and the disc has radiance `E / 6.72e-5 sr` for the irradiance `E` at the ground (clamped at `SUN_DISC_MAX`). Exposure is metered, so the value only sets the daylight against emitters; it was chosen empirically, with no fixed source, so that the noon outdoor scenes stay as bright as they were (the sun overhead gives about 6.6, 6.2, 5.3 at the ground, where the old scenes had 7, 6.3, 5). The window room's sun, 14 before, is now the same 7 as every daylight scene.
+`SOLAR_IRRADIANCE` is the irradiance on a surface facing the sun outside the atmosphere: 7 in every channel, equal-energy white, in render units. The unit is defined by that number: a Lambertian surface of albedo `a` facing an unattenuated sun has radiance `a * 7 / pi`, and the disc has radiance `E / 6.72e-5 sr` for the irradiance `E` at the ground (clamped at `SUN_DISC_MAX` where the disc is drawn, not in the flare). Exposure is metered, so the value only sets the daylight against emitters; it was chosen empirically, with no fixed source, so that the noon outdoor scenes stay as bright as they were (the sun overhead gives about 6.6, 6.2, 5.3 at the ground, where the old scenes had 7, 6.3, 5). The window room's sun, 14 before, is now the same 7 as every daylight scene.
 
 `Sun.irradiance` of a daylight scene is this incident value. The atmosphere attenuates it in exactly one place, `sunIrradianceAtGround`, which writes the `sunIrradiance` lane that surfaces, water and the disc all read. The sky table scatters the same sun with its transmittance to each scattering point, light that never reaches the ground, so no path counts the same extinction twice.
 
@@ -45,7 +45,7 @@ Moonlight is about 10^-5.6 of sunlight, so automatic exposure has to reach that 
 
 ![Outdoor scene under a full moon](images/moonlight-full-moon.png) ![Outdoor scene at new moon](images/moonlight-new-moon.png)
 
-The lens flare is the sun's (or moon's) exposed irradiance spread by the lens, so the moon's flare is about its irradiance share of the sun's, scaled by how much of its disc stays above the glare threshold ([ADR 0023](adr/0023-lens-flare-aperture-diffraction.md)).
+The lens flare is the sun's (or moon's) exposed irradiance spread by the lens, so the moon's flare is its irradiance share of the sun's ([ADR 0023](adr/0023-lens-flare-aperture-diffraction.md)).
 
 [ADR 0022](adr/0022-moonlight-in-the-sun-slot.md) names what this leaves out.
 

@@ -592,8 +592,6 @@ fn toneCurve(x: vec3f) -> vec3f {
   return select(acesFilmic(v), above, v > vec3f(TONE_KNEE_IN));
 }
 
-/** Exposed luminance (radiance x exposure) above which a pixel counts as the lit sun disc for the flare. Mirrored by `tone.ts`. */
-const GLARE_THRESHOLD: f32 = 1.0;
 /** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */
 const GLARE_NEAR_GAIN: f32 = 0.01;
 const GLARE_WIDE_GAIN: f32 = 0.01;

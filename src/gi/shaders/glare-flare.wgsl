@@ -9,6 +9,9 @@
 /** The flare is full strength while the sun is this far inside the frame (NDC), and gone at the edge. */
 const FLARE_FADE_START: f32 = 0.7;
 
+/** A disc sample is unblocked when the image holds at least this share of what the unblocked disc draws there: the margin covers rounding to a texel, not a blocker, which holds almost none of it. */
+const DISC_VISIBLE_FRACTION: f32 = 0.5;
+
 var<workgroup> seen: array<f32, 64>;
 var<workgroup> counted: array<f32, 64>;
 
@@ -31,13 +34,19 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   let radiusPixels = max(sunTanRadius / camTanHalfFov(uni.cam) * resolution.y * 0.5, 1.5);
   let offset = ((vec2f(lid.xy) + 0.5) / 4.0 - vec2f(1.0)) * radiusPixels;
   let inside = projected.z > 0.5 && lit && length(offset) <= radiusPixels;
+  let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
+  let discRadiance = discIrradiance / SUN_SOLID_ANGLE;
   var hit = 0.0;
+  var weight = 0.0;
   if (inside) {
     let pixel = vec2u(clamp(projected.xy * resolution + offset, vec2f(0.0), resolution - vec2f(1.0)));
-    hit = select(0.0, 1.0, luminance(exposedRadiance(pixel)) > GLARE_THRESHOLD);
+    let outward = dot(offset, offset) / (radiusPixels * radiusPixels);
+    weight = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
+    let drawn = luminance(min(discRadiance, vec3f(SUN_DISC_MAX))) * weight * uni.exposure;
+    hit = select(0.0, weight, luminance(exposedRadiance(pixel)) >= drawn * DISC_VISIBLE_FRACTION);
   }
   seen[slot] = hit;
-  counted[slot] = select(0.0, 1.0, inside);
+  counted[slot] = weight;
   workgroupBarrier();
   if (slot != 0u) {
     return;
@@ -49,9 +58,7 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     total += counted[i];
   }
   let visible = select(0.0, hits / total, total > 0.0);
-  let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
-  let discRadiance = min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX));
   let fade = 1.0 - smoothstep(FLARE_FADE_START, 1.0, ndc);
   flareState[0] = vec4f(projected.xy, visible * fade, 0.0);
-  flareState[1] = vec4f(discRadiance * SUN_SOLID_ANGLE * uni.exposure, sunTanRadius);
+  flareState[1] = vec4f(discIrradiance * uni.exposure, sunTanRadius);
 }

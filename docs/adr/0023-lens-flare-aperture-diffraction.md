@@ -17,8 +17,8 @@ The `lensFlareBlades` setting (0 = circular, 3 to 12 blades, default 0) is
 display-only. It travels in `Uniforms.flags` (four bits from
 `LENS_FLARE_BLADES_SHIFT`); a value outside the list reads as the default.
 
-The spikes are the sun's exposed irradiance (`flareState[1]`, the disc's own
-radiance cap included) times the flare strength (`flareState[0].z`: the
+The spikes are the sun's exposed irradiance (`flareState[1]`, uncapped: the
+cap on the drawn disc's radiance does not apply) times the flare strength (`flareState[0].z`: the
 above-threshold share of the disc times the frame-edge fade) times the PSF of a
 regular N-gon (`shaders/lens-flare.wgsl`,
 mirrored by `lens-flare.ts`):
@@ -54,14 +54,22 @@ regular N-gon, or a disc) with the same area as the Gaussian each replaces.
 Their brightness follows the sun's exposed irradiance like the spikes, through
 one empirical gain (`GHOST_RADIANCE_PER_IRRADIANCE`).
 
-The earlier saturation cap on the flare's strength is gone: it saturated at a
-noon sun, so noon is unchanged, and it made the moon's flare weaker than its
-irradiance share ([#693](https://github.com/nemolize/web-gi/issues/693)). A
-full moon now flares in proportion to its exposed irradiance, as it does in a
-long exposure at night, times the share of its disc that is both unblocked and
-above `GLARE_THRESHOLD` once exposed (`glare-flare.wgsl`). That share depends on
-the disc's brightness, so it is about 0.6 at #693's full-moon estimate and steps
-as exposure settles; making it an occlusion-only test is left to #693.
+The earlier saturation cap on the flare's strength is gone, and so is the cap
+on the disc radiance the flare used (`SUN_DISC_MAX`, which still limits the
+drawn disc). Diffraction and internal reflection are linear in the source, so
+the flare is the exposed irradiance times the lens response and nothing else
+([#693](https://github.com/nemolize/web-gi/issues/693)). Both caps weakened the
+moon against the sun, and the radiance cap also weakened a noon sun: the
+irradiance it stands for is about 2.0, against about 7.0 before the
+atmosphere. A full moon now flares as it does in a long exposure at night, and
+a noon sun flares about three times as strong as before.
+
+`visible` is the only other factor, and it no longer depends on brightness: it
+is the share of the disc, weighted by the drawn radial profile, whose pixel
+holds at least `DISC_VISIBLE_FRACTION` of what the unblocked disc draws there
+(`glare-flare.wgsl`). A blocker holds almost none of it. The earlier test
+counted pixels above a fixed luminance, which gave about 0.6 at the full-moon
+estimate and stepped as exposure settled.
 
 ## Deliberate approximations
 
