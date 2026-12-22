@@ -12,10 +12,11 @@ import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import { solarAngles } from "@/gi/sky-model";
 import { skyRadianceFromTable, skyTable } from "@/gi/sky-table";
 import {
-  AUTO_EXPOSURE_BLEND,
   AUTO_EXPOSURE_KEY,
   AUTO_EXPOSURE_MAX,
   AUTO_EXPOSURE_MIN,
+  AUTO_EXPOSURE_TAU_BRIGHTEN,
+  AUTO_EXPOSURE_TAU_DARKEN,
   displayCode,
   FLARE_FULL_LUMINANCE,
   flareBrightness,
@@ -59,7 +60,8 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [meterWgsl, "AUTO_EXPOSURE_KEY", AUTO_EXPOSURE_KEY],
     [meterWgsl, "AUTO_EXPOSURE_MIN", AUTO_EXPOSURE_MIN],
     [meterWgsl, "AUTO_EXPOSURE_MAX", AUTO_EXPOSURE_MAX],
-    [meterWgsl, "AUTO_EXPOSURE_BLEND", AUTO_EXPOSURE_BLEND],
+    [meterWgsl, "AUTO_EXPOSURE_TAU_BRIGHTEN", AUTO_EXPOSURE_TAU_BRIGHTEN],
+    [meterWgsl, "AUTO_EXPOSURE_TAU_DARKEN", AUTO_EXPOSURE_TAU_DARKEN],
     [meterWgsl, "METER_LUMINANCE_MIN", METER_LUMINANCE_MIN],
     [meterWgsl, "METER_LUMINANCE_MAX", METER_LUMINANCE_MAX],
     [meterWgsl, "METER_WEIGHT_FLOOR", METER_WEIGHT_FLOOR],
@@ -315,12 +317,38 @@ describe("automatic exposure on the outdoor scene", () => {
 });
 
 describe("exposure smoothing and guards", () => {
-  it("snaps on the first metered frame and then blends in log space", () => {
-    expect(smoothExposure(null, 4)).toBe(4);
-    const next = smoothExposure(1, 4);
+  it("snaps on the first metered frame and then approaches the target in log space", () => {
+    expect(smoothExposure(null, 4, 1 / 60)).toBe(4);
+    const next = smoothExposure(1, 4, 1 / 60);
     expect(next).toBeGreaterThan(1);
     expect(next).toBeLessThan(4);
-    expect(Math.log(next)).toBeCloseTo(Math.log(4) * AUTO_EXPOSURE_BLEND, 6);
+    expect(Math.log(next)).toBeCloseTo(
+      Math.log(4) * (1 - Math.exp(-1 / 60 / AUTO_EXPOSURE_TAU_DARKEN)),
+      9,
+    );
+  });
+
+  it("reaches the same exposure after the same time at any frame rate", () => {
+    const run = (fps: number): number => {
+      let exposure = 1;
+      for (let i = 0; i < fps * 2; i++) {
+        exposure = smoothExposure(exposure, 0.05, 1 / fps);
+      }
+      return exposure;
+    };
+    expect(run(30)).toBeCloseTo(run(144), 9);
+    expect(run(60)).toBeCloseTo(
+      Math.exp(
+        Math.log(0.05) * (1 - Math.exp(-2 / AUTO_EXPOSURE_TAU_BRIGHTEN)),
+      ),
+      9,
+    );
+  });
+
+  it("adapts to a brighter scene faster than to a darker one", () => {
+    const gap = (to: number): number =>
+      Math.abs(Math.log(smoothExposure(1, to, 0.5)) / Math.log(to));
+    expect(gap(0.1)).toBeGreaterThan(gap(10));
   });
 
   it("settles to the target and does not flicker on a steady frame", () => {
@@ -332,6 +360,7 @@ describe("exposure smoothing and guards", () => {
         targetExposure(
           [0.05, 0.1, 0.2].map((luminance, i) => ({ luminance, v: i / 2 })),
         ),
+        1 / 60,
       );
       history.push(exposure ?? Number.NaN);
     }
@@ -361,8 +390,8 @@ describe("exposure smoothing and guards", () => {
         luminances.map((luminance) => ({ luminance, v: 0.5 })),
       );
       expect(target).toBeNull();
-      expect(smoothExposure(2.5, target)).toBe(2.5);
-      expect(smoothExposure(null, target)).toBeNull();
+      expect(smoothExposure(2.5, target, 1 / 60)).toBe(2.5);
+      expect(smoothExposure(null, target, 1 / 60)).toBeNull();
     }
   });
 });

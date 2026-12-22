@@ -311,7 +311,8 @@ type Binding =
 
 const uniformBinding: Binding = { kind: "uniform" };
 const EXPOSURE_UNIFORM_OFFSET = 176;
-/** x = applied exposure, y = 1 once metered. */
+const EXPOSURE_DT_OFFSET = 8;
+/** x = exposure, y = 1 once metered, z = frame seconds. */
 const EXPOSURE_STATE_BYTES = 16;
 
 const readOnlyStorage: Binding = { kind: "readOnlyStorage" };
@@ -2977,6 +2978,11 @@ export class GiRenderer {
           );
         }
         if (this.settings.autoExposure) {
+          this.device.queue.writeBuffer(
+            this.exposureBuffer,
+            EXPOSURE_DT_OFFSET,
+            new Float32Array([this.lastFrameMs / 1000]),
+          );
           const pass = encoder.beginComputePass(timestampWrites("meter"));
           pass.setPipeline(this.variant.pipelines.meter);
           pass.setBindGroup(0, this.sceneBindGroup);
