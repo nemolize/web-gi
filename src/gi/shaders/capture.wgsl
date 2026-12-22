@@ -1,6 +1,6 @@
 // Writes the linear radiance the present pass would tone map, so it can be
 // read back and compared against the reference path tracer. Tone mapping and
-// the sRGB encode are deliberately excluded: ACES compresses exactly the
+// the sRGB encode are deliberately excluded: tone mapping compresses exactly the
 // highlights an error metric needs to see, and 8-bit output quantises the rest.
 
 @group(1) @binding(0) var texColor: texture_2d<f32>;

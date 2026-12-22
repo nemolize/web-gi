@@ -1,7 +1,7 @@
 // CPU mirrors of the display-shader constants and functions; `tone.test.ts`
 // pins each constant to its WGSL twin.
 
-export const TONE_RESPONSE_EXPONENT = 0.73;
+export { luminanceOf, type Rgb } from "@/gi/tone-map";
 
 export const AUTO_EXPOSURE_KEY = 0.18;
 export const AUTO_EXPOSURE_MIN = 0.01;
@@ -21,48 +21,14 @@ export const GLARE_NEAR_GAIN = 0.01;
 export const GLARE_WIDE_GAIN = 0.01;
 export const GLARE_TEXEL_MAX = 60000;
 
-export const toneCurve = (x: number): number => {
-  const relative =
-    (Math.max(x, 0) / AUTO_EXPOSURE_KEY) ** TONE_RESPONSE_EXPONENT;
-  return relative / (1 + relative);
-};
-
-export type Rgb = readonly [number, number, number];
-
-export const toneCurveRgb = ([r, g, b]: Rgb): Rgb => {
-  const v: Rgb = [Math.max(r, 0), Math.max(g, 0), Math.max(b, 0)];
-  const y = luminanceOf(v[0], v[1], v[2]);
-  if (!(y > 0)) return [0, 0, 0];
-  const shown = toneCurve(y);
-  const mapped: Rgb = [
-    (v[0] * shown) / y,
-    (v[1] * shown) / y,
-    (v[2] * shown) / y,
-  ];
-  const peak = Math.max(mapped[0], mapped[1], mapped[2]);
-  if (peak <= 1) return mapped;
-  const pull = (1 - shown) / (peak - shown);
-  return [
-    shown + (mapped[0] - shown) * pull,
-    shown + (mapped[1] - shown) * pull,
-    shown + (mapped[2] - shown) * pull,
-  ];
-};
-
 export const linearToSrgb = (c: number): number =>
   c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
 
 export const srgbToLinear = (c: number): number =>
   c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 
-export const displayCode = (radiance: number, exposure: number): number =>
-  Math.round(linearToSrgb(toneCurve(radiance * exposure)) * 255);
-
 export const sunDiscProfile = (radius: number): number =>
   (1 - Math.min(radius, 1) ** 2) ** SUN_DISC_PROFILE_POWER;
-
-export const luminanceOf = (r: number, g: number, b: number): number =>
-  0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value));

@@ -3,12 +3,17 @@ import { vec3 } from "@/gi/math";
 import type { Medium, PhaseFunction } from "@/gi/medium";
 import { CLEAR_MEDIUM, extinction, phaseValue } from "@/gi/medium";
 import { SUN_COS_RADIUS } from "@/gi/tone";
+import { SOLAR_IRRADIANCE_UNITS } from "@/gi/tone-map";
 
 export const GROUND_RADIUS_M = 6_360_000;
 const TOP_RADIUS_M = 6_460_000;
 
 /** Incident solar irradiance; chosen empirically, no fixed source (`docs/adr/0015-solar-irradiance-scale.md`). */
-export const SOLAR_IRRADIANCE: Vec3 = vec3(7, 7, 7);
+export const SOLAR_IRRADIANCE: Vec3 = vec3(
+  SOLAR_IRRADIANCE_UNITS,
+  SOLAR_IRRADIANCE_UNITS,
+  SOLAR_IRRADIANCE_UNITS,
+);
 
 const GROUND_ALBEDO = 0.3;
 

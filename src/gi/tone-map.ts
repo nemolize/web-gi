@@ -1,0 +1,202 @@
+// CPU mirror of `shaders/tone-histogram.wgsl` and `shaders/tone-map.wgsl`: Ward Larson,
+// Rushmeier and Piatko 1997 (ADR 0024). Luminances are in cd/m2; `tone.test.ts` pins the
+// constants to their WGSL twins.
+
+/** Extraterrestrial solar illuminance in lux (Darula, Kittler and Gueymard 2005). */
+export const SOLAR_ILLUMINANCE_LUX = 133334;
+/** The render irradiance that stands for it (`docs/adr/0015-solar-irradiance-scale.md`). */
+export const SOLAR_IRRADIANCE_UNITS = 7;
+
+export const DISPLAY_WHITE = 125;
+export const DISPLAY_BLACK = 4;
+export const HISTOGRAM_BINS = 100;
+export const HISTOGRAM_TOLERANCE = 0.025;
+export const WORLD_LUMINANCE_FLOOR = 1e-4;
+export const MESOPIC_LOW = 0.0056;
+export const MESOPIC_HIGH = 5.6;
+
+export type Rgb = readonly [number, number, number];
+
+export const luminanceOf = (r: number, g: number, b: number): number =>
+  0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/** Larson et al. eq. 13, from linear sRGB. */
+export const scotopicOf = ([r, g, b]: Rgb): number => {
+  const x = 0.4124 * r + 0.3576 * g + 0.1805 * b;
+  if (!(x > 0)) return 0;
+  const y = luminanceOf(r, g, b);
+  const z = 0.0193 * r + 0.1192 * g + 0.9505 * b;
+  return Math.max(y * (1.33 * (1 + (y + z) / x) - 1.68), 0);
+};
+
+/** Colour fades to the rods' grey across the mesopic range. */
+export const perceivedRgb = (rgb: Rgb): Rgb => {
+  const y = luminanceOf(rgb[0], rgb[1], rgb[2]);
+  const cones = Math.min(
+    Math.max((y - MESOPIC_LOW) / (MESOPIC_HIGH - MESOPIC_LOW), 0),
+    1,
+  );
+  const rods = scotopicOf(rgb) * (1 - cones);
+  return [rods + rgb[0] * cones, rods + rgb[1] * cones, rods + rgb[2] * cones];
+};
+
+/** Just noticeable difference at adaptation `la`: Ferwerda's fit, Larson et al. table 1. */
+export const thresholdAt = (la: number): number => {
+  const l = Math.log10(la);
+  if (l < -3.94) return 10 ** -2.86;
+  if (l < -1.44) return 10 ** ((0.405 * l + 1.6) ** 2.18 - 2.86);
+  if (l < -0.0184) return 10 ** (l - 0.395);
+  if (l < 1.9) return 10 ** ((0.249 * l + 0.65) ** 2.7 - 0.72);
+  return 10 ** (l - 1.255);
+};
+
+/** `table[i]` is the natural log of the display luminance at world log luminance edge i. */
+export type ToneCurve = {
+  readonly lnMin: number;
+  readonly lnMax: number;
+  readonly table: readonly number[];
+};
+
+export type ToneSample = {
+  readonly luminance: number;
+  readonly weight: number;
+};
+
+const LN_BLACK = Math.log(DISPLAY_BLACK);
+const LN_DISPLAY_RANGE = Math.log(DISPLAY_WHITE / DISPLAY_BLACK);
+
+const cumulative = (counts: readonly number[], total: number): number[] => {
+  let sum = 0;
+  const result = [0];
+  for (const count of counts) {
+    sum += count;
+    result.push(sum / total);
+  }
+  return result;
+};
+
+/** Trims each bin to the contrast a viewer could see in the scene (eq. 7c); null when the display range is ample. */
+const trimmed = (
+  histogram: readonly number[],
+  lnMin: number,
+  binWidth: number,
+): number[] | null => {
+  const counts = [...histogram];
+  const tolerance =
+    HISTOGRAM_TOLERANCE * counts.reduce((sum, count) => sum + count, 0);
+  for (let iteration = 0; iteration < 100; iteration++) {
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    if (total < tolerance) return null;
+    const p = cumulative(counts, total);
+    let trimmings = 0;
+    for (const [bin, count] of counts.entries()) {
+      const world = Math.exp(lnMin + (bin + 0.5) * binWidth);
+      const display = Math.exp(
+        LN_BLACK + LN_DISPLAY_RANGE * (((p[bin] ?? 0) + (p[bin + 1] ?? 0)) / 2),
+      );
+      const ceiling =
+        ((thresholdAt(display) / thresholdAt(world)) *
+          total *
+          binWidth *
+          world) /
+        (LN_DISPLAY_RANGE * display);
+      if (count > ceiling) {
+        trimmings += count - ceiling;
+        counts[bin] = ceiling;
+      }
+    }
+    if (trimmings <= tolerance) break;
+  }
+  return counts;
+};
+
+export const toneCurveOf = (
+  samples: readonly ToneSample[],
+): ToneCurve | null => {
+  if (samples.length === 0) return null;
+  const logs = samples.map(({ luminance }) =>
+    Math.log(Math.max(luminance, WORLD_LUMINANCE_FLOOR)),
+  );
+  const lnMin = Math.min(...logs);
+  const lnMax = Math.max(Math.max(...logs), lnMin + 1e-3);
+  const binWidth = (lnMax - lnMin) / HISTOGRAM_BINS;
+  const histogram: number[] = new Array<number>(HISTOGRAM_BINS).fill(0);
+  for (const [index, { weight }] of samples.entries()) {
+    const bin = Math.min(
+      Math.floor(((logs[index] ?? lnMin) - lnMin) / binWidth),
+      HISTOGRAM_BINS - 1,
+    );
+    histogram[bin] = (histogram[bin] ?? 0) + weight;
+  }
+  const counts =
+    lnMax - lnMin > LN_DISPLAY_RANGE
+      ? trimmed(histogram, lnMin, binWidth)
+      : null;
+  if (counts === null) {
+    // The scene fits: a linear scale, centred in the display range. The axis spans
+    // the whole display, so light the meter missed still reaches white.
+    const low = (lnMin + lnMax - LN_DISPLAY_RANGE) / 2;
+    return {
+      lnMin: low,
+      lnMax: low + LN_DISPLAY_RANGE,
+      table: Array.from(
+        { length: HISTOGRAM_BINS + 1 },
+        (_, edge) => LN_BLACK + (LN_DISPLAY_RANGE * edge) / HISTOGRAM_BINS,
+      ),
+    };
+  }
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return {
+    lnMin,
+    lnMax,
+    table: cumulative(counts, total).map(
+      (p) => LN_BLACK + LN_DISPLAY_RANGE * p,
+    ),
+  };
+};
+
+export const displayLuminanceOf = (
+  { lnMin, lnMax, table }: ToneCurve,
+  world: number,
+): number => {
+  const position =
+    ((Math.log(Math.max(world, WORLD_LUMINANCE_FLOOR)) - lnMin) /
+      (lnMax - lnMin)) *
+    HISTOGRAM_BINS;
+  const clamped = Math.min(Math.max(position, 0), HISTOGRAM_BINS);
+  const edge = Math.min(Math.floor(clamped), HISTOGRAM_BINS - 1);
+  const from = table[edge] ?? LN_BLACK;
+  const to = table[edge + 1] ?? from;
+  return Math.exp(from + (to - from) * (clamped - edge));
+};
+
+export const intoGamut = (rgb: Rgb): Rgb => {
+  const peak = Math.max(rgb[0], rgb[1], rgb[2]);
+  if (peak <= 1) return rgb;
+  const grey = luminanceOf(rgb[0], rgb[1], rgb[2]);
+  if (grey >= 1) return [1, 1, 1];
+  const pull = (1 - grey) / (peak - grey);
+  return [
+    grey + (rgb[0] - grey) * pull,
+    grey + (rgb[1] - grey) * pull,
+    grey + (rgb[2] - grey) * pull,
+  ];
+};
+
+/** `rgb` in cd/m2 to linear display values. */
+export const toneMapRgb = (rgb: Rgb, curve: ToneCurve): Rgb => {
+  const seen = perceivedRgb([
+    Math.max(rgb[0], 0),
+    Math.max(rgb[1], 0),
+    Math.max(rgb[2], 0),
+  ]);
+  const y = luminanceOf(seen[0], seen[1], seen[2]);
+  if (!(y > 0)) return [0, 0, 0];
+  const linear = Math.max(
+    (displayLuminanceOf(curve, y) - DISPLAY_BLACK) /
+      (DISPLAY_WHITE - DISPLAY_BLACK),
+    0,
+  );
+  const gain = linear / y;
+  return intoGamut([seen[0] * gain, seen[1] * gain, seen[2] * gain]);
+};

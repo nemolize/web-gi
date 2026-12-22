@@ -1,0 +1,56 @@
+# ADR 0024 - Tone mapping matches contrast visibility from a luminance histogram
+
+- Status: accepted
+
+## Context
+
+Facing the low sun in the Outdoor scene washed the whole frame out: auto
+exposure metered mostly the ground and the sky landed on the shoulder of an
+empirical ACES-like curve.
+
+## Decision
+
+The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
+(1997), rebuilt each metered frame.
+
+- Units: `SOLAR_IRRADIANCE` (ADR 0015) stands for 133,334 lx (Darula, Kittler
+  and Gueymard 2005), so radiance reads in cd/m2.
+- Histogram: 100 bins of ln luminance over the frame's range, each of the
+  meter's samples weighted by the solid angle it covers.
+- Ceiling (eq. 7c, thresholds of table 1): a bin gets no more display range
+  than keeps scene contrast from looking stronger than it would in the scene.
+- A scene that fits the display's range is scaled linearly.
+- Colour fades to the rods' grey across the mesopic range (0.0056 to 5.6 cd/m2,
+  eq. 13 for the scotopic luminance).
+- Display: 4 to 125 cd/m2 (Pattanaik et al. 2000, section 4.3).
+
+The curve is eased over time with the brightening time constant of the
+exposure. Manual exposure shows the exposed radiance linearly. Exposure is
+still metered for glare and the lens flare.
+
+## Measured effect
+
+Outdoor facing the sun at 18:00 keeps a coloured sky and visible shadowed
+faces. A full-moon night is visible and grey. Noon reads darker and more muted
+than before. In `e2e-tests/auto-exposure.spec.js` the ground at dusk is about
+half as bright as at noon, and the Cornell box wall chroma is about 59 (the
+previous look was asserted above 65).
+
+## Not modelled
+
+- The paper's veiling glare (the renderer's own glare stands in) and loss of
+  acuity.
+- The display's luminances are assumed, not measured.
+- Emitters of scenes without a sun were authored without units, so their
+  absolute levels are not realistic.
+- The paper measures on 1 degree foveal samples; the meter samples a 64x64 grid.
+
+## Rejected
+
+- Naka-Rushton response written straight to the display: compressed twice, so
+  the picture was hazy.
+- Pattanaik et al. (2000) with a global adaptation: keeps only about 0.16 to 5
+  times the adaptation luminance, which blew out the horizon and crushed
+  shadows.
+- Local adaptation (Pattanaik and Yee 2002): spatial scale and weights to
+  choose, and more work per frame.

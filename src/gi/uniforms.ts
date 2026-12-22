@@ -16,7 +16,10 @@ export const RESERVOIR_STRIDE_OFFSET = 288;
 export const WATER_PHASE_OFFSET = 292;
 export const SKY_LUT_OFFSET = 304;
 
-export const UNIFORM_BYTES = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
+/** Left 0 unless metered; the display shader then shows the exposed radiance linearly. */
+export const TONE_CURVE_OFFSET = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
+export const TONE_CURVE_BYTES = 16 * 27;
+export const UNIFORM_BYTES = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
 
 export const SKY_LANES_OFFSET = 224;
 

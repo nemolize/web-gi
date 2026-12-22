@@ -75,6 +75,8 @@ struct Uniforms {
   reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
   waterPhase: f32,      // fraction of a ripple cycle; negative fixes the phase at zero
   skyTable: array<vec4f, SKY_LUT_TEXELS>, // xyz = atmosphere radiance by view elevation row and sun-relative azimuth column
+  toneRange: vec4f, // x, y = ln of the world luminance range; z = 1 once the curve is built
+  toneTable: array<vec4f, TONE_TABLE_VECTORS>, // ln display luminance at each histogram bin edge
 }
 
 /** vec4f throughout for the same reason as `Camera`; layout is unchanged. */
@@ -568,32 +570,9 @@ fn srgbToLinear(c: vec3f) -> vec3f {
   return select(hi, lo, c <= vec3f(0.04045));
 }
 
-// Photoreceptor response with half saturation at the adaptation luminance, which exposure maps
-// to AUTO_EXPOSURE_KEY (ADR 0023). Mirrored by `toneCurve` in `tone.ts`; constants pinned by `tone.test.ts`.
+/** The exposed luminance the adaptation luminance is mapped to. */
 const AUTO_EXPOSURE_KEY: f32 = 0.18;
-const TONE_RESPONSE_EXPONENT: f32 = 0.73;
-
-fn toneResponse(x: f32) -> f32 {
-  let relative = pow(max(x, 0.0) / AUTO_EXPOSURE_KEY, TONE_RESPONSE_EXPONENT);
-  return relative / (1.0 + relative);
-}
-
-// The response acts on luminance and the channels keep their ratios, so hue and saturation
-// survive. A channel pushed past 1 is pulled toward the pixel's grey of the same luminance.
-fn toneCurve(x: vec3f) -> vec3f {
-  let v = max(x, vec3f(0.0));
-  let y = luminance(v);
-  if (!(y > 0.0)) {
-    return vec3f(0.0);
-  }
-  let shown = toneResponse(y);
-  let mapped = v * (shown / y);
-  let peak = max(max(mapped.x, mapped.y), mapped.z);
-  if (peak <= 1.0) {
-    return mapped;
-  }
-  return vec3f(shown) + (mapped - vec3f(shown)) * ((1.0 - shown) / (peak - shown));
-}
+const TONE_TABLE_VECTORS: u32 = 26u;
 
 /** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */
 const GLARE_NEAR_GAIN: f32 = 0.01;

@@ -144,6 +144,9 @@ import waterWgsl from "@/gi/shaders/scene-water.wgsl?raw";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
 import taaWgsl from "@/gi/shaders/taa.wgsl?raw";
+import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
+import toneHistogramWgsl from "@/gi/shaders/tone-histogram.wgsl?raw";
+import toneMapWgsl from "@/gi/shaders/tone-map.wgsl?raw";
 import { usesSphereBvh } from "@/gi/sphere-bvh";
 import {
   cameraBasesEqual,
@@ -160,6 +163,8 @@ import {
   createUniformData,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
+  TONE_CURVE_BYTES,
+  TONE_CURVE_OFFSET,
   UNIFORM_BYTES,
   WATER_PHASE_OFFSET,
   writeSkyAndSun,
@@ -314,8 +319,10 @@ type Binding =
 const uniformBinding: Binding = { kind: "uniform" };
 const EXPOSURE_UNIFORM_OFFSET = 176;
 const EXPOSURE_DT_OFFSET = 8;
+/** The range and table inside the exposure state; layout in `tone-histogram.wgsl`. */
+const TONE_CURVE_STATE_OFFSET = 16;
 /** x = exposure, y = 1 once metered, z = frame seconds. */
-const EXPOSURE_STATE_BYTES = 16;
+const EXPOSURE_STATE_BYTES = 4 * (112 + 2 * 4096);
 
 const readOnlyStorage: Binding = { kind: "readOnlyStorage" };
 const storageBinding: Binding = { kind: "storage" };
@@ -674,7 +681,11 @@ export const assembleRendererPipelines = <
       return lightingGbufferPipeline;
     },
     snapshot: compute("snapshot", snapshotWgsl, layouts.capture),
-    meter: compute("meter", meterWgsl, layouts.meter),
+    meter: compute(
+      "meter",
+      `${toneCommonWgsl}\n${toneHistogramWgsl}\n${meterWgsl}`,
+      layouts.meter,
+    ),
     di: compute("restir-di", diWgsl, layouts.resample),
     getDiSpatialPipeline: assembleSpatialPipeline(
       "restir-di-spatial",
@@ -1451,7 +1462,7 @@ export class GiRenderer {
     const presentModule = createReportedModule(
       device,
       "present",
-      `${commonWgsl}\n${lensFlareWgsl}\n${presentWgsl}`,
+      `${commonWgsl}\n${lensFlareWgsl}\n${toneCommonWgsl}\n${toneMapWgsl}\n${presentWgsl}`,
     );
     const present = (
       label: string,
@@ -2630,6 +2641,13 @@ export class GiRenderer {
       this.uniformBuffer,
       EXPOSURE_UNIFORM_OFFSET,
       4,
+    );
+    encoder.copyBufferToBuffer(
+      this.exposureBuffer,
+      TONE_CURVE_STATE_OFFSET,
+      this.uniformBuffer,
+      TONE_CURVE_OFFSET,
+      TONE_CURVE_BYTES,
     );
   }
 

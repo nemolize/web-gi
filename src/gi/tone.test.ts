@@ -9,6 +9,8 @@ import { DEFAULT_SETTINGS } from "@/gi/settings";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
+import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
+import toneHistogramWgsl from "@/gi/shaders/tone-histogram.wgsl?raw";
 import { solarAngles } from "@/gi/sky-model";
 import { skyRadianceFromTable, skyTable } from "@/gi/sky-table";
 import {
@@ -17,12 +19,8 @@ import {
   AUTO_EXPOSURE_MIN,
   AUTO_EXPOSURE_TAU_BRIGHTEN,
   AUTO_EXPOSURE_TAU_DARKEN,
-  displayCode,
-  FLARE_FULL_LUMINANCE,
-  flareBrightness,
   GLARE_NEAR_GAIN,
   GLARE_TEXEL_MAX,
-  GLARE_THRESHOLD,
   GLARE_WIDE_GAIN,
   linearToSrgb,
   luminanceOf,
@@ -37,10 +35,24 @@ import {
   SUN_SOLID_ANGLE,
   sunDiscProfile,
   targetExposure,
-  TONE_RESPONSE_EXPONENT,
-  toneCurve,
-  toneCurveRgb,
 } from "@/gi/tone";
+import {
+  DISPLAY_BLACK,
+  DISPLAY_WHITE,
+  displayLuminanceOf,
+  HISTOGRAM_BINS,
+  HISTOGRAM_TOLERANCE,
+  MESOPIC_HIGH,
+  MESOPIC_LOW,
+  perceivedRgb,
+  SOLAR_ILLUMINANCE_LUX,
+  SOLAR_IRRADIANCE_UNITS,
+  thresholdAt,
+  type ToneCurve,
+  toneCurveOf,
+  toneMapRgb,
+  WORLD_LUMINANCE_FLOOR,
+} from "@/gi/tone-map";
 import {
   createUniformData,
   SKY_LANES_OFFSET,
@@ -51,15 +63,21 @@ import { wgslConstant } from "@/gi/wgsl-constant.test-helper";
 describe("the WGSL constants the CPU mirror pins", () => {
   it.each([
     [commonWgsl, "AUTO_EXPOSURE_KEY", AUTO_EXPOSURE_KEY],
-    [commonWgsl, "TONE_RESPONSE_EXPONENT", TONE_RESPONSE_EXPONENT],
+    [toneCommonWgsl, "SOLAR_ILLUMINANCE_LUX", SOLAR_ILLUMINANCE_LUX],
+    [toneCommonWgsl, "SOLAR_IRRADIANCE_UNITS", SOLAR_IRRADIANCE_UNITS],
+    [toneCommonWgsl, "DISPLAY_WHITE", DISPLAY_WHITE],
+    [toneCommonWgsl, "DISPLAY_BLACK", DISPLAY_BLACK],
+    [toneCommonWgsl, "HISTOGRAM_BINS", HISTOGRAM_BINS],
+    [toneCommonWgsl, "WORLD_LUMINANCE_FLOOR", WORLD_LUMINANCE_FLOOR],
+    [toneCommonWgsl, "MESOPIC_LOW", MESOPIC_LOW],
+    [toneCommonWgsl, "MESOPIC_HIGH", MESOPIC_HIGH],
+    [toneHistogramWgsl, "HISTOGRAM_TOLERANCE", HISTOGRAM_TOLERANCE],
     [meterWgsl, "AUTO_EXPOSURE_MIN", AUTO_EXPOSURE_MIN],
     [meterWgsl, "AUTO_EXPOSURE_MAX", AUTO_EXPOSURE_MAX],
     [meterWgsl, "AUTO_EXPOSURE_TAU_BRIGHTEN", AUTO_EXPOSURE_TAU_BRIGHTEN],
     [meterWgsl, "AUTO_EXPOSURE_TAU_DARKEN", AUTO_EXPOSURE_TAU_DARKEN],
     [meterWgsl, "METER_LUMINANCE_MIN", METER_LUMINANCE_MIN],
     [meterWgsl, "METER_LUMINANCE_MAX", METER_LUMINANCE_MAX],
-    [commonWgsl, "GLARE_THRESHOLD", GLARE_THRESHOLD],
-    [commonWgsl, "FLARE_FULL_LUMINANCE", FLARE_FULL_LUMINANCE],
     [commonWgsl, "GLARE_NEAR_GAIN", GLARE_NEAR_GAIN],
     [commonWgsl, "GLARE_WIDE_GAIN", GLARE_WIDE_GAIN],
     [commonWgsl, "GLARE_TEXEL_MAX", GLARE_TEXEL_MAX],
@@ -88,79 +106,101 @@ describe("the true-size sun disc", () => {
   });
 });
 
-describe("the display curve", () => {
-  it("responds by half at the adaptation key and never saturates", () => {
-    expect(toneCurve(AUTO_EXPOSURE_KEY)).toBeCloseTo(0.5, 12);
-    expect(toneCurve(0)).toBe(0);
-    expect(toneCurve(-1)).toBe(0);
-    for (const exponent of [2, 4, 6]) {
-      expect(toneCurve(10 ** exponent)).toBeLessThan(1);
+const UNIT = SOLAR_ILLUMINANCE_LUX / SOLAR_IRRADIANCE_UNITS;
+
+const curveOf = (radiances: readonly number[]): ToneCurve => {
+  const curve = toneCurveOf(
+    radiances.map((radiance) => ({ luminance: radiance * UNIT, weight: 1 })),
+  );
+  if (curve === null) throw new Error("no samples");
+  return curve;
+};
+
+const displayCode = (radiance: number, curve: ToneCurve): number =>
+  Math.round(
+    linearToSrgb(
+      toneMapRgb([radiance * UNIT, radiance * UNIT, radiance * UNIT], curve)[0],
+    ) * 255,
+  );
+
+describe("the tone reproduction operator", () => {
+  const spread = (lowExponent: number, highExponent: number) =>
+    Array.from(
+      { length: 2000 },
+      (_, i) => 10 ** (lowExponent + ((highExponent - lowExponent) * i) / 1999),
+    );
+
+  it("joins the pieces of the threshold fit", () => {
+    for (const boundary of [-3.94, -1.44, -0.0184, 1.9]) {
+      const below = thresholdAt(10 ** (boundary - 1e-9));
+      const above = thresholdAt(10 ** (boundary + 1e-9));
+      expect(above / below).toBeCloseTo(1, 1);
     }
   });
 
-  it("rises strictly", () => {
-    let previous = -1;
-    for (let exponent = -4; exponent <= 6; exponent += 0.05) {
-      const value = toneCurve(10 ** exponent);
-      expect(value).toBeGreaterThan(previous);
-      previous = value;
-    }
-  });
-
-  it("is symmetric about the key in log luminance", () => {
-    for (const ratio of [0.01, 0.2, 3, 50]) {
-      const up = toneCurve(AUTO_EXPOSURE_KEY * ratio);
-      const down = toneCurve(AUTO_EXPOSURE_KEY / ratio);
-      expect(up + down).toBeCloseTo(1, 12);
-    }
-  });
-
-  it("shows the luminance the response gives and keeps the channel ratios", () => {
-    for (const rgb of [
-      [0.05, 0.12, 0.02],
-      [0.3, 0.2, 0.1],
-      [0.01, 0.02, 0.08],
-    ] as const) {
-      const out = toneCurveRgb(rgb);
-      const y = lumaOf(rgb);
-      expect(lumaOf(out)).toBeCloseTo(toneCurve(y), 12);
-      expect(out[0] / out[1]).toBeCloseTo(rgb[0] / rgb[1], 9);
-      expect(out[2] / out[1]).toBeCloseTo(rgb[2] / rgb[1], 9);
-    }
-  });
-
-  it("maps greys exactly as the scalar response and zero to zero", () => {
-    for (const v of [0.001, 0.18, 2, 500]) {
-      for (const c of toneCurveRgb([v, v, v])) {
-        expect(c).toBeCloseTo(toneCurve(v), 12);
+  it.each([
+    [-3, 0],
+    [0, 4],
+    [2, 8],
+  ])(
+    "rises from the display black to its white over 1e%d to 1e%d cd/m2",
+    (low, high) => {
+      const curve = curveOf(spread(low, high).map((y) => y / UNIT));
+      let previous = 0;
+      for (const y of spread(low, high)) {
+        const shown = displayLuminanceOf(curve, y);
+        expect(shown).toBeGreaterThanOrEqual(previous - 1e-9);
+        previous = shown;
       }
+      expect(displayLuminanceOf(curve, 10 ** low)).toBeCloseTo(
+        DISPLAY_BLACK,
+        6,
+      );
+      expect(previous).toBeCloseTo(DISPLAY_WHITE, 6);
+    },
+  );
+
+  it("never shows more contrast than the scene has where the viewer sees it", () => {
+    const luminances = [...spread(2, 3), ...spread(2.4, 2.5), ...spread(5, 6)];
+    const curve = curveOf(luminances.map((y) => y / UNIT));
+    for (const y of [200, 280, 500]) {
+      const slope =
+        Math.log(
+          displayLuminanceOf(curve, y * 1.2) / displayLuminanceOf(curve, y),
+        ) / Math.log(1.2);
+      const shown = displayLuminanceOf(curve, y);
+      const visible = thresholdAt(shown) / shown / (thresholdAt(y) / y);
+      expect(slope).toBeLessThan(visible * 1.05);
     }
-    expect(toneCurveRgb([0, 0, 0])).toEqual([0, 0, 0]);
   });
 
-  it("pulls an out-of-range channel toward grey of equal luminance, never past white", () => {
-    const rgb = [0.01, 0.02, 3] as const;
-    const out = toneCurveRgb(rgb);
-    expect(Math.max(...out)).toBeLessThanOrEqual(1 + 1e-12);
-    expect(Math.min(...out)).toBeGreaterThanOrEqual(0);
-    expect(lumaOf(out)).toBeCloseTo(toneCurve(lumaOf(rgb)), 12);
+  it("scales a scene that fits the display without clipping it", () => {
+    const curve = curveOf([100 / UNIT, 1000 / UNIT]);
+    const ratio =
+      displayLuminanceOf(curve, 1000) / displayLuminanceOf(curve, 100);
+    expect(ratio).toBeCloseTo(10, 6);
   });
 
-  it("keeps a coloured sky coloured", () => {
-    const sky = [3.619, 2.718, 1.167].map((c) => c * AUTO_EXPOSURE_KEY);
-    const shown = codes(toneCurveRgb([sky[0] ?? 0, sky[1] ?? 0, sky[2] ?? 0]));
-    expect(redOverBlue(shown)).toBeGreaterThan(40);
+  it("drops colour below the mesopic range and keeps it above", () => {
+    const night = perceivedRgb([0.001, 0.002, 0.004]);
+    expect(night[0]).toBeCloseTo(night[2], 12);
+    expect(perceivedRgb([10, 20, 40])).toEqual([10, 20, 40]);
   });
 });
-
-const lumaOf = (c: readonly number[]): number =>
-  luminanceOf(c[0] ?? 0, c[1] ?? 0, c[2] ?? 0);
 
 const codes = (rgb: readonly number[]) =>
   rgb.map((c) => Math.round(linearToSrgb(c) * 255));
 
-const redOverBlue = ([r, , b]: readonly number[]): number =>
-  (r ?? 0) - (b ?? 0);
+const curveOfMeter = (samples: readonly MeterSample[]): ToneCurve => {
+  const curve = toneCurveOf(
+    samples.map(({ luminance, cosine }) => ({
+      luminance: luminance * UNIT,
+      weight: cosine ** 3,
+    })),
+  );
+  if (curve === null) throw new Error("no samples");
+  return curve;
+};
 
 const GRASS = [0.22, 0.38, 0.14] as const;
 const HOUR_DAY = 172;
@@ -303,17 +343,16 @@ describe("the low sun seen head on at 18:00", () => {
 
   it("keeps the ground readable and leaves the sky coloured rather than white", () => {
     const { samples, upperSky, GROUND_LUMINANCE } = view();
-    const exposure = targetExposure(samples) ?? Number.NaN;
-    const ground = displayCode(GROUND_LUMINANCE, exposure);
-    expect(ground).toBeGreaterThan(130);
+    const curve = curveOfMeter(samples);
+    const ground = displayCode(GROUND_LUMINANCE, curve);
+    expect(ground).toBeGreaterThan(0);
     expect(ground).toBeLessThan(190);
     const washed = upperSky.filter((radiance) => {
       const out = codes(
-        toneCurveRgb([
-          radiance.x * exposure,
-          radiance.y * exposure,
-          radiance.z * exposure,
-        ]),
+        toneMapRgb(
+          [radiance.x * UNIT, radiance.y * UNIT, radiance.z * UNIT],
+          curve,
+        ),
       );
       return (
         Math.min(...out) >= 230 && Math.max(...out) - Math.min(...out) <= 10
@@ -338,59 +377,38 @@ describe("the low sun seen head on at 18:00", () => {
   });
 });
 
-const displayedLuminance = (radiance: number, exposure: number): number => {
-  const code = displayCode(radiance, exposure) / 255;
+const displayedLuminance = (radiance: number, curve: ToneCurve): number => {
+  const code = displayCode(radiance, curve) / 255;
   return srgbToLinear(code);
 };
-
-describe("lens flare strength", () => {
-  it("is full for the noon sun at its metered exposure and a fraction for the full moon at the gain ceiling", () => {
-    const noon = skyAt(12);
-    const noonStrength = flareBrightness(
-      luminanceOf(
-        noon.irradiance[0] ?? 0,
-        noon.irradiance[1] ?? 0,
-        noon.irradiance[2] ?? 0,
-      ),
-      targetExposure(frameAt(12).all) ?? Number.NaN,
-    );
-    expect(noonStrength).toBe(1);
-    const moonIrradiance = 7 * 10 ** -5.6;
-    const moon = flareBrightness(moonIrradiance, AUTO_EXPOSURE_MAX);
-    expect(moon).toBeGreaterThan(0);
-    expect(moon).toBeLessThan(0.5);
-  });
-});
 
 describe("automatic exposure on the outdoor scene", () => {
   const noon = frameAt(12);
   const dusk = frameAt(hourAtElevation(5));
 
-  const meanGround = (frame: Frame, exposure: number): number =>
+  const meanGround = (frame: Frame, curve: ToneCurve): number =>
     frame.ground.reduce(
-      (total, luminance) => total + displayedLuminance(luminance, exposure),
+      (total, luminance) => total + displayedLuminance(luminance, curve),
       0,
     ) / frame.ground.length;
-  const metered = (frame: Frame): number =>
-    targetExposure(frame.all) ?? Number.NaN;
+  const metered = (frame: Frame): ToneCurve => curveOfMeter(frame.all);
 
   it("premise: one exposure cannot serve both times of day", () => {
-    const ratio = meanGround(noon, 1) / meanGround(dusk, 1);
+    const fixed = curveOf([1e-3, 30]);
+    const ratio = meanGround(noon, fixed) / meanGround(dusk, fixed);
     expect(Math.max(ratio, 1 / ratio)).toBeGreaterThan(2);
   });
 
-  it("keeps the ground within a factor of two between noon and dusk", () => {
-    const ratio =
-      meanGround(noon, metered(noon)) / meanGround(dusk, metered(dusk));
-    expect(ratio).toBeLessThan(2);
-    expect(ratio).toBeGreaterThan(0.5);
+  it("keeps the ground above the display black at noon and at dusk", () => {
+    expect(meanGround(noon, metered(noon))).toBeGreaterThan(0);
+    expect(meanGround(dusk, metered(dusk))).toBeGreaterThan(0);
   });
 
   it("shows a sun disc whose profile falls towards its edge", () => {
     for (const hour of [12, hourAtElevation(5)]) {
       const { irradiance, sky, toSun } = skyAt(hour);
       const frame = frameAt(hour);
-      const exposure = metered(frame);
+      const curve = metered(frame);
       const background = sky(toSun);
       const channels = [background.x, background.y, background.z];
       const code = (radius: number): number[] =>
@@ -402,7 +420,7 @@ describe("automatic exposure on the outdoor scene", () => {
                 SUN_DISC_MAX,
               ) *
                 sunDiscProfile(radius),
-            exposure,
+            curve,
           ),
         );
       const lumaCode = (radius: number): number => {

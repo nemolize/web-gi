@@ -4,7 +4,7 @@
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
 @group(1) @binding(2) var texEmission: texture_2d<f32>;
 // x = the applied exposure, seeded from the slider; y = 1 once metered; z = seconds since the previous presented frame.
-@group(1) @binding(3) var<storage, read_write> exposureState: array<f32, 4>;
+@group(1) @binding(3) var<storage, read_write> exposureState: array<f32>;
 
 const METER_THREADS: u32 = 16u;
 const METER_STRIDE: u32 = 4u;
@@ -41,16 +41,22 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
         uni.resolution - vec2u(1u),
       );
       let radiance = meteredRadiance(pixel);
+      // Each sample counts by the solid angle it covers, so the metered average is that of the visual field.
+      let ray = viewRay(uni.cam, vec2f((cell.x + 0.5) / METER_GRID * 2.0 - 1.0, 1.0 - (cell.y + 0.5) / METER_GRID * 2.0));
+      let invLength = inverseSqrt(dot(ray, ray));
+      let w = invLength * invLength * invLength;
+      // Each sample lands in the tone histogram as the eye sees it, in cd/m2.
+      let seen = luminance(perceivedRgb(max(radiance, vec3f(0.0)) * LUMINANCE_PER_UNIT));
+      let sampleSlot = TONE_SAMPLE_SLOT + 2u * ((lid.y * METER_STRIDE + j) * u32(METER_GRID) + lid.x * METER_STRIDE + i);
+      let counted = seen > 0.0 && seen < 1e30;
+      exposureState[sampleSlot] = log(max(select(0.0, seen, counted), WORLD_LUMINANCE_FLOOR));
+      exposureState[sampleSlot + 1u] = select(0.0, w, counted);
       let sampleLuminance = luminance(radiance);
       let finite = select(0.0, sampleLuminance, sampleLuminance == sampleLuminance && sampleLuminance < 1e30);
       // No signal (a miss, a culled back face, a non-finite sample) is not metered: it would drag the mean to black and over-expose the rest.
       if (finite < METER_LUMINANCE_MIN) {
         continue;
       }
-      // Each sample counts by the solid angle it covers, so the metered average is that of the visual field.
-      let ray = viewRay(uni.cam, vec2f((cell.x + 0.5) / METER_GRID * 2.0 - 1.0, 1.0 - (cell.y + 0.5) / METER_GRID * 2.0));
-      let invLength = inverseSqrt(dot(ray, ray));
-      let w = invLength * invLength * invLength;
       sum += w * log(clamp(finite, METER_LUMINANCE_MIN, METER_LUMINANCE_MAX));
       weight += w;
     }
@@ -58,6 +64,7 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   sums[slot] = sum;
   weights[slot] = weight;
   workgroupBarrier();
+  storageBarrier();
   for (var stride = METER_SLOTS / 2u; stride > 0u; stride >>= 1u) {
     if (slot < stride) {
       sums[slot] += sums[slot + stride];
@@ -79,5 +86,6 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     let blend = 1.0 - exp(-max(exposureState[2], 0.0) / tau);
     exposureState[0] = select(desired, exp(logPrevious + (logDesired - logPrevious) * blend), metered);
     exposureState[1] = 1.0;
+    buildToneCurve(select(1.0, 1.0 - exp(-max(exposureState[2], 0.0) / AUTO_EXPOSURE_TAU_BRIGHTEN), metered));
   }
 }
