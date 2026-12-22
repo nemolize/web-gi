@@ -185,6 +185,24 @@ describe("the tone reproduction operator", () => {
     expect(g / r).toBeCloseTo(3, 10);
     expect(r / b).toBeCloseTo(2, 10);
   });
+
+  it("shows a moonlit scene darker than the same scene by day", () => {
+    const sceneAt = (level: number) =>
+      toneCurveOf([
+        { luminance: level, weight: 1 },
+        { luminance: 4 * level, weight: 1 },
+      ]);
+    const night = sceneAt(0.01);
+    const day = sceneAt(3000);
+    if (night === null || day === null) throw new Error("no curve");
+    expect(displayLuminanceOf(night, 0.04)).toBeLessThan(
+      displayLuminanceOf(day, 12000) / 2,
+    );
+    expect(displayLuminanceOf(day, 12000)).toBeCloseTo(
+      Math.sqrt(DISPLAY_WHITE * DISPLAY_BLACK) * 2,
+      6,
+    );
+  });
 });
 
 const codes = (rgb: readonly number[]) =>

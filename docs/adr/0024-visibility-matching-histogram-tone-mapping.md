@@ -22,6 +22,13 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
 - Ceiling (eq. 7c, thresholds of table 1): a bin gets no more display range
   than keeps scene contrast from looking stronger than it would in the scene.
 - A scene that fits the display's range is scaled linearly.
+- Dimming: no world luminance shows brighter than `m * L`, with
+  `m = t(Lda) / t(Lwa)` (Ward 1994, as used by Ferwerda et al. 1996) and `t` the
+  thresholds of table 1. `Lda` is half the display's peak. Without it the
+  histogram stretched a moonlit scene over the whole display, brighter than noon.
+  - Deviation: `Lwa` is the log-average of the meter's samples, not the paper's
+    half of the highest luminance, which the sun's disc would set and black out
+    the frame around it.
 - Display: 4 to 125 cd/m2 (Pattanaik et al. 2000, section 4.3).
 
 The curve is built on the CPU from samples read back from the meter, so it
@@ -34,10 +41,12 @@ still metered for glare and the lens flare.
 ## Measured effect
 
 Outdoor facing the sun at 18:00 keeps a coloured sky and visible shadowed
-faces. A full-moon night is visible, with the colours of its surfaces. Noon reads darker and more muted
-than before. In `e2e-tests/auto-exposure.spec.js` the ground at dusk is about
-half as bright as at noon, and the Cornell box wall chroma is about 59 (the
-previous look was asserted above 65).
+faces. A moonlit night at 22:00 is clearly darker than noon and keeps the colours
+of its surfaces; 18:00, 19:00 and noon did not visibly change with the dimming.
+Of the scenes in the menu at their default settings, only Sponza changed (mean
+grey 114 to 78 of 255). In `e2e-tests/auto-exposure.spec.js` the ground at dusk
+is about half as bright as at noon, and the Cornell box wall chroma is about 59
+(the previous look was asserted above 65).
 
 ## The sun's disc on an unjittered pixel
 

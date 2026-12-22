@@ -87,6 +87,33 @@ const trimmed = (
   return counts;
 };
 
+// Caps the curve at the threshold-matched scale (Ferwerda et al. 1996), so a dim scene stays dim.
+// ADR 0024 records why the scene's adaptation is not the paper's.
+const dimmed = (
+  curve: ToneCurve,
+  samples: readonly ToneSample[],
+  logs: readonly number[],
+): ToneCurve => {
+  let sum = 0;
+  let weight = 0;
+  for (const [index, sample] of samples.entries()) {
+    sum += sample.weight * (logs[index] ?? 0);
+    weight += sample.weight;
+  }
+  const scale =
+    thresholdAt(DISPLAY_WHITE / 2) / thresholdAt(Math.exp(sum / weight));
+  const step = (curve.lnMax - curve.lnMin) / HISTOGRAM_BINS;
+  return {
+    ...curve,
+    table: curve.table.map((value, edge) =>
+      Math.min(
+        value,
+        Math.log(DISPLAY_BLACK + scale * Math.exp(curve.lnMin + edge * step)),
+      ),
+    ),
+  };
+};
+
 export const toneCurveOf = (
   samples: readonly ToneSample[],
 ): ToneCurve | null => {
@@ -113,23 +140,31 @@ export const toneCurveOf = (
     // The scene fits: a linear scale, centred in the display range. The axis spans
     // the whole display, so light the meter missed still reaches white.
     const low = (lnMin + lnMax - LN_DISPLAY_RANGE) / 2;
-    return {
-      lnMin: low,
-      lnMax: low + LN_DISPLAY_RANGE,
-      table: Array.from(
-        { length: HISTOGRAM_BINS + 1 },
-        (_, edge) => LN_BLACK + (LN_DISPLAY_RANGE * edge) / HISTOGRAM_BINS,
-      ),
-    };
+    return dimmed(
+      {
+        lnMin: low,
+        lnMax: low + LN_DISPLAY_RANGE,
+        table: Array.from(
+          { length: HISTOGRAM_BINS + 1 },
+          (_, edge) => LN_BLACK + (LN_DISPLAY_RANGE * edge) / HISTOGRAM_BINS,
+        ),
+      },
+      samples,
+      logs,
+    );
   }
   const total = counts.reduce((sum, count) => sum + count, 0);
-  return {
-    lnMin,
-    lnMax,
-    table: cumulative(counts, total).map(
-      (p) => LN_BLACK + LN_DISPLAY_RANGE * p,
-    ),
-  };
+  return dimmed(
+    {
+      lnMin,
+      lnMax,
+      table: cumulative(counts, total).map(
+        (p) => LN_BLACK + LN_DISPLAY_RANGE * p,
+      ),
+    },
+    samples,
+    logs,
+  );
 };
 
 export const displayLuminanceOf = (
