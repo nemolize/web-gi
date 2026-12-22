@@ -29,6 +29,20 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
   - Deviation: `Lwa` is the log-average of the meter's samples, not the paper's
     half of the highest luminance, which the sun's disc would set and black out
     the frame around it.
+- Night: the scale `m` is also held to `a(Lwa) * (Ldmax - Ldmin) / Lwa`, with
+  `a(Y) = 1.03 - 2 / (2 + log10(Y + 1))` (Krawczyk, Myszkowski and Seidel 2005,
+  eq. 11, a key their authors chose empirically). Threshold matching alone keeps
+  detail visible, so a full-moon night read as an overcast evening.
+  - On top of it, `NIGHT_STOPS = 3` stops are taken off, ramped in log
+    luminance across the paper's mesopic range (5.6 to 0.0056 cd/m2). This is a
+    perceptual choice made by eye among 0 to 3 stops, not physics.
+  - Combining the key with the histogram curve is this renderer's own design.
+- Where the trim of eq. 7c collapses although the range is wider than the
+  display's (a peaked histogram, such as a night scene with the moon in view),
+  only the scale above applies and brighter light clips. Centring the range
+  instead showed the whole scene black.
+- Automatic exposure spans the key over the meter's luminance limits (1.8e-4 to
+  1.8e7); the slider covers the same range on a log track.
 - Display: 4 to 125 cd/m2 (Pattanaik et al. 2000, section 4.3).
 
 The curve is built on the CPU from samples read back from the meter, so it
@@ -41,10 +55,11 @@ still metered for glare and the lens flare.
 ## Measured effect
 
 Outdoor facing the sun at 18:00 keeps a coloured sky and visible shadowed
-faces. A moonlit night at 22:00 is clearly darker than noon and keeps the colours
-of its surfaces; 18:00, 19:00 and noon did not visibly change with the dimming.
-Of the scenes in the menu at their default settings, only Sponza changed (mean
-grey 114 to 78 of 255). In `e2e-tests/auto-exposure.spec.js` the ground at dusk
+faces. A moonlit night at 22:00 is far darker than noon (median display code of
+about 16 of 255, against about 120) and keeps the colours of its surfaces. The
+night rule darkens two interiors of the menu at their default settings: Sponza
+(mean grey 80 to 38 of 255) and The White Room (64 to 58); the other scenes move
+by at most 3. In `e2e-tests/auto-exposure.spec.js` the ground at dusk
 is about half as bright as at noon, and the Cornell box wall chroma is about 59
 (the previous look was asserted above 65).
 

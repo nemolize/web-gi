@@ -70,6 +70,11 @@ const FOCUSABLE_CONTROL_SELECTOR =
   'a[href]:not([tabindex="-1"]), button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const DESKTOP_MEDIA_QUERY = "(min-width: 64rem)";
 
+const formatExposure = (exposure: number): string =>
+  exposure >= 1000 || exposure < 0.01
+    ? exposure.toExponential(1)
+    : exposure.toPrecision(3);
+
 export type ControlPanelProps = {
   readonly settings: RenderSettings;
   readonly presentedScene: SelectableScene | null;
@@ -529,27 +534,28 @@ const SettingsSections = memo(
             brightness is on.
           </p>
           <Pinnable id="exposure" label="Exposure">
+            {/* The track is log10: the range spans eleven decades. */}
             <Slider
               label="Exposure"
-              value={
+              value={Math.log10(
                 settings.autoExposure
                   ? clamp(
                       meteredExposure,
                       EXPOSURE_RANGE.min,
                       EXPOSURE_RANGE.max,
                     )
-                  : settings.exposure
-              }
-              shown={
-                settings.autoExposure ? meteredExposure : settings.exposure
-              }
+                  : settings.exposure,
+              )}
+              shown={Math.log10(
+                settings.autoExposure ? meteredExposure : settings.exposure,
+              )}
               disabled={settings.autoExposure}
-              min={EXPOSURE_RANGE.min}
-              max={EXPOSURE_RANGE.max}
-              step={0.05}
-              format={(value) => value.toFixed(2)}
-              onChange={(exposure) => {
-                updateSettings({ exposure });
+              min={Math.log10(EXPOSURE_RANGE.min)}
+              max={Math.log10(EXPOSURE_RANGE.max)}
+              step={0.001}
+              format={(decades) => formatExposure(10 ** decades)}
+              onChange={(decades) => {
+                updateSettings({ exposure: 10 ** decades });
               }}
             />
           </Pinnable>

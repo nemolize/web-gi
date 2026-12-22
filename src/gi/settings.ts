@@ -13,6 +13,7 @@ import {
 import { solarAngles, TOKYO } from "@/gi/sky-model";
 import { STREET_LOW_OCCLUDERS_TIME } from "@/gi/street-low-occluders";
 import { SUNSET_DUNES_TIME } from "@/gi/sunset-dunes";
+import { AUTO_EXPOSURE_MAX, AUTO_EXPOSURE_MIN } from "@/gi/tone";
 
 export const RENDER_MODES = ["restir", "path-traced", "reference"] as const;
 export type RenderMode = (typeof RENDER_MODES)[number];
@@ -93,7 +94,11 @@ export const clampSunAzimuth = (degrees: number): number =>
 export const clampSunElevation = (degrees: number): number =>
   clampTo(SUN_ELEVATION_RANGE, degrees);
 
-export const EXPOSURE_RANGE = { min: 0.1, max: 4 } as const;
+/** What automatic exposure can reach, so the slider can show and take over any metered value. */
+export const EXPOSURE_RANGE = {
+  min: AUTO_EXPOSURE_MIN,
+  max: AUTO_EXPOSURE_MAX,
+} as const;
 export const SUN_DAY_RANGE = { min: 1, max: 365 } as const;
 export const SUN_HOUR_RANGE = { min: 0, max: 24 } as const;
 

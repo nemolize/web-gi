@@ -133,12 +133,13 @@ describe("the tone reproduction operator", () => {
   });
 
   it.each([
-    [-3, 0],
-    [0, 4],
-    [2, 8],
+    // The third figure is the top of the curve: a night stops short of the white.
+    [-3, 0, 33.57],
+    [0, 4, DISPLAY_WHITE],
+    [2, 8, DISPLAY_WHITE],
   ])(
-    "rises from the display black to its white over 1e%d to 1e%d cd/m2",
-    (low, high) => {
+    "rises from the display black over 1e%d to 1e%d cd/m2",
+    (low, high, top) => {
       const curve = curveOf(spread(low, high).map((y) => y / UNIT));
       let previous = 0;
       for (const y of spread(low, high)) {
@@ -150,7 +151,7 @@ describe("the tone reproduction operator", () => {
         DISPLAY_BLACK,
         6,
       );
-      expect(previous).toBeCloseTo(DISPLAY_WHITE, 6);
+      expect(previous).toBeCloseTo(top, 2);
     },
   );
 
@@ -173,6 +174,32 @@ describe("the tone reproduction operator", () => {
     const ratio =
       displayLuminanceOf(curve, 1000) / displayLuminanceOf(curve, 100);
     expect(ratio).toBeCloseTo(10, 6);
+  });
+
+  it.each([
+    // Lwa, display cd/m2 of Lwa: 4 + scale * Lwa, worked by hand from table 1 and eq. 11 of Krawczyk et al.
+    [0.001, 4.249],
+    [0.02, 4.761],
+  ])("darkens a night of %d cd/m2", (level, shown) => {
+    const curve = toneCurveOf([{ luminance: level, weight: 1 }]);
+    if (curve === null) throw new Error("no curve");
+    expect(displayLuminanceOf(curve, level)).toBeCloseTo(shown, 2);
+  });
+
+  it("keeps the ground when the moon's disc comes into view", () => {
+    const ground = spread(-2.4, -1.8).map((luminance) => ({
+      luminance,
+      weight: 1,
+    }));
+    const without = toneCurveOf(ground);
+    const withMoon = toneCurveOf([...ground, { luminance: 120, weight: 1 }]);
+    if (without === null || withMoon === null) throw new Error("no curve");
+    for (const y of [0.005, 0.01, 0.015]) {
+      expect(
+        displayLuminanceOf(withMoon, y) / displayLuminanceOf(without, y),
+      ).toBeCloseTo(1, 1);
+    }
+    expect(displayLuminanceOf(withMoon, 120)).toBeCloseTo(DISPLAY_WHITE, 6);
   });
 
   it("keeps a moonlit surface's colour", () => {

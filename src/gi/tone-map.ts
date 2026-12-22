@@ -11,6 +11,11 @@ export const DISPLAY_BLACK = 4;
 export const HISTOGRAM_BINS = 100;
 const HISTOGRAM_TOLERANCE = 0.025;
 export const WORLD_LUMINANCE_FLOOR = 1e-4;
+/** The mesopic range in cd/m2 (Larson et al., section 5.2). */
+const MESOPIC_TOP = 5.6;
+const MESOPIC_BOTTOM = 0.0056;
+/** A perceptual choice, not physics: extra exposure stops that make night read as night (ADR 0024). */
+const NIGHT_STOPS = 3;
 
 export type Rgb = readonly [number, number, number];
 
@@ -87,7 +92,24 @@ const trimmed = (
   return counts;
 };
 
-// Caps the curve at the threshold-matched scale (Ferwerda et al. 1996), so a dim scene stays dim.
+const dimmingScale = (lwa: number): number => {
+  const key = 1.03 - 2 / (2 + Math.log10(lwa + 1));
+  const night = Math.min(
+    Math.max(
+      Math.log(MESOPIC_TOP / lwa) / Math.log(MESOPIC_TOP / MESOPIC_BOTTOM),
+      0,
+    ),
+    1,
+  );
+  return (
+    Math.min(
+      thresholdAt(DISPLAY_WHITE / 2) / thresholdAt(lwa),
+      (key * (DISPLAY_WHITE - DISPLAY_BLACK)) / lwa,
+    ) *
+    2 ** (-NIGHT_STOPS * night)
+  );
+};
+
 // ADR 0024 records why the scene's adaptation is not the paper's.
 const dimmed = (
   curve: ToneCurve,
@@ -100,8 +122,7 @@ const dimmed = (
     sum += sample.weight * (logs[index] ?? 0);
     weight += sample.weight;
   }
-  const scale =
-    thresholdAt(DISPLAY_WHITE / 2) / thresholdAt(Math.exp(sum / weight));
+  const scale = dimmingScale(Math.exp(sum / weight));
   const step = (curve.lnMax - curve.lnMin) / HISTOGRAM_BINS;
   return {
     ...curve,
@@ -132,11 +153,9 @@ export const toneCurveOf = (
     );
     histogram[bin] = (histogram[bin] ?? 0) + weight;
   }
-  const counts =
-    lnMax - lnMin > LN_DISPLAY_RANGE
-      ? trimmed(histogram, lnMin, binWidth)
-      : null;
-  if (counts === null) {
+  const fits = lnMax - lnMin <= LN_DISPLAY_RANGE;
+  const counts = fits ? null : trimmed(histogram, lnMin, binWidth);
+  if (fits) {
     // The scene fits: a linear scale, centred in the display range. The axis spans
     // the whole display, so light the meter missed still reaches white.
     const low = (lnMin + lnMax - LN_DISPLAY_RANGE) / 2;
@@ -153,14 +172,20 @@ export const toneCurveOf = (
       logs,
     );
   }
-  const total = counts.reduce((sum, count) => sum + count, 0);
+  // The trim can collapse on a peaked histogram with a wide range (a dark scene around the moon).
+  // Centring the range would then black the scene out, so only the threshold-matched cap applies.
+  const shape =
+    counts === null
+      ? new Array<number>(HISTOGRAM_BINS + 1).fill(Math.log(DISPLAY_WHITE))
+      : cumulative(
+          counts,
+          counts.reduce((sum, count) => sum + count, 0),
+        ).map((p) => LN_BLACK + LN_DISPLAY_RANGE * p);
   return dimmed(
     {
       lnMin,
       lnMax,
-      table: cumulative(counts, total).map(
-        (p) => LN_BLACK + LN_DISPLAY_RANGE * p,
-      ),
+      table: shape,
     },
     samples,
     logs,

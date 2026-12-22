@@ -4,8 +4,9 @@
 export { luminanceOf, type Rgb } from "@/gi/tone-map";
 
 export const AUTO_EXPOSURE_KEY = 0.18;
-export const AUTO_EXPOSURE_MIN = 0.01;
-export const AUTO_EXPOSURE_MAX = 1e4;
+/** The exposures that bring the meter's brightest and dimmest luminance to the key. */
+export const AUTO_EXPOSURE_MIN = 1.8e-4;
+export const AUTO_EXPOSURE_MAX = 1.8e7;
 /** Chosen empirically, no fixed source; 0.2 s equals the old 8%-per-frame blend at 60 fps. */
 export const AUTO_EXPOSURE_TAU_BRIGHTEN = 0.2;
 export const AUTO_EXPOSURE_TAU_DARKEN = 1;
