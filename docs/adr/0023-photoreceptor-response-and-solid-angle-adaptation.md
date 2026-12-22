@@ -21,7 +21,9 @@ saturation at the adaptation luminance, per channel:
 
 `R = x^n / (1 + x^n)`, `x = (exposure * C) / AUTO_EXPOSURE_KEY`, `n = 0.73`.
 
-`n = 0.73` is Hunt's value as used by Pattanaik et al. (2000); the solid angle
+`n = 0.73` is Hunt's value, a slight reduction of the cellular measurements of
+Valeton and van Norren (Pattanaik et al., "Time-Dependent Visual Adaptation for
+Fast Realistic Image Display", SIGGRAPH 2000, section 4.1.1). The solid angle
 weight follows from perspective projection. A frame turned upside down meters
 the same exposure. Temporal adaptation (ADR for PR 697), glare and the lens
 flare are unchanged and still work on exposed radiance.
@@ -31,9 +33,16 @@ curve never reaches 1, so the sun disc is the only thing that clips to white.
 
 ## Not physical, and what follows
 
-- Half saturation equals `A`: a simplification, not unique physiologically.
-- `R` is written straight to the display as linear light. A viewer adapted to
-  the display would restore some of the contrast the flat curve gives up; the
+- Half saturation equals `A`. In the sources it is not: Pattanaik et al. (2000,
+  eqs. 4-5, from Hunt) compute it from the adaptation luminance in cd/m2 and
+  it grows roughly as `A^(2/3)` in the photopic range; Reinhard and Devlin
+  (2005, eq. 1) use `(f * A)^m` with `m` between 0.2 and 0.9 and apply `m` to
+  the half saturation only, not to the input, choosing `m` from the image's key
+  "for engineering purposes". `σ = A` is a simplification of both.
+- The display step is missing: Pattanaik et al. (section 3.2) note that a
+  viewer adapted to a display wants more contrast than the raw response, and
+  invert the response at the display's adaptation instead of showing `R`
+  directly. Here `R` is written straight to the display as linear light, so the
   result reads softer and hazier than the old curve.
 - Radiance has no absolute unit (ADR 0015), so `AUTO_EXPOSURE_KEY` stays a
   relative unit, not a calibrated one.
