@@ -19,7 +19,7 @@ display-only. It travels in `Uniforms.flags` (four bits from
 
 The spikes are the sun's exposed irradiance (`flareState[1]`, uncapped: the
 cap on the drawn disc's radiance does not apply) times the flare strength (`flareState[0].z`: the
-above-threshold share of the disc times the frame-edge fade) times the PSF of a
+profile-weighted unblocked share of the disc times the frame-edge fade) times the PSF of a
 regular N-gon (`shaders/lens-flare.wgsl`,
 mirrored by `lens-flare.ts`):
 

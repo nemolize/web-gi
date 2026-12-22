@@ -9,7 +9,7 @@
 /** The flare is full strength while the sun is this far inside the frame (NDC), and gone at the edge. */
 const FLARE_FADE_START: f32 = 0.7;
 
-/** A disc sample is unblocked when the image holds at least this share of what the unblocked disc draws there: the margin covers rounding to a texel, not a blocker, which holds almost none of it. */
+/** A disc sample is unblocked when the image holds at least this share of what the unblocked disc draws there: the margin covers the texel's own filtering, not a blocker, which holds almost none of it. */
 const DISC_VISIBLE_FRACTION: f32 = 0.5;
 
 var<workgroup> seen: array<f32, 64>;
@@ -23,6 +23,12 @@ fn exposedRadiance(pixel: vec2u) -> vec3f {
   return (color * textureLoad(texAlbedo, pixel, 0).xyz + textureLoad(texEmission, pixel, 0).xyz) * uni.exposure;
 }
 
+/** The drawn disc's radial profile at `offset` pixels from its centre (`primarySkyRadiance`), 0 outside the disc. */
+fn discProfile(offset: vec2f, radius: f32) -> f32 {
+  let outward = dot(offset, offset) / (radius * radius);
+  return select(0.0, pow(1.0 - outward, SUN_DISC_PROFILE_POWER), outward < 1.0);
+}
+
 @compute @workgroup_size(8, 8)
 fn main(@builtin(local_invocation_id) lid: vec3u) {
   let slot = lid.y * 8u + lid.x;
@@ -31,7 +37,8 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   let ndc = max(abs(projected.x - 0.5), abs(projected.y - 0.5)) * 2.0;
   let resolution = vec2f(uni.resolution);
   let sunTanRadius = sqrt(1.0 - SUN_COS_RADIUS * SUN_COS_RADIUS) / SUN_COS_RADIUS;
-  let radiusPixels = max(sunTanRadius / camTanHalfFov(uni.cam) * resolution.y * 0.5, 1.5);
+  let trueRadius = sunTanRadius / camTanHalfFov(uni.cam) * resolution.y * 0.5;
+  let radiusPixels = max(trueRadius, 1.5);
   let offset = ((vec2f(lid.xy) + 0.5) / 4.0 - vec2f(1.0)) * radiusPixels;
   let inside = projected.z > 0.5 && lit && length(offset) <= radiusPixels;
   let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
@@ -39,11 +46,11 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   var hit = 0.0;
   var weight = 0.0;
   if (inside) {
-    let pixel = vec2u(clamp(projected.xy * resolution + offset, vec2f(0.0), resolution - vec2f(1.0)));
-    let outward = dot(offset, offset) / (radiusPixels * radiusPixels);
-    weight = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
-    let drawn = luminance(min(discRadiance, vec3f(SUN_DISC_MAX))) * weight * uni.exposure;
-    hit = select(0.0, weight, luminance(exposedRadiance(pixel)) >= drawn * DISC_VISIBLE_FRACTION);
+    let point = clamp(projected.xy * resolution + offset, vec2f(0.0), resolution - vec2f(1.0));
+    weight = discProfile(offset, trueRadius);
+    let toPixelCentre = floor(point) + 0.5 - projected.xy * resolution;
+    let drawn = luminance(min(discRadiance, vec3f(SUN_DISC_MAX))) * discProfile(toPixelCentre, trueRadius) * uni.exposure;
+    hit = select(0.0, weight, luminance(exposedRadiance(vec2u(point))) >= drawn * DISC_VISIBLE_FRACTION);
   }
   seen[slot] = hit;
   counted[slot] = weight;
