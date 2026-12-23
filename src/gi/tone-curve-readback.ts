@@ -1,4 +1,5 @@
 import {
+  displayLuminanceOf,
   HISTOGRAM_BINS,
   type ToneCurve,
   toneCurveOf,
@@ -20,17 +21,23 @@ const samplesOf = (pairs: Float32Array): ToneSample[] => {
   return samples;
 };
 
+// Blends what both curves show at the same luminance. Blending the tables entry by entry mixes
+// different luminances once the ranges differ, which flashed the frame as the moon came into view.
 export const easeToneCurve = (
   from: ToneCurve | null,
   to: ToneCurve,
   blend: number,
 ): ToneCurve => {
   if (from === null) return to;
-  const mix = (a: number, b: number): number => a + (b - a) * blend;
+  const step = (to.lnMax - to.lnMin) / HISTOGRAM_BINS;
   return {
-    lnMin: mix(from.lnMin, to.lnMin),
-    lnMax: mix(from.lnMax, to.lnMax),
-    table: to.table.map((value, edge) => mix(from.table[edge] ?? value, value)),
+    ...to,
+    table: to.table.map((value, edge) => {
+      const before = Math.log(
+        displayLuminanceOf(from, Math.exp(to.lnMin + edge * step)),
+      );
+      return before + (value - before) * blend;
+    }),
   };
 };
 
