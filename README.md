@@ -182,9 +182,9 @@ gh actions-lock --verify
 ```
 
 After changing a `uses:` reference, run `gh actions-lock` to regenerate the
-lockfile and commit it. Renovate does not rewrite action tags to SHAs here
-(`pinDigests` is off for GitHub Actions), and a bump that leaves the lockfile
-stale fails the verify step.
+lockfile and commit it. Renovate does not rewrite the tags of actions the
+lockfile covers to SHAs, and a bump that leaves the lockfile stale fails the
+verify step.
 
 Container images are outside the lockfile: the Playwright image in
 `.github/workflows/ci.yml` is pinned by version tag and registry digest.
