@@ -1,3 +1,4 @@
+import { moonDisc } from "@/gi/moon-disc";
 import type { Scene } from "@/gi/scene";
 import { scenePrototypes, sunDirection } from "@/gi/scene";
 import {
@@ -20,7 +21,9 @@ export const SKY_LUT_OFFSET = 304;
 /** Left 0 unless metered; the display shader then shows the exposed radiance linearly. */
 export const TONE_CURVE_OFFSET = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
 const TONE_CURVE_BYTES = 16 * 27;
-export const UNIFORM_BYTES = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
+export const MOON_LANES_OFFSET = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
+
+export const UNIFORM_BYTES = MOON_LANES_OFFSET + 16 * 3;
 
 export const SKY_LANES_OFFSET = 224;
 
@@ -49,20 +52,28 @@ export const writeSkyAndSun = (
   settings: SkyLightSettings,
 ): void => {
   const lane = (
+    offset: number,
     index: number,
     x: number,
     y: number,
     z: number,
     w = 0,
   ): void => {
-    const base = SKY_LANES_OFFSET + index * 16;
+    const base = offset + index * 16;
     view.setFloat32(base, x, true);
     view.setFloat32(base + 4, y, true);
     view.setFloat32(base + 8, z, true);
     view.setFloat32(base + 12, w, true);
   };
   const { horizon, zenith, atmosphere } = scene.sky;
-  lane(0, horizon.x, horizon.y, horizon.z, atmosphere ? 1 : 0);
+  lane(
+    SKY_LANES_OFFSET,
+    0,
+    horizon.x,
+    horizon.y,
+    horizon.z,
+    atmosphere ? 1 : 0,
+  );
   let toSun = sunDirection(
     clampSunAzimuth(settings.sunAzimuthDeg),
     clampSunElevation(settings.sunElevationDeg),
@@ -79,10 +90,25 @@ export const writeSkyAndSun = (
       light.table.length,
     ).set(light.table);
     visible = light.visible;
+    const moon = moonDisc(scene.sun.irradiance, settings);
+    const holdsLight = light.body === "moon" ? 1 : 0;
+    const { direction, radiance, toSun: moonToSun } = moon;
+    lane(
+      MOON_LANES_OFFSET,
+      0,
+      direction.x,
+      direction.y,
+      direction.z,
+      holdsLight,
+    );
+    lane(MOON_LANES_OFFSET, 1, radiance.x, radiance.y, radiance.z);
+    lane(MOON_LANES_OFFSET, 2, moonToSun.x, moonToSun.y, moonToSun.z);
+  } else {
+    for (const index of [0, 1, 2]) lane(MOON_LANES_OFFSET, index, 0, 0, 0);
   }
-  lane(2, toSun.x, toSun.y, toSun.z);
-  lane(1, zenith.x, zenith.y, zenith.z);
-  lane(3, irradiance.x, irradiance.y, irradiance.z, visible);
+  lane(SKY_LANES_OFFSET, 2, toSun.x, toSun.y, toSun.z);
+  lane(SKY_LANES_OFFSET, 1, zenith.x, zenith.y, zenith.z);
+  lane(SKY_LANES_OFFSET, 3, irradiance.x, irradiance.y, irradiance.z, visible);
 };
 
 /** `toneRange` then `toneTable` of the uniforms; without a curve only the built flag is cleared. */

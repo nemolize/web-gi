@@ -18,6 +18,10 @@ weighted by solid angle), the sun on a tie, compared only while the sun is below
 the horizon. The moon's position is the ecliptic point at its elongation from
 the sun; its brightness is `10^-5.6` of the sun's times Allen's phase law.
 
+The one-body choice covers lighting and scattering only. The moon's disc is
+drawn on its own, at any time of day, as a sphere lit by the sun with the
+Lommel-Seeliger law and scaled to Allen's irradiance.
+
 Automatic exposure is widened to reach it: the metering floor goes from 1e-4 to
 1e-8 and the gain ceiling from 1000 to 1e4. A moonlit ground is about 3e-6
 radiance, so a gain of 1e4 shows it at about 0.03: dim but visible. The ceiling
@@ -52,12 +56,19 @@ These approximate a real moon and are deliberate:
   with its true age given, the direction is off by about 6 degrees at the median
   and up to 13. The date slider has no year, so it cannot fix the orbit's phase
   that eccentricity and inclination depend on.
-- The disc is full whatever the phase: no crescent shape, no earthshine, no stars.
+- No earthshine (#709), surface markings or stars, and the disc does not hide
+  the sun (no eclipses).
+- Allen's law is fitted up to about 150 degrees; past it the disc keeps the
+  reflectance it has there, so the thinning crescent's radiance stays finite.
+  The disc then carries less than the irradiance the moon gives as the light.
+- While the sun holds the slot, a mirror shows the moon's disc to the camera but
+  not to light that has already bounced off a diffuse surface, and the moon has
+  no lens flare.
 - The frame buffers that hold unexposed radiance (`rgba16float`: TAA history,
   illumination, a-trous) quantise moonlight to f16 subnormal steps (about 6e-8),
   which can band at the highest gains; pre-exposing them is not done here.
-- Allen's law is fitted to phase angles up to about 150 degrees; near new moon
-  it gives about 3e-4 of full, which is still dark.
+- As the light, near new moon, Allen's law gives about 3e-4 of full, which is
+  still dark.
 - Where the sun and moon skies are nearly equal the choice can step the sky by
   a small amount as the time slider crosses the crossover; the brightness is
   continuous there by construction, the hue and direction are not.

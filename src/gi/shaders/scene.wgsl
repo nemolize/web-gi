@@ -435,9 +435,25 @@ fn sunDiscClipped(dir: vec3f) -> bool {
   return uni.sunIrradiance.w < 1.0 && dir.y < 0.0;
 }
 
+/** The moon as a lit sphere (Lommel-Seeliger), so its phase and the tilt of its terminator follow from the geometry. */
+fn moonDiscRadiance(dir: vec3f) -> vec3f {
+  let moon = uni.moonDirection.xyz;
+  let cosine = dot(dir, moon);
+  if (cosine <= SUN_COS_RADIUS || dir.y < 0.0) {
+    return vec3f(0.0);
+  }
+  let across = (dir - moon * cosine) / sqrt(1.0 - SUN_COS_RADIUS * SUN_COS_RADIUS);
+  let mu = sqrt(max(1.0 - dot(across, across), 0.0));
+  let mu0 = dot(across - moon * mu, uni.moonToSun.xyz);
+  if (mu0 <= 0.0) {
+    return vec3f(0.0);
+  }
+  return uni.moonRadiance.xyz * (mu0 / (mu0 + mu));
+}
+
 fn sunDisc(dir: vec3f) -> vec3f {
   let cosine = dot(dir, uni.sunDirection.xyz);
-  if (cosine <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
+  if (uni.moonDirection.w > 0.5 || cosine <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
     return vec3f(0.0);
   }
   let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
@@ -447,7 +463,7 @@ fn sunDisc(dir: vec3f) -> vec3f {
 }
 
 fn primarySkyRadiance(dir: vec3f) -> vec3f {
-  return skyRadiance(dir) + sunDisc(dir);
+  return skyRadiance(dir) + sunDisc(dir) + moonDiscRadiance(dir);
 }
 
 /**
@@ -455,6 +471,9 @@ fn primarySkyRadiance(dir: vec3f) -> vec3f {
  * sun's irradiance (the display profile above holds about 1/7 of it), and uncapped.
  */
 fn sunDiscEnergy(dir: vec3f) -> vec3f {
+  if (uni.moonDirection.w > 0.5) {
+    return moonDiscRadiance(dir);
+  }
   if (dot(dir, uni.sunDirection.xyz) <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
     return vec3f(0.0);
   }
