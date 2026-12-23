@@ -66,8 +66,7 @@ is about half as bright as at noon, and the Cornell box wall chroma is about 59
 ## The sun's disc on an unjittered pixel
 
 A pixel centre that is not jittered (the G-buffer, and TAA while the camera
-moves) averages the sun's disc over its area, and the lens flare's visibility
-test compares against the same average.
+moves) averages the sun's disc over its area.
 
 Area of the white region around the sun on a 390x292 view while panning, in
 pixels, over 10 frames (at rest: 627 to 705):
