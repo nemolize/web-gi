@@ -27,10 +27,28 @@ export const lommelSeeligerPhase = (phaseAngleDeg: number): number => {
   return 1 - Math.sin(half) * Math.tan(half) * Math.log(1 / Math.tan(half / 2));
 };
 
+/** NASA Earth fact sheet: visual geometric albedo and mean radius. */
+const EARTH_GEOMETRIC_ALBEDO = 0.434;
+const EARTH_RADIUS_KM = 6371;
+const MOON_DISTANCE_KM = 384400;
+
+/** Earthlight on the moon relative to sunlight: the Earth as a Lambert sphere, in the phase opposite to the moon's. */
+export const earthshineRatio = (moonPhaseAngle: number): number => {
+  const earthPhase = ((180 - moonPhaseAngle) * Math.PI) / 180;
+  const lambert =
+    (Math.sin(earthPhase) + (Math.PI - earthPhase) * Math.cos(earthPhase)) /
+    Math.PI;
+  return (
+    EARTH_GEOMETRIC_ALBEDO * (EARTH_RADIUS_KM / MOON_DISTANCE_KM) ** 2 * lambert
+  );
+};
+
 export type MoonDisc = {
   readonly direction: Vec3;
   /** Multiplies the shader's `mu0 / (mu0 + mu)` to give radiance. */
   readonly radianceScale: Vec3;
+  /** Added to that law over the whole disc: the Earth lies towards the viewer, so its light reflects evenly. */
+  readonly earthshine: number;
   readonly toSun: Vec3;
 };
 
@@ -54,7 +72,8 @@ export const moonDisc = (
 ): MoonDisc => {
   const { sunDayOfYear, sunHour, moonAgeDays } = settings;
   const moon = lunarAngles(sunDayOfYear, sunHour, moonAgeDays, settings);
-  const fitted = Math.min(moonPhaseAngleDeg(moonAgeDays), PHASE_LAW_MAX_DEG);
+  const phaseAngle = moonPhaseAngleDeg(moonAgeDays);
+  const fitted = Math.min(phaseAngle, PHASE_LAW_MAX_DEG);
   // At full phase the law is 1/2 everywhere, hence the 2.
   const reflectance =
     (2 * FULL_MOON_TO_SUN_RATIO * moonPhaseFactor(fitted)) /
@@ -74,6 +93,10 @@ export const moonDisc = (
   return {
     direction: sunDirection(moon.azimuthDeg, moon.elevationDeg),
     radianceScale: scale(transmitted, reflectance),
+    // Full-phase radiance, ratio * E / solid angle, dimmed to earthlight.
+    earthshine:
+      (earthshineRatio(phaseAngle) * lommelSeeligerPhase(fitted)) /
+      (2 * moonPhaseFactor(fitted)),
     toSun: unclampedSunDirection(settings),
   };
 };

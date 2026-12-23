@@ -56,8 +56,10 @@ These approximate a real moon and are deliberate:
   with its true age given, the direction is off by about 6 degrees at the median
   and up to 13. The date slider has no year, so it cannot fix the orbit's phase
   that eccentricity and inclination depend on.
-- No earthshine (#709), surface markings or stars, and the disc does not hide
-  the sun (no eclipses).
+- Earthshine takes the Earth as a Lambert sphere of one geometric albedo (NASA
+  Earth fact sheet), with the sunlight's colour, and lights the disc only, not
+  the ground. No surface markings or stars, and the disc does not hide the sun
+  (no eclipses).
 - Allen's law is fitted up to about 150 degrees; past it the disc keeps the
   reflectance it has there, so the thinning crescent's radiance stays finite.
   The disc then carries less than the irradiance the moon gives as the light.

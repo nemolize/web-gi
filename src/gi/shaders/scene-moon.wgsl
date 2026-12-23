@@ -8,8 +8,9 @@ fn moonDiscRadiance(dir: vec3f) -> vec3f {
   let across = (dir - moon * cosine) / sqrt(1.0 - SUN_COS_RADIUS * SUN_COS_RADIUS);
   let mu = sqrt(max(1.0 - dot(across, across), 0.0));
   let mu0 = dot(across - moon * mu, uni.moonToSun.xyz);
-  if (mu0 <= 0.0) {
-    return vec3f(0.0);
+  var sunlit = 0.0;
+  if (mu0 > 0.0) {
+    sunlit = mu0 / (mu0 + mu);
   }
-  return uni.moonRadianceScale.xyz * (mu0 / (mu0 + mu));
+  return uni.moonRadianceScale.xyz * (sunlit + uni.moonRadianceScale.w);
 }

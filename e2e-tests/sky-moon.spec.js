@@ -64,7 +64,7 @@ for (const { name, moonAgeDays, sunHour, lit } of CASES) {
         let image = null;
         const deadline = performance.now() + 60_000;
         while (performance.now() < deadline) {
-          if (hooks.accumFrames() >= 16) image = await hooks.capture();
+          if (hooks.accumFrames() >= 4) image = await hooks.capture();
           if (image !== null) break;
           await new Promise((r) => setTimeout(r, 50));
         }

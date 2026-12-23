@@ -8,7 +8,7 @@ import {
   moonPhaseFactor,
   SYNODIC_MONTH_DAYS,
 } from "@/gi/moon";
-import { lommelSeeligerPhase, moonDisc } from "@/gi/moon-disc";
+import { earthshineRatio, lommelSeeligerPhase, moonDisc } from "@/gi/moon-disc";
 import { buildScene } from "@/gi/scene";
 import { DEFAULT_SETTINGS, sunTimePatch } from "@/gi/settings";
 import { SUN_SOLID_ANGLE } from "@/gi/tone";
@@ -112,6 +112,30 @@ describe("moon disc", () => {
     expect(radianceScale.x).toBeGreaterThan(0);
   });
 
+  it("lights a new moon with a full Earth, about 1.2e-4 of sunlight", () => {
+    expect(earthshineRatio(180)).toBeCloseTo(1.19e-4, 6);
+    expect(earthshineRatio(0)).toBeCloseTo(0, 12);
+    expect(earthshineRatio(90)).toBeCloseTo(earthshineRatio(180) / Math.PI, 12);
+  });
+
+  it("adds earthlight as the full moon's radiance times its share of sunlight", () => {
+    const settings = { ...DEFAULT_SETTINGS, sunHour: 14, moonAgeDays: 4 };
+    const { radianceScale, earthshine, direction } = moonDisc(
+      INCIDENT,
+      settings,
+    );
+    const transmitted = sunIrradianceAtGround(
+      atmosphereModel(),
+      Math.asin(direction.y) / RAD,
+      INCIDENT,
+    );
+    const phaseAngle = 180 - (360 * 4) / SYNODIC_MONTH_DAYS;
+    expect(
+      (radianceScale.x * earthshine) /
+        ((transmitted.x * FULL_MOON_TO_SUN_RATIO) / SUN_SOLID_ANGLE),
+    ).toBeCloseTo(earthshineRatio(phaseAngle), 8);
+  });
+
   it("is dark below the horizon", () => {
     const { radianceScale } = moonDisc(INCIDENT, {
       ...DEFAULT_SETTINGS,
@@ -143,13 +167,13 @@ describe("moon lanes of the uniforms", () => {
     [0, 1],
   ])("writes the disc at %i h with the light-holder flag %i", (hour, flag) => {
     const { lanes, settings } = moonLanes("outdoor", hour);
-    const { direction, radianceScale, toSun } = moonDisc(
+    const { direction, radianceScale, earthshine, toSun } = moonDisc(
       buildScene("outdoor").sun.irradiance,
       settings,
     );
     const expected = [
       [direction.x, direction.y, direction.z, flag],
-      [radianceScale.x, radianceScale.y, radianceScale.z, 0],
+      [radianceScale.x, radianceScale.y, radianceScale.z, earthshine],
       [toSun.x, toSun.y, toSun.z, 0],
     ];
     expect(lanes).toEqual(

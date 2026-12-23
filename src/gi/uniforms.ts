@@ -67,8 +67,8 @@ const writeMoonDisc = (
     moon?.toSun ?? zero,
   ];
   lanes.forEach(({ x, y, z }, index) => {
-    const holds = index === 0 && moon?.holdsLight === true;
-    lane(MOON_LANES_OFFSET, index, x, y, z, holds ? 1 : 0);
+    const w = [moon?.holdsLight === true ? 1 : 0, moon?.earthshine ?? 0, 0];
+    lane(MOON_LANES_OFFSET, index, x, y, z, w[index]);
   });
 };
 
