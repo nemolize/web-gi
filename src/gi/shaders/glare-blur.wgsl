@@ -33,7 +33,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var weightSum = 0.0;
   for (var d = -radius; d <= radius; d++) {
     let weight = exp(-0.5 * f32(d * d) / (sigma * sigma));
-    sum += weight * textureLoad(src, clamp(texel + axis * d, vec2i(0), limit), 0).xyz;
+    // Nothing is known past the frame: repeating the edge there would brighten a lamp cut by it.
+    let at = texel + axis * d;
+    if (all(at >= vec2i(0)) && all(at <= limit)) {
+      sum += weight * textureLoad(src, at, 0).xyz;
+    }
     weightSum += weight;
   }
   textureStore(dst, gid.xy, vec4f(sum / weightSum, 1.0));
