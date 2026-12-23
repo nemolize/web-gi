@@ -67,15 +67,25 @@ atmosphere. A full moon now flares as it does in a long exposure at night, and
 a noon sun's spikes are about three times as strong as before (its ghosts are
 weaker, below).
 
-`visible` is the only other factor, and it no longer depends on brightness: it
-is the share of the disc's area (samples counted equally) whose pixel holds at
-least `DISC_VISIBLE_FRACTION` of what the unblocked disc draws there
-(`glare-flare.wgsl`). A sun partly below the horizon is not drawn there, so
-those samples fail and the share follows the area `flareState[1]` was divided
-by. The earlier test counted pixels above a fixed luminance, which gave about
-0.6 at the full-moon estimate and stepped as exposure settled. Near the limb
-the drawn disc is dim, so a lit blocker can pass those few samples; a fully
-blocked sun keeps a small residue of flare.
+`visible` is the only other factor: the share of the disc's solid angle that a
+camera ray sees (`glare-flare.wgsl`). 64 `traceScenePrimary` rays, uniform over
+the disc in antipodal pairs, run once a frame, so it is the same in every
+render mode and at every resolution. A sun partly below the horizon is not
+drawn there, so those rays count as blocked and the share follows the area
+`flareState[1]` was divided by. Glass, water and mirrors block, because the
+renderer draws no disc through glass and a reflection is not at the sun's
+screen position. A partly covered disc changes in steps of 1/64.
+
+The earlier tests read the rendered image instead. Counting pixels above a
+fixed luminance depended on exposure. Counting pixels that held at least half
+of what the unblocked disc draws let a blocker's own brightness pass where the
+drawn disc is dim: a fully covered sun kept a strength of 0.38 in the
+`outdoor` scene ([#704](https://github.com/nemolize/web-gi/issues/704)). A
+G-buffer depth test was rejected too: reference mode writes no G-buffer, and it
+would tie the share to the pixel grid.
+
+Making the flare respond to every bright pixel, through glass included, is
+[#705](https://github.com/nemolize/web-gi/issues/705).
 
 ## Deliberate approximations
 

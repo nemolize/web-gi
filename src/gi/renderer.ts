@@ -42,6 +42,7 @@ import type {
 import { createComparisonSession } from "@/gi/comparison-session";
 import { installDevHooks } from "@/gi/dev-hooks";
 import { createExposureReadback } from "@/gi/exposure-readback";
+import { readFlareStrength } from "@/gi/flare-readback";
 import {
   createGlareLayouts,
   createGlarePipelines,
@@ -1100,6 +1101,10 @@ export class GiRenderer {
       setCamera: (camera) => {
         this.testCamera = camera;
       },
+      flareStrength: async () =>
+        this.targets === null
+          ? null
+          : readFlareStrength(this.device, this.targets.glare.flareState),
       sceneStats: () => ({
         shownScene: this.shownScene,
         loading: this.sceneLoad !== null || this.backdropOnly,

@@ -24,6 +24,7 @@ export type RendererTestControls = {
   readonly accumFrames: () => number;
   readonly captureComposited: () => Promise<LinearImage | null>;
   readonly setCamera: (camera: OrbitCamera) => void;
+  readonly flareStrength: () => Promise<number | null>;
   readonly sceneStats: () => RendererSceneStats;
   readonly bvhVisitCensus: () => Promise<BvhVisitCensus>;
   readonly meshProbe: (

@@ -430,11 +430,15 @@ const SUN_DISC_MAX: f32 = 30000.0;
 /** Radial falloff (1 - (r/R)^2)^P: the disc fades into the sky instead of ending on a hard edge. Mirrored by `sunDiscProfile` in `tone.ts`. */
 const SUN_DISC_PROFILE_POWER: f32 = 6.0;
 
+/** `sunIrradiance.w` is the share of the disc above the horizon; below 1, the part under it is not drawn. */
+fn sunDiscClipped(dir: vec3f) -> bool {
+  return uni.sunIrradiance.w < 1.0 && dir.y < 0.0;
+}
+
 fn primarySkyRadiance(dir: vec3f) -> vec3f {
   var radiance = skyRadiance(dir);
   let cosine = dot(dir, uni.sunDirection.xyz);
-  let partlyUp = uni.sunIrradiance.w < 1.0;
-  if (cosine > SUN_COS_RADIUS && (!partlyUp || dir.y >= 0.0)) {
+  if (cosine > SUN_COS_RADIUS && !sunDiscClipped(dir)) {
     let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
     let profile = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
     let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
@@ -448,8 +452,7 @@ fn primarySkyRadiance(dir: vec3f) -> vec3f {
  * sun's irradiance (the display profile above holds about 1/7 of it), and uncapped.
  */
 fn sunDiscEnergy(dir: vec3f) -> vec3f {
-  let partlyUp = uni.sunIrradiance.w < 1.0;
-  if (dot(dir, uni.sunDirection.xyz) <= SUN_COS_RADIUS || (partlyUp && dir.y < 0.0)) {
+  if (dot(dir, uni.sunDirection.xyz) <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
     return vec3f(0.0);
   }
   return uni.sunIrradiance.xyz / (max(uni.sunIrradiance.w, 1e-6) * SUN_SOLID_ANGLE);
