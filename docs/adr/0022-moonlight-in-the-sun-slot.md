@@ -46,8 +46,12 @@ The lens flare once saturated at `FLARE_FULL_LUMINANCE` (6000, chosen empiricall
 
 These approximate a real moon and are deliberate:
 
-- No orbital inclination (about 5 degrees) or parallax (about 1 degree), so the
-  position is good to a few degrees.
+- The moon moves uniformly along the ecliptic: no orbital eccentricity or
+  inclination, and no parallax (about 1 degree). Against PyEphem 2026, sampled
+  every 2 hours while the moon is up at Tokyo, Sydney, Berlin and San Francisco,
+  with its true age given, the direction is off by about 6 degrees at the median
+  and up to 13. The date slider has no year, so it cannot fix the orbit's phase
+  that eccentricity and inclination depend on.
 - The disc is full whatever the phase: no crescent shape, no earthshine, no stars.
 - The frame buffers that hold unexposed radiance (`rgba16float`: TAA history,
   illumination, a-trous) quantise moonlight to f16 subnormal steps (about 6e-8),
