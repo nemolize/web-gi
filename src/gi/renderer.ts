@@ -42,6 +42,7 @@ import type {
 import { createComparisonSession } from "@/gi/comparison-session";
 import { installDevHooks } from "@/gi/dev-hooks";
 import { createExposureReadback } from "@/gi/exposure-readback";
+import { readFlareStrength } from "@/gi/flare-readback";
 import {
   createGlareLayouts,
   createGlarePipelines,
@@ -49,7 +50,6 @@ import {
   type GlareLayouts,
   type GlarePipelines,
   type GlareTargets,
-  readFlareStrength,
   recordGlare,
 } from "@/gi/glare";
 import {

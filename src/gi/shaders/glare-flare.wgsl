@@ -20,10 +20,8 @@ fn discDirection(sample: u32) -> vec3f {
   return normalize(onbFromNormal(uni.sunDirection.xyz) * vec3f(across, 1.0 - below));
 }
 
-/** Drawn (above the horizon where the atmosphere clips the disc, as in `primarySkyRadiance`) and hit by nothing a camera ray sees. */
 fn unblocked(dir: vec3f) -> bool {
-  let partlyUp = uni.sunIrradiance.w < 1.0;
-  return (!partlyUp || dir.y >= 0.0) && !traceScenePrimary(uni.cam.pos.xyz, dir).hit;
+  return !sunDiscClipped(dir) && !traceScenePrimary(uni.cam.pos.xyz, dir).hit;
 }
 
 @compute @workgroup_size(DISC_SAMPLES)
@@ -32,21 +30,21 @@ fn main(@builtin(local_invocation_index) sample: u32) {
   let lit = maxComponent(uni.sunIrradiance.xyz) > 0.0;
   let ndc = max(abs(projected.x - 0.5), abs(projected.y - 0.5)) * 2.0;
   let fade = 1.0 - smoothstep(FLARE_FADE_START, 1.0, ndc);
-  var hit = 0.0;
+  var visible = 0.0;
   if (projected.z > 0.5 && lit && fade > 0.0) {
-    hit = select(0.0, 1.0, unblocked(discDirection(sample)));
+    visible = select(0.0, 1.0, unblocked(discDirection(sample)));
   }
-  seen[sample] = hit;
+  seen[sample] = visible;
   workgroupBarrier();
   if (sample != 0u) {
     return;
   }
-  var hits = 0.0;
+  var visibleCount = 0.0;
   for (var i = 0u; i < DISC_SAMPLES; i++) {
-    hits += seen[i];
+    visibleCount += seen[i];
   }
   let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
   let sunTanRadius = sqrt(1.0 - SUN_COS_RADIUS * SUN_COS_RADIUS) / SUN_COS_RADIUS;
-  flareState[0] = vec4f(projected.xy, hits / f32(DISC_SAMPLES) * fade, 0.0);
+  flareState[0] = vec4f(projected.xy, visibleCount / f32(DISC_SAMPLES) * fade, 0.0);
   flareState[1] = vec4f(discIrradiance * uni.exposure, sunTanRadius);
 }

@@ -10,7 +10,7 @@ const GLARE_WIDE_SIGMA = 0.1;
 const NEAR_PIXELS = 4;
 const WIDE_PIXELS = 16;
 const HALO_FORMAT: GPUTextureFormat = "rgba16float";
-const FLARE_STATE_BYTES = 32;
+export const FLARE_STATE_BYTES = 32;
 const WORKGROUP = 8;
 
 export type GlareLayouts = {
@@ -268,25 +268,5 @@ export const recordGlare = (
     pass.setPipeline(pipelines.flare);
     pass.setBindGroup(1, targets.flare);
     pass.dispatchWorkgroups(1);
-  }
-};
-
-export const readFlareStrength = async (
-  device: GPUDevice,
-  flareState: GPUBuffer,
-): Promise<number> => {
-  const staging = device.createBuffer({
-    label: "flare-state-readback",
-    size: FLARE_STATE_BYTES,
-    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-  });
-  try {
-    const encoder = device.createCommandEncoder();
-    encoder.copyBufferToBuffer(flareState, 0, staging, 0, FLARE_STATE_BYTES);
-    device.queue.submit([encoder.finish()]);
-    await staging.mapAsync(GPUMapMode.READ);
-    return new Float32Array(staging.getMappedRange())[2] ?? Number.NaN;
-  } finally {
-    staging.destroy();
   }
 };

@@ -57,6 +57,59 @@ const stage = (page, { blocker, settings, view = SUN_VIEW }) =>
     },
   );
 
+const stageMeshQuad = (page, offset) =>
+  page.evaluate(
+    async ({ sun, view, distance, radius, offset }) => {
+      const { buildMeshScene, sunDirection } = await import("/src/gi/scene.ts");
+      const { makeSceneMesh } = await import("/src/gi/mesh.ts");
+      const { DEFAULT_CAMERA, cameraBasis } = await import("/src/gi/camera.ts");
+      const { add, scale, vec3 } = await import("/src/gi/math.ts");
+      const camera = { ...DEFAULT_CAMERA, ...view };
+      const { pos, right, up } = cameraBasis(camera, 1);
+      const centre = add(
+        add(
+          pos,
+          scale(sunDirection(sun.sunAzimuthDeg, sun.sunElevationDeg), distance),
+        ),
+        scale(right, offset * radius),
+      );
+      const corner = (x, y) => {
+        const point = add(
+          centre,
+          add(scale(right, x * radius), scale(up, y * radius)),
+        );
+        return [point.x, point.y, point.z];
+      };
+      const [a, b, c, d] = [
+        corner(-1, -1),
+        corner(1, -1),
+        corner(1, 1),
+        corner(-1, 1),
+      ];
+      const hooks = globalThis.__gi;
+      hooks.setCamera(camera);
+      hooks.configure({ lensFlare: true, ...sun });
+      hooks.useScene(
+        buildMeshScene(
+          makeSceneMesh({
+            positions: new Float32Array([a, b, c, a, c, d].flat()),
+            materialIds: new Uint32Array(2),
+            materials: [
+              { albedo: vec3(0.8, 0.8, 0.8), emission: vec3(0, 0, 0) },
+            ],
+          }),
+        ),
+      );
+    },
+    {
+      sun: SUN,
+      view: SUN_VIEW,
+      distance: BLOCKER_DISTANCE,
+      radius: BLOCKER_RADIUS,
+      offset,
+    },
+  );
+
 const strength = async (page) => {
   await expect
     .poll(() => page.evaluate(() => globalThis.__gi.accumFrames()))
@@ -101,55 +154,10 @@ test.describe("lens flare occlusion", () => {
   }
 
   test("counts a triangle mesh as a blocker", async ({ page }) => {
-    await page.evaluate(
-      async ({ sun, view, distance, radius }) => {
-        const { buildMeshScene, sunDirection } =
-          await import("/src/gi/scene.ts");
-        const { makeSceneMesh } = await import("/src/gi/mesh.ts");
-        const { DEFAULT_CAMERA, cameraBasis } =
-          await import("/src/gi/camera.ts");
-        const { add, scale, vec3 } = await import("/src/gi/math.ts");
-        const camera = { ...DEFAULT_CAMERA, ...view };
-        const { pos, right, up } = cameraBasis(camera, 1);
-        const centre = add(
-          pos,
-          scale(sunDirection(sun.sunAzimuthDeg, sun.sunElevationDeg), distance),
-        );
-        const corner = (x, y) => {
-          const point = add(
-            centre,
-            add(scale(right, x * radius), scale(up, y * radius)),
-          );
-          return [point.x, point.y, point.z];
-        };
-        const [a, b, c, d] = [
-          corner(-1, -1),
-          corner(1, -1),
-          corner(1, 1),
-          corner(-1, 1),
-        ];
-        const hooks = globalThis.__gi;
-        hooks.setCamera(camera);
-        hooks.configure({ lensFlare: true, ...sun });
-        hooks.useScene(
-          buildMeshScene(
-            makeSceneMesh({
-              positions: new Float32Array([a, b, c, a, c, d].flat()),
-              materialIds: new Uint32Array(2),
-              materials: [
-                { albedo: vec3(0.8, 0.8, 0.8), emission: vec3(0, 0, 0) },
-              ],
-            }),
-          ),
-        );
-      },
-      {
-        sun: SUN,
-        view: SUN_VIEW,
-        distance: BLOCKER_DISTANCE,
-        radius: BLOCKER_RADIUS,
-      },
-    );
+    await stageMeshQuad(page, 4);
+    expect(await strength(page)).toBe(1);
+
+    await stageMeshQuad(page, 0);
     expect(await strength(page)).toBe(0);
   });
 
