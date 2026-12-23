@@ -1,71 +1,53 @@
-// No ray is traced: the disc's pixels in the linear image are the test, so anything in front of the sun takes the flare with it.
+// Visibility is traced, not read from the image: a blocker's brightness says nothing about whether it hides the sun.
 
-@group(1) @binding(0) var texColor: texture_2d<f32>;
-@group(1) @binding(1) var texAlbedo: texture_2d<f32>;
-@group(1) @binding(2) var texEmission: texture_2d<f32>;
 // [0]: xy = the sun's screen UV, z = flare strength in 0..1. [1]: xyz = the sun's exposed irradiance, w = its disc's tangent radius.
-@group(1) @binding(3) var<storage, read_write> flareState: array<vec4f, 2>;
+@group(1) @binding(0) var<storage, read_write> flareState: array<vec4f, 2>;
 
 /** The flare is full strength while the sun is this far inside the frame (NDC), and gone at the edge. */
 const FLARE_FADE_START: f32 = 0.7;
 
-/** A disc sample is unblocked when the image holds at least this share of what the unblocked disc draws there: the margin covers the texel's own filtering, not a blocker, which holds almost none of it. */
-const DISC_VISIBLE_FRACTION: f32 = 0.5;
+/** One per invocation; a partly covered disc steps in units of one over this. */
+const DISC_SAMPLES: u32 = 64u;
 
-var<workgroup> seen: array<f32, 64>;
-var<workgroup> counted: array<f32, 64>;
+var<workgroup> seen: array<f32, DISC_SAMPLES>;
 
-fn exposedRadiance(pixel: vec2u) -> vec3f {
-  let color = textureLoad(texColor, pixel, 0).xyz;
-  if ((uni.flags & FLAG_REFERENCE) != 0u || colorIsComposited()) {
-    return color * uni.exposure;
-  }
-  return (color * textureLoad(texAlbedo, pixel, 0).xyz + textureLoad(texEmission, pixel, 0).xyz) * uni.exposure;
+/** Uniform in solid angle over the disc, in antipodal pairs so a straight edge through the centre hides exactly half. */
+fn discDirection(sample: u32) -> vec3f {
+  let pair = f32(sample / 2u) + 0.5;
+  let below = pair / f32(DISC_SAMPLES / 2u) * (1.0 - SUN_COS_RADIUS);
+  let phi = pair * PI * (3.0 - sqrt(5.0));
+  let side = select(-1.0, 1.0, (sample & 1u) == 1u);
+  let across = side * sqrt(below * (2.0 - below)) * vec2f(cos(phi), sin(phi));
+  return normalize(onbFromNormal(uni.sunDirection.xyz) * vec3f(across, 1.0 - below));
 }
 
-/** The drawn disc's radial profile at `offset` pixels from its centre (`primarySkyRadiance`), 0 outside the disc. */
-fn discProfile(offset: vec2f, radius: f32) -> f32 {
-  let outward = dot(offset, offset) / (radius * radius);
-  return select(0.0, pow(1.0 - outward, SUN_DISC_PROFILE_POWER), outward < 1.0);
+/** Drawn (above the horizon where the atmosphere clips the disc, as in `primarySkyRadiance`) and hit by nothing a camera ray sees. */
+fn unblocked(dir: vec3f) -> bool {
+  let partlyUp = uni.sunIrradiance.w < 1.0;
+  return (!partlyUp || dir.y >= 0.0) && !traceScenePrimary(uni.cam.pos.xyz, dir).hit;
 }
 
 @compute @workgroup_size(8, 8)
-fn main(@builtin(local_invocation_id) lid: vec3u) {
-  let slot = lid.y * 8u + lid.x;
+fn main(@builtin(local_invocation_index) sample: u32) {
   let projected = projectToUv(uni.cam, uni.cam.pos.xyz + uni.sunDirection.xyz);
   let lit = maxComponent(uni.sunIrradiance.xyz) > 0.0;
   let ndc = max(abs(projected.x - 0.5), abs(projected.y - 0.5)) * 2.0;
-  let resolution = vec2f(uni.resolution);
-  let sunTanRadius = sqrt(1.0 - SUN_COS_RADIUS * SUN_COS_RADIUS) / SUN_COS_RADIUS;
-  let trueRadius = sunTanRadius / camTanHalfFov(uni.cam) * resolution.y * 0.5;
-  let radiusPixels = max(trueRadius, 1.5);
-  let offset = ((vec2f(lid.xy) + 0.5) / 4.0 - vec2f(1.0)) * radiusPixels;
-  let inside = projected.z > 0.5 && lit && length(offset) <= radiusPixels;
-  let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
-  let discRadiance = discIrradiance / SUN_SOLID_ANGLE;
+  let fade = 1.0 - smoothstep(FLARE_FADE_START, 1.0, ndc);
   var hit = 0.0;
-  var weight = 0.0;
-  if (inside) {
-    let point = clamp(projected.xy * resolution + offset, vec2f(0.0), resolution - vec2f(1.0));
-    weight = select(0.0, 1.0, dot(offset, offset) < trueRadius * trueRadius);
-    let toPixelCentre = floor(point) + 0.5 - projected.xy * resolution;
-    let drawn = luminance(min(discRadiance, vec3f(SUN_DISC_MAX))) * discProfile(toPixelCentre, trueRadius) * uni.exposure;
-    hit = select(0.0, weight, luminance(exposedRadiance(vec2u(point))) >= drawn * DISC_VISIBLE_FRACTION);
+  if (projected.z > 0.5 && lit && fade > 0.0) {
+    hit = select(0.0, 1.0, unblocked(discDirection(sample)));
   }
-  seen[slot] = hit;
-  counted[slot] = weight;
+  seen[sample] = hit;
   workgroupBarrier();
-  if (slot != 0u) {
+  if (sample != 0u) {
     return;
   }
   var hits = 0.0;
-  var total = 0.0;
-  for (var i = 0u; i < 64u; i++) {
+  for (var i = 0u; i < DISC_SAMPLES; i++) {
     hits += seen[i];
-    total += counted[i];
   }
-  let visible = select(0.0, hits / total, total > 0.0);
-  let fade = 1.0 - smoothstep(FLARE_FADE_START, 1.0, ndc);
-  flareState[0] = vec4f(projected.xy, visible * fade, 0.0);
+  let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
+  let sunTanRadius = sqrt(1.0 - SUN_COS_RADIUS * SUN_COS_RADIUS) / SUN_COS_RADIUS;
+  flareState[0] = vec4f(projected.xy, hits / f32(DISC_SAMPLES) * fade, 0.0);
   flareState[1] = vec4f(discIrradiance * uni.exposure, sunTanRadius);
 }

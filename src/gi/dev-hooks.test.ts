@@ -67,6 +67,7 @@ const installComparisonHooks = (
     sceneStats: vi.fn(),
     bvhVisitCensus: vi.fn(),
     meshProbe: vi.fn(),
+    flareStrength: vi.fn(),
   });
 };
 

@@ -49,6 +49,7 @@ import {
   type GlareLayouts,
   type GlarePipelines,
   type GlareTargets,
+  readFlareStrength,
   recordGlare,
 } from "@/gi/glare";
 import {
@@ -1100,6 +1101,10 @@ export class GiRenderer {
       setCamera: (camera) => {
         this.testCamera = camera;
       },
+      flareStrength: async () =>
+        this.targets === null
+          ? null
+          : readFlareStrength(this.device, this.targets.glare),
       sceneStats: () => ({
         shownScene: this.shownScene,
         loading: this.sceneLoad !== null || this.backdropOnly,

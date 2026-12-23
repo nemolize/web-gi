@@ -60,10 +60,7 @@ export const createGlareLayouts = (device: GPUDevice): GlareLayouts => {
     flare: device.createBindGroupLayout({
       label: "glare-flare",
       entries: [
-        sampled(0, compute),
-        sampled(1, compute),
-        sampled(2, compute),
-        { binding: 3, visibility: compute, buffer: { type: "storage" } },
+        { binding: 0, visibility: compute, buffer: { type: "storage" } },
       ],
     }),
     present: device.createBindGroupLayout({
@@ -155,7 +152,7 @@ export type GlareTargets = {
   readonly buffers: readonly GPUBuffer[];
   readonly present: GPUBindGroup;
   readonly extract: (source: number) => GPUBindGroup;
-  readonly flare: (source: number) => GPUBindGroup;
+  readonly flare: GPUBindGroup;
   readonly nearHorizontal: GPUBindGroup;
   readonly nearVertical: GPUBindGroup;
   readonly downsample: GPUBindGroup;
@@ -192,7 +189,7 @@ export const createGlareTargets = (
   const state = device.createBuffer({
     label: "flare-state",
     size: FLARE_STATE_BYTES,
-    usage: GPUBufferUsage.STORAGE,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
   });
   const group = (
     layout: GPUBindGroupLayout,
@@ -211,14 +208,6 @@ export const createGlareTargets = (
       view(nearA),
     ]),
   );
-  const flare = sources.map((source) =>
-    group(layouts.flare, [
-      source.color,
-      source.albedo,
-      source.emission,
-      { buffer: state },
-    ]),
-  );
   return {
     textures: [nearA, nearB, wideA, wideB],
     buffers: [state],
@@ -232,11 +221,7 @@ export const createGlareTargets = (
       if (found === undefined) throw new Error("No glare extract group");
       return found;
     },
-    flare: (source) => {
-      const found = flare[source];
-      if (found === undefined) throw new Error("No flare group");
-      return found;
-    },
+    flare: group(layouts.flare, [{ buffer: state }]),
     nearHorizontal: group(layouts.blur, [view(nearA), view(nearB)]),
     nearVertical: group(layouts.blur, [view(nearB), view(nearA)]),
     downsample: group(layouts.blur, [view(nearA), view(wideA)]),
@@ -279,7 +264,29 @@ export const recordGlare = (
   }
   if (settings.lensFlare) {
     pass.setPipeline(pipelines.flare);
-    pass.setBindGroup(1, targets.flare(source));
+    pass.setBindGroup(1, targets.flare);
     pass.dispatchWorkgroups(1);
+  }
+};
+
+export const readFlareStrength = async (
+  device: GPUDevice,
+  targets: GlareTargets,
+): Promise<number> => {
+  const [state] = targets.buffers;
+  if (state === undefined) throw new Error("No flare state");
+  const staging = device.createBuffer({
+    label: "flare-state-readback",
+    size: FLARE_STATE_BYTES,
+    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+  });
+  try {
+    const encoder = device.createCommandEncoder();
+    encoder.copyBufferToBuffer(state, 0, staging, 0, FLARE_STATE_BYTES);
+    device.queue.submit([encoder.finish()]);
+    await staging.mapAsync(GPUMapMode.READ);
+    return new Float32Array(staging.getMappedRange())[2] ?? Number.NaN;
+  } finally {
+    staging.destroy();
   }
 };

@@ -53,8 +53,8 @@ UVs. Traversal reads only the positions; the normals and UVs are read on a hit.
 The exception is the resolve,
 which is a **render** pass (`present.wgsl`, `common.wgsl` only) with its own
 group 0 — it tone-maps the filtered illumination into the swap-chain. Just before it,
-one compute pass (`glare.ts`) builds the glare halos and the flare's sun position from the
-linear image; the present pass adds them before the tone curve, so the capture and the
+one compute pass (`glare.ts`) builds the glare halos from the linear image and the flare's
+sun position and visible share from rays towards the disc; the present pass adds them before the tone curve, so the capture and the
 reference accumulation never see them.
 
 ## Display anti-aliasing
