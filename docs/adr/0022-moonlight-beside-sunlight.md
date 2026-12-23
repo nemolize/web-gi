@@ -20,9 +20,16 @@ in the incident light. The moon's position is the ecliptic point at its
 elongation from the sun; its brightness is `10^-5.6` of the sun's times Allen's
 phase law.
 
-Both are on at every hour. While the sun is up the moon adds almost nothing to
-diffuse light or to the sky, but its glint on water stays visible, so there is
-no cut.
+The moon's light and sky are left out while the sun's centre is above the
+horizon, so a day frame costs no second shadow ray or table read. Even a full
+moon at the zenith then adds under 2^-11, the step of the half-float frame
+buffers, to diffuse light and sky beside a sun on the horizon
+(`sky-light.test.ts`). Its glint on water is as unseen: measured on the
+generated terrain's river in Reference PT, adding it brightened the water by
+0.01% at 16:00 and 0.02% at 18:30. Summing at every hour was tried and cost 2
+to 7% of frame time in the realtime methods and 19 to 28% in Reference PT (one
+Apple GPU, `outdoor`, 720x540, by day and at dusk). The disc itself is drawn at
+any hour.
 
 The lens flare is still drawn for one source, whichever of the two gives the
 stronger one in the current view. A lens flares on every bright source, so this

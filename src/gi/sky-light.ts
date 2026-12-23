@@ -32,7 +32,8 @@ export type BodyLight = {
 
 export type SkyLight = {
   readonly sun: BodyLight;
-  readonly moon: BodyLight;
+  /** Absent while the sun is up, when moonlight is far too faint to see (ADR 0022). */
+  readonly moon: BodyLight | undefined;
 };
 
 const lightOf = (
@@ -66,6 +67,7 @@ export const skyLight = (
     sunIrradiance,
     SUN_DISC,
   );
+  if (sun.elevationDeg >= 0) return { sun, moon: undefined };
   const moonAngles = lunarAngles(
     settings.sunDayOfYear,
     settings.sunHour,
