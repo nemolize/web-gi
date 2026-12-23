@@ -35,7 +35,7 @@ The observer stands on the ground at the scene's reference height, whatever the 
 
 ## The moon
 
-The moon lights the scene beside the sun, at every hour, with its own lanes (`moonDirection`, `moonIrradiance`, `moonSkyTable`): every pass adds the two bodies' direct light and sky. The two discs have almost the same angular radius.
+The moon lights the scene beside the sun, at every hour, with its own lanes (`moonDirection`, `moonIrradiance`, `moonSkyTable`): every pass adds the two bodies' direct light and sky. Each body's disc size comes from its radius and mean distance (`celestial.ts`): 0.533 degrees across for the sun, 0.518 for the moon.
 
 - Position: `lunarAngles` (`moon.ts`) puts the moon on the ecliptic, east of the sun by 360 degrees times `moonAgeDays` over 29.53, and converts it with the sun's own hour-angle and horizon code.
 - Brightness: the incident irradiance is the sun's times `10^-5.6` (the magnitude gap between the sun, -26.74, and the full moon, -12.74) times Allen's phase law, `10^(-0.4 (0.026 a + 4e-9 a^4))` for phase angle `a` in degrees, about a tenth at a quarter. The atmosphere then extinguishes it and scatters it into a sky table of its own exactly as sunlight.

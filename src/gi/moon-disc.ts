@@ -3,6 +3,7 @@ import {
   sunIrradianceAtGround,
   sunVisibleFraction,
 } from "@/gi/atmosphere";
+import { EARTH_RADIUS_KM, MOON_DISC, MOON_DISTANCE_KM } from "@/gi/celestial";
 import type { Vec3 } from "@/gi/math";
 import { scale, vec3 } from "@/gi/math";
 import {
@@ -14,7 +15,6 @@ import {
 import { sunDirection } from "@/gi/scene";
 import type { SkyLightSettings } from "@/gi/sky-light";
 import { solarAngles } from "@/gi/sky-model";
-import { SUN_SOLID_ANGLE } from "@/gi/tone";
 
 /** Allen's law is fitted up to here; past it the reflectance is held, so the crescent's radiance stays finite. */
 export const PHASE_LAW_MAX_DEG = 150;
@@ -27,10 +27,8 @@ export const lommelSeeligerPhase = (phaseAngleDeg: number): number => {
   return 1 - Math.sin(half) * Math.tan(half) * Math.log(1 / Math.tan(half / 2));
 };
 
-/** NASA Earth fact sheet: visual geometric albedo and mean radius. */
+/** NASA Earth fact sheet: visual geometric albedo. */
 const EARTH_GEOMETRIC_ALBEDO = 0.434;
-const EARTH_RADIUS_KM = 6371;
-const MOON_DISTANCE_KM = 384400;
 
 /** Earthlight on the moon relative to sunlight: the Earth as a Lambert sphere, in the phase opposite to the moon's. */
 export const earthshineRatio = (moonPhaseAngle: number): number => {
@@ -77,8 +75,11 @@ export const moonDisc = (
   // At full phase the law is 1/2 everywhere, hence the 2.
   const reflectance =
     (2 * FULL_MOON_TO_SUN_RATIO * moonPhaseFactor(fitted)) /
-    (lommelSeeligerPhase(fitted) * SUN_SOLID_ANGLE);
-  const visible = sunVisibleFraction(moon.elevationDeg);
+    (lommelSeeligerPhase(fitted) * MOON_DISC.solidAngle);
+  const visible = sunVisibleFraction(
+    moon.elevationDeg,
+    MOON_DISC.angularRadius,
+  );
   const transmitted =
     visible > 0
       ? scale(
@@ -86,6 +87,7 @@ export const moonDisc = (
             atmosphereModel(),
             moon.elevationDeg,
             sunIrradiance,
+            MOON_DISC.angularRadius,
           ),
           1 / visible,
         )

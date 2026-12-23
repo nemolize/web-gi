@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { cameraBasis, DEFAULT_CAMERA, primaryRayDirection } from "@/gi/camera";
+import { SUN_DISC } from "@/gi/celestial";
 import type { Vec3 } from "@/gi/math";
 import { dot } from "@/gi/math";
 import {
@@ -9,13 +10,12 @@ import {
   hourAtElevation,
 } from "@/gi/outdoor-frame.test-helper";
 import { skyAt, UNIT } from "@/gi/outdoor-frame.test-helper";
-import { SUN_DISC_MAX, SUN_SOLID_ANGLE, sunDiscProfile } from "@/gi/tone";
+import { SUN_DISC_MAX, sunDiscProfile } from "@/gi/tone";
 import {
   linearToSrgb,
   luminanceOf,
   type MeterSample,
   srgbToLinear,
-  SUN_COS_RADIUS,
   targetExposure,
 } from "@/gi/tone";
 import {
@@ -232,7 +232,7 @@ describe("the low sun seen head on at 18:00", () => {
           cosine: dot(dir, basis.forward),
         });
         const discCosine = dot(dir, toSun);
-        if (row < grid / 2 && dir.y >= 0 && discCosine < SUN_COS_RADIUS)
+        if (row < grid / 2 && dir.y >= 0 && discCosine < SUN_DISC.cosRadius)
           upperSky.push(radiance);
       }
     }
@@ -314,7 +314,7 @@ describe("automatic exposure on the outdoor scene", () => {
           displayCode(
             base +
               Math.min(
-                (irradiance[channel] ?? 0) / SUN_SOLID_ANGLE,
+                (irradiance[channel] ?? 0) / SUN_DISC.solidAngle,
                 SUN_DISC_MAX,
               ) *
                 sunDiscProfile(radius),

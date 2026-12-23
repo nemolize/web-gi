@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { MOON_DISC, SUN_DISC } from "@/gi/celestial";
 import { TONE_SAMPLE_SLOT } from "@/gi/exposure-readback";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
+import sceneMoonWgsl from "@/gi/shaders/scene-moon.wgsl?raw";
 import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
 import {
   AUTO_EXPOSURE_KEY,
@@ -17,10 +19,8 @@ import {
   METER_LUMINANCE_MAX,
   METER_LUMINANCE_MIN,
   smoothExposure,
-  SUN_COS_RADIUS,
   SUN_DISC_MAX,
   SUN_DISC_PROFILE_POWER,
-  SUN_SOLID_ANGLE,
   sunDiscProfile,
   targetExposure,
 } from "@/gi/tone";
@@ -55,8 +55,6 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [commonWgsl, "GLARE_NEAR_GAIN", GLARE_NEAR_GAIN],
     [commonWgsl, "GLARE_WIDE_GAIN", GLARE_WIDE_GAIN],
     [commonWgsl, "GLARE_TEXEL_MAX", GLARE_TEXEL_MAX],
-    [sceneWgsl, "SUN_COS_RADIUS", SUN_COS_RADIUS],
-    [sceneWgsl, "SUN_SOLID_ANGLE", SUN_SOLID_ANGLE],
     [sceneWgsl, "SUN_DISC_MAX", SUN_DISC_MAX],
     [sceneWgsl, "SUN_DISC_PROFILE_POWER", SUN_DISC_PROFILE_POWER],
   ])("%#: %s", (source, name, value) => {
@@ -72,11 +70,23 @@ describe("the sun disc profile", () => {
   });
 });
 
-describe("the true-size sun disc", () => {
-  it("spans 0.53 degrees, and its solid angle matches its radius", () => {
-    const diameterDeg = (2 * Math.acos(SUN_COS_RADIUS) * 180) / Math.PI;
-    expect(diameterDeg).toBeCloseTo(0.53, 2);
-    expect(SUN_SOLID_ANGLE).toBeCloseTo(2 * Math.PI * (1 - SUN_COS_RADIUS), 6);
+describe("the true-size discs", () => {
+  it.each([
+    [sceneWgsl, "SUN_COS_RADIUS", SUN_DISC.cosRadius],
+    [sceneWgsl, "SUN_SOLID_ANGLE", SUN_DISC.solidAngle],
+    [sceneMoonWgsl, "MOON_COS_RADIUS", MOON_DISC.cosRadius],
+  ])(
+    "the shader's copy matches the derived value: %#",
+    (source, name, value) => {
+      expect(Math.fround(wgslConstant(source, name))).toBe(Math.fround(value));
+    },
+  );
+
+  it("span the sizes the radii and mean distances give", () => {
+    const diameterDeg = ({ angularRadius }: typeof SUN_DISC) =>
+      (2 * angularRadius * 180) / Math.PI;
+    expect(diameterDeg(SUN_DISC)).toBeCloseTo(0.533, 3);
+    expect(diameterDeg(MOON_DISC)).toBeCloseTo(0.518, 3);
   });
 });
 

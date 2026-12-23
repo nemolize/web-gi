@@ -33,7 +33,7 @@ for (const { name, moonAgeDays, sunHour, lit } of CASES) {
         const { buildScene } = await import("/src/gi/scene.ts");
         const { DEFAULT_SETTINGS, sunTimePatch } =
           await import("/src/gi/settings.ts");
-        const { SUN_COS_RADIUS } = await import("/src/gi/tone.ts");
+        const { MOON_DISC } = await import("/src/gi/celestial.ts");
         const settings = {
           ...DEFAULT_SETTINGS,
           ...sunTimePatch(DEFAULT_SETTINGS, { sunHour }),
@@ -72,7 +72,7 @@ for (const { name, moonAgeDays, sunHour, lit } of CASES) {
 
         const { width, height, data } = image;
         const basis = cameraBasis(camera, width / height);
-        const radius = Math.acos(SUN_COS_RADIUS);
+        const radius = MOON_DISC.angularRadius;
         const sunSide = normalize(sub(toSun, scale(moon, dot(toSun, moon))));
         const disc = [];
         const around = [];

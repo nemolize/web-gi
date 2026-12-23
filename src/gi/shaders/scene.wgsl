@@ -440,9 +440,9 @@ fn skyTableRadiance(dir: vec3f, toBody: vec3f, ofMoon: bool) -> vec3f {
   return mix(near, far, fr);
 }
 
-/** The sun as a camera sees it, at its true 0.53 degrees across. Added to a scattered ray only when it leaves a mirror (`sunDiscEnergy`): `celestialDiffuse` lights the scene. */
-const SUN_COS_RADIUS: f32 = 0.9999893;
-const SUN_SOLID_ANGLE: f32 = 6.72e-5;
+/** The sun as a camera sees it, at its true 0.53 degrees across (`celestial.ts`). Added to a scattered ray only when it leaves a mirror (`sunDiscEnergy`): `celestialDiffuse` lights the scene. */
+const SUN_COS_RADIUS: f32 = 0.9999891865;
+const SUN_SOLID_ANGLE: f32 = 6.79431e-5;
 const SUN_DISC_MAX: f32 = 30000.0;
 /** Radial falloff (1 - (r/R)^2)^P: the disc fades into the sky instead of ending on a hard edge. Mirrored by `sunDiscProfile` in `tone.ts`. */
 const SUN_DISC_PROFILE_POWER: f32 = 6.0;

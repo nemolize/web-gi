@@ -3,6 +3,7 @@ import {
   sunIrradianceAtGround,
   sunVisibleFraction,
 } from "@/gi/atmosphere";
+import { MOON_DISC, SUN_DISC } from "@/gi/celestial";
 import type { Vec3 } from "@/gi/math";
 import { scale } from "@/gi/math";
 import { lunarAngles, moonIrradianceScale } from "@/gi/moon";
@@ -38,13 +39,19 @@ const lightOf = (
   azimuthDeg: number,
   elevationDeg: number,
   incident: Vec3,
+  { angularRadius }: { readonly angularRadius: number },
 ): BodyLight => {
   const model = atmosphereModel();
   return {
     azimuthDeg,
     elevationDeg,
-    irradiance: sunIrradianceAtGround(model, elevationDeg, incident),
-    visible: sunVisibleFraction(elevationDeg),
+    irradiance: sunIrradianceAtGround(
+      model,
+      elevationDeg,
+      incident,
+      angularRadius,
+    ),
+    visible: sunVisibleFraction(elevationDeg, angularRadius),
     table: skyTable(model, elevationDeg, incident),
   };
 };
@@ -57,6 +64,7 @@ export const skyLight = (
     clampSunAzimuth(settings.sunAzimuthDeg),
     clampSunElevation(settings.sunElevationDeg),
     sunIrradiance,
+    SUN_DISC,
   );
   const moonAngles = lunarAngles(
     settings.sunDayOfYear,
@@ -68,6 +76,7 @@ export const skyLight = (
     clampSunAzimuth(moonAngles.azimuthDeg),
     clampSunElevation(moonAngles.elevationDeg),
     scale(sunIrradiance, moonIrradianceScale(settings.moonAgeDays)),
+    MOON_DISC,
   );
   return { sun, moon };
 };

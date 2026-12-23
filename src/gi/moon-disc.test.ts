@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { atmosphereModel, sunIrradianceAtGround } from "@/gi/atmosphere";
+import { MOON_DISC } from "@/gi/celestial";
 import { dot, vec3 } from "@/gi/math";
 import {
   FULL_MOON_AGE_DAYS,
@@ -11,7 +12,6 @@ import {
 import { earthshineRatio, lommelSeeligerPhase, moonDisc } from "@/gi/moon-disc";
 import { buildScene } from "@/gi/scene";
 import { DEFAULT_SETTINGS, sunTimePatch } from "@/gi/settings";
-import { SUN_SOLID_ANGLE } from "@/gi/tone";
 import {
   createUniformData,
   MOON_LANES_OFFSET,
@@ -69,7 +69,7 @@ describe("moon disc", () => {
       );
       expect(elevationDeg).toBeGreaterThan(1);
       const irradiance =
-        radianceScale.x * discSum(phase).mean * SUN_SOLID_ANGLE;
+        radianceScale.x * discSum(phase).mean * MOON_DISC.solidAngle;
       const expected =
         transmitted.x * FULL_MOON_TO_SUN_RATIO * moonPhaseFactor(phase);
       expect(irradiance / expected).toBeCloseTo(1, 2);
@@ -132,7 +132,7 @@ describe("moon disc", () => {
     const phaseAngle = 180 - (360 * 4) / SYNODIC_MONTH_DAYS;
     expect(
       (radianceScale.x * earthshine) /
-        ((transmitted.x * FULL_MOON_TO_SUN_RATIO) / SUN_SOLID_ANGLE),
+        ((transmitted.x * FULL_MOON_TO_SUN_RATIO) / MOON_DISC.solidAngle),
     ).toBeCloseTo(earthshineRatio(phaseAngle), 8);
   });
 

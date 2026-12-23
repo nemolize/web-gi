@@ -10,16 +10,16 @@ import {
   sunIrradianceAtGround,
   sunVisibleFraction,
 } from "@/gi/atmosphere";
+import { SUN_DISC } from "@/gi/celestial";
 import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import { CLEAR_MEDIUM, transmittance } from "@/gi/medium";
 import { sunDirection } from "@/gi/scene";
 import { skyRadianceFromTable, skyTable } from "@/gi/sky-table";
-import { SUN_COS_RADIUS } from "@/gi/tone";
 
 const model = atmosphereModel();
 const RAD = Math.PI / 180;
-const SUN_RADIUS_DEG = Math.acos(SUN_COS_RADIUS) / RAD;
+const SUN_RADIUS_DEG = SUN_DISC.angularRadius / RAD;
 const ELEVATIONS = [-20, -12, -6, -3, 0, 1, 3, 10, 30, 60, 90] as const;
 
 const luminance = (v: Vec3): number =>
