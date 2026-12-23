@@ -6,7 +6,6 @@
 /** The flare is full strength while the sun is this far inside the frame (NDC), and gone at the edge. */
 const FLARE_FADE_START: f32 = 0.7;
 
-/** One per invocation; a partly covered disc steps in units of one over this. */
 const DISC_SAMPLES: u32 = 64u;
 
 var<workgroup> seen: array<f32, DISC_SAMPLES>;
@@ -27,7 +26,7 @@ fn unblocked(dir: vec3f) -> bool {
   return (!partlyUp || dir.y >= 0.0) && !traceScenePrimary(uni.cam.pos.xyz, dir).hit;
 }
 
-@compute @workgroup_size(8, 8)
+@compute @workgroup_size(DISC_SAMPLES)
 fn main(@builtin(local_invocation_index) sample: u32) {
   let projected = projectToUv(uni.cam, uni.cam.pos.xyz + uni.sunDirection.xyz);
   let lit = maxComponent(uni.sunIrradiance.xyz) > 0.0;

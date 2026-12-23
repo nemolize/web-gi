@@ -1,4 +1,4 @@
-// Display-only passes: they read the linear image and write only their own textures.
+// Display-only passes: nothing here reaches the capture or the reference accumulation.
 
 import blurWgsl from "@/gi/shaders/glare-blur.wgsl?raw";
 import extractWgsl from "@/gi/shaders/glare-extract.wgsl?raw";
@@ -150,6 +150,7 @@ export type GlareSource = {
 export type GlareTargets = {
   readonly textures: readonly GPUTexture[];
   readonly buffers: readonly GPUBuffer[];
+  readonly flareState: GPUBuffer;
   readonly present: GPUBindGroup;
   readonly extract: (source: number) => GPUBindGroup;
   readonly flare: GPUBindGroup;
@@ -211,6 +212,7 @@ export const createGlareTargets = (
   return {
     textures: [nearA, nearB, wideA, wideB],
     buffers: [state],
+    flareState: state,
     present: group(layouts.present, [
       view(nearA),
       view(wideA),
@@ -271,10 +273,8 @@ export const recordGlare = (
 
 export const readFlareStrength = async (
   device: GPUDevice,
-  targets: GlareTargets,
+  flareState: GPUBuffer,
 ): Promise<number> => {
-  const [state] = targets.buffers;
-  if (state === undefined) throw new Error("No flare state");
   const staging = device.createBuffer({
     label: "flare-state-readback",
     size: FLARE_STATE_BYTES,
@@ -282,7 +282,7 @@ export const readFlareStrength = async (
   });
   try {
     const encoder = device.createCommandEncoder();
-    encoder.copyBufferToBuffer(state, 0, staging, 0, FLARE_STATE_BYTES);
+    encoder.copyBufferToBuffer(flareState, 0, staging, 0, FLARE_STATE_BYTES);
     device.queue.submit([encoder.finish()]);
     await staging.mapAsync(GPUMapMode.READ);
     return new Float32Array(staging.getMappedRange())[2] ?? Number.NaN;

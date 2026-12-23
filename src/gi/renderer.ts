@@ -1104,7 +1104,7 @@ export class GiRenderer {
       flareStrength: async () =>
         this.targets === null
           ? null
-          : readFlareStrength(this.device, this.targets.glare),
+          : readFlareStrength(this.device, this.targets.glare.flareState),
       sceneStats: () => ({
         shownScene: this.shownScene,
         loading: this.sceneLoad !== null || this.backdropOnly,

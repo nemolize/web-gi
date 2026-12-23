@@ -11,7 +11,7 @@ const BLOCKER_DISTANCE = 0.5;
 const BLOCKER_RADIUS = 0.04;
 
 /** The sun sits at the frame centre; `offset` moves the blocker off it in angular radii, 1 putting its limb mid-disc. */
-const stage = (page, { blocker, settings }) =>
+const stage = (page, { blocker, settings, view = SUN_VIEW }) =>
   page.evaluate(
     async ({ blocker, settings, view, distance, radius }) => {
       const { buildScene, sunDirection } = await import("/src/gi/scene.ts");
@@ -51,7 +51,7 @@ const stage = (page, { blocker, settings }) =>
     {
       blocker,
       settings: { ...SUN, ...settings },
-      view: SUN_VIEW,
+      view,
       distance: BLOCKER_DISTANCE,
       radius: BLOCKER_RADIUS,
     },
@@ -99,6 +99,72 @@ test.describe("lens flare occlusion", () => {
       expect(half).toBeLessThan(0.55);
     });
   }
+
+  test("counts a triangle mesh as a blocker", async ({ page }) => {
+    await page.evaluate(
+      async ({ sun, view, distance, radius }) => {
+        const { buildMeshScene, sunDirection } =
+          await import("/src/gi/scene.ts");
+        const { makeSceneMesh } = await import("/src/gi/mesh.ts");
+        const { DEFAULT_CAMERA, cameraBasis } =
+          await import("/src/gi/camera.ts");
+        const { add, scale, vec3 } = await import("/src/gi/math.ts");
+        const camera = { ...DEFAULT_CAMERA, ...view };
+        const { pos, right, up } = cameraBasis(camera, 1);
+        const centre = add(
+          pos,
+          scale(sunDirection(sun.sunAzimuthDeg, sun.sunElevationDeg), distance),
+        );
+        const corner = (x, y) => {
+          const point = add(
+            centre,
+            add(scale(right, x * radius), scale(up, y * radius)),
+          );
+          return [point.x, point.y, point.z];
+        };
+        const [a, b, c, d] = [
+          corner(-1, -1),
+          corner(1, -1),
+          corner(1, 1),
+          corner(-1, 1),
+        ];
+        const hooks = globalThis.__gi;
+        hooks.setCamera(camera);
+        hooks.configure({ lensFlare: true, ...sun });
+        hooks.useScene(
+          buildMeshScene(
+            makeSceneMesh({
+              positions: new Float32Array([a, b, c, a, c, d].flat()),
+              materialIds: new Uint32Array(2),
+              materials: [
+                { albedo: vec3(0.8, 0.8, 0.8), emission: vec3(0, 0, 0) },
+              ],
+            }),
+          ),
+        );
+      },
+      {
+        sun: SUN,
+        view: SUN_VIEW,
+        distance: BLOCKER_DISTANCE,
+        radius: BLOCKER_RADIUS,
+      },
+    );
+    expect(await strength(page)).toBe(0);
+  });
+
+  test("counts only the half of a setting sun above the horizon", async ({
+    page,
+  }) => {
+    await stage(page, {
+      blocker: null,
+      settings: { sunElevationDeg: 0 },
+      view: { ...SUN_VIEW, pitch: 0 },
+    });
+    const half = await strength(page);
+    expect(half).toBeGreaterThan(0.45);
+    expect(half).toBeLessThan(0.55);
+  });
 
   test("counts glass as a blocker", async ({ page }) => {
     await stage(page, { blocker: { offset: 0, glass: true }, settings: {} });
