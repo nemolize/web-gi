@@ -40,10 +40,11 @@ flowchart TD
 Every pass above is a compute shader under `src/gi/shaders/` with
 `common.wgsl` and the scene kernel prepended, so group 0 is identical across
 them and one explicit bind group layout is reused. The kernel comes from
-`composeScene` (`shaders/scene-source.ts`): `scene.wgsl` plus the triangle mesh
-traversal of `scene-mesh.wgsl`, which wraps the tracers and costs a flag check
-on a scene without a mesh. BDPT compiles `scene.wgsl` unchanged for a scene
-without a mesh (its spatial pass stalls when the source grows) and uses a second
+`composeScene` (`shaders/scene-source.ts`): `scene.wgsl` and the moon's disc
+(`scene-moon.wgsl`), plus the triangle mesh traversal of `scene-mesh.wgsl`, which wraps the tracers and costs a flag check
+on a scene without a mesh. For a scene
+without a mesh BDPT compiles it with no mesh code (its spatial pass stalls when
+the source grows) and uses a second
 layout with the same entries, `sceneMesh`, for a scene with one. Group 0 holds
 four storage buffers, so a pass that adds four of its own stays at the default
 limit of 8 (ADR 0017): the quads, lights and glass shapes in one buffer, the
@@ -194,6 +195,9 @@ directional light, not an entry in the light list: one deterministic shadow ray
 per diffuse vertex through every cluster (a shadow ray to infinity is not
 between two interior surfaces), with no reservoir and no MIS weight, since
 nothing can find it by BSDF sampling. The sun casts no caustics through glass.
+
+The moon's disc is drawn from its own lanes (`MOON_LANES_OFFSET`, after the sky
+table) by `moonDiscRadiance` in `scene-moon.wgsl`; see `docs/atmosphere.md`.
 
 Each technique adds them its own way: the path tracers inside `tracePath`,
 ReSTIR GI as an unreused first-bounce term in `shade.wgsl`, and BDPT as one

@@ -2,6 +2,7 @@ import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
 import sceneMeshInstancesWgsl from "@/gi/shaders/scene-mesh-instances.wgsl?raw";
 import sceneMeshTextureWgsl from "@/gi/shaders/scene-mesh-texture.wgsl?raw";
+import sceneMoonWgsl from "@/gi/shaders/scene-moon.wgsl?raw";
 import sceneSphereBvhWgsl from "@/gi/shaders/scene-sphere-bvh.wgsl?raw";
 
 const RENAMED_TRACERS = [
@@ -79,7 +80,7 @@ const withNodeVisitCount = (mesh: string): string => {
   );
 };
 
-/** Keep sparse scenes on the original shader to avoid extra work and BDPT compile stalls. */
+/** Keep sparse scenes free of mesh code to avoid extra work and BDPT compile stalls. */
 export const composeScene = (
   withMesh: boolean,
   withSphereBvh = false,
@@ -87,7 +88,8 @@ export const composeScene = (
   countNodeVisits = false,
   instanced = false,
 ): string => {
-  let source = withSphereBvh ? withSphereTraversal() : sceneWgsl;
+  const analytic = withSphereBvh ? withSphereTraversal() : sceneWgsl;
+  let source = `${analytic}\n${sceneMoonWgsl}`;
   if (!withMesh) return source;
   if (source.split(QUAD_SAMPLE).length !== 2) {
     throw new Error("scene.wgsl quad sampling changed");

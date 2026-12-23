@@ -41,6 +41,7 @@ import {
 } from "@/gi/sky-table";
 import {
   createUniformData,
+  MOON_LANES_OFFSET,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
   SKY_LANES_OFFSET,
@@ -138,6 +139,15 @@ describe("Uniforms buffer", () => {
     expect(wgslConstant(commonWgsl, "SKY_LUT_AZIMUTH")).toBe(SKY_LUT_AZIMUTH);
     expect(wgslConstant(commonWgsl, "SKY_LUT_TEXELS")).toBe(SKY_LUT_TEXELS);
     expect(SKY_LUT_ELEVATION * SKY_LUT_AZIMUTH).toBe(SKY_LUT_TEXELS);
+  });
+
+  it("declares the moon lanes where and in the order they are written", () => {
+    const { offsets } = uniformLayout();
+    expect(
+      ["moonDirection", "moonRadianceScale", "moonToSun"].map(
+        (name) => offsets[name],
+      ),
+    ).toEqual([0, 16, 32].map((at) => MOON_LANES_OFFSET + at));
   });
 
   it("puts the sky and sun lanes after the first 224 bytes", () => {

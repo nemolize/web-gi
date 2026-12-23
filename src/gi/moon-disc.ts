@@ -30,8 +30,22 @@ export const lommelSeeligerPhase = (phaseAngleDeg: number): number => {
 export type MoonDisc = {
   readonly direction: Vec3;
   /** Multiplies the shader's `mu0 / (mu0 + mu)` to give radiance. */
-  readonly radiance: Vec3;
+  readonly radianceScale: Vec3;
   readonly toSun: Vec3;
+};
+
+/** Not the settings' sun angles: clamped at -20 degrees, they would bend the phase at night. */
+const unclampedSunDirection = ({
+  sunDayOfYear,
+  sunHour,
+  latitudeDeg,
+  longitudeDeg,
+}: SkyLightSettings): Vec3 => {
+  const { azimuthDeg, elevationDeg } = solarAngles(sunDayOfYear, sunHour, {
+    latitudeDeg,
+    longitudeDeg,
+  });
+  return sunDirection(azimuthDeg, elevationDeg);
 };
 
 export const moonDisc = (
@@ -40,7 +54,6 @@ export const moonDisc = (
 ): MoonDisc => {
   const { sunDayOfYear, sunHour, moonAgeDays } = settings;
   const moon = lunarAngles(sunDayOfYear, sunHour, moonAgeDays, settings);
-  const sun = solarAngles(sunDayOfYear, sunHour, settings);
   const fitted = Math.min(moonPhaseAngleDeg(moonAgeDays), PHASE_LAW_MAX_DEG);
   // At full phase the law is 1/2 everywhere, hence the 2.
   const reflectance =
@@ -60,7 +73,7 @@ export const moonDisc = (
       : vec3(0, 0, 0);
   return {
     direction: sunDirection(moon.azimuthDeg, moon.elevationDeg),
-    radiance: scale(transmitted, reflectance),
-    toSun: sunDirection(sun.azimuthDeg, sun.elevationDeg),
+    radianceScale: scale(transmitted, reflectance),
+    toSun: unclampedSunDirection(settings),
   };
 };

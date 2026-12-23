@@ -9,8 +9,14 @@ import {
   SYNODIC_MONTH_DAYS,
 } from "@/gi/moon";
 import { lommelSeeligerPhase, moonDisc } from "@/gi/moon-disc";
-import { DEFAULT_SETTINGS } from "@/gi/settings";
+import { buildScene } from "@/gi/scene";
+import { DEFAULT_SETTINGS, sunTimePatch } from "@/gi/settings";
 import { SUN_SOLID_ANGLE } from "@/gi/tone";
+import {
+  createUniformData,
+  MOON_LANES_OFFSET,
+  writeSkyAndSun,
+} from "@/gi/uniforms";
 
 const RAD = Math.PI / 180;
 const INCIDENT = vec3(1, 1, 1);
@@ -54,7 +60,7 @@ describe("moon disc", () => {
         sunHour: (12 + (180 - phase) / 15) % 24,
         moonAgeDays: ageAtPhase(phase),
       };
-      const { radiance, direction } = moonDisc(INCIDENT, settings);
+      const { radianceScale, direction } = moonDisc(INCIDENT, settings);
       const elevationDeg = Math.asin(direction.y) / RAD;
       const transmitted = sunIrradianceAtGround(
         atmosphereModel(),
@@ -62,7 +68,8 @@ describe("moon disc", () => {
         INCIDENT,
       );
       expect(elevationDeg).toBeGreaterThan(1);
-      const irradiance = radiance.x * discSum(phase).mean * SUN_SOLID_ANGLE;
+      const irradiance =
+        radianceScale.x * discSum(phase).mean * SUN_SOLID_ANGLE;
       const expected =
         transmitted.x * FULL_MOON_TO_SUN_RATIO * moonPhaseFactor(phase);
       expect(irradiance / expected).toBeCloseTo(1, 2);
@@ -96,21 +103,63 @@ describe("moon disc", () => {
   });
 
   it("keeps a finite radiance at new moon", () => {
-    const { radiance } = moonDisc(INCIDENT, {
+    const { radianceScale } = moonDisc(INCIDENT, {
       ...DEFAULT_SETTINGS,
       sunHour: 12,
       moonAgeDays: 0,
     });
-    expect(Number.isFinite(radiance.x)).toBe(true);
-    expect(radiance.x).toBeGreaterThan(0);
+    expect(Number.isFinite(radianceScale.x)).toBe(true);
+    expect(radianceScale.x).toBeGreaterThan(0);
   });
 
   it("is dark below the horizon", () => {
-    const { radiance } = moonDisc(INCIDENT, {
+    const { radianceScale } = moonDisc(INCIDENT, {
       ...DEFAULT_SETTINGS,
       sunHour: 12,
       moonAgeDays: FULL_MOON_AGE_DAYS,
     });
-    expect(radiance).toEqual(vec3(0, 0, 0));
+    expect(radianceScale).toEqual(vec3(0, 0, 0));
+  });
+});
+
+const moonLanes = (scene: "outdoor" | "classic", sunHour: number) => {
+  const view = new DataView(createUniformData());
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    ...sunTimePatch(DEFAULT_SETTINGS, { sunHour }),
+  };
+  writeSkyAndSun(view, buildScene(scene), settings);
+  const lanes = [0, 1, 2].map((lane) =>
+    [0, 4, 8, 12].map((at) =>
+      view.getFloat32(MOON_LANES_OFFSET + lane * 16 + at, true),
+    ),
+  );
+  return { lanes, settings };
+};
+
+describe("moon lanes of the uniforms", () => {
+  it.each([
+    [12, 0],
+    [0, 1],
+  ])("writes the disc at %i h with the light-holder flag %i", (hour, flag) => {
+    const { lanes, settings } = moonLanes("outdoor", hour);
+    const { direction, radianceScale, toSun } = moonDisc(
+      buildScene("outdoor").sun.irradiance,
+      settings,
+    );
+    const expected = [
+      [direction.x, direction.y, direction.z, flag],
+      [radianceScale.x, radianceScale.y, radianceScale.z, 0],
+      [toSun.x, toSun.y, toSun.z, 0],
+    ];
+    expect(lanes).toEqual(
+      expected.map((lane) => lane.map((value) => Math.fround(value))),
+    );
+  });
+
+  it("is zero without an atmosphere", () => {
+    expect(moonLanes("classic", 0).lanes.flat()).toEqual(
+      Array.from({ length: 12 }, () => 0),
+    );
   });
 });

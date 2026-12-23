@@ -62,8 +62,8 @@ These approximate a real moon and are deliberate:
   reflectance it has there, so the thinning crescent's radiance stays finite.
   The disc then carries less than the irradiance the moon gives as the light.
 - While the sun holds the slot, a mirror shows the moon's disc to the camera but
-  not to light that has already bounced off a diffuse surface, and the moon has
-  no lens flare.
+  not to light that has already bounced off a diffuse surface; water does not
+  reflect the moon, and the moon has no lens flare (#708).
 - The frame buffers that hold unexposed radiance (`rgba16float`: TAA history,
   illumination, a-trous) quantise moonlight to f16 subnormal steps (about 6e-8),
   which can band at the highest gains; pre-exposing them is not done here.
@@ -71,11 +71,14 @@ These approximate a real moon and are deliberate:
   still dark.
 - Where the sun and moon skies are nearly equal the choice can step the sky by
   a small amount as the time slider crosses the crossover; the brightness is
-  continuous there by construction, the hue and direction are not.
+  continuous there by construction, the hue and direction are not. The choice
+  does not weigh direct moonlight, so light on the ground steps up in one go
+  when the moon takes over, until both bodies light the scene (#708).
 
 ## Measured effect
 
-Not measured beyond the unit tests (`moon.test.ts`, `sky-light.test.ts`) and
-the two browser frames in the atmosphere doc. The wider metering floor lets
+The position error is in Known limits; the unit tests (`moon.test.ts`,
+`moon-disc.test.ts`, `sky-light.test.ts`) and the two browser frames in the
+atmosphere doc cover the rest. The wider metering floor lets
 very dark pixels (1e-8 to 1e-4) into the mean of every scene; a scene with a
 large region that dark can be metered brighter than before.

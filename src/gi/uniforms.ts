@@ -1,3 +1,4 @@
+import type { MoonDisc } from "@/gi/moon-disc";
 import { moonDisc } from "@/gi/moon-disc";
 import type { Scene } from "@/gi/scene";
 import { scenePrototypes, sunDirection } from "@/gi/scene";
@@ -46,6 +47,31 @@ export const sceneFlags = (
     ? FLAG_HAS_MIRROR
     : 0);
 
+type LaneWriter = (
+  offset: number,
+  index: number,
+  x: number,
+  y: number,
+  z: number,
+  w?: number,
+) => void;
+
+const writeMoonDisc = (
+  lane: LaneWriter,
+  moon: (MoonDisc & { holdsLight: boolean }) | undefined,
+): void => {
+  const zero = { x: 0, y: 0, z: 0 };
+  const lanes = [
+    moon?.direction ?? zero,
+    moon?.radianceScale ?? zero,
+    moon?.toSun ?? zero,
+  ];
+  lanes.forEach(({ x, y, z }, index) => {
+    const holds = index === 0 && moon?.holdsLight === true;
+    lane(MOON_LANES_OFFSET, index, x, y, z, holds ? 1 : 0);
+  });
+};
+
 export const writeSkyAndSun = (
   view: DataView,
   scene: Scene,
@@ -80,6 +106,7 @@ export const writeSkyAndSun = (
   );
   let { irradiance } = scene.sun;
   let visible = 1;
+  let moon: (MoonDisc & { holdsLight: boolean }) | undefined;
   if (atmosphere !== undefined) {
     const light = skyLight(scene.sun.irradiance, settings);
     toSun = sunDirection(light.azimuthDeg, light.elevationDeg);
@@ -90,22 +117,12 @@ export const writeSkyAndSun = (
       light.table.length,
     ).set(light.table);
     visible = light.visible;
-    const moon = moonDisc(scene.sun.irradiance, settings);
-    const holdsLight = light.body === "moon" ? 1 : 0;
-    const { direction, radiance, toSun: moonToSun } = moon;
-    lane(
-      MOON_LANES_OFFSET,
-      0,
-      direction.x,
-      direction.y,
-      direction.z,
-      holdsLight,
-    );
-    lane(MOON_LANES_OFFSET, 1, radiance.x, radiance.y, radiance.z);
-    lane(MOON_LANES_OFFSET, 2, moonToSun.x, moonToSun.y, moonToSun.z);
-  } else {
-    for (const index of [0, 1, 2]) lane(MOON_LANES_OFFSET, index, 0, 0, 0);
+    moon = {
+      ...moonDisc(scene.sun.irradiance, settings),
+      holdsLight: light.body === "moon",
+    };
   }
+  writeMoonDisc(lane, moon);
   lane(SKY_LANES_OFFSET, 2, toSun.x, toSun.y, toSun.z);
   lane(SKY_LANES_OFFSET, 1, zenith.x, zenith.y, zenith.z);
   lane(SKY_LANES_OFFSET, 3, irradiance.x, irradiance.y, irradiance.z, visible);

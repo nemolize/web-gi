@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
+import sceneMoonWgsl from "@/gi/shaders/scene-moon.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
 
+const PLAIN_SCENE = `${sceneWgsl}\n${sceneMoonWgsl}`;
+
 describe("composeScene", () => {
-  it("leaves the scene source untouched without a mesh", () => {
-    expect(composeScene(false)).toBe(sceneWgsl);
+  it("adds nothing but the moon's disc without a mesh", () => {
+    expect(composeScene(false)).toBe(PLAIN_SCENE);
     expect(composeScene(false)).not.toMatch(/traceMesh|MESH_ID_BASE/);
   });
 
@@ -21,7 +24,7 @@ describe("composeScene", () => {
     expect(composeScene(true, false, true)).toContain(
       "GEOMETRIC_EMITTER_NORMALS = true",
     );
-    expect(composeScene(false, false, true)).toBe(sceneWgsl);
+    expect(composeScene(false, false, true)).toBe(PLAIN_SCENE);
   });
 
   it.each([false, true])(
@@ -56,6 +59,6 @@ describe("composeScene", () => {
     const counted = composeScene(true, false, false, true);
     expect(counted.match(/nodeVisits = nodeVisits \+ 1u;/g)).toHaveLength(4);
     expect(counted.match(/var<private> nodeVisits: u32;/g)).toHaveLength(1);
-    expect(composeScene(false, false, false, true)).toBe(sceneWgsl);
+    expect(composeScene(false, false, false, true)).toBe(PLAIN_SCENE);
   });
 });
