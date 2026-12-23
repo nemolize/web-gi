@@ -35,11 +35,11 @@ The observer stands on the ground at the scene's reference height, whatever the 
 
 ## The moon
 
-After dark the moon takes the sun's directional-light slot (`sunDirection`, `sunIrradiance` and the sky table), so every pass lights and shadows with it as with the sun (its disc is drawn separately, below); the two have almost the same angular radius. `skyLight` (`sky-light.ts`) picks the holder: whichever body gives the sky table the larger mean luminance, the sun on a tie, and the moon is compared only while the sun is below the horizon.
+The moon lights the scene beside the sun, at every hour, with its own lanes (`moonDirection`, `moonIrradiance`, `moonSkyTable`): every pass adds the two bodies' direct light and sky. The two discs have almost the same angular radius.
 
 - Position: `lunarAngles` (`moon.ts`) puts the moon on the ecliptic, east of the sun by 360 degrees times `moonAgeDays` over 29.53, and converts it with the sun's own hour-angle and horizon code.
-- Brightness: the incident irradiance is the sun's times `10^-5.6` (the magnitude gap between the sun, -26.74, and the full moon, -12.74) times Allen's phase law, `10^(-0.4 (0.026 a + 4e-9 a^4))` for phase angle `a` in degrees, about a tenth at a quarter. The atmosphere then extinguishes it and scatters it into the sky exactly as sunlight.
-- Disc: drawn whenever the moon is above the horizon, by day too, whichever body holds the slot (`moonDisc`, `moon-disc.ts`; `moonDiscRadiance`, `scene-moon.wgsl`). It is a sphere lit from the sun's direction with the Lommel-Seeliger law `mu0 / (mu0 + mu)`, so the phase shape and the tilt of the terminator follow from the geometry, and it is scaled so that the whole disc carries Allen's irradiance. The disc's radiance adds to the sky's, so a day moon is pale against the blue and a new moon is not seen.
+- Brightness: the incident irradiance is the sun's times `10^-5.6` (the magnitude gap between the sun, -26.74, and the full moon, -12.74) times Allen's phase law, `10^(-0.4 (0.026 a + 4e-9 a^4))` for phase angle `a` in degrees, about a tenth at a quarter. The atmosphere then extinguishes it and scatters it into a sky table of its own exactly as sunlight.
+- Disc: drawn whenever the moon is above the horizon, by day too (`moonDisc`, `moon-disc.ts`; `moonDiscRadiance`, `scene-moon.wgsl`). It is a sphere lit from the sun's direction with the Lommel-Seeliger law `mu0 / (mu0 + mu)`, so the phase shape and the tilt of the terminator follow from the geometry, and it is scaled so that the whole disc carries Allen's irradiance. The disc's radiance adds to the sky's, so a day moon is pale against the blue and a new moon is not seen.
 - Earthshine: sunlight off the Earth, a Lambert sphere in the phase opposite to the moon's, about 1.2e-4 of sunlight at new moon (`earthshineRatio`). The Earth lies towards the viewer, so it adds the same radiance over the whole disc; it is seen on the unlit side against a dark sky and is lost in a day or twilight sky.
 - The panel's "Moon age" sets the phase (default 14.77 days, a full moon). Scenes without an atmosphere model are untouched.
 
@@ -47,9 +47,9 @@ Moonlight is about 10^-5.6 of sunlight, so automatic exposure has to reach that 
 
 ![Outdoor scene under a full moon](images/moonlight-full-moon.png) ![Outdoor scene at new moon](images/moonlight-new-moon.png)
 
-The lens flare is the sun's (or moon's) exposed irradiance spread by the lens, so the moon's flare is its irradiance share of the sun's ([ADR 0023](adr/0023-lens-flare-aperture-diffraction.md)).
+The lens flare is one body's exposed irradiance spread by the lens: the sun's or the moon's, whichever gives the stronger flare in the view, so the moon's flare is its irradiance share of the sun's ([ADR 0023](adr/0023-lens-flare-aperture-diffraction.md)).
 
-[ADR 0022](adr/0022-moonlight-in-the-sun-slot.md) names what this leaves out.
+[ADR 0022](adr/0022-moonlight-beside-sunlight.md) names what this leaves out.
 
 ## Known biases
 

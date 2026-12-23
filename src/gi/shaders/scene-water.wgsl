@@ -57,16 +57,17 @@ fn reflectedSlopeSpread(
   return jacobian * slopes * transpose(jacobian);
 }
 
-// Ashikhmin-Shirley anisotropic Phong: the sun lobe around `direction`, widened by
-// the slopes the ripple fade removed.
-fn waterSunLobe(
+// Ashikhmin-Shirley anisotropic Phong: the lobe of the sun or moon around
+// `direction`, widened by the slopes the ripple fade removed.
+fn waterGlintLobe(
+  toBody: vec3f,
   direction: vec3f,
   incoming: vec3f,
   tilted: vec3f,
   lostVariance: vec3f,
   gloss: f32,
 ) -> f32 {
-  let cosine = dot(direction, uni.sunDirection.xyz);
+  let cosine = dot(direction, toBody);
   if (cosine <= 0.0) { return 0.0; }
   let axis = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(direction.y) > 0.9);
   let side = normalize(cross(direction, axis));
@@ -76,8 +77,8 @@ fn waterSunLobe(
   let cyy = spread[1][1] + 1.0 / gloss;
   let cxy = spread[0][1];
   let exponents = mat2x2f(cyy, -cxy, -cxy, cxx) * (1.0 / (cxx * cyy - cxy * cxy));
-  let toSun = uni.sunDirection.xyz * tangent;
-  let exponent = dot(toSun, exponents * toSun) / max(dot(toSun, toSun), 1e-8);
+  let projected = toBody * tangent;
+  let exponent = dot(projected, exponents * projected) / max(dot(projected, projected), 1e-8);
   let peak = sqrt((1.0 + exponents[0][0]) * (1.0 + exponents[1][1]) - exponents[0][1] * exponents[0][1]);
   return peak * (0.5 * INV_PI) * pow(cosine, exponent);
 }
@@ -125,11 +126,16 @@ fn visibleWaterReflection(hit: HitInfo, incoming: vec3f) -> vec3f {
   // Water on a slope is lit as level, so a grazing ray can run back into it.
   if (reflected.hit && !reflected.water) {
     let sunlight = uni.sunIrradiance.xyz * (max(dot(reflected.normal, uni.sunDirection.xyz), 0.0) * INV_PI);
+    let moonlight = uni.moonIrradiance.xyz * (max(dot(reflected.normal, uni.moonDirection.xyz), 0.0) * INV_PI);
     let skylight = skyRadiance(vec3f(0.0, 1.0, 0.0)) * 0.35;
-    radiance = reflected.emission + reflected.albedo * (sunlight + skylight);
+    radiance = reflected.emission + reflected.albedo * (sunlight + moonlight + skylight);
   } else {
-    let sun = waterSunLobe(direction, incoming, tilted, ripples.lostVariance, 192.0);
+    let sun = waterGlintLobe(uni.sunDirection.xyz, direction, incoming, tilted, ripples.lostVariance, 192.0);
     radiance = skyRadiance(direction) + uni.sunIrradiance.xyz * sun;
+    if (moonLights()) {
+      radiance += uni.moonIrradiance.xyz
+        * waterGlintLobe(uni.moonDirection.xyz, direction, incoming, tilted, ripples.lostVariance, 192.0);
+    }
   }
   return radiance * waterFresnel(dot(hit.normal, -incoming));
 }

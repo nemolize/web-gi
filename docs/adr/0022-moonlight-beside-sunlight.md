@@ -1,4 +1,4 @@
-# ADR 0022 - Moonlight takes the sun's directional-light slot
+# ADR 0022 - The moon is a second directional light beside the sun
 
 - Status: accepted
 
@@ -7,20 +7,29 @@
 After sunset the only light left was the twilight sky, so a night frame was
 black. The moon is sunlight reflected, so the atmosphere model already scatters
 it correctly if given a smaller incident irradiance ([atmosphere](../atmosphere.md)).
+Through twilight the sun's sky and the moon's light on the ground are both
+significant, and both bodies can be up at once.
 
 ## Decision
 
-One directional body at a time: the moon is written into the sun's lanes of
-`Uniforms` (direction, irradiance, visible share of the disc) and the sky table
-is built for it, so no shader changes. The holder is whichever body's sky table
-has the larger mean luminance (a plain mean over the table's texels, not
-weighted by solid angle), the sun on a tie, compared only while the sun is below
-the horizon. The moon's position is the ecliptic point at its elongation from
-the sun; its brightness is `10^-5.6` of the sun's times Allen's phase law.
+The sun keeps its lanes of `Uniforms`, and the moon has its own beside them
+(direction, irradiance, visible share of the disc) with its own sky table. Both
+are summed: one shadow ray each for direct light, both glints on water, and two
+sky tables, each read about its own body's azimuth, since scattering is linear
+in the incident light. The moon's position is the ecliptic point at its
+elongation from the sun; its brightness is `10^-5.6` of the sun's times Allen's
+phase law.
 
-The one-body choice covers lighting and scattering only. The moon's disc is
-drawn on its own, at any time of day, as a sphere lit by the sun with the
-Lommel-Seeliger law and scaled to Allen's irradiance.
+Both are on at every hour. While the sun is up the moon adds almost nothing to
+diffuse light or to the sky, but its glint on water stays visible, so there is
+no cut.
+
+The lens flare is still drawn for one source, whichever of the two gives the
+stronger one in the current view. A lens flares on every bright source, so this
+is a gap ([#705](https://github.com/nemolize/web-gi/issues/705)).
+
+The moon's disc is drawn on its own, at any time of day, as a sphere lit by the
+sun with the Lommel-Seeliger law and scaled to Allen's irradiance.
 
 Automatic exposure is widened to reach it: the metering floor goes from 1e-4 to
 1e-8 and the gain ceiling from 1000 to 1e4. A moonlit ground is about 3e-6
@@ -37,12 +46,12 @@ The lens flare once saturated at `FLARE_FULL_LUMINANCE` (6000, chosen empiricall
 
 ## Rejected
 
-- A second directional light in every pass: it touches the shadow, water, fog
-  and glare code for a source about 10^5 times dimmer than the sun, and the two
-  never matter at once (twilight sky outshines the moon until about -15 degrees).
-- Switching at a fixed sun elevation: the sky would jump by a different amount
-  for every moon age.
-
+- One body at a time, the moon written into the sun's lanes when its sky was the
+  brighter: it dropped the moon's direct light, shadows and water reflection
+  through twilight, and the ground brightened in one step at the hand-over.
+- Picking one of the two at random for each shadow ray, weighted by irradiance:
+  unbiased for one ray, but in the sun's shadow the moon's rare sample returns a
+  sun-sized value, a bright speck.
 - Scaling the moon up to fit the old exposure range: a non-physical knob that
   would also brighten the sky and disc.
 
@@ -63,24 +72,19 @@ These approximate a real moon and are deliberate:
 - Allen's law is fitted up to about 150 degrees; past it the disc keeps the
   reflectance it has there, so the thinning crescent's radiance stays finite.
   The disc then carries less than the irradiance the moon gives as the light.
-- While the sun holds the slot, a mirror shows the moon's disc to the camera but
-  not to light that has already bounced off a diffuse surface; water does not
-  reflect the moon, and the moon has no lens flare (#708).
+- One lens flare, not one per body (#705). The moon's takes the disc as
+  uniform, not as its lit part.
 - The frame buffers that hold unexposed radiance (`rgba16float`: TAA history,
   illumination, a-trous) quantise moonlight to f16 subnormal steps (about 6e-8),
   which can band at the highest gains; pre-exposing them is not done here.
 - As the light, near new moon, Allen's law gives about 3e-4 of full, which is
   still dark.
-- Where the sun and moon skies are nearly equal the choice can step the sky by
-  a small amount as the time slider crosses the crossover; the brightness is
-  continuous there by construction, the hue and direction are not. The choice
-  does not weigh direct moonlight, so light on the ground steps up in one go
-  when the moon takes over, until both bodies light the scene (#708).
 
 ## Measured effect
 
 The position error is in Known limits; the unit tests (`moon.test.ts`,
 `moon-disc.test.ts`, `sky-light.test.ts`) and the two browser frames in the
-atmosphere doc cover the rest. The wider metering floor lets
+atmosphere doc cover the rest. The second light's frame cost is in
+[atmosphere](../atmosphere.md). The wider metering floor lets
 very dark pixels (1e-8 to 1e-4) into the mean of every scene; a scene with a
 large region that dark can be metered brighter than before.

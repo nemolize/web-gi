@@ -21,7 +21,7 @@ fn fallbackRadiance(pixel: vec2u, x: vec3f, packedNormal: vec4f) -> vec3f {
   }
   // Replaying the seed reproduces the path's first light sample.
   rngInit(pixel, uni.frame, 13u);
-  let direct = nextEventEstimation(x, packedNormal.xyz, albedo) + sunDiffuse(x, packedNormal.xyz, albedo);
+  let direct = nextEventEstimation(x, packedNormal.xyz, albedo) + celestialDiffuse(x, packedNormal.xyz, albedo);
   let indirect = max(radiance - direct, vec3f(0.0));
   return select(vec3f(0.0), direct, (toggles & FLAG_DI_ENABLED) != 0u)
     + select(vec3f(0.0), indirect, (toggles & FLAG_GI_ENABLED) != 0u);

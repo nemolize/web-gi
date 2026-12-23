@@ -153,7 +153,7 @@ const moonLanes = (scene: "outdoor" | "classic", sunHour: number) => {
     ...sunTimePatch(DEFAULT_SETTINGS, { sunHour }),
   };
   writeSkyAndSun(view, buildScene(scene), settings);
-  const lanes = [0, 1, 2].map((lane) =>
+  const lanes = [0, 1, 2, 3].map((lane) =>
     [0, 4, 8, 12].map((at) =>
       view.getFloat32(MOON_LANES_OFFSET + lane * 16 + at, true),
     ),
@@ -162,28 +162,25 @@ const moonLanes = (scene: "outdoor" | "classic", sunHour: number) => {
 };
 
 describe("moon lanes of the uniforms", () => {
-  it.each([
-    [12, 0],
-    [0, 1],
-  ])("writes the disc at %i h with the light-holder flag %i", (hour, flag) => {
+  it.each([12, 0])("writes the disc at %i h", (hour) => {
     const { lanes, settings } = moonLanes("outdoor", hour);
     const { direction, radianceScale, earthshine, toSun } = moonDisc(
       buildScene("outdoor").sun.irradiance,
       settings,
     );
     const expected = [
-      [direction.x, direction.y, direction.z, flag],
+      [direction.x, direction.y, direction.z],
       [radianceScale.x, radianceScale.y, radianceScale.z, earthshine],
       [toSun.x, toSun.y, toSun.z, 0],
     ];
-    expect(lanes).toEqual(
+    expect([lanes[0]?.slice(0, 3), lanes[1], lanes[2]]).toEqual(
       expected.map((lane) => lane.map((value) => Math.fround(value))),
     );
   });
 
   it("is zero without an atmosphere", () => {
     expect(moonLanes("classic", 0).lanes.flat()).toEqual(
-      Array.from({ length: 12 }, () => 0),
+      Array.from({ length: 16 }, () => 0),
     );
   });
 });

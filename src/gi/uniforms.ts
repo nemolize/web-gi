@@ -10,7 +10,7 @@ import {
   FLAG_HAS_MIRROR,
   FLAG_HAS_WATER,
 } from "@/gi/settings";
-import type { SkyLightSettings } from "@/gi/sky-light";
+import type { BodyLight, SkyLightSettings } from "@/gi/sky-light";
 import { skyLight } from "@/gi/sky-light";
 import { SKY_LUT_TEXELS } from "@/gi/sky-table";
 import { HISTOGRAM_BINS, type ToneCurve } from "@/gi/tone-map";
@@ -24,7 +24,9 @@ export const TONE_CURVE_OFFSET = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
 const TONE_CURVE_BYTES = 16 * 27;
 export const MOON_LANES_OFFSET = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
 
-export const UNIFORM_BYTES = MOON_LANES_OFFSET + 16 * 3;
+export const MOON_SKY_LUT_OFFSET = MOON_LANES_OFFSET + 16 * 4;
+
+export const UNIFORM_BYTES = MOON_SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
 
 export const SKY_LANES_OFFSET = 224;
 
@@ -56,20 +58,41 @@ type LaneWriter = (
   w?: number,
 ) => void;
 
-const writeMoonDisc = (
+const writeMoon = (
+  view: DataView,
   lane: LaneWriter,
-  moon: (MoonDisc & { holdsLight: boolean }) | undefined,
+  disc: MoonDisc | undefined,
+  light: BodyLight | undefined,
 ): void => {
   const zero = { x: 0, y: 0, z: 0 };
   const lanes = [
-    moon?.direction ?? zero,
-    moon?.radianceScale ?? zero,
-    moon?.toSun ?? zero,
+    disc?.direction ?? zero,
+    disc?.radianceScale ?? zero,
+    disc?.toSun ?? zero,
+    light?.irradiance ?? zero,
+  ];
+  const w = [
+    light === undefined ? 0 : 1,
+    disc?.earthshine ?? 0,
+    0,
+    light?.visible ?? 0,
   ];
   lanes.forEach(({ x, y, z }, index) => {
-    const w = [moon?.holdsLight === true ? 1 : 0, moon?.earthshine ?? 0, 0];
     lane(MOON_LANES_OFFSET, index, x, y, z, w[index]);
   });
+  if (light !== undefined) {
+    writeSkyTable(view, MOON_SKY_LUT_OFFSET, light.table);
+  }
+};
+
+const writeSkyTable = (
+  view: DataView,
+  offset: number,
+  table: Float32Array,
+): void => {
+  new Float32Array(view.buffer, view.byteOffset + offset, table.length).set(
+    table,
+  );
 };
 
 export const writeSkyAndSun = (
@@ -106,23 +129,18 @@ export const writeSkyAndSun = (
   );
   let { irradiance } = scene.sun;
   let visible = 1;
-  let moon: (MoonDisc & { holdsLight: boolean }) | undefined;
+  let disc: MoonDisc | undefined;
+  let moonLight: BodyLight | undefined;
   if (atmosphere !== undefined) {
-    const light = skyLight(scene.sun.irradiance, settings);
-    toSun = sunDirection(light.azimuthDeg, light.elevationDeg);
-    irradiance = light.irradiance;
-    new Float32Array(
-      view.buffer,
-      view.byteOffset + SKY_LUT_OFFSET,
-      light.table.length,
-    ).set(light.table);
-    visible = light.visible;
-    moon = {
-      ...moonDisc(scene.sun.irradiance, settings),
-      holdsLight: light.body === "moon",
-    };
+    const { sun, moon } = skyLight(scene.sun.irradiance, settings);
+    toSun = sunDirection(sun.azimuthDeg, sun.elevationDeg);
+    irradiance = sun.irradiance;
+    writeSkyTable(view, SKY_LUT_OFFSET, sun.table);
+    visible = sun.visible;
+    disc = moonDisc(scene.sun.irradiance, settings);
+    moonLight = moon;
   }
-  writeMoonDisc(lane, moon);
+  writeMoon(view, lane, disc, moonLight);
   lane(SKY_LANES_OFFSET, 2, toSun.x, toSun.y, toSun.z);
   lane(SKY_LANES_OFFSET, 1, zenith.x, zenith.y, zenith.z);
   lane(SKY_LANES_OFFSET, 3, irradiance.x, irradiance.y, irradiance.z, visible);

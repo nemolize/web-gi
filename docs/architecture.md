@@ -196,8 +196,9 @@ per diffuse vertex through every cluster (a shadow ray to infinity is not
 between two interior surfaces), with no reservoir and no MIS weight, since
 nothing can find it by BSDF sampling. The sun casts no caustics through glass.
 
-The moon's disc is drawn from its own lanes (`MOON_LANES_OFFSET`, after the sky
-table) by `moonDiscRadiance` in `scene-moon.wgsl`; see `docs/atmosphere.md`.
+The moon has its own lanes (`MOON_LANES_OFFSET`, after the sky table) and sky
+table (`MOON_SKY_LUT_OFFSET`); its disc is drawn by `moonDiscRadiance` in
+`scene-moon.wgsl`. See `docs/atmosphere.md`.
 
 Each technique adds them its own way: the path tracers inside `tracePath`,
 ReSTIR GI as an unreused first-bounce term in `shade.wgsl`, and BDPT as one

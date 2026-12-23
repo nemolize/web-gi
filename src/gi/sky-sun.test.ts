@@ -42,6 +42,7 @@ import {
 import {
   createUniformData,
   MOON_LANES_OFFSET,
+  MOON_SKY_LUT_OFFSET,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
   SKY_LANES_OFFSET,
@@ -144,10 +145,11 @@ describe("Uniforms buffer", () => {
   it("declares the moon lanes where and in the order they are written", () => {
     const { offsets } = uniformLayout();
     expect(
-      ["moonDirection", "moonRadianceScale", "moonToSun"].map(
+      ["moonDirection", "moonRadianceScale", "moonToSun", "moonIrradiance"].map(
         (name) => offsets[name],
       ),
-    ).toEqual([0, 16, 32].map((at) => MOON_LANES_OFFSET + at));
+    ).toEqual([0, 16, 32, 48].map((at) => MOON_LANES_OFFSET + at));
+    expect(offsets["moonSkyTable"]).toBe(MOON_SKY_LUT_OFFSET);
   });
 
   it("puts the sky and sun lanes after the first 224 bytes", () => {
@@ -302,20 +304,20 @@ describe("sky and sun in the shaders", () => {
     expect(sceneWgsl).toMatch(
       /fn traceOccluded\([^)]*\)[\s\S]*?uni\.occluderClusterCount/,
     );
-    expect(sceneWgsl).toMatch(/fn sunDiffuse[\s\S]*?traceEnvironmentOccluded/);
-    const body = /fn sunDiffuse[\s\S]*?\n}\n/.exec(sceneWgsl)?.[0] ?? "";
+    expect(sceneWgsl).toMatch(/fn bodyDiffuse[\s\S]*?traceEnvironmentOccluded/);
+    const body = /fn bodyDiffuse[\s\S]*?\n}\n/.exec(sceneWgsl)?.[0] ?? "";
     expect(body).not.toMatch(/traceOccluded\(/);
   });
 
   it("gives the sun no light-sample weight: one shadow ray, no reservoir", () => {
-    const sun = /fn sunDiffuse[\s\S]*?\n}\n/.exec(sceneWgsl)?.[0] ?? "";
-    expect(sun).toContain("albedo * uni.sunIrradiance.xyz * (cosine * INV_PI)");
+    const sun = /fn bodyDiffuse[\s\S]*?\n}\n/.exec(sceneWgsl)?.[0] ?? "";
+    expect(sun).toContain("albedo * irradiance * (cosine * INV_PI)");
     expect(sun).not.toMatch(/rand\(|Reservoir|pickLight/);
   });
 
   it("adds an escaped path's sky after a scatter, and tests the last vertex's ray", () => {
     expect(sceneWgsl).toMatch(
-      /if \(!hit\.hit\) \{\s*if \(discVisible && cameraChain\) \{\s*radiance \+= throughput \* primarySkyRadiance\(dir\);\s*\} else if \(discVisible\) \{\s*radiance \+= throughput \* \(skyRadiance\(dir\) \+ sunDiscEnergy\(dir\)\);\s*\} else \{\s*radiance \+= throughput \* skyRadiance\(dir\);/,
+      /if \(!hit\.hit\) \{\s*if \(discVisible && cameraChain\) \{\s*radiance \+= throughput \* primarySkyRadiance\(dir\);\s*\} else if \(discVisible\) \{\s*radiance \+= throughput \* \(skyRadiance\(dir\) \+ sunDiscEnergy\(dir\) \+ moonDiscRadiance\(dir\)\);\s*\} else \{\s*radiance \+= throughput \* skyRadiance\(dir\);/,
     );
     expect(sceneWgsl).toContain("var discVisible = false;");
     expect(sceneWgsl).toContain("var cameraChain = fromCamera;");
@@ -334,7 +336,7 @@ describe("sky and sun in the shaders", () => {
       "illumination += unreusedSkyIllumination(x, n);",
     );
     expect(shadeWgsl).toMatch(
-      /FLAG_DI_ENABLED\) != 0u\) \{\s*illumination \+= sunDiffuse\(x, n, vec3f\(1\.0\)\);/,
+      /FLAG_DI_ENABLED\) != 0u\) \{\s*illumination \+= celestialDiffuse\(x, n, vec3f\(1\.0\)\);/,
     );
   });
 

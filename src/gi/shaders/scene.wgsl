@@ -400,48 +400,61 @@ fn skyRadiance(dir: vec3f) -> vec3f {
   return atmosphereRadiance(dir);
 }
 
-fn skyTexel(row: u32, column: u32) -> vec3f {
-  return uni.skyTable[row * SKY_LUT_AZIMUTH + column].xyz;
+fn skyTexel(ofMoon: bool, row: u32, column: u32) -> vec3f {
+  let index = row * SKY_LUT_AZIMUTH + column;
+  if (ofMoon) {
+    return uni.moonSkyTable[index].xyz;
+  }
+  return uni.skyTable[index].xyz;
 }
 
+fn moonLights() -> bool {
+  return uni.moonDirection.w > 0.5;
+}
+
+/** Scattering is linear in the incident light, so the two bodies' skies add. */
 fn atmosphereRadiance(dir: vec3f) -> vec3f {
+  var radiance = skyTableRadiance(dir, uni.sunDirection.xyz, false);
+  if (moonLights()) {
+    radiance += skyTableRadiance(dir, uni.moonDirection.xyz, true);
+  }
+  return radiance;
+}
+
+fn skyTableRadiance(dir: vec3f, toBody: vec3f, ofMoon: bool) -> vec3f {
   let elevation = asin(clamp(dir.y, 0.0, 1.0));
   let rowCoordinate = sqrt(elevation / HALF_PI) * f32(SKY_LUT_ELEVATION - 1u);
   let horizontal = length(dir.xz);
-  let sunHorizontal = length(uni.sunDirection.xz);
+  let bodyHorizontal = length(toBody.xz);
   var cosine = 1.0;
-  if (horizontal > 1e-6 && sunHorizontal > 1e-6) {
-    cosine = clamp(dot(dir.xz, uni.sunDirection.xz) / (horizontal * sunHorizontal), -1.0, 1.0);
+  if (horizontal > 1e-6 && bodyHorizontal > 1e-6) {
+    cosine = clamp(dot(dir.xz, toBody.xz) / (horizontal * bodyHorizontal), -1.0, 1.0);
   }
   let columnCoordinate = sqrt(acos(cosine) / PI) * f32(SKY_LUT_AZIMUTH - 1u);
   let row = min(u32(rowCoordinate), SKY_LUT_ELEVATION - 2u);
   let column = min(u32(columnCoordinate), SKY_LUT_AZIMUTH - 2u);
   let fr = rowCoordinate - f32(row);
   let fc = columnCoordinate - f32(column);
-  let near = mix(skyTexel(row, column), skyTexel(row, column + 1u), fc);
-  let far = mix(skyTexel(row + 1u, column), skyTexel(row + 1u, column + 1u), fc);
+  let near = mix(skyTexel(ofMoon, row, column), skyTexel(ofMoon, row, column + 1u), fc);
+  let far = mix(skyTexel(ofMoon, row + 1u, column), skyTexel(ofMoon, row + 1u, column + 1u), fc);
   return mix(near, far, fr);
 }
 
-/** The sun as a camera sees it, at its true 0.53 degrees across. Added to a scattered ray only when it leaves a mirror (`sunDiscEnergy`): `sunDiffuse` lights the scene. */
+/** The sun as a camera sees it, at its true 0.53 degrees across. Added to a scattered ray only when it leaves a mirror (`sunDiscEnergy`): `celestialDiffuse` lights the scene. */
 const SUN_COS_RADIUS: f32 = 0.9999893;
 const SUN_SOLID_ANGLE: f32 = 6.72e-5;
 const SUN_DISC_MAX: f32 = 30000.0;
 /** Radial falloff (1 - (r/R)^2)^P: the disc fades into the sky instead of ending on a hard edge. Mirrored by `sunDiscProfile` in `tone.ts`. */
 const SUN_DISC_PROFILE_POWER: f32 = 6.0;
 
-/** `sunIrradiance.w` is the share of the disc above the horizon; below 1, the part under it is not drawn. */
-fn sunDiscClipped(dir: vec3f) -> bool {
-  return uni.sunIrradiance.w < 1.0 && dir.y < 0.0;
-}
-
-fn moonHoldsSunLanes() -> bool {
-  return uni.moonDirection.w > 0.5;
+/** `irradiance.w` is the share of the disc above the horizon; below 1, the part under it is not drawn. */
+fn discClipped(irradiance: vec4f, dir: vec3f) -> bool {
+  return irradiance.w < 1.0 && dir.y < 0.0;
 }
 
 fn sunDisc(dir: vec3f) -> vec3f {
   let cosine = dot(dir, uni.sunDirection.xyz);
-  if (moonHoldsSunLanes() || cosine <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
+  if (cosine <= SUN_COS_RADIUS || discClipped(uni.sunIrradiance, dir)) {
     return vec3f(0.0);
   }
   let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
@@ -455,15 +468,12 @@ fn primarySkyRadiance(dir: vec3f) -> vec3f {
 }
 
 /**
- * The disc of the body in the sun lanes, as light a mirror reflects onto a
- * surface. The sun's is uniform, so it carries the whole irradiance (the display
- * profile above holds about 1/7 of it), and uncapped; the moon's keeps its phase.
+ * The sun's disc as light a mirror reflects onto a surface: uniform, so it
+ * carries the whole irradiance (the display profile above holds about 1/7 of
+ * it), and uncapped.
  */
 fn sunDiscEnergy(dir: vec3f) -> vec3f {
-  if (moonHoldsSunLanes()) {
-    return moonDiscRadiance(dir);
-  }
-  if (dot(dir, uni.sunDirection.xyz) <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
+  if (dot(dir, uni.sunDirection.xyz) <= SUN_COS_RADIUS || discClipped(uni.sunIrradiance, dir)) {
     return vec3f(0.0);
   }
   return uni.sunIrradiance.xyz / (max(uni.sunIrradiance.w, 1e-6) * SUN_SOLID_ANGLE);
@@ -476,16 +486,22 @@ fn skyIsLit() -> bool {
   return maxComponent(uni.skyHorizon.xyz) > 0.0 || maxComponent(uni.skyZenith.xyz) > 0.0;
 }
 
-/** Pass `albedo = vec3f(1)` for the demodulated form. */
-fn sunDiffuse(pos: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
-  let cosine = dot(n, uni.sunDirection.xyz);
-  if (cosine <= 0.0 || maxComponent(uni.sunIrradiance.xyz) <= 0.0) {
+/** One shadow ray towards a body too small to sample: none when it gives no light here. */
+fn bodyDiffuse(pos: vec3f, n: vec3f, albedo: vec3f, toBody: vec3f, irradiance: vec3f) -> vec3f {
+  let cosine = dot(n, toBody);
+  if (cosine <= 0.0 || maxComponent(irradiance) <= 0.0) {
     return vec3f(0.0);
   }
-  if (traceEnvironmentOccluded(pos + n * originOffset(pos), uni.sunDirection.xyz)) {
+  if (traceEnvironmentOccluded(pos + n * originOffset(pos), toBody)) {
     return vec3f(0.0);
   }
-  return albedo * uni.sunIrradiance.xyz * (cosine * INV_PI);
+  return albedo * irradiance * (cosine * INV_PI);
+}
+
+/** Direct light from the sun and the moon. Pass `albedo = vec3f(1)` for the demodulated form. */
+fn celestialDiffuse(pos: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
+  return bodyDiffuse(pos, n, albedo, uni.sunDirection.xyz, uni.sunIrradiance.xyz)
+    + bodyDiffuse(pos, n, albedo, uni.moonDirection.xyz, uni.moonIrradiance.xyz);
 }
 
 fn waterFresnel(cosine: f32) -> f32 {
@@ -742,7 +758,7 @@ fn tracePath(
       if (lightSampling) {
         radiance += throughput * nextEventEstimation(pos, normal, albedo);
       }
-      radiance += throughput * sunDiffuse(pos, normal, albedo);
+      radiance += throughput * celestialDiffuse(pos, normal, albedo);
       diffuseBounces += 1u;
       escapeOnly = diffuseBounces >= maxBounces;
       if (escapeOnly && !skyIsLit()) {
@@ -764,7 +780,7 @@ fn tracePath(
       if (discVisible && cameraChain) {
         radiance += throughput * primarySkyRadiance(dir);
       } else if (discVisible) {
-        radiance += throughput * (skyRadiance(dir) + sunDiscEnergy(dir));
+        radiance += throughput * (skyRadiance(dir) + sunDiscEnergy(dir) + moonDiscRadiance(dir));
       } else {
         radiance += throughput * skyRadiance(dir);
       }
