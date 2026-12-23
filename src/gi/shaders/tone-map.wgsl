@@ -59,6 +59,6 @@ fn toneCurve(exposed: vec3f) -> vec3f {
   if (!(y > 0.0)) {
     return vec3f(0.0);
   }
-  let linear = max((displayLuminance(y) - DISPLAY_BLACK) / (DISPLAY_WHITE - DISPLAY_BLACK), 0.0);
+  let linear = max((displayLuminance(y) - SCREEN_BLACK) / (DISPLAY_WHITE - SCREEN_BLACK), 0.0);
   return intoGamut(seen * (linear / y));
 }

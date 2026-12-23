@@ -43,7 +43,16 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
   instead showed the whole scene black.
 - Automatic exposure spans the key over the meter's luminance limits (1.8e-4 to
   1.8e7); the slider covers the same range on a log track.
-- Display: 4 to 125 cd/m2 (Pattanaik et al. 2000, section 4.3).
+- Display: the curve is built for 4 to 125 cd/m2 (Pattanaik et al. 2000,
+  section 4.3).
+- Output encoding starts at the sRGB reference black, 0.2 cd/m2
+  (IEC 61966-2-1), and the dimming cap rests on it too, so a night keeps its
+  level. Subtracting 4 cd/m2 (Larson et al., section 6) crushed shadows on a
+  screen darker than that: at noon a box's front over its top read 0.27 of the
+  lit luminance against 0.36 in the scene.
+  - Deviation: the curve's contrast ceiling still assumes a 4 cd/m2 black.
+    Moving every use to the sRGB levels (0.2 and 80) darkened the shadows facing
+    the sun further.
 
 The curve is built on the CPU from samples read back from the meter, so it
 follows the picture a few frames behind, and is eased over time with the
@@ -53,6 +62,9 @@ curve and shoulder: it fixes a camera rather than adapting a viewer. Exposure is
 still metered for glare and the lens flare.
 
 ## Measured effect
+
+The figures below, up to the sun's disc section, were taken before the output
+black moved from 4 to 0.2 cd/m2.
 
 Outdoor facing the sun at 18:00 keeps a coloured sky and visible shadowed
 faces. A moonlit night at 22:00 is far darker than noon (median display code of

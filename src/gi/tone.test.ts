@@ -41,6 +41,7 @@ import {
   DISPLAY_WHITE,
   displayLuminanceOf,
   HISTOGRAM_BINS,
+  SCREEN_BLACK,
   SOLAR_ILLUMINANCE_LUX,
   SOLAR_IRRADIANCE_UNITS,
   thresholdAt,
@@ -63,6 +64,7 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [toneCommonWgsl, "SOLAR_IRRADIANCE_UNITS", SOLAR_IRRADIANCE_UNITS],
     [toneCommonWgsl, "DISPLAY_WHITE", DISPLAY_WHITE],
     [toneCommonWgsl, "DISPLAY_BLACK", DISPLAY_BLACK],
+    [toneCommonWgsl, "SCREEN_BLACK", SCREEN_BLACK],
     [toneCommonWgsl, "HISTOGRAM_BINS", HISTOGRAM_BINS],
     [toneCommonWgsl, "WORLD_LUMINANCE_FLOOR", WORLD_LUMINANCE_FLOOR],
     [meterWgsl, "TONE_SAMPLE_SLOT", TONE_SAMPLE_SLOT],
@@ -134,11 +136,11 @@ describe("the tone reproduction operator", () => {
 
   it.each([
     // The third figure is the top of the curve: a night stops short of the white.
-    [-3, 0, 33.57],
+    [-3, 0, 29.77],
     [0, 4, DISPLAY_WHITE],
     [2, 8, DISPLAY_WHITE],
   ])(
-    "rises from the display black over 1e%d to 1e%d cd/m2",
+    "rises monotonically from a dark floor over 1e%d to 1e%d cd/m2",
     (low, high, top) => {
       const curve = curveOf(spread(low, high).map((y) => y / UNIT));
       let previous = 0;
@@ -147,10 +149,9 @@ describe("the tone reproduction operator", () => {
         expect(shown).toBeGreaterThanOrEqual(previous - 1e-9);
         previous = shown;
       }
-      expect(displayLuminanceOf(curve, 10 ** low)).toBeCloseTo(
-        DISPLAY_BLACK,
-        6,
-      );
+      const darkest = displayLuminanceOf(curve, 10 ** low);
+      expect(darkest).toBeGreaterThan(SCREEN_BLACK);
+      expect(darkest).toBeLessThanOrEqual(DISPLAY_BLACK + 1e-9);
       expect(previous).toBeCloseTo(top, 2);
     },
   );
@@ -177,13 +178,15 @@ describe("the tone reproduction operator", () => {
   });
 
   it.each([
-    // Lwa, display cd/m2 of Lwa: 4 + scale * Lwa, worked by hand from table 1 and eq. 11 of Krawczyk et al.
-    [0.001, 4.249],
-    [0.02, 4.761],
+    // Lwa, display cd/m2 of Lwa: 0.2 + scale * Lwa, worked by hand from table 1 and eq. 11 of Krawczyk et al.
+    [0.001, 0.449],
+    [0.02, 0.961],
   ])("darkens a night of %d cd/m2", (level, shown) => {
     const curve = toneCurveOf([{ luminance: level, weight: 1 }]);
     if (curve === null) throw new Error("no curve");
     expect(displayLuminanceOf(curve, level)).toBeCloseTo(shown, 2);
+    const [out] = toneMapRgb([level, level, level], curve);
+    expect(out).toBeCloseTo((shown - 0.2) / 124.8, 4);
   });
 
   it("keeps the ground when the moon's disc comes into view", () => {

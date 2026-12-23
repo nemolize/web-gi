@@ -8,6 +8,8 @@ export const SOLAR_IRRADIANCE_UNITS = 7;
 
 export const DISPLAY_WHITE = 125;
 export const DISPLAY_BLACK = 4;
+// The sRGB reference black (IEC 61966-2-1). Output is encoded from it, not from DISPLAY_BLACK (ADR 0024).
+export const SCREEN_BLACK = 0.2;
 export const HISTOGRAM_BINS = 100;
 const HISTOGRAM_TOLERANCE = 0.025;
 export const WORLD_LUMINANCE_FLOOR = 1e-4;
@@ -129,7 +131,7 @@ const dimmed = (
     table: curve.table.map((value, edge) =>
       Math.min(
         value,
-        Math.log(DISPLAY_BLACK + scale * Math.exp(curve.lnMin + edge * step)),
+        Math.log(SCREEN_BLACK + scale * Math.exp(curve.lnMin + edge * step)),
       ),
     ),
   };
@@ -230,8 +232,8 @@ export const toneMapRgb = (rgb: Rgb, curve: ToneCurve): Rgb => {
   const y = luminanceOf(seen[0], seen[1], seen[2]);
   if (!(y > 0)) return [0, 0, 0];
   const linear = Math.max(
-    (displayLuminanceOf(curve, y) - DISPLAY_BLACK) /
-      (DISPLAY_WHITE - DISPLAY_BLACK),
+    (displayLuminanceOf(curve, y) - SCREEN_BLACK) /
+      (DISPLAY_WHITE - SCREEN_BLACK),
     0,
   );
   const gain = linear / y;
