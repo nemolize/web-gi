@@ -4,7 +4,13 @@ import { expect, test } from "@playwright/test";
 
 import { runBdptProbe } from "./bdpt-fixture";
 
-const shader = ["common", "scene", "bdpt-transport", "bdpt-subpath"]
+const shader = [
+  "common",
+  "scene",
+  "scene-moon",
+  "bdpt-transport",
+  "bdpt-subpath",
+]
   .map((name) =>
     readFileSync(
       new URL(`../src/gi/shaders/${name}.wgsl`, import.meta.url),

@@ -144,7 +144,7 @@ export const runBdptRenderProbe = async (
           ],
         });
         const referenceSources = await Promise.all(
-          ["common", "scene", "scene-water", "reference"].map(
+          ["common", "scene", "scene-moon", "scene-water", "reference"].map(
             async (name) =>
               (await import(`/src/gi/shaders/${name}.wgsl?raw`)).default,
           ),

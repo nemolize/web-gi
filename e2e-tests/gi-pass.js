@@ -5,7 +5,7 @@ export const RESERVOIR_FLOATS = 12;
 export const giShader = (name, prelude = "") =>
   [
     prelude,
-    ...["common", "scene", name].map((file) =>
+    ...["common", "scene", "scene-moon", name].map((file) =>
       readFileSync(
         new URL(`../src/gi/shaders/${file}.wgsl`, import.meta.url),
         "utf8",

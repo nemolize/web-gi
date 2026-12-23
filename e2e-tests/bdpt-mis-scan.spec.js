@@ -7,6 +7,7 @@ import { runBdptProbe } from "./bdpt-fixture";
 const prefix = [
   "common",
   "scene",
+  "scene-moon",
   "bdpt-resampling",
   "bdpt-transport",
   "bdpt-subpath",

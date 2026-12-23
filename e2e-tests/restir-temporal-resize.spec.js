@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 
-const shader = ["common", "scene", "restir-di"]
+const shader = ["common", "scene", "scene-moon", "restir-di"]
   .map((name) =>
     readFileSync(
       new URL(`../src/gi/shaders/${name}.wgsl`, import.meta.url),
