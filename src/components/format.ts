@@ -14,3 +14,8 @@ export const formatHour = (hour: number): string => {
   const pad = (value: number): string => String(value).padStart(2, "0");
   return `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
 };
+
+export const formatExposure = (exposure: number): string =>
+  exposure >= 1000 || exposure < 0.01
+    ? exposure.toExponential(1)
+    : exposure.toPrecision(3);

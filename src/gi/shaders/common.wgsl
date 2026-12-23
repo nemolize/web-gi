@@ -325,7 +325,12 @@ fn pixelNdc(pixel: vec2u) -> vec2f {
 }
 
 fn pixelNdcAt(pixel: vec2u, resolution: vec2u) -> vec2f {
-  let uv = (vec2f(pixel) + 0.5) / vec2f(resolution);
+  return filmNdc(vec2f(pixel) + 0.5, vec2f(resolution));
+}
+
+/** `position` on a film of `size`, both in pixels, in y-up normalised device coordinates. */
+fn filmNdc(position: vec2f, size: vec2f) -> vec2f {
+  let uv = position / size;
   return vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
 }
 

@@ -146,8 +146,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let offset = select(vec2f(0.0), jitterOf(uni.frame), settled);
 
   let position = vec2f(pixel) + vec2f(0.5) + offset;
-  let uv = position / vec2f(uni.resolution);
-  let direction = primaryRayDir(uni.cam, vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0));
+  let direction = primaryRayDir(uni.cam, filmNdc(position, vec2f(uni.resolution)));
   var radiance = vec3f(0.0);
   let hit = traceScenePrimary(uni.cam.pos.xyz, direction);
   // Reflection motion persists with a stationary camera and unchanged depth.

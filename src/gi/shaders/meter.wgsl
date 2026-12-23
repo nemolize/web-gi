@@ -50,6 +50,15 @@ fn cellRadiance(cell: vec2u) -> vec3f {
   return sum / max(count, 1.0);
 }
 
+/** The tone histogram's sample of one cell, in cd/m2; a non-finite one carries no weight. */
+fn writeToneSample(sampleIndex: u32, radianceLuminance: f32, weight: f32) {
+  let candelas = radianceLuminance * LUMINANCE_PER_UNIT;
+  let counted = candelas > 0.0 && candelas < 1e30;
+  let slot = TONE_SAMPLE_SLOT + 2u * sampleIndex;
+  exposureState[slot] = log(max(select(0.0, candelas, counted), WORLD_LUMINANCE_FLOOR));
+  exposureState[slot + 1u] = select(0.0, weight, counted);
+}
+
 @compute @workgroup_size(METER_THREADS, METER_THREADS)
 fn main(@builtin(local_invocation_id) lid: vec3u) {
   let slot = lid.y * METER_THREADS + lid.x;
@@ -61,16 +70,11 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
       let cell = vec2f(index);
       let radiance = cellRadiance(index);
       // Each sample counts by the solid angle it covers, so the metered average is that of the visual field.
-      let ray = viewRay(uni.cam, vec2f((cell.x + 0.5) / METER_GRID * 2.0 - 1.0, 1.0 - (cell.y + 0.5) / METER_GRID * 2.0));
+      let ray = viewRay(uni.cam, filmNdc(cell + 0.5, vec2f(METER_GRID)));
       let invLength = inverseSqrt(dot(ray, ray));
       let w = invLength * invLength * invLength;
-      // The tone histogram takes each sample in cd/m2.
-      let seen = luminance(radiance) * LUMINANCE_PER_UNIT;
-      let sampleSlot = TONE_SAMPLE_SLOT + 2u * ((lid.y * METER_STRIDE + j) * u32(METER_GRID) + lid.x * METER_STRIDE + i);
-      let counted = seen > 0.0 && seen < 1e30;
-      exposureState[sampleSlot] = log(max(select(0.0, seen, counted), WORLD_LUMINANCE_FLOOR));
-      exposureState[sampleSlot + 1u] = select(0.0, w, counted);
       let sampleLuminance = luminance(radiance);
+      writeToneSample(index.y * u32(METER_GRID) + index.x, sampleLuminance, w);
       // No signal (a miss, a culled back face, non-finite pixels) is not metered: it would drag the mean to black and over-expose the rest.
       if (sampleLuminance < METER_LUMINANCE_MIN) {
         continue;

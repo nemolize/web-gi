@@ -125,15 +125,22 @@ const dimmed = (
     weight += sample.weight;
   }
   const scale = dimmingScale(Math.exp(sum / weight));
-  const step = (curve.lnMax - curve.lnMin) / HISTOGRAM_BINS;
+  // The axis runs on until the cap reaches white, so light the meter missed is not flattened.
+  const lnMax = Math.max(
+    curve.lnMax,
+    Math.log((DISPLAY_WHITE - SCREEN_BLACK) / scale),
+  );
+  const step = (lnMax - curve.lnMin) / HISTOGRAM_BINS;
   return {
-    ...curve,
-    table: curve.table.map((value, edge) =>
-      Math.min(
-        value,
-        Math.log(SCREEN_BLACK + scale * Math.exp(curve.lnMin + edge * step)),
-      ),
-    ),
+    lnMin: curve.lnMin,
+    lnMax,
+    table: curve.table.map((_, edge) => {
+      const world = Math.exp(curve.lnMin + edge * step);
+      return Math.min(
+        Math.log(displayLuminanceOf(curve, world)),
+        Math.log(SCREEN_BLACK + scale * world),
+      );
+    }),
   };
 };
 
@@ -206,7 +213,10 @@ export const displayLuminanceOf = (
   const edge = Math.min(Math.floor(clamped), HISTOGRAM_BINS - 1);
   const from = table[edge] ?? LN_BLACK;
   const to = table[edge + 1] ?? from;
-  return Math.exp(from + (to - from) * (clamped - edge));
+  const shown = Math.exp(from + (to - from) * (clamped - edge));
+  // Darker than every sample: falls to the screen's black in proportion, not onto a flat floor.
+  const below = world / Math.exp(lnMin);
+  return below < 1 ? SCREEN_BLACK + (shown - SCREEN_BLACK) * below : shown;
 };
 
 export const intoGamut = (rgb: Rgb): Rgb => {
@@ -238,4 +248,52 @@ export const toneMapRgb = (rgb: Rgb, curve: ToneCurve): Rgb => {
   );
   const gain = linear / y;
   return intoGamut([seen[0] * gain, seen[1] * gain, seen[2] * gain]);
+};
+
+// A difference in ln display luminance small enough to drop without a visible step.
+const EASE_SETTLED = 0.01;
+
+const lnShown = (curve: ToneCurve, lnWorld: number): number =>
+  Math.log(displayLuminanceOf(curve, Math.exp(lnWorld)));
+
+const differs = (
+  a: ToneCurve,
+  b: ToneCurve,
+  lnFrom: number,
+  lnTo: number,
+): boolean => {
+  for (let i = 0; i <= HISTOGRAM_BINS; i++) {
+    const lnWorld = lnFrom + ((lnTo - lnFrom) * i) / HISTOGRAM_BINS;
+    if (Math.abs(lnShown(a, lnWorld) - lnShown(b, lnWorld)) > EASE_SETTLED)
+      return true;
+  }
+  return false;
+};
+
+// Blends what both curves show at the same luminance. Blending the tables entry by entry mixes
+// different luminances once the ranges differ, which flashed the frame as the moon came into view.
+export const easeToneCurve = (
+  from: ToneCurve | null,
+  to: ToneCurve,
+  blend: number,
+): ToneCurve => {
+  if (from === null) return to;
+  // The axis keeps an end of the old range for as long as dropping it would show.
+  const lnMin =
+    from.lnMin < to.lnMin && differs(from, to, from.lnMin, to.lnMin)
+      ? from.lnMin
+      : to.lnMin;
+  const lnMax =
+    from.lnMax > to.lnMax && differs(from, to, to.lnMax, from.lnMax)
+      ? from.lnMax
+      : to.lnMax;
+  const step = (lnMax - lnMin) / HISTOGRAM_BINS;
+  return {
+    lnMin,
+    lnMax,
+    table: to.table.map((_, edge) => {
+      const before = lnShown(from, lnMin + edge * step);
+      return before + (lnShown(to, lnMin + edge * step) - before) * blend;
+    }),
+  };
 };

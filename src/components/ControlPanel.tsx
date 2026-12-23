@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { Section } from "@/components/controls";
+import { ExposureSlider } from "@/components/ExposureSlider";
 import { formatDayOfYear, formatHour } from "@/components/format";
 import { Pinnable } from "@/components/Pinnable";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
@@ -69,11 +70,6 @@ const sceneOptions = (active: SelectableScene) =>
 const FOCUSABLE_CONTROL_SELECTOR =
   'a[href]:not([tabindex="-1"]), button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const DESKTOP_MEDIA_QUERY = "(min-width: 64rem)";
-
-const formatExposure = (exposure: number): string =>
-  exposure >= 1000 || exposure < 0.01
-    ? exposure.toExponential(1)
-    : exposure.toPrecision(3);
 
 export type ControlPanelProps = {
   readonly settings: RenderSettings;
@@ -534,28 +530,13 @@ const SettingsSections = memo(
             brightness is on.
           </p>
           <Pinnable id="exposure" label="Exposure">
-            {/* The track is log10: the range spans eleven decades. */}
-            <Slider
-              label="Exposure"
-              value={Math.log10(
-                settings.autoExposure
-                  ? clamp(
-                      meteredExposure,
-                      EXPOSURE_RANGE.min,
-                      EXPOSURE_RANGE.max,
-                    )
-                  : settings.exposure,
-              )}
-              shown={Math.log10(
-                settings.autoExposure ? meteredExposure : settings.exposure,
-              )}
+            <ExposureSlider
+              exposure={
+                settings.autoExposure ? meteredExposure : settings.exposure
+              }
               disabled={settings.autoExposure}
-              min={Math.log10(EXPOSURE_RANGE.min)}
-              max={Math.log10(EXPOSURE_RANGE.max)}
-              step={0.001}
-              format={(decades) => formatExposure(10 ** decades)}
-              onChange={(decades) => {
-                updateSettings({ exposure: 10 ** decades });
+              onChange={(exposure) => {
+                updateSettings({ exposure });
               }}
             />
           </Pinnable>

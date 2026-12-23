@@ -22,7 +22,12 @@ fn displayLuminance(world: f32) -> f32 {
   let position = (log(max(world, WORLD_LUMINANCE_FLOOR)) - lnMin) / (uni.toneRange.y - lnMin) * f32(HISTOGRAM_BINS);
   let clamped = clamp(position, 0.0, f32(HISTOGRAM_BINS));
   let edge = min(u32(clamped), HISTOGRAM_BINS - 1u);
-  return exp(mix(toneTableAt(edge), toneTableAt(edge + 1u), clamped - f32(edge)));
+  let shown = exp(mix(toneTableAt(edge), toneTableAt(edge + 1u), clamped - f32(edge)));
+  let below = world / exp(lnMin);
+  if (below < 1.0) {
+    return SCREEN_BLACK + (shown - SCREEN_BLACK) * below;
+  }
+  return shown;
 }
 
 // The curve for a manual exposure, which fixes the camera instead of adapting a viewer. Its

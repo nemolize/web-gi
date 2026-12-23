@@ -366,6 +366,7 @@ describe("exposure control", () => {
     });
     const slider = screen.getByLabelText(/Exposure/);
     expect(slider).toBeEnabled();
+    expect(slider).toHaveAttribute("step", "0.02");
     fireEvent.change(slider, { target: { value: "2" } });
     expect(updateSettings).toHaveBeenLastCalledWith({ exposure: 100 });
   });

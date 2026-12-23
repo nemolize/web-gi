@@ -1,12 +1,47 @@
+import {
+  easeToneCurve,
+  type ToneCurve,
+  toneCurveOf,
+  type ToneSample,
+} from "@/gi/tone-map";
+
+/** Where `meter.wgsl` writes its (ln luminance, solid-angle weight) pairs inside the exposure state. */
+export const TONE_SAMPLE_SLOT = 4;
+export const TONE_SAMPLES = 4096;
+export const EXPOSURE_STATE_BYTES =
+  (TONE_SAMPLE_SLOT + 2 * TONE_SAMPLES) * Float32Array.BYTES_PER_ELEMENT;
+
+const samplesOf = (pairs: Float32Array): ToneSample[] => {
+  const samples: ToneSample[] = [];
+  for (let i = 0; i + 1 < pairs.length; i += 2) {
+    const weight = pairs[i + 1] ?? 0;
+    if (weight > 0)
+      samples.push({ luminance: Math.exp(pairs[i] ?? 0), weight });
+  }
+  return samples;
+};
+
 export const createExposureReadback = (device: GPUDevice, initial: number) => {
   const staging = device.createBuffer({
     label: "exposure-readback",
-    size: 4,
+    size: EXPOSURE_STATE_BYTES,
     usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
   });
   let state: "idle" | "copied" | "mapping" = "idle";
   let latest = initial;
   let generation = 0;
+  let target: ToneCurve | null = null;
+  let shown: ToneCurve | null = null;
+  let curveGeneration = 0;
+  // Stamped with the copy: a reset can fall between it and a later frame's flush.
+  let issuedIn = 0;
+  let curveIssuedIn = 0;
+
+  const resetToneCurve = () => {
+    target = null;
+    shown = null;
+    curveGeneration += 1;
+  };
 
   return {
     get latest() {
@@ -15,21 +50,29 @@ export const createExposureReadback = (device: GPUDevice, initial: number) => {
     reset(value: number) {
       latest = value;
       generation += 1;
+      resetToneCurve();
+    },
+    resetToneCurve,
+    nextToneCurve(blend: number): ToneCurve | null {
+      if (target !== null) shown = easeToneCurve(shown, target, blend);
+      return shown;
     },
     record(encoder: GPUCommandEncoder, source: GPUBuffer) {
       if (state !== "idle") return;
-      encoder.copyBufferToBuffer(source, 0, staging, 0, 4);
+      encoder.copyBufferToBuffer(source, 0, staging, 0, EXPOSURE_STATE_BYTES);
       state = "copied";
+      issuedIn = generation;
+      curveIssuedIn = curveGeneration;
     },
     flush() {
       if (state !== "copied") return;
       state = "mapping";
-      const issuedIn = generation;
       staging
         .mapAsync(GPUMapMode.READ)
         .then(() => {
-          const value = new Float32Array(staging.getMappedRange().slice(0))[0];
+          const floats = new Float32Array(staging.getMappedRange().slice(0));
           staging.unmap();
+          const value = floats[0];
           if (
             issuedIn === generation &&
             value !== undefined &&
@@ -37,6 +80,10 @@ export const createExposureReadback = (device: GPUDevice, initial: number) => {
             value > 0
           )
             latest = value;
+          if (curveIssuedIn === curveGeneration)
+            target =
+              toneCurveOf(samplesOf(floats.subarray(TONE_SAMPLE_SLOT))) ??
+              target;
         })
         .catch(() => undefined)
         .finally(() => {
