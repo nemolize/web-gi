@@ -386,100 +386,6 @@ fn mutuallyVisible(origin: vec3f, originNormal: vec3f, destination: vec3f) -> bo
   return !traceOccluded(origin + originNormal * originOffset(origin), dir, visibleSegmentLength(origin, destination));
 }
 
-// ---------------------------------------------------------------- sky and sun
-
-/**
- * Radiance of an escaped ray. `skyHorizon.w` selects the model: 0 blends the
- * horizon colour to the zenith colour; 1 reads the physical atmosphere's table.
- * Mirrored by `skyRadiance` / `skyRadianceFromTable` in `scene.ts` / `sky-table.ts`.
- */
-fn skyRadiance(dir: vec3f) -> vec3f {
-  if (uni.skyHorizon.w < 0.5) {
-    return mix(uni.skyHorizon.xyz, uni.skyZenith.xyz, max(dir.y, 0.0));
-  }
-  return atmosphereRadiance(dir);
-}
-
-fn skyTexel(row: u32, column: u32) -> vec3f {
-  return uni.skyTable[row * SKY_LUT_AZIMUTH + column].xyz;
-}
-
-fn atmosphereRadiance(dir: vec3f) -> vec3f {
-  let elevation = asin(clamp(dir.y, 0.0, 1.0));
-  let rowCoordinate = sqrt(elevation / HALF_PI) * f32(SKY_LUT_ELEVATION - 1u);
-  let horizontal = length(dir.xz);
-  let sunHorizontal = length(uni.sunDirection.xz);
-  var cosine = 1.0;
-  if (horizontal > 1e-6 && sunHorizontal > 1e-6) {
-    cosine = clamp(dot(dir.xz, uni.sunDirection.xz) / (horizontal * sunHorizontal), -1.0, 1.0);
-  }
-  let columnCoordinate = sqrt(acos(cosine) / PI) * f32(SKY_LUT_AZIMUTH - 1u);
-  let row = min(u32(rowCoordinate), SKY_LUT_ELEVATION - 2u);
-  let column = min(u32(columnCoordinate), SKY_LUT_AZIMUTH - 2u);
-  let fr = rowCoordinate - f32(row);
-  let fc = columnCoordinate - f32(column);
-  let near = mix(skyTexel(row, column), skyTexel(row, column + 1u), fc);
-  let far = mix(skyTexel(row + 1u, column), skyTexel(row + 1u, column + 1u), fc);
-  return mix(near, far, fr);
-}
-
-/** The sun as a camera sees it, at its true 0.53 degrees across. Added to a scattered ray only when it leaves a mirror (`sunDiscEnergy`): `sunDiffuse` lights the scene. */
-const SUN_COS_RADIUS: f32 = 0.9999893;
-const SUN_SOLID_ANGLE: f32 = 6.72e-5;
-const SUN_DISC_MAX: f32 = 30000.0;
-/** Radial falloff (1 - (r/R)^2)^P: the disc fades into the sky instead of ending on a hard edge. Mirrored by `sunDiscProfile` in `tone.ts`. */
-const SUN_DISC_PROFILE_POWER: f32 = 6.0;
-
-/** `sunIrradiance.w` is the share of the disc above the horizon; below 1, the part under it is not drawn. */
-fn sunDiscClipped(dir: vec3f) -> bool {
-  return uni.sunIrradiance.w < 1.0 && dir.y < 0.0;
-}
-
-fn sunDisc(dir: vec3f) -> vec3f {
-  let cosine = dot(dir, uni.sunDirection.xyz);
-  if (cosine <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
-    return vec3f(0.0);
-  }
-  let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
-  let profile = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
-  let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
-  return min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * profile;
-}
-
-fn primarySkyRadiance(dir: vec3f) -> vec3f {
-  return skyRadiance(dir) + sunDisc(dir);
-}
-
-/**
- * The disc as light a mirror reflects onto a surface: uniform, so it carries the
- * sun's irradiance (the display profile above holds about 1/7 of it), and uncapped.
- */
-fn sunDiscEnergy(dir: vec3f) -> vec3f {
-  if (dot(dir, uni.sunDirection.xyz) <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
-    return vec3f(0.0);
-  }
-  return uni.sunIrradiance.xyz / (max(uni.sunIrradiance.w, 1e-6) * SUN_SOLID_ANGLE);
-}
-
-fn skyIsLit() -> bool {
-  if (uni.skyHorizon.w > 0.5) {
-    return true;
-  }
-  return maxComponent(uni.skyHorizon.xyz) > 0.0 || maxComponent(uni.skyZenith.xyz) > 0.0;
-}
-
-/** Pass `albedo = vec3f(1)` for the demodulated form. */
-fn sunDiffuse(pos: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
-  let cosine = dot(n, uni.sunDirection.xyz);
-  if (cosine <= 0.0 || maxComponent(uni.sunIrradiance.xyz) <= 0.0) {
-    return vec3f(0.0);
-  }
-  if (traceEnvironmentOccluded(pos + n * originOffset(pos), uni.sunDirection.xyz)) {
-    return vec3f(0.0);
-  }
-  return albedo * uni.sunIrradiance.xyz * (cosine * INV_PI);
-}
-
 fn waterFresnel(cosine: f32) -> f32 {
   // Schlick's approximation with the normal-incidence reflectance of water.
   return 0.02 + 0.98 * pow(1.0 - clamp(cosine, 0.0, 1.0), 5.0);
@@ -734,7 +640,7 @@ fn tracePath(
       if (lightSampling) {
         radiance += throughput * nextEventEstimation(pos, normal, albedo);
       }
-      radiance += throughput * sunDiffuse(pos, normal, albedo);
+      radiance += throughput * celestialDiffuse(pos, normal, albedo);
       diffuseBounces += 1u;
       escapeOnly = diffuseBounces >= maxBounces;
       if (escapeOnly && !skyIsLit()) {
@@ -756,7 +662,7 @@ fn tracePath(
       if (discVisible && cameraChain) {
         radiance += throughput * primarySkyRadiance(dir);
       } else if (discVisible) {
-        radiance += throughput * (skyRadiance(dir) + sunDiscEnergy(dir));
+        radiance += throughput * (skyRadiance(dir) + sunDiscEnergy(dir) + moonDiscRadiance(dir));
       } else {
         radiance += throughput * skyRadiance(dir);
       }

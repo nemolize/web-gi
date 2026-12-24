@@ -220,9 +220,9 @@ const SettingsSections = memo(
             Only scenes with a sun respond. The clock is that of the time zone
             nearest the longitude. The sun is drawn at its true size, about half
             a degree across; the glare makes it easy to find. Sunlight through
-            glass casts no caustics. After dark the moon lights the scene when
-            it is up; its age counts days since new moon (about{" "}
-            {FULL_MOON_AGE_DAYS.toFixed(1)} is full).
+            glass casts no caustics. The moon is drawn whenever it is up, and
+            lights the scene after dark; its age counts days since new moon
+            (about {FULL_MOON_AGE_DAYS.toFixed(1)} is full).
           </p>
         </Section>
 

@@ -170,7 +170,7 @@ import {
   TONE_CURVE_OFFSET,
   UNIFORM_BYTES,
   WATER_PHASE_OFFSET,
-  writeSkyAndSun,
+  writeSkyAndBodies,
   writeToneCurve,
 } from "@/gi/uniforms";
 
@@ -2694,7 +2694,7 @@ export class GiRenderer {
     view.setFloat32(208, transition?.size.width ?? 1, true);
     view.setFloat32(212, transition?.size.height ?? 1, true);
     view.setFloat32(216, blend, true);
-    writeSkyAndSun(view, this.scene, this.settings);
+    writeSkyAndBodies(view, this.scene, this.settings);
     writeToneCurve(
       view,
       TONE_CURVE_OFFSET,

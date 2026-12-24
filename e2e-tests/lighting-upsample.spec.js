@@ -13,7 +13,7 @@ const shader = [
   "@group(0) @binding(0) var<uniform> uni: Uniforms;",
   "fn materialAlbedo(index: u32) -> vec3f { return vec3f(1.0); }",
   "fn nextEventEstimation(p: vec3f, n: vec3f, a: vec3f) -> vec3f { return vec3f(2.0); }",
-  "fn sunDiffuse(p: vec3f, n: vec3f, a: vec3f) -> vec3f { return vec3f(1.0); }",
+  "fn celestialDiffuse(p: vec3f, n: vec3f, a: vec3f) -> vec3f { return vec3f(1.0); }",
   `fn pathRadiance(p: vec3f, n: vec3f, a: vec3f, m: u32, f: bool, i: vec3f, b: u32) -> vec3f {
     return vec3f(10.0);
   }`,

@@ -5,21 +5,21 @@ import {
   depthToTopExact,
   depthToTopFromTable,
   GROUND_RADIUS_M,
+  irradianceAtGround,
   skyRadianceAt,
   SOLAR_IRRADIANCE,
-  sunIrradianceAtGround,
-  sunVisibleFraction,
+  visibleDiscFraction,
 } from "@/gi/atmosphere";
+import { SUN_DISC } from "@/gi/celestial";
 import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import { CLEAR_MEDIUM, transmittance } from "@/gi/medium";
 import { sunDirection } from "@/gi/scene";
 import { skyRadianceFromTable, skyTable } from "@/gi/sky-table";
-import { SUN_COS_RADIUS } from "@/gi/tone";
 
 const model = atmosphereModel();
 const RAD = Math.PI / 180;
-const SUN_RADIUS_DEG = Math.acos(SUN_COS_RADIUS) / RAD;
+const SUN_RADIUS_DEG = SUN_DISC.angularRadius / RAD;
 const ELEVATIONS = [-20, -12, -6, -3, 0, 1, 3, 10, 30, 60, 90] as const;
 
 const luminance = (v: Vec3): number =>
@@ -38,15 +38,25 @@ describe("the sun's irradiance at the ground", () => {
       vec3(0, 1, 0),
       metres,
     );
-    const overhead = sunIrradianceAtGround(model, 90);
+    const overhead = irradianceAtGround(model, 90, SUN_DISC.angularRadius);
     expect(overhead.x / SOLAR_IRRADIANCE.x).toBeCloseTo(flat.x, 2);
     expect(overhead.y / SOLAR_IRRADIANCE.y).toBeCloseTo(flat.y, 2);
     expect(overhead.z / SOLAR_IRRADIANCE.z).toBeCloseTo(flat.z, 2);
   });
 
   it("scales with the incident irradiance and with nothing else", () => {
-    const base = sunIrradianceAtGround(model, 30, vec3(1, 2, 3));
-    const doubled = sunIrradianceAtGround(model, 30, vec3(2, 4, 6));
+    const base = irradianceAtGround(
+      model,
+      30,
+      SUN_DISC.angularRadius,
+      vec3(1, 2, 3),
+    );
+    const doubled = irradianceAtGround(
+      model,
+      30,
+      SUN_DISC.angularRadius,
+      vec3(2, 4, 6),
+    );
     expect(doubled.x).toBeCloseTo(2 * base.x, 12);
     expect(doubled.z).toBeCloseTo(2 * base.z, 12);
   });
@@ -54,30 +64,38 @@ describe("the sun's irradiance at the ground", () => {
   it("reddens as the sun sinks, and never turns bluer", () => {
     let previous = 0;
     for (const elevation of [90, 60, 30, 10, 5, 3, 1, 0.5]) {
-      const sun = sunIrradianceAtGround(model, elevation);
+      const sun = irradianceAtGround(model, elevation, SUN_DISC.angularRadius);
       const redness = sun.x / sun.z;
       expect(redness).toBeGreaterThan(previous);
       previous = redness;
     }
-    const high = sunIrradianceAtGround(model, 60);
-    const low = sunIrradianceAtGround(model, 3);
+    const high = irradianceAtGround(model, 60, SUN_DISC.angularRadius);
+    const low = irradianceAtGround(model, 3, SUN_DISC.angularRadius);
     expect(low.x / low.z).toBeGreaterThan(5 * (high.x / high.z));
   });
 
   it("is continuous through the horizon and gone once the disc is below it", () => {
     let previous = 0;
     for (let elevation = -1; elevation <= 10; elevation += 0.05) {
-      const green = sunIrradianceAtGround(model, elevation).y;
+      const green = irradianceAtGround(
+        model,
+        elevation,
+        SUN_DISC.angularRadius,
+      ).y;
       expect(green).toBeGreaterThanOrEqual(previous - 1e-12);
       expect(green - previous).toBeLessThan(0.05);
       previous = green;
     }
-    expect(sunIrradianceAtGround(model, -SUN_RADIUS_DEG - 0.01)).toEqual(
-      vec3(0, 0, 0),
-    );
-    expect(sunVisibleFraction(SUN_RADIUS_DEG)).toBeCloseTo(1, 12);
-    expect(sunVisibleFraction(0)).toBeCloseTo(0.5, 12);
-    expect(sunVisibleFraction(-SUN_RADIUS_DEG)).toBeCloseTo(0, 12);
+    expect(
+      irradianceAtGround(model, -SUN_RADIUS_DEG - 0.01, SUN_DISC.angularRadius),
+    ).toEqual(vec3(0, 0, 0));
+    expect(
+      visibleDiscFraction(SUN_RADIUS_DEG, SUN_DISC.angularRadius),
+    ).toBeCloseTo(1, 12);
+    expect(visibleDiscFraction(0, SUN_DISC.angularRadius)).toBeCloseTo(0.5, 12);
+    expect(
+      visibleDiscFraction(-SUN_RADIUS_DEG, SUN_DISC.angularRadius),
+    ).toBeCloseTo(0, 12);
   });
 });
 

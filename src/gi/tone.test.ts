@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TONE_SAMPLE_SLOT } from "@/gi/exposure-readback";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
-import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
+import sceneSkyWgsl from "@/gi/shaders/scene-sky.wgsl?raw";
 import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
 import {
   AUTO_EXPOSURE_KEY,
@@ -17,10 +17,8 @@ import {
   METER_LUMINANCE_MAX,
   METER_LUMINANCE_MIN,
   smoothExposure,
-  SUN_COS_RADIUS,
   SUN_DISC_MAX,
   SUN_DISC_PROFILE_POWER,
-  SUN_SOLID_ANGLE,
   sunDiscProfile,
   targetExposure,
 } from "@/gi/tone";
@@ -55,10 +53,8 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [commonWgsl, "GLARE_NEAR_GAIN", GLARE_NEAR_GAIN],
     [commonWgsl, "GLARE_WIDE_GAIN", GLARE_WIDE_GAIN],
     [commonWgsl, "GLARE_TEXEL_MAX", GLARE_TEXEL_MAX],
-    [sceneWgsl, "SUN_COS_RADIUS", SUN_COS_RADIUS],
-    [sceneWgsl, "SUN_SOLID_ANGLE", SUN_SOLID_ANGLE],
-    [sceneWgsl, "SUN_DISC_MAX", SUN_DISC_MAX],
-    [sceneWgsl, "SUN_DISC_PROFILE_POWER", SUN_DISC_PROFILE_POWER],
+    [sceneSkyWgsl, "SUN_DISC_MAX", SUN_DISC_MAX],
+    [sceneSkyWgsl, "SUN_DISC_PROFILE_POWER", SUN_DISC_PROFILE_POWER],
   ])("%#: %s", (source, name, value) => {
     expect(wgslConstant(source, name)).toBe(value);
   });
@@ -69,14 +65,6 @@ describe("the sun disc profile", () => {
     expect(sunDiscProfile(0)).toBe(1);
     expect(sunDiscProfile(1)).toBe(0);
     expect(SUN_DISC_MAX).toBeLessThan(65504);
-  });
-});
-
-describe("the true-size sun disc", () => {
-  it("spans 0.53 degrees, and its solid angle matches its radius", () => {
-    const diameterDeg = (2 * Math.acos(SUN_COS_RADIUS) * 180) / Math.PI;
-    expect(diameterDeg).toBeCloseTo(0.53, 2);
-    expect(SUN_SOLID_ANGLE).toBeCloseTo(2 * Math.PI * (1 - SUN_COS_RADIUS), 6);
   });
 });
 

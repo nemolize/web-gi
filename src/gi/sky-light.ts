@@ -1,15 +1,15 @@
 import {
   atmosphereModel,
-  sunIrradianceAtGround,
-  sunVisibleFraction,
+  irradianceAtGround,
+  visibleDiscFraction,
 } from "@/gi/atmosphere";
+import { MOON_DISC, SUN_DISC } from "@/gi/celestial";
 import type { Vec3 } from "@/gi/math";
 import { scale } from "@/gi/math";
 import { lunarAngles, moonIrradianceScale } from "@/gi/moon";
 import type { RenderSettings } from "@/gi/settings";
 import { clampSunAzimuth, clampSunElevation } from "@/gi/settings";
 import { skyTable } from "@/gi/sky-table";
-import { luminanceOf } from "@/gi/tone";
 
 export type SkyLightSettings = Pick<
   RenderSettings,
@@ -22,8 +22,7 @@ export type SkyLightSettings = Pick<
   | "moonAgeDays"
 >;
 
-export type SkyLight = {
-  readonly body: "sun" | "moon";
+export type BodyLight = {
   readonly azimuthDeg: number;
   readonly elevationDeg: number;
   readonly irradiance: Vec3;
@@ -31,64 +30,58 @@ export type SkyLight = {
   readonly table: Float32Array;
 };
 
-const meanLuminanceCache = new WeakMap<Float32Array, number>();
-
-const meanLuminance = (table: Float32Array): number => {
-  const known = meanLuminanceCache.get(table);
-  if (known !== undefined) return known;
-  let sum = 0;
-  const texels = table.length / 4;
-  for (let texel = 0; texel < texels; texel++) {
-    sum += luminanceOf(
-      table[texel * 4] ?? 0,
-      table[texel * 4 + 1] ?? 0,
-      table[texel * 4 + 2] ?? 0,
-    );
-  }
-  const mean = sum / texels;
-  meanLuminanceCache.set(table, mean);
-  return mean;
+export type SkyLight = {
+  readonly sun: BodyLight;
+  /** Absent while the sun is up, when moonlight is far too faint to see (ADR 0022). */
+  readonly moon: BodyLight | undefined;
 };
 
 const lightOf = (
-  body: SkyLight["body"],
   azimuthDeg: number,
   elevationDeg: number,
   incident: Vec3,
-): SkyLight => {
+  { angularRadius }: { readonly angularRadius: number },
+): BodyLight => {
   const model = atmosphereModel();
   return {
-    body,
     azimuthDeg,
     elevationDeg,
-    irradiance: sunIrradianceAtGround(model, elevationDeg, incident),
-    visible: sunVisibleFraction(elevationDeg),
+    irradiance: irradianceAtGround(
+      model,
+      elevationDeg,
+      angularRadius,
+      incident,
+    ),
+    visible: visibleDiscFraction(elevationDeg, angularRadius),
     table: skyTable(model, elevationDeg, incident),
   };
 };
+
+export const moonAnglesOf = (settings: SkyLightSettings) =>
+  lunarAngles(
+    settings.sunDayOfYear,
+    settings.sunHour,
+    settings.moonAgeDays,
+    settings,
+  );
 
 export const skyLight = (
   sunIrradiance: Vec3,
   settings: SkyLightSettings,
 ): SkyLight => {
   const sun = lightOf(
-    "sun",
     clampSunAzimuth(settings.sunAzimuthDeg),
     clampSunElevation(settings.sunElevationDeg),
     sunIrradiance,
+    SUN_DISC,
   );
-  if (sun.elevationDeg >= 0) return sun;
-  const moonAngles = lunarAngles(
-    settings.sunDayOfYear,
-    settings.sunHour,
-    settings.moonAgeDays,
-    settings,
-  );
+  if (sun.elevationDeg >= 0) return { sun, moon: undefined };
+  const moonAngles = moonAnglesOf(settings);
   const moon = lightOf(
-    "moon",
     clampSunAzimuth(moonAngles.azimuthDeg),
     clampSunElevation(moonAngles.elevationDeg),
     scale(sunIrradiance, moonIrradianceScale(settings.moonAgeDays)),
+    MOON_DISC,
   );
-  return meanLuminance(moon.table) > meanLuminance(sun.table) ? moon : sun;
+  return { sun, moon };
 };

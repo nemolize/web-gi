@@ -5,9 +5,9 @@ fn bdptRadiance(reservoir: BdptReplayReservoir) -> vec3f {
   return reservoir.path.sample.contributionMis.xyz * reservoir.path.sample.contributionMis.w * reservoir.path.contributionWeight;
 }
 
-/** Sky, sun, and visible water reflections are outside the reservoir MIS set. */
+/** Sky, sun, moon, and visible water reflections are outside the reservoir MIS set. */
 fn bdptResolvedLighting(pixel: vec2u, reservoirRadiance: vec3f) -> vec3f {
-  let environmentLit = skyIsLit() || maxComponent(uni.sunIrradiance.xyz) > 0.0;
+  let environmentLit = skyIsLit() || maxComponent(uni.sunIrradiance.xyz + uni.moonIrradiance.xyz) > 0.0;
   if (!environmentLit && (uni.flags & FLAG_HAS_WATER) == 0u) {
     return reservoirRadiance;
   }
@@ -34,11 +34,11 @@ fn bdptResolvedLighting(pixel: vec2u, reservoirRadiance: vec3f) -> vec3f {
       direction, uni.maxBounces + 1u,
     );
   } else if (direct && diffuseStart) {
-    radiance = sunDiffuse(hit.pos, hit.normal, albedo);
+    radiance = celestialDiffuse(hit.pos, hit.normal, albedo);
   }
   if (indirect && !direct && diffuseStart) {
-    // The sun at the visible vertex belongs to the direct-light toggle.
-    radiance -= sunDiffuse(hit.pos, hit.normal, albedo);
+    // The sun and moon at the visible vertex belong to the direct-light toggle.
+    radiance -= celestialDiffuse(hit.pos, hit.normal, albedo);
   }
   return reservoirRadiance + radiance * diffuseWeight + reflection;
 }

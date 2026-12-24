@@ -111,7 +111,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
 
   if ((uni.flags & FLAG_DI_ENABLED) != 0u) {
-    illumination += sunDiffuse(x, n, vec3f(1.0));
+    illumination += celestialDiffuse(x, n, vec3f(1.0));
   }
 
   rngInit(pixel, uni.frame, 12u);

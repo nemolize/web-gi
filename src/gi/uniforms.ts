@@ -1,3 +1,5 @@
+import type { MoonDisc } from "@/gi/moon-disc";
+import { moonDisc } from "@/gi/moon-disc";
 import type { Scene } from "@/gi/scene";
 import { scenePrototypes, sunDirection } from "@/gi/scene";
 import {
@@ -8,7 +10,7 @@ import {
   FLAG_HAS_MIRROR,
   FLAG_HAS_WATER,
 } from "@/gi/settings";
-import type { SkyLightSettings } from "@/gi/sky-light";
+import type { BodyLight, SkyLightSettings } from "@/gi/sky-light";
 import { skyLight } from "@/gi/sky-light";
 import { SKY_LUT_TEXELS } from "@/gi/sky-table";
 import { HISTOGRAM_BINS, type ToneCurve } from "@/gi/tone-map";
@@ -20,7 +22,11 @@ export const SKY_LUT_OFFSET = 304;
 /** Left 0 unless metered; the display shader then shows the exposed radiance linearly. */
 export const TONE_CURVE_OFFSET = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
 const TONE_CURVE_BYTES = 16 * 27;
-export const UNIFORM_BYTES = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
+export const MOON_LANES_OFFSET = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
+
+export const MOON_SKY_LUT_OFFSET = MOON_LANES_OFFSET + 16 * 4;
+
+export const UNIFORM_BYTES = MOON_SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
 
 export const SKY_LANES_OFFSET = 224;
 
@@ -43,46 +49,115 @@ export const sceneFlags = (
     ? FLAG_HAS_MIRROR
     : 0);
 
-export const writeSkyAndSun = (
+type LaneWriter = (
+  offset: number,
+  index: number,
+  x: number,
+  y: number,
+  z: number,
+  w?: number,
+) => void;
+
+const writeMoon = (
+  view: DataView,
+  lane: LaneWriter,
+  disc: MoonDisc | undefined,
+  light: BodyLight | undefined,
+): void => {
+  const zero = { x: 0, y: 0, z: 0 };
+  const direction = disc?.direction ?? zero;
+  const radiance = disc?.radianceScale ?? zero;
+  const toSun = disc?.toSun ?? zero;
+  const irradiance = light?.irradiance ?? zero;
+  lane(
+    MOON_LANES_OFFSET,
+    0,
+    direction.x,
+    direction.y,
+    direction.z,
+    light === undefined ? 0 : 1,
+  );
+  lane(
+    MOON_LANES_OFFSET,
+    1,
+    radiance.x,
+    radiance.y,
+    radiance.z,
+    disc?.earthshine ?? 0,
+  );
+  lane(MOON_LANES_OFFSET, 2, toSun.x, toSun.y, toSun.z);
+  lane(
+    MOON_LANES_OFFSET,
+    3,
+    irradiance.x,
+    irradiance.y,
+    irradiance.z,
+    light?.visible ?? 0,
+  );
+  if (light !== undefined) {
+    writeSkyTable(view, MOON_SKY_LUT_OFFSET, light.table);
+  }
+};
+
+const writeSkyTable = (
+  view: DataView,
+  offset: number,
+  table: Float32Array,
+): void => {
+  new Float32Array(view.buffer, view.byteOffset + offset, table.length).set(
+    table,
+  );
+};
+
+export const writeSkyAndBodies = (
   view: DataView,
   scene: Scene,
   settings: SkyLightSettings,
 ): void => {
   const lane = (
+    offset: number,
     index: number,
     x: number,
     y: number,
     z: number,
     w = 0,
   ): void => {
-    const base = SKY_LANES_OFFSET + index * 16;
+    const base = offset + index * 16;
     view.setFloat32(base, x, true);
     view.setFloat32(base + 4, y, true);
     view.setFloat32(base + 8, z, true);
     view.setFloat32(base + 12, w, true);
   };
   const { horizon, zenith, atmosphere } = scene.sky;
-  lane(0, horizon.x, horizon.y, horizon.z, atmosphere ? 1 : 0);
+  lane(
+    SKY_LANES_OFFSET,
+    0,
+    horizon.x,
+    horizon.y,
+    horizon.z,
+    atmosphere ? 1 : 0,
+  );
   let toSun = sunDirection(
     clampSunAzimuth(settings.sunAzimuthDeg),
     clampSunElevation(settings.sunElevationDeg),
   );
   let { irradiance } = scene.sun;
   let visible = 1;
+  let disc: MoonDisc | undefined;
+  let moonLight: BodyLight | undefined;
   if (atmosphere !== undefined) {
-    const light = skyLight(scene.sun.irradiance, settings);
-    toSun = sunDirection(light.azimuthDeg, light.elevationDeg);
-    irradiance = light.irradiance;
-    new Float32Array(
-      view.buffer,
-      view.byteOffset + SKY_LUT_OFFSET,
-      light.table.length,
-    ).set(light.table);
-    visible = light.visible;
+    const { sun, moon } = skyLight(scene.sun.irradiance, settings);
+    toSun = sunDirection(sun.azimuthDeg, sun.elevationDeg);
+    irradiance = sun.irradiance;
+    writeSkyTable(view, SKY_LUT_OFFSET, sun.table);
+    visible = sun.visible;
+    disc = moonDisc(scene.sun.irradiance, settings);
+    moonLight = moon;
   }
-  lane(2, toSun.x, toSun.y, toSun.z);
-  lane(1, zenith.x, zenith.y, zenith.z);
-  lane(3, irradiance.x, irradiance.y, irradiance.z, visible);
+  writeMoon(view, lane, disc, moonLight);
+  lane(SKY_LANES_OFFSET, 2, toSun.x, toSun.y, toSun.z);
+  lane(SKY_LANES_OFFSET, 1, zenith.x, zenith.y, zenith.z);
+  lane(SKY_LANES_OFFSET, 3, irradiance.x, irradiance.y, irradiance.z, visible);
 };
 
 /** `toneRange` then `toneTable` of the uniforms; without a curve only the built flag is cleared. */

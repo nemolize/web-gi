@@ -2,7 +2,6 @@ import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import type { Medium, PhaseFunction } from "@/gi/medium";
 import { CLEAR_MEDIUM, extinction, phaseValue } from "@/gi/medium";
-import { SUN_COS_RADIUS } from "@/gi/tone";
 import { SOLAR_IRRADIANCE_UNITS } from "@/gi/tone-map";
 
 export const GROUND_RADIUS_M = 6_360_000;
@@ -16,8 +15,6 @@ export const SOLAR_IRRADIANCE: Vec3 = vec3(
 );
 
 const GROUND_ALBEDO = 0.3;
-
-const SUN_ANGULAR_RADIUS = Math.acos(SUN_COS_RADIUS);
 
 const RAD = Math.PI / 180;
 const HORIZON_DISTANCE = Math.sqrt(
@@ -425,20 +422,24 @@ export const skyRadianceAt = (
 const channelOf = (value: Vec3, channel: number): number =>
   channel === 0 ? value.x : channel === 1 ? value.y : value.z;
 
-export const sunVisibleFraction = (elevationDeg: number): number => {
-  const ratio = clamp((elevationDeg * RAD) / SUN_ANGULAR_RADIUS, -1, 1);
+export const visibleDiscFraction = (
+  elevationDeg: number,
+  angularRadius: number,
+): number => {
+  const ratio = clamp((elevationDeg * RAD) / angularRadius, -1, 1);
   const angle = Math.acos(ratio);
   const segment = angle - ratio * Math.sqrt(1 - ratio * ratio);
   return 1 - segment / Math.PI;
 };
 
-/** The one place direct sunlight is attenuated: the incident irradiance through the atmosphere, once. */
-export const sunIrradianceAtGround = (
+/** The one place direct sunlight or moonlight is attenuated. */
+export const irradianceAtGround = (
   model: AtmosphereModel,
   elevationDeg: number,
+  angularRadius: number,
   incident: Vec3 = SOLAR_IRRADIANCE,
 ): Vec3 => {
-  const visible = sunVisibleFraction(elevationDeg);
+  const visible = visibleDiscFraction(elevationDeg, angularRadius);
   if (visible <= 0) return vec3(0, 0, 0);
   const mu = Math.sin(Math.max(elevationDeg, 0) * RAD);
   const depth = new Float64Array(3);

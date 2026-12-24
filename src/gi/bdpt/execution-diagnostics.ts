@@ -4,7 +4,7 @@ import { cameraBasis, DEFAULT_CAMERA } from "@/gi/camera";
 import type { DiagnosticSuite } from "@/gi/diagnostics/runner";
 import { buildScene, packSceneBuffers } from "@/gi/scene";
 import { DEFAULT_SETTINGS } from "@/gi/settings";
-import { createUniformData, writeSkyAndSun } from "@/gi/uniforms";
+import { createUniformData, writeSkyAndBodies } from "@/gi/uniforms";
 
 const run = async (
   device: GPUDevice,
@@ -71,7 +71,7 @@ const run = async (
     );
     u[50] = width;
     u[51] = height;
-    writeSkyAndSun(new DataView(data), scene, DEFAULT_SETTINGS);
+    writeSkyAndBodies(new DataView(data), scene, DEFAULT_SETTINGS);
     const packed = packSceneBuffers(scene);
     const resources = [
       data,

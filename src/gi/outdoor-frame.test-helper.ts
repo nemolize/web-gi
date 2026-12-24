@@ -11,7 +11,7 @@ import { SOLAR_ILLUMINANCE_LUX, SOLAR_IRRADIANCE_UNITS } from "@/gi/tone-map";
 import {
   createUniformData,
   SKY_LANES_OFFSET,
-  writeSkyAndSun,
+  writeSkyAndBodies,
 } from "@/gi/uniforms";
 
 export const UNIT = SOLAR_ILLUMINANCE_LUX / SOLAR_IRRADIANCE_UNITS;
@@ -25,7 +25,7 @@ export const skyAt = (hour: number) => {
   const scene = buildScene("outdoor");
   const data = createUniformData();
   const view = new DataView(data);
-  writeSkyAndSun(view, scene, {
+  writeSkyAndBodies(view, scene, {
     ...DEFAULT_SETTINGS,
     sunAzimuthDeg: angles.azimuthDeg,
     sunElevationDeg: angles.elevationDeg,
