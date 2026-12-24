@@ -5,6 +5,10 @@ export const PIN_SECTIONS = [
     ids: ["latitude", "longitude", "date", "sunHour", "moonAge"],
   },
   {
+    title: "Camera",
+    ids: ["autoExposure", "exposure", "glare", "lensFlare", "lensFlareBlades"],
+  },
+  {
     title: "Direct light",
     ids: ["diEnabled", "diTemporal", "diSpatial", "diCandidates"],
   },
@@ -23,22 +27,17 @@ export const PIN_SECTIONS = [
     ],
   },
   {
-    title: "Output",
+    title: "Quality & performance",
     ids: [
+      "resolutionScale",
+      "lightingDivisor",
+      "antiAliasing",
       "smoothMotion",
       "motionResolutionScale",
       "motionRestoreDelayMs",
-      "lightingDivisor",
-      "resolutionScale",
-      "autoExposure",
-      "exposure",
-      "antiAliasing",
-      "glare",
-      "lensFlare",
-      "lensFlareBlades",
-      "joysticks",
     ],
   },
+  { title: "Navigation", ids: ["joysticks"] },
 ] as const;
 
 export type PinId = (typeof PIN_SECTIONS)[number]["ids"][number];

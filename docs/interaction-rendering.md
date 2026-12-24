@@ -2,7 +2,7 @@
 
 **Smooth camera motion** trades temporary spatial detail for faster orbit and
 dolly updates in ReSTIR and Denoised PT. It is enabled by default and can be
-disabled in Output.
+disabled in Quality & performance.
 Each dimension is scaled by **Resolution while moving** (default 50%, which
 leaves a quarter of the pixels) after the normal resolution and memory limits
 have been applied. The selected resolution returns after **Wait before
@@ -68,7 +68,7 @@ the higher-resolution silhouette and fine detail do not become converged instant
 
 ## Reduced-resolution lighting
 
-**Lighting resolution** in Output is on by default at 1/2 and also offers 1/3
+**Lighting resolution** in Quality & performance is on by default at 1/2 and also offers 1/3
 and 1/4 of each dimension, or Full. It applies to ReSTIR (not BDPT) and Denoised
 PT, both while still and while moving. The G-buffer, albedo and emission stay at
 the render size. DI, GI, shading, temporal accumulation and the à-trous filter
@@ -109,7 +109,7 @@ targets** list with each render-size texture and buffer's dimensions and bytes
 (numbered copies are one row with their total). Scene data, the BDPT runtime's
 buffers and the capture texture are not in it. The lighting textures are
 allocated for 1/2; 1/3 and 1/4 use a corner of them, so changing the fraction
-never reallocates, and the allocation exists even at Full.
+never reallocates.
 
 ### Measurement
 
