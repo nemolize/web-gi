@@ -89,6 +89,35 @@ describe("createExposureReadback", () => {
     expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(2);
   });
 
+  it("builds a tone curve from the samples, unless reset while in flight", async () => {
+    const { readback, record, value, mapping } = setup();
+    // Exposure, three unused slots, then one (ln luminance, weight) pair.
+    value.current = new Float32Array([1, 0, 0, 0, Math.log(100), 1]);
+    const read = async (between) => {
+      record();
+      readback.flush();
+      between();
+      mapping.resolve();
+      await settle();
+    };
+    await read(() => readback.resetToneCurve());
+    expect(readback.nextToneCurve(1)).toBeNull();
+    await read(() => {});
+    expect(readback.nextToneCurve(1)).not.toBeNull();
+  });
+
+  it("drops what was copied before a reset and mapped after it", async () => {
+    const { readback, record, value, mapping } = setup();
+    value.current = new Float32Array([3, 0, 0, 0, Math.log(100), 1]);
+    record();
+    readback.reset(0.5);
+    readback.flush();
+    mapping.resolve();
+    await settle();
+    expect(readback.latest).toBe(0.5);
+    expect(readback.nextToneCurve(1)).toBeNull();
+  });
+
   it("drops a value that was already in flight when reset", async () => {
     const { readback, record, value, mapping } = setup();
     value.current = new Float32Array([3]);

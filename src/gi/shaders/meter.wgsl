@@ -4,19 +4,18 @@
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
 @group(1) @binding(2) var texEmission: texture_2d<f32>;
 // x = the applied exposure, seeded from the slider; y = 1 once metered; z = seconds since the previous presented frame.
-@group(1) @binding(3) var<storage, read_write> exposureState: array<f32, 4>;
+@group(1) @binding(3) var<storage, read_write> exposureState: array<f32>;
 
+// From TONE_SAMPLE_SLOT, one (ln luminance, solid-angle weight) pair per sample for the tone curve.
+const TONE_SAMPLE_SLOT: u32 = 4u;
 const METER_THREADS: u32 = 16u;
 const METER_STRIDE: u32 = 4u;
 const METER_GRID: f32 = f32(METER_THREADS * METER_STRIDE);
 const METER_SLOTS: u32 = METER_THREADS * METER_THREADS;
 const METER_LUMINANCE_MIN: f32 = 1e-8;
 const METER_LUMINANCE_MAX: f32 = 1e3;
-const METER_WEIGHT_FLOOR: f32 = 0.01;
-const METER_WEIGHT_POWER: f32 = 4.0;
-const AUTO_EXPOSURE_KEY: f32 = 0.18;
-const AUTO_EXPOSURE_MIN: f32 = 0.01;
-const AUTO_EXPOSURE_MAX: f32 = 10000.0;
+const AUTO_EXPOSURE_MIN: f32 = 1.8e-4;
+const AUTO_EXPOSURE_MAX: f32 = 1.8e7;
 const AUTO_EXPOSURE_TAU_BRIGHTEN: f32 = 0.2;
 const AUTO_EXPOSURE_TAU_DARKEN: f32 = 1.0;
 
@@ -31,6 +30,35 @@ fn meteredRadiance(pixel: vec2u) -> vec3f {
   return color * textureLoad(texAlbedo, pixel, 0).xyz + textureLoad(texEmission, pixel, 0).xyz;
 }
 
+// Larson et al. take each sample as the average over about one degree (ADR 0024). A single
+// pixel either hits or misses the sun's disc, and the curve jumps with it.
+fn cellRadiance(cell: vec2u) -> vec3f {
+  let grid = vec2u(METER_THREADS * METER_STRIDE);
+  let first = cell * uni.resolution / grid;
+  let end = max((cell + vec2u(1u)) * uni.resolution / grid, first + vec2u(1u));
+  var sum = vec3f(0.0);
+  var count = 0.0;
+  for (var y = first.y; y < end.y; y++) {
+    for (var x = first.x; x < end.x; x++) {
+      let radiance = meteredRadiance(vec2u(x, y));
+      if (all(radiance == radiance) && all(abs(radiance) < vec3f(1e30))) {
+        sum += max(radiance, vec3f(0.0));
+        count += 1.0;
+      }
+    }
+  }
+  return sum / max(count, 1.0);
+}
+
+/** The tone histogram's sample of one cell, in cd/m2; a non-finite one carries no weight. */
+fn writeToneSample(sampleIndex: u32, radianceLuminance: f32, weight: f32) {
+  let candelas = radianceLuminance * LUMINANCE_PER_UNIT;
+  let counted = candelas > 0.0 && candelas < 1e30;
+  let slot = TONE_SAMPLE_SLOT + 2u * sampleIndex;
+  exposureState[slot] = log(max(select(0.0, candelas, counted), WORLD_LUMINANCE_FLOOR));
+  exposureState[slot + 1u] = select(0.0, weight, counted);
+}
+
 @compute @workgroup_size(METER_THREADS, METER_THREADS)
 fn main(@builtin(local_invocation_id) lid: vec3u) {
   let slot = lid.y * METER_THREADS + lid.x;
@@ -38,22 +66,20 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   var weight = 0.0;
   for (var j = 0u; j < METER_STRIDE; j++) {
     for (var i = 0u; i < METER_STRIDE; i++) {
-      let cell = vec2f(f32(lid.x * METER_STRIDE + i), f32(lid.y * METER_STRIDE + j));
-      let pixel = min(
-        vec2u((cell + vec2f(0.5)) / METER_GRID * vec2f(uni.resolution)),
-        uni.resolution - vec2u(1u),
-      );
-      let radiance = meteredRadiance(pixel);
+      let index = lid.xy * METER_STRIDE + vec2u(i, j);
+      let cell = vec2f(index);
+      let radiance = cellRadiance(index);
+      // Each sample counts by the solid angle it covers, so the metered average is that of the visual field.
+      let ray = viewRay(uni.cam, filmNdc(cell + 0.5, vec2f(METER_GRID)));
+      let invLength = inverseSqrt(dot(ray, ray));
+      let w = invLength * invLength * invLength;
       let sampleLuminance = luminance(radiance);
-      let finite = select(0.0, sampleLuminance, sampleLuminance == sampleLuminance && sampleLuminance < 1e30);
-      // No signal (a miss, a culled back face, a non-finite sample) is not metered: it would drag the mean to black and over-expose the rest.
-      if (finite < METER_LUMINANCE_MIN) {
+      writeToneSample(index.y * u32(METER_GRID) + index.x, sampleLuminance, w);
+      // No signal (a miss, a culled back face, non-finite pixels) is not metered: it would drag the mean to black and over-expose the rest.
+      if (sampleLuminance < METER_LUMINANCE_MIN) {
         continue;
       }
-      // Lower rows count more: the ground sets the exposure, the sky does not.
-      let v = (cell.y + 0.5) / METER_GRID;
-      let w = METER_WEIGHT_FLOOR + (1.0 - METER_WEIGHT_FLOOR) * pow(v, METER_WEIGHT_POWER);
-      sum += w * log(clamp(finite, METER_LUMINANCE_MIN, METER_LUMINANCE_MAX));
+      sum += w * log(clamp(sampleLuminance, METER_LUMINANCE_MIN, METER_LUMINANCE_MAX));
       weight += w;
     }
   }

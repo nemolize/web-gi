@@ -435,16 +435,19 @@ fn sunDiscClipped(dir: vec3f) -> bool {
   return uni.sunIrradiance.w < 1.0 && dir.y < 0.0;
 }
 
-fn primarySkyRadiance(dir: vec3f) -> vec3f {
-  var radiance = skyRadiance(dir);
+fn sunDisc(dir: vec3f) -> vec3f {
   let cosine = dot(dir, uni.sunDirection.xyz);
-  if (cosine > SUN_COS_RADIUS && !sunDiscClipped(dir)) {
-    let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
-    let profile = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
-    let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
-    radiance += min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * profile;
+  if (cosine <= SUN_COS_RADIUS || sunDiscClipped(dir)) {
+    return vec3f(0.0);
   }
-  return radiance;
+  let outward = (1.0 - cosine) / (1.0 - SUN_COS_RADIUS);
+  let profile = pow(1.0 - outward, SUN_DISC_PROFILE_POWER);
+  let discIrradiance = uni.sunIrradiance.xyz / max(uni.sunIrradiance.w, 1e-6);
+  return min(discIrradiance / SUN_SOLID_ANGLE, vec3f(SUN_DISC_MAX)) * profile;
+}
+
+fn primarySkyRadiance(dir: vec3f) -> vec3f {
+  return skyRadiance(dir) + sunDisc(dir);
 }
 
 /**

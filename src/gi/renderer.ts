@@ -41,7 +41,10 @@ import type {
 } from "@/gi/comparison-session";
 import { createComparisonSession } from "@/gi/comparison-session";
 import { installDevHooks } from "@/gi/dev-hooks";
-import { createExposureReadback } from "@/gi/exposure-readback";
+import {
+  createExposureReadback,
+  EXPOSURE_STATE_BYTES,
+} from "@/gi/exposure-readback";
 import { readFlareStrength } from "@/gi/flare-readback";
 import {
   createGlareLayouts,
@@ -140,10 +143,13 @@ import diSpatialWgsl from "@/gi/shaders/restir-di-spatial.wgsl?raw";
 import giWgsl from "@/gi/shaders/restir-gi.wgsl?raw";
 import giSpatialWgsl from "@/gi/shaders/restir-gi-spatial.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
+import sunPixelWgsl from "@/gi/shaders/scene-sun-pixel.wgsl?raw";
 import waterWgsl from "@/gi/shaders/scene-water.wgsl?raw";
 import shadeWgsl from "@/gi/shaders/shade.wgsl?raw";
 import snapshotWgsl from "@/gi/shaders/snapshot.wgsl?raw";
 import taaWgsl from "@/gi/shaders/taa.wgsl?raw";
+import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
+import toneMapWgsl from "@/gi/shaders/tone-map.wgsl?raw";
 import { usesSphereBvh } from "@/gi/sphere-bvh";
 import {
   cameraBasesEqual,
@@ -156,13 +162,16 @@ import {
   type TaaTargets,
   writeTaaMode,
 } from "@/gi/taa";
+import { AUTO_EXPOSURE_TAU_BRIGHTEN } from "@/gi/tone";
 import {
   createUniformData,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
+  TONE_CURVE_OFFSET,
   UNIFORM_BYTES,
   WATER_PHASE_OFFSET,
   writeSkyAndSun,
+  writeToneCurve,
 } from "@/gi/uniforms";
 
 export class WebGpuUnsupportedError extends Error {
@@ -315,7 +324,6 @@ const uniformBinding: Binding = { kind: "uniform" };
 const EXPOSURE_UNIFORM_OFFSET = 176;
 const EXPOSURE_DT_OFFSET = 8;
 /** x = exposure, y = 1 once metered, z = frame seconds. */
-const EXPOSURE_STATE_BYTES = 16;
 
 const readOnlyStorage: Binding = { kind: "readOnlyStorage" };
 const storageBinding: Binding = { kind: "storage" };
@@ -598,13 +606,13 @@ const assembleTraversalPipelines = <
   return {
     gbuffer: compute(
       "gbuffer",
-      `${waterWgsl}\n${gbufferWgsl}`,
+      `${sunPixelWgsl}\n${waterWgsl}\n${gbufferWgsl}`,
       layouts.gbuffer,
     ),
     getGbufferRasterPipeline: () => {
       gbufferRasterPipeline ??= compute(
         "gbuffer-raster",
-        `${waterWgsl}\n${composeRasterGbuffer()}`,
+        `${sunPixelWgsl}\n${waterWgsl}\n${composeRasterGbuffer()}`,
         layouts.gbufferRaster,
       );
       return gbufferRasterPipeline;
@@ -644,7 +652,7 @@ const assembleTraversalPipelines = <
     getTaaPipeline: () => {
       taaPipeline ??= compute(
         "taa",
-        `${illuminationFallbackWgsl}\n${waterWgsl}\n${taaWgsl}`,
+        `${illuminationFallbackWgsl}\n${sunPixelWgsl}\n${waterWgsl}\n${taaWgsl}`,
         layouts.taa,
       );
       return taaPipeline;
@@ -674,7 +682,7 @@ export const assembleRendererPipelines = <
       return lightingGbufferPipeline;
     },
     snapshot: compute("snapshot", snapshotWgsl, layouts.capture),
-    meter: compute("meter", meterWgsl, layouts.meter),
+    meter: compute("meter", `${toneCommonWgsl}\n${meterWgsl}`, layouts.meter),
     di: compute("restir-di", diWgsl, layouts.resample),
     getDiSpatialPipeline: assembleSpatialPipeline(
       "restir-di-spatial",
@@ -1451,7 +1459,7 @@ export class GiRenderer {
     const presentModule = createReportedModule(
       device,
       "present",
-      `${commonWgsl}\n${lensFlareWgsl}\n${presentWgsl}`,
+      `${commonWgsl}\n${lensFlareWgsl}\n${toneCommonWgsl}\n${toneMapWgsl}\n${presentWgsl}`,
     );
     const present = (
       label: string,
@@ -1793,6 +1801,7 @@ export class GiRenderer {
       for (const buffer of retired) buffer.destroy();
       for (const id of retiredIds) this.sceneLedger.release(id);
     });
+    this.exposureReadback.resetToneCurve();
     this.scene = scene;
     this.variant = this.shaderVariant(isInstancedScene(scene));
     this.sceneFeatureFlags = sceneFlags(scene);
@@ -2686,6 +2695,15 @@ export class GiRenderer {
     view.setFloat32(212, transition?.size.height ?? 1, true);
     view.setFloat32(216, blend, true);
     writeSkyAndSun(view, this.scene, this.settings);
+    writeToneCurve(
+      view,
+      TONE_CURVE_OFFSET,
+      this.settings.autoExposure
+        ? this.exposureReadback.nextToneCurve(
+            1 - Math.exp(-this.lastFrameMs / 1000 / AUTO_EXPOSURE_TAU_BRIGHTEN),
+          )
+        : null,
+    );
     view.setUint32(RESERVOIR_STRIDE_OFFSET, targets.reservoirStride, true);
     const waterPhase =
       this.hasLiveWater() && !this.comparisonInProgress

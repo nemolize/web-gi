@@ -2,7 +2,7 @@
  * Error of a render against the reference path tracer, in linear radiance.
  *
  * The renderer's bias claim is about converged linear values, so it cannot be
- * checked on what reaches the canvas: ACES compresses the highlights that carry
+ * checked on what reaches the canvas: tone mapping compresses the highlights that carry
  * the error, and the 8-bit sRGB encode quantises what is left.
  */
 

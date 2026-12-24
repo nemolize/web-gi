@@ -24,7 +24,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     textureStore(outAlbedo, pixel, vec4f(0.0));
     // An escaped primary ray shows the sky through the emission target, which
     // the present pass adds on top of the zero albedo.
-    textureStore(outEmission, pixel, vec4f(primarySkyRadiance(primaryDir), 0.0));
+    textureStore(outEmission, pixel, vec4f(primarySkyPixel(vec2f(pixel) + vec2f(0.5)), 0.0));
     return;
   }
 

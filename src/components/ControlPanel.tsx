@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { Section } from "@/components/controls";
+import { ExposureSlider } from "@/components/ExposureSlider";
 import { formatDayOfYear, formatHour } from "@/components/format";
 import { Pinnable } from "@/components/Pinnable";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
@@ -529,25 +530,11 @@ const SettingsSections = memo(
             brightness is on.
           </p>
           <Pinnable id="exposure" label="Exposure">
-            <Slider
-              label="Exposure"
-              value={
-                settings.autoExposure
-                  ? clamp(
-                      meteredExposure,
-                      EXPOSURE_RANGE.min,
-                      EXPOSURE_RANGE.max,
-                    )
-                  : settings.exposure
-              }
-              shown={
+            <ExposureSlider
+              exposure={
                 settings.autoExposure ? meteredExposure : settings.exposure
               }
               disabled={settings.autoExposure}
-              min={EXPOSURE_RANGE.min}
-              max={EXPOSURE_RANGE.max}
-              step={0.05}
-              format={(value) => value.toFixed(2)}
               onChange={(exposure) => {
                 updateSettings({ exposure });
               }}

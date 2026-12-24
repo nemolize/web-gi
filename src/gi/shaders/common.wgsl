@@ -75,6 +75,8 @@ struct Uniforms {
   reservoirStride: u32,  // reservoir row length: the allocation width, not the active one
   waterPhase: f32,      // fraction of a ripple cycle; negative fixes the phase at zero
   skyTable: array<vec4f, SKY_LUT_TEXELS>, // xyz = atmosphere radiance by view elevation row and sun-relative azimuth column
+  toneRange: vec4f, // x, y = ln of the world luminance range; z = 1 once the curve is built
+  toneTable: array<vec4f, TONE_TABLE_VECTORS>, // ln display luminance at each histogram bin edge
 }
 
 /** vec4f throughout for the same reason as `Camera`; layout is unchanged. */
@@ -323,7 +325,12 @@ fn pixelNdc(pixel: vec2u) -> vec2f {
 }
 
 fn pixelNdcAt(pixel: vec2u, resolution: vec2u) -> vec2f {
-  let uv = (vec2f(pixel) + 0.5) / vec2f(resolution);
+  return filmNdc(vec2f(pixel) + 0.5, vec2f(resolution));
+}
+
+/** `position` on a film of `size`, both in pixels, in y-up normalised device coordinates. */
+fn filmNdc(position: vec2f, size: vec2f) -> vec2f {
+  let uv = position / size;
   return vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
 }
 
@@ -556,15 +563,6 @@ fn giReservoirCapM(r: GiReservoir, cap: f32) -> GiReservoir {
 
 // ---------------------------------------------------------------- display
 
-fn acesFilmic(x: vec3f) -> vec3f {
-  let a = 2.51;
-  let b = 0.03;
-  let c = 2.43;
-  let d = 0.59;
-  let e = 0.14;
-  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3f(0.0), vec3f(1.0));
-}
-
 fn linearToSrgb(c: vec3f) -> vec3f {
   let lo = c * 12.92;
   let hi = 1.055 * pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.4)) - 0.055;
@@ -577,20 +575,9 @@ fn srgbToLinear(c: vec3f) -> vec3f {
   return select(hi, lo, c <= vec3f(0.04045));
 }
 
-// Display curve, mirrored by `toneCurve` in `tone.ts` (constants pinned by
-// `tone.test.ts`). The shoulder never reaches TONE_PEAK, so the sun keeps a gradient.
-const TONE_KNEE_IN: f32 = 0.982353;
-const TONE_KNEE_OUT: f32 = 0.8;
-const TONE_KNEE_SLOPE: f32 = 0.2148;
-const TONE_PEAK: f32 = 0.98;
-
-fn toneCurve(x: vec3f) -> vec3f {
-  let v = max(x, vec3f(0.0));
-  let shoulder = TONE_PEAK - TONE_KNEE_OUT;
-  let rise = log(max(v, vec3f(TONE_KNEE_IN)) / TONE_KNEE_IN) * (TONE_KNEE_SLOPE / shoulder);
-  let above = vec3f(TONE_KNEE_OUT) + shoulder * (rise / (vec3f(1.0) + rise));
-  return select(acesFilmic(v), above, v > vec3f(TONE_KNEE_IN));
-}
+/** The exposed luminance the adaptation luminance is mapped to. */
+const AUTO_EXPOSURE_KEY: f32 = 0.18;
+const TONE_TABLE_VECTORS: u32 = 26u;
 
 /** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */
 const GLARE_NEAR_GAIN: f32 = 0.01;

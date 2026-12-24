@@ -11,12 +11,16 @@ import {
 import type { SkyLightSettings } from "@/gi/sky-light";
 import { skyLight } from "@/gi/sky-light";
 import { SKY_LUT_TEXELS } from "@/gi/sky-table";
+import { HISTOGRAM_BINS, type ToneCurve } from "@/gi/tone-map";
 
 export const RESERVOIR_STRIDE_OFFSET = 288;
 export const WATER_PHASE_OFFSET = 292;
 export const SKY_LUT_OFFSET = 304;
 
-export const UNIFORM_BYTES = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
+/** Left 0 unless metered; the display shader then shows the exposed radiance linearly. */
+export const TONE_CURVE_OFFSET = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
+const TONE_CURVE_BYTES = 16 * 27;
+export const UNIFORM_BYTES = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
 
 export const SKY_LANES_OFFSET = 224;
 
@@ -79,4 +83,23 @@ export const writeSkyAndSun = (
   lane(2, toSun.x, toSun.y, toSun.z);
   lane(1, zenith.x, zenith.y, zenith.z);
   lane(3, irradiance.x, irradiance.y, irradiance.z, visible);
+};
+
+/** `toneRange` then `toneTable` of the uniforms; without a curve only the built flag is cleared. */
+export const writeToneCurve = (
+  view: DataView,
+  offset: number,
+  curve: ToneCurve | null,
+): void => {
+  if (curve === null) {
+    view.setFloat32(offset + 8, 0, true);
+    return;
+  }
+  const floats = new Float32Array(
+    view.buffer,
+    view.byteOffset + offset,
+    4 + HISTOGRAM_BINS + 1,
+  );
+  floats.set([curve.lnMin, curve.lnMax, 1, 0]);
+  floats.set(curve.table, 4);
 };

@@ -106,3 +106,27 @@ test("a scene whose mesh is not its world's first prototype is refused and the o
   expect(renderer.installScene).not.toHaveBeenCalled();
   expect(renderer.scene).toBe(shown);
 });
+
+test("choosing a built-in scene drops the previous scene's tone curve", () => {
+  const renderer = startupRenderer();
+  const buffer = { destroy: vi.fn() };
+  Object.assign(renderer, {
+    shownScene: "classic",
+    smallBuffer: buffer,
+    clusterBuffer: buffer,
+    meshPositionBuffer: buffer,
+    meshShadingBuffer: buffer,
+    meshRasterInstances: buffer,
+    sceneBufferIds: [],
+    sceneLedger: { release: vi.fn() },
+    device: {
+      limits: {},
+      queue: { onSubmittedWorkDone: () => Promise.resolve() },
+    },
+    shaderVariant: vi.fn(),
+    uploadScene: vi.fn(() => ({})),
+    exposureReadback: { resetToneCurve: vi.fn() },
+  });
+  renderer.selectScene("outdoor");
+  expect(renderer.exposureReadback.resetToneCurve).toHaveBeenCalledOnce();
+});

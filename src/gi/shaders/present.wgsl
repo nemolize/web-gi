@@ -98,8 +98,8 @@ fn displayExposed(exposedIn: vec3f, pixel: vec2f) -> vec4f {
   return vec4f(linearToSrgb(toneCurve(exposed)), 1.0);
 }
 
-/** The previous frame's exposed linear radiance, resampled to the current size. */
-fn transitionExposed(pixel: vec2f) -> vec3f {
+/** The previous frame's linear radiance, resampled to the current size. */
+fn transitionRadiance(pixel: vec2f) -> vec3f {
   let texel = pixel / vec2f(uni.resolution) * uni.transition.xy - vec2f(0.5);
   let base = vec2i(floor(texel));
   let fraction = fract(texel);
@@ -120,7 +120,7 @@ fn fsRestir(@builtin(position) coord: vec4f) -> @location(0) vec4f {
   let exposed = select(illumination * albedo + emission, illumination, colorIsComposited()) * uni.exposure;
   let color = displayExposed(exposed, coord.xy);
   if (uni.transition.z > 0.0) {
-    return mix(color, displayExposed(transitionExposed(coord.xy), coord.xy), uni.transition.z);
+    return mix(color, displayExposed(transitionRadiance(coord.xy) * uni.exposure, coord.xy), uni.transition.z);
   }
   return color;
 }

@@ -23,6 +23,7 @@ Automatic exposure is widened to reach it: the metering floor goes from 1e-4 to
 radiance, so a gain of 1e4 shows it at about 0.03: dim but visible. The ceiling
 is deliberately below the 6e4 that would key it to mid grey, which made a moonlit
 night read as bright as day. Both are chosen empirically, with no fixed source.
+(The ceiling and what keeps a night dark are superseded by ADR 0024.)
 
 A gain ceiling of 1e4 (1e3 before) also keys frames that need a gain between
 1e3 and 1e4 to mid grey, where the old ceiling left them darker: civil twilight

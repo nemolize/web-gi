@@ -289,9 +289,9 @@ describe("exposure control", () => {
         onJoysticksVisibleChange={vi.fn()}
       />,
     );
-    const slider = screen.getByLabelText(/Exposure/);
+    const slider = screen.getByLabelText<HTMLInputElement>(/Exposure/);
     expect(slider).toBeDisabled();
-    expect(slider).toHaveValue("2.5");
+    expect(Number(slider.value)).toBeCloseTo(Math.log10(2.5), 2);
   });
 
   it("prints the metered value even when it is beyond the slider range", () => {
@@ -301,13 +301,15 @@ describe("exposure control", () => {
         presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
-        meteredExposure={12.5}
+        meteredExposure={5e8}
         joysticksVisible={false}
         onJoysticksVisibleChange={vi.fn()}
       />,
     );
-    expect(screen.getByText("12.50")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Exposure/)).toHaveValue("4");
+    expect(screen.getByText("5.0e+8")).toBeInTheDocument();
+    expect(
+      Number(screen.getByLabelText<HTMLInputElement>(/Exposure/).value),
+    ).toBeCloseTo(Math.log10(1.8e7), 2);
   });
 
   it("hands the metered value to the manual slider when automatic brightness is switched off", () => {
@@ -331,8 +333,8 @@ describe("exposure control", () => {
   });
 
   it.each([
-    [12.5, 4],
-    [0.02, 0.1],
+    [5e8, 1.8e7],
+    [1e-5, 1.8e-4],
   ])(
     "keeps the hand-off inside the slider range (%s -> %s)",
     (metered, handed) => {
@@ -364,8 +366,9 @@ describe("exposure control", () => {
     });
     const slider = screen.getByLabelText(/Exposure/);
     expect(slider).toBeEnabled();
+    expect(slider).toHaveAttribute("step", "0.02");
     fireEvent.change(slider, { target: { value: "2" } });
-    expect(updateSettings).toHaveBeenLastCalledWith({ exposure: 2 });
+    expect(updateSettings).toHaveBeenLastCalledWith({ exposure: 100 });
   });
 });
 
