@@ -38,16 +38,8 @@ is a gap ([#705](https://github.com/nemolize/web-gi/issues/705)).
 The moon's disc is drawn on its own, at any time of day, as a sphere lit by the
 sun with the Lommel-Seeliger law and scaled to Allen's irradiance.
 
-Automatic exposure is widened to reach it: the metering floor goes from 1e-4 to
-1e-8 and the gain ceiling from 1000 to 1e4. A moonlit ground is about 3e-6
-radiance, so a gain of 1e4 shows it at about 0.03: dim but visible. The ceiling
-is deliberately below the 6e4 that would key it to mid grey, which made a moonlit
-night read as bright as day. Both are chosen empirically, with no fixed source.
-(The ceiling and what keeps a night dark are superseded by ADR 0024.)
-
-A gain ceiling of 1e4 (1e3 before) also keys frames that need a gain between
-1e3 and 1e4 to mid grey, where the old ceiling left them darker: civil twilight
-at sun elevation about -2.5 to -5 degrees, and dim scenes without an atmosphere.
+How far automatic exposure reaches and what keeps a night dark are in
+[ADR 0024](0024-visibility-matching-histogram-tone-mapping.md).
 
 The lens flare once saturated at `FLARE_FULL_LUMINANCE` (6000, chosen empirically); [ADR 0023](0023-lens-flare-aperture-diffraction.md) removed that cap, so the flare now scales with the disc's exposed irradiance.
 
@@ -91,7 +83,5 @@ These approximate a real moon and are deliberate:
 
 The position error is in Known limits; the unit tests (`moon.test.ts`,
 `moon-disc.test.ts`, `sky-light.test.ts`) and the two browser frames in the
-atmosphere doc cover the rest. The second light's frame cost is in
-[atmosphere](../atmosphere.md). The wider metering floor lets
-very dark pixels (1e-8 to 1e-4) into the mean of every scene; a scene with a
-large region that dark can be metered brighter than before.
+atmosphere doc cover the rest. The cost of summing the two lights by day is in
+Decision, above.
