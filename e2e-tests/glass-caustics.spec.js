@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 import { requireRenderer } from "./renderer-startup";
 
-const shader = ["common", "scene", "scene-moon", "shade"]
+const shader = ["common", "scene", "scene-sky", "scene-moon", "shade"]
   .map((name) =>
     readFileSync(
       new URL(`../src/gi/shaders/${name}.wgsl`, import.meta.url),

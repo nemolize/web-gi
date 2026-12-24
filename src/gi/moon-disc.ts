@@ -1,19 +1,22 @@
 import {
   atmosphereModel,
-  sunIrradianceAtGround,
-  sunVisibleFraction,
+  irradianceAtGround,
+  visibleDiscFraction,
 } from "@/gi/atmosphere";
-import { EARTH_RADIUS_KM, MOON_DISC, MOON_DISTANCE_KM } from "@/gi/celestial";
+import {
+  EARTH_MEAN_RADIUS_KM,
+  MOON_DISC,
+  MOON_DISTANCE_KM,
+} from "@/gi/celestial";
 import type { Vec3 } from "@/gi/math";
 import { scale, vec3 } from "@/gi/math";
 import {
   FULL_MOON_TO_SUN_RATIO,
-  lunarAngles,
   moonPhaseAngleDeg,
   moonPhaseFactor,
 } from "@/gi/moon";
 import { sunDirection } from "@/gi/scene";
-import type { SkyLightSettings } from "@/gi/sky-light";
+import { moonAnglesOf, type SkyLightSettings } from "@/gi/sky-light";
 import { solarAngles } from "@/gi/sky-model";
 
 /** Allen's law is fitted up to here; past it the reflectance is held, so the crescent's radiance stays finite. */
@@ -37,7 +40,9 @@ export const earthshineRatio = (moonPhaseAngle: number): number => {
     (Math.sin(earthPhase) + (Math.PI - earthPhase) * Math.cos(earthPhase)) /
     Math.PI;
   return (
-    EARTH_GEOMETRIC_ALBEDO * (EARTH_RADIUS_KM / MOON_DISTANCE_KM) ** 2 * lambert
+    EARTH_GEOMETRIC_ALBEDO *
+    (EARTH_MEAN_RADIUS_KM / MOON_DISTANCE_KM) ** 2 *
+    lambert
   );
 };
 
@@ -68,26 +73,26 @@ export const moonDisc = (
   sunIrradiance: Vec3,
   settings: SkyLightSettings,
 ): MoonDisc => {
-  const { sunDayOfYear, sunHour, moonAgeDays } = settings;
-  const moon = lunarAngles(sunDayOfYear, sunHour, moonAgeDays, settings);
+  const { moonAgeDays } = settings;
+  const moon = moonAnglesOf(settings);
   const phaseAngle = moonPhaseAngleDeg(moonAgeDays);
   const fitted = Math.min(phaseAngle, PHASE_LAW_MAX_DEG);
   // At full phase the law is 1/2 everywhere, hence the 2.
   const reflectance =
     (2 * FULL_MOON_TO_SUN_RATIO * moonPhaseFactor(fitted)) /
     (lommelSeeligerPhase(fitted) * MOON_DISC.solidAngle);
-  const visible = sunVisibleFraction(
+  const visible = visibleDiscFraction(
     moon.elevationDeg,
     MOON_DISC.angularRadius,
   );
   const transmitted =
     visible > 0
       ? scale(
-          sunIrradianceAtGround(
+          irradianceAtGround(
             atmosphereModel(),
             moon.elevationDeg,
-            sunIrradiance,
             MOON_DISC.angularRadius,
+            sunIrradiance,
           ),
           1 / visible,
         )

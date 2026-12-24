@@ -65,21 +65,35 @@ const writeMoon = (
   light: BodyLight | undefined,
 ): void => {
   const zero = { x: 0, y: 0, z: 0 };
-  const lanes = [
-    disc?.direction ?? zero,
-    disc?.radianceScale ?? zero,
-    disc?.toSun ?? zero,
-    light?.irradiance ?? zero,
-  ];
-  const w = [
-    light === undefined ? 0 : 1,
-    disc?.earthshine ?? 0,
+  const direction = disc?.direction ?? zero;
+  const radiance = disc?.radianceScale ?? zero;
+  const toSun = disc?.toSun ?? zero;
+  const irradiance = light?.irradiance ?? zero;
+  lane(
+    MOON_LANES_OFFSET,
     0,
+    direction.x,
+    direction.y,
+    direction.z,
+    light === undefined ? 0 : 1,
+  );
+  lane(
+    MOON_LANES_OFFSET,
+    1,
+    radiance.x,
+    radiance.y,
+    radiance.z,
+    disc?.earthshine ?? 0,
+  );
+  lane(MOON_LANES_OFFSET, 2, toSun.x, toSun.y, toSun.z);
+  lane(
+    MOON_LANES_OFFSET,
+    3,
+    irradiance.x,
+    irradiance.y,
+    irradiance.z,
     light?.visible ?? 0,
-  ];
-  lanes.forEach(({ x, y, z }, index) => {
-    lane(MOON_LANES_OFFSET, index, x, y, z, w[index]);
-  });
+  );
   if (light !== undefined) {
     writeSkyTable(view, MOON_SKY_LUT_OFFSET, light.table);
   }
@@ -95,7 +109,7 @@ const writeSkyTable = (
   );
 };
 
-export const writeSkyAndSun = (
+export const writeSkyAndBodies = (
   view: DataView,
   scene: Scene,
   settings: SkyLightSettings,

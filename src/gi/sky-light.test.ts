@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { atmosphereModel, sunIrradianceAtGround } from "@/gi/atmosphere";
-import { MOON_DISC } from "@/gi/celestial";
+import { atmosphereModel, irradianceAtGround } from "@/gi/atmosphere";
+import { MOON_DISC, SUN_DISC } from "@/gi/celestial";
 import type { Vec3 } from "@/gi/math";
 import { scale } from "@/gi/math";
 import { FULL_MOON_AGE_DAYS, moonIrradianceScale } from "@/gi/moon";
@@ -15,7 +15,7 @@ import {
   MOON_LANES_OFFSET,
   MOON_SKY_LUT_OFFSET,
   SKY_LANES_OFFSET,
-  writeSkyAndSun,
+  writeSkyAndBodies,
 } from "@/gi/uniforms";
 
 const at = (hour: number, moonAgeDays: number) => ({
@@ -35,7 +35,7 @@ const uniformsAt = (
   name: "outdoor" | "classic" = "outdoor",
 ) => {
   const view = new DataView(createUniformData());
-  writeSkyAndSun(view, buildScene(name), at(hour, moonAgeDays));
+  writeSkyAndBodies(view, buildScene(name), at(hour, moonAgeDays));
   const vector = (offset: number) =>
     [0, 4, 8].map((o) => view.getFloat32(offset + o, true));
   return {
@@ -83,8 +83,11 @@ describe("the sun and the moon as lights", () => {
     const F16_STEP = 2 ** -11;
     expect(
       lum(
-        sunIrradianceAtGround(model, 90, moonAtZenith, MOON_DISC.angularRadius),
-      ) / lum(sunIrradianceAtGround(model, 0, sunIrradiance)),
+        irradianceAtGround(model, 90, MOON_DISC.angularRadius, moonAtZenith),
+      ) /
+        lum(
+          irradianceAtGround(model, 0, SUN_DISC.angularRadius, sunIrradiance),
+        ),
     ).toBeLessThan(F16_STEP);
     expect(
       meanSkyLuminance(skyTable(model, 90, moonAtZenith)) /

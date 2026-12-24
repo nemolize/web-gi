@@ -3,7 +3,7 @@ import { skyRadianceAt, SOLAR_IRRADIANCE } from "@/gi/atmosphere";
 import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 
-/** The sky table: rows by view elevation, columns by angle from the sun's azimuth. Mirrored by `scene.wgsl`. */
+/** The sky table: rows by view elevation, columns by angle from the sun's azimuth. Mirrored by `scene-sky.wgsl`. */
 export const SKY_LUT_ELEVATION = 48;
 export const SKY_LUT_AZIMUTH = 40;
 export const SKY_LUT_TEXELS = SKY_LUT_ELEVATION * SKY_LUT_AZIMUTH;
@@ -40,7 +40,7 @@ const buildSkyTable = (
   return table;
 };
 
-/** Mirrors `atmosphereRadiance` in `scene.wgsl`: radiance of an escaped ray, read from a `skyTable`. */
+/** Mirrors `skyTableRadiance` in `scene-sky.wgsl`: radiance of an escaped ray, read from a `skyTable`. */
 export const skyRadianceFromTable = (
   table: Float32Array,
   dir: Vec3,

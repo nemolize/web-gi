@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
 import sceneMoonWgsl from "@/gi/shaders/scene-moon.wgsl?raw";
+import sceneSkyWgsl from "@/gi/shaders/scene-sky.wgsl?raw";
 import { composeScene } from "@/gi/shaders/scene-source";
 
-const PLAIN_SCENE = `${sceneWgsl}\n${sceneMoonWgsl}`;
+const PLAIN_SCENE = `${sceneWgsl}\n${sceneSkyWgsl}\n${sceneMoonWgsl}`;
 
 describe("composeScene", () => {
-  it("adds nothing but the moon's disc without a mesh", () => {
+  it("adds nothing but the sky and the moon's disc without a mesh", () => {
     expect(composeScene(false)).toBe(PLAIN_SCENE);
     expect(composeScene(false)).not.toMatch(/traceMesh|MESH_ID_BASE/);
   });

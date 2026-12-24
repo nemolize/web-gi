@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { MOON_DISC, SUN_DISC } from "@/gi/celestial";
 import { TONE_SAMPLE_SLOT } from "@/gi/exposure-readback";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
-import sceneWgsl from "@/gi/shaders/scene.wgsl?raw";
-import sceneMoonWgsl from "@/gi/shaders/scene-moon.wgsl?raw";
+import sceneSkyWgsl from "@/gi/shaders/scene-sky.wgsl?raw";
 import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
 import {
   AUTO_EXPOSURE_KEY,
@@ -55,8 +53,8 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [commonWgsl, "GLARE_NEAR_GAIN", GLARE_NEAR_GAIN],
     [commonWgsl, "GLARE_WIDE_GAIN", GLARE_WIDE_GAIN],
     [commonWgsl, "GLARE_TEXEL_MAX", GLARE_TEXEL_MAX],
-    [sceneWgsl, "SUN_DISC_MAX", SUN_DISC_MAX],
-    [sceneWgsl, "SUN_DISC_PROFILE_POWER", SUN_DISC_PROFILE_POWER],
+    [sceneSkyWgsl, "SUN_DISC_MAX", SUN_DISC_MAX],
+    [sceneSkyWgsl, "SUN_DISC_PROFILE_POWER", SUN_DISC_PROFILE_POWER],
   ])("%#: %s", (source, name, value) => {
     expect(wgslConstant(source, name)).toBe(value);
   });
@@ -67,26 +65,6 @@ describe("the sun disc profile", () => {
     expect(sunDiscProfile(0)).toBe(1);
     expect(sunDiscProfile(1)).toBe(0);
     expect(SUN_DISC_MAX).toBeLessThan(65504);
-  });
-});
-
-describe("the true-size discs", () => {
-  it.each([
-    [sceneWgsl, "SUN_COS_RADIUS", SUN_DISC.cosRadius],
-    [sceneWgsl, "SUN_SOLID_ANGLE", SUN_DISC.solidAngle],
-    [sceneMoonWgsl, "MOON_COS_RADIUS", MOON_DISC.cosRadius],
-  ])(
-    "the shader's copy matches the derived value: %#",
-    (source, name, value) => {
-      expect(Math.fround(wgslConstant(source, name))).toBe(Math.fround(value));
-    },
-  );
-
-  it("span the sizes the radii and mean distances give", () => {
-    const diameterDeg = ({ angularRadius }: typeof SUN_DISC) =>
-      (2 * angularRadius * 180) / Math.PI;
-    expect(diameterDeg(SUN_DISC)).toBeCloseTo(0.533, 3);
-    expect(diameterDeg(MOON_DISC)).toBeCloseTo(0.518, 3);
   });
 });
 

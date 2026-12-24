@@ -61,6 +61,7 @@ try {
         expectedShader: [
           "common",
           "scene",
+          "scene-sky",
           "scene-moon",
           "bdpt-resampling",
           "bdpt-transport",

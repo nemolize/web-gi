@@ -27,7 +27,8 @@ for (const { name, moonAgeDays, sunHour, lit } of CASES) {
 
     const result = await page.evaluate(
       async ({ moonAgeDays, sunHour }) => {
-        const { cameraBasis } = await import("/src/gi/camera.ts");
+        const { cameraBasis, primaryRayDirection } =
+          await import("/src/gi/camera.ts");
         const { dot, normalize, scale, sub } = await import("/src/gi/math.ts");
         const { moonDisc } = await import("/src/gi/moon-disc.ts");
         const { buildScene } = await import("/src/gi/scene.ts");
@@ -78,22 +79,11 @@ for (const { name, moonAgeDays, sunHour, lit } of CASES) {
         const around = [];
         for (let py = 0; py < height; py++) {
           for (let px = 0; px < width; px++) {
-            const x = (((px + 0.5) / width) * 2 - 1) * basis.tanHalfFov;
-            const y = (1 - ((py + 0.5) / height) * 2) * basis.tanHalfFov;
-            const ray = normalize({
-              x:
-                basis.forward.x +
-                basis.right.x * x * basis.aspect +
-                basis.up.x * y,
-              y:
-                basis.forward.y +
-                basis.right.y * x * basis.aspect +
-                basis.up.y * y,
-              z:
-                basis.forward.z +
-                basis.right.z * x * basis.aspect +
-                basis.up.z * y,
-            });
+            const ray = primaryRayDirection(
+              basis,
+              ((px + 0.5) / width) * 2 - 1,
+              1 - ((py + 0.5) / height) * 2,
+            );
             const angle = Math.acos(Math.min(1, dot(ray, moon))) / radius;
             const at = (py * width + px) * 4;
             const value = data[at] + data[at + 1] + data[at + 2];

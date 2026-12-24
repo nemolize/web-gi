@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { atmosphereModel, sunIrradianceAtGround } from "@/gi/atmosphere";
-import { MOON_DISC } from "@/gi/celestial";
+import { atmosphereModel, irradianceAtGround } from "@/gi/atmosphere";
+import { MOON_DISC, SUN_DISC } from "@/gi/celestial";
 import { dot, vec3 } from "@/gi/math";
 import {
   FULL_MOON_AGE_DAYS,
@@ -10,13 +10,7 @@ import {
   SYNODIC_MONTH_DAYS,
 } from "@/gi/moon";
 import { earthshineRatio, lommelSeeligerPhase, moonDisc } from "@/gi/moon-disc";
-import { buildScene } from "@/gi/scene";
-import { DEFAULT_SETTINGS, sunTimePatch } from "@/gi/settings";
-import {
-  createUniformData,
-  MOON_LANES_OFFSET,
-  writeSkyAndSun,
-} from "@/gi/uniforms";
+import { DEFAULT_SETTINGS } from "@/gi/settings";
 
 const RAD = Math.PI / 180;
 const INCIDENT = vec3(1, 1, 1);
@@ -62,9 +56,10 @@ describe("moon disc", () => {
       };
       const { radianceScale, direction } = moonDisc(INCIDENT, settings);
       const elevationDeg = Math.asin(direction.y) / RAD;
-      const transmitted = sunIrradianceAtGround(
+      const transmitted = irradianceAtGround(
         atmosphereModel(),
         elevationDeg,
+        SUN_DISC.angularRadius,
         INCIDENT,
       );
       expect(elevationDeg).toBeGreaterThan(1);
@@ -124,9 +119,10 @@ describe("moon disc", () => {
       INCIDENT,
       settings,
     );
-    const transmitted = sunIrradianceAtGround(
+    const transmitted = irradianceAtGround(
       atmosphereModel(),
       Math.asin(direction.y) / RAD,
+      SUN_DISC.angularRadius,
       INCIDENT,
     );
     const phaseAngle = 180 - (360 * 4) / SYNODIC_MONTH_DAYS;
@@ -143,44 +139,5 @@ describe("moon disc", () => {
       moonAgeDays: FULL_MOON_AGE_DAYS,
     });
     expect(radianceScale).toEqual(vec3(0, 0, 0));
-  });
-});
-
-const moonLanes = (scene: "outdoor" | "classic", sunHour: number) => {
-  const view = new DataView(createUniformData());
-  const settings = {
-    ...DEFAULT_SETTINGS,
-    ...sunTimePatch(DEFAULT_SETTINGS, { sunHour }),
-  };
-  writeSkyAndSun(view, buildScene(scene), settings);
-  const lanes = [0, 1, 2, 3].map((lane) =>
-    [0, 4, 8, 12].map((at) =>
-      view.getFloat32(MOON_LANES_OFFSET + lane * 16 + at, true),
-    ),
-  );
-  return { lanes, settings };
-};
-
-describe("moon lanes of the uniforms", () => {
-  it.each([12, 0])("writes the disc at %i h", (hour) => {
-    const { lanes, settings } = moonLanes("outdoor", hour);
-    const { direction, radianceScale, earthshine, toSun } = moonDisc(
-      buildScene("outdoor").sun.irradiance,
-      settings,
-    );
-    const expected = [
-      [direction.x, direction.y, direction.z],
-      [radianceScale.x, radianceScale.y, radianceScale.z, earthshine],
-      [toSun.x, toSun.y, toSun.z, 0],
-    ];
-    expect([lanes[0]?.slice(0, 3), lanes[1], lanes[2]]).toEqual(
-      expected.map((lane) => lane.map((value) => Math.fround(value))),
-    );
-  });
-
-  it("is zero without an atmosphere", () => {
-    expect(moonLanes("classic", 0).lanes.flat()).toEqual(
-      Array.from({ length: 16 }, () => 0),
-    );
   });
 });

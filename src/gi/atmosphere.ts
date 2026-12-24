@@ -1,4 +1,3 @@
-import { SUN_DISC } from "@/gi/celestial";
 import type { Vec3 } from "@/gi/math";
 import { vec3 } from "@/gi/math";
 import type { Medium, PhaseFunction } from "@/gi/medium";
@@ -423,9 +422,9 @@ export const skyRadianceAt = (
 const channelOf = (value: Vec3, channel: number): number =>
   channel === 0 ? value.x : channel === 1 ? value.y : value.z;
 
-export const sunVisibleFraction = (
+export const visibleDiscFraction = (
   elevationDeg: number,
-  angularRadius: number = SUN_DISC.angularRadius,
+  angularRadius: number,
 ): number => {
   const ratio = clamp((elevationDeg * RAD) / angularRadius, -1, 1);
   const angle = Math.acos(ratio);
@@ -433,14 +432,14 @@ export const sunVisibleFraction = (
   return 1 - segment / Math.PI;
 };
 
-/** The one place direct sunlight is attenuated: the incident irradiance through the atmosphere, once. */
-export const sunIrradianceAtGround = (
+/** The one place direct sunlight or moonlight is attenuated. */
+export const irradianceAtGround = (
   model: AtmosphereModel,
   elevationDeg: number,
+  angularRadius: number,
   incident: Vec3 = SOLAR_IRRADIANCE,
-  angularRadius: number = SUN_DISC.angularRadius,
 ): Vec3 => {
-  const visible = sunVisibleFraction(elevationDeg, angularRadius);
+  const visible = visibleDiscFraction(elevationDeg, angularRadius);
   if (visible <= 0) return vec3(0, 0, 0);
   const mu = Math.sin(Math.max(elevationDeg, 0) * RAD);
   const depth = new Float64Array(3);

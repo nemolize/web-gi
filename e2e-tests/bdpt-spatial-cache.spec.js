@@ -7,6 +7,7 @@ import { runBdptProbe } from "./bdpt-fixture";
 const shader = [
   "common",
   "scene",
+  "scene-sky",
   "scene-moon",
   "bdpt-resampling",
   "bdpt-transport",

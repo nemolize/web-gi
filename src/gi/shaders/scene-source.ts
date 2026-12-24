@@ -3,6 +3,7 @@ import sceneMeshWgsl from "@/gi/shaders/scene-mesh.wgsl?raw";
 import sceneMeshInstancesWgsl from "@/gi/shaders/scene-mesh-instances.wgsl?raw";
 import sceneMeshTextureWgsl from "@/gi/shaders/scene-mesh-texture.wgsl?raw";
 import sceneMoonWgsl from "@/gi/shaders/scene-moon.wgsl?raw";
+import sceneSkyWgsl from "@/gi/shaders/scene-sky.wgsl?raw";
 import sceneSphereBvhWgsl from "@/gi/shaders/scene-sphere-bvh.wgsl?raw";
 
 const RENAMED_TRACERS = [
@@ -89,7 +90,7 @@ export const composeScene = (
   instanced = false,
 ): string => {
   const analytic = withSphereBvh ? withSphereTraversal() : sceneWgsl;
-  let source = `${analytic}\n${sceneMoonWgsl}`;
+  let source = `${analytic}\n${sceneSkyWgsl}\n${sceneMoonWgsl}`;
   if (!withMesh) return source;
   if (source.split(QUAD_SAMPLE).length !== 2) {
     throw new Error("scene.wgsl quad sampling changed");
