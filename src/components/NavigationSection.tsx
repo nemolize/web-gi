@@ -1,0 +1,33 @@
+import { Toggle } from "@nemolize/frame-ui";
+
+import { Section } from "@/components/controls";
+import { Pinnable } from "@/components/Pinnable";
+
+type NavigationSectionProps = {
+  readonly resetView: () => void;
+  readonly joysticksVisible: boolean;
+  readonly onJoysticksVisibleChange: (visible: boolean) => void;
+};
+
+export const NavigationSection = ({
+  resetView,
+  joysticksVisible,
+  onJoysticksVisibleChange,
+}: NavigationSectionProps) => (
+  <Section title="Navigation" pinSection="Navigation">
+    <Pinnable id="joysticks" label="Joysticks">
+      <Toggle
+        label="Joysticks"
+        checked={joysticksVisible}
+        onChange={onJoysticksVisibleChange}
+      />
+    </Pinnable>
+    <button
+      type="button"
+      onClick={resetView}
+      className="w-full rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-sm text-neutral-200 hover:bg-neutral-700"
+    >
+      Reset view
+    </button>
+  </Section>
+);
