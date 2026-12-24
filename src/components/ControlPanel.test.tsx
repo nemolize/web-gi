@@ -530,3 +530,67 @@ describe("terrain generation controls", () => {
     }
   });
 });
+
+describe("panel sections", () => {
+  const region = (name: string) => within(screen.getByRole("region", { name }));
+
+  it("are ordered from the scene to the camera to performance and navigation", () => {
+    renderPanel();
+    expect(
+      screen
+        .getAllByRole("region")
+        .map((section) => within(section).getByRole("heading").textContent),
+    ).toEqual([
+      "Renderer",
+      "Sun",
+      "Camera",
+      "Direct light (ReSTIR DI)",
+      "Indirect light (ReSTIR GI)",
+      "Reuse & filtering",
+      "Quality & performance",
+      "Navigation",
+    ]);
+  });
+
+  it.each([
+    [
+      "Camera",
+      [
+        "Automatic brightness",
+        "Exposure",
+        "Glare",
+        "Lens flare",
+        "Lens flare aperture",
+      ],
+    ],
+    [
+      "Quality & performance",
+      [
+        "Resolution scale",
+        "Lighting resolution",
+        "Anti-aliasing",
+        "Smooth camera motion",
+        "Resolution while moving",
+        "Wait before restoring",
+      ],
+    ],
+    ["Navigation", ["Joysticks"]],
+  ])("hold their controls in order: %s", (name, labels) => {
+    renderPanel();
+    const controls = labels.map((label) =>
+      region(name).getByLabelText(new RegExp(`^${label}(?! aperture)`)),
+    );
+    controls.slice(1).forEach((control, index) => {
+      expect(controls[index]?.compareDocumentPosition(control)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+  });
+
+  it("keep the view reset under navigation", () => {
+    renderPanel();
+    expect(
+      region("Navigation").getByRole("button", { name: "Reset view" }),
+    ).toBeInTheDocument();
+  });
+});

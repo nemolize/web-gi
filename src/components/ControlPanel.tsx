@@ -8,13 +8,12 @@ import {
   useState,
 } from "react";
 
+import { CameraSection } from "@/components/CameraSection";
 import { Section } from "@/components/controls";
-import { ExposureSlider } from "@/components/ExposureSlider";
 import { formatDayOfYear, formatHour } from "@/components/format";
 import { Pinnable } from "@/components/Pinnable";
 import { SceneControlsSection } from "@/components/SceneControlsSection";
 import { SceneCredit } from "@/components/SceneCredit";
-import { clamp } from "@/gi/math";
 import { meshSceneSource } from "@/gi/mesh-models";
 import { FULL_MOON_AGE_DAYS, MOON_AGE_RANGE } from "@/gi/moon";
 import type { SelectableScene } from "@/gi/scene";
@@ -34,9 +33,7 @@ import type {
 import {
   ANTI_ALIASING_MODES,
   antiAliasingApplies,
-  EXPOSURE_RANGE,
   LATITUDE_RANGE,
-  LENS_FLARE_BLADES,
   LIGHTING_DIVISORS,
   LONGITUDE_RANGE,
   sceneChangePatch,
@@ -245,6 +242,12 @@ const SettingsSections = memo(
           </p>
         </Section>
 
+        <CameraSection
+          settings={settings}
+          updateSettings={updateSettings}
+          meteredExposure={meteredExposure}
+        />
+
         <Section
           title={bdpt ? "Direct light" : "Direct light (ReSTIR DI)"}
           pinSection="Direct light"
@@ -426,7 +429,75 @@ const SettingsSections = memo(
           </Pinnable>
         </Section>
 
-        <Section title="Output" pinSection="Output">
+        <Section
+          title="Quality & performance"
+          pinSection="Quality & performance"
+        >
+          <Pinnable id="resolutionScale" label="Resolution scale">
+            <Slider
+              label="Resolution scale"
+              value={settings.resolutionScale}
+              min={0.25}
+              max={1}
+              step={0.05}
+              format={(value) => `${String(Math.round(value * 100))}%`}
+              onChange={(resolutionScale) => {
+                updateSettings({ resolutionScale });
+              }}
+            />
+          </Pinnable>
+          <Pinnable id="lightingDivisor" label="Lighting resolution">
+            <Select<string>
+              label="Lighting resolution"
+              value={String(settings.lightingDivisor)}
+              disabled={!supportsReducedLighting(settings)}
+              options={LIGHTING_DIVISORS.map((divisor) => ({
+                value: String(divisor),
+                label: divisor === 1 ? "Full" : `1/${String(divisor)}`,
+              }))}
+              onChange={(selected) => {
+                const lightingDivisor = LIGHTING_DIVISORS.find(
+                  (divisor) => String(divisor) === selected,
+                );
+                if (lightingDivisor !== undefined) {
+                  updateSettings({ lightingDivisor });
+                }
+              }}
+            />
+          </Pinnable>
+          <p className="text-xs text-neutral-400">
+            Light at a fraction of each dimension and upsample along surface
+            edges. Not used by Reference PT or BDPT.
+          </p>
+          <Pinnable id="antiAliasing" label="Anti-aliasing">
+            {antiAliasingApplies(settings) ? (
+              <Select<AntiAliasing>
+                label="Anti-aliasing"
+                value={settings.antiAliasing}
+                options={ANTI_ALIASING_MODES.map((value) => ({
+                  value,
+                  label: ANTI_ALIASING_LABELS[value],
+                }))}
+                onChange={(antiAliasing) => {
+                  updateSettings({ antiAliasing });
+                }}
+              />
+            ) : (
+              <Select<string>
+                label="Anti-aliasing"
+                value="progressive"
+                disabled
+                options={[
+                  { value: "progressive", label: "Progressive sampling" },
+                ]}
+                onChange={() => undefined}
+              />
+            )}
+          </Pinnable>
+          <p className="text-xs text-neutral-400">
+            Anti-aliasing changes only how the image is shown, not the light
+            that is computed.
+          </p>
           <Pinnable id="smoothMotion" label="Smooth camera motion">
             <Toggle
               label="Smooth camera motion"
@@ -469,143 +540,9 @@ const SettingsSections = memo(
               }}
             />
           </Pinnable>
-          <Pinnable id="lightingDivisor" label="Lighting resolution">
-            <Select<string>
-              label="Lighting resolution"
-              value={String(settings.lightingDivisor)}
-              disabled={!supportsReducedLighting(settings)}
-              options={LIGHTING_DIVISORS.map((divisor) => ({
-                value: String(divisor),
-                label: divisor === 1 ? "Full" : `1/${String(divisor)}`,
-              }))}
-              onChange={(selected) => {
-                const lightingDivisor = LIGHTING_DIVISORS.find(
-                  (divisor) => String(divisor) === selected,
-                );
-                if (lightingDivisor !== undefined) {
-                  updateSettings({ lightingDivisor });
-                }
-              }}
-            />
-          </Pinnable>
-          <p className="text-xs text-neutral-400">
-            Light at a fraction of each dimension and upsample along surface
-            edges. Not used by Reference PT or BDPT.
-          </p>
-          <Pinnable id="resolutionScale" label="Resolution scale">
-            <Slider
-              label="Resolution scale"
-              value={settings.resolutionScale}
-              min={0.25}
-              max={1}
-              step={0.05}
-              format={(value) => `${String(Math.round(value * 100))}%`}
-              onChange={(resolutionScale) => {
-                updateSettings({ resolutionScale });
-              }}
-            />
-          </Pinnable>
-          <Pinnable id="autoExposure" label="Automatic brightness">
-            <Toggle
-              label="Automatic brightness"
-              checked={settings.autoExposure}
-              onChange={(autoExposure) => {
-                updateSettings(
-                  autoExposure
-                    ? { autoExposure }
-                    : {
-                        autoExposure,
-                        exposure: clamp(
-                          meteredExposure,
-                          EXPOSURE_RANGE.min,
-                          EXPOSURE_RANGE.max,
-                        ),
-                      },
-                );
-              }}
-            />
-          </Pinnable>
-          <p className="text-xs text-neutral-400">
-            The exposure slider shows the automatic value while automatic
-            brightness is on.
-          </p>
-          <Pinnable id="exposure" label="Exposure">
-            <ExposureSlider
-              exposure={
-                settings.autoExposure ? meteredExposure : settings.exposure
-              }
-              disabled={settings.autoExposure}
-              onChange={(exposure) => {
-                updateSettings({ exposure });
-              }}
-            />
-          </Pinnable>
-          <Pinnable id="antiAliasing" label="Anti-aliasing">
-            {antiAliasingApplies(settings) ? (
-              <Select<AntiAliasing>
-                label="Anti-aliasing"
-                value={settings.antiAliasing}
-                options={ANTI_ALIASING_MODES.map((value) => ({
-                  value,
-                  label: ANTI_ALIASING_LABELS[value],
-                }))}
-                onChange={(antiAliasing) => {
-                  updateSettings({ antiAliasing });
-                }}
-              />
-            ) : (
-              <Select<string>
-                label="Anti-aliasing"
-                value="progressive"
-                disabled
-                options={[
-                  { value: "progressive", label: "Progressive sampling" },
-                ]}
-                onChange={() => undefined}
-              />
-            )}
-          </Pinnable>
-          <Pinnable id="glare" label="Glare">
-            <Toggle
-              label="Glare"
-              checked={settings.glare}
-              onChange={(glare) => {
-                updateSettings({ glare });
-              }}
-            />
-          </Pinnable>
-          <Pinnable id="lensFlare" label="Lens flare">
-            <Toggle
-              label="Lens flare"
-              checked={settings.lensFlare}
-              onChange={(lensFlare) => {
-                updateSettings({ lensFlare });
-              }}
-            />
-          </Pinnable>
-          <Pinnable id="lensFlareBlades" label="Lens flare aperture">
-            <Select<string>
-              label="Lens flare aperture"
-              value={String(settings.lensFlareBlades)}
-              disabled={!settings.lensFlare}
-              options={LENS_FLARE_BLADES.map((blades) => ({
-                value: String(blades),
-                label: blades === 0 ? "Circular" : `${String(blades)} blades`,
-              }))}
-              onChange={(selected) => {
-                const lensFlareBlades = LENS_FLARE_BLADES.find(
-                  (blades) => String(blades) === selected,
-                );
-                if (lensFlareBlades !== undefined) {
-                  updateSettings({ lensFlareBlades });
-                }
-              }}
-            />
-          </Pinnable>
-          <p className="text-xs text-neutral-400">
-            Glare, lens flare and anti-aliasing change only how the image is
-            shown, not the light that is computed.
-          </p>
+        </Section>
+
+        <Section title="Navigation" pinSection="Navigation">
           <Pinnable id="joysticks" label="Joysticks">
             <Toggle
               label="Joysticks"
