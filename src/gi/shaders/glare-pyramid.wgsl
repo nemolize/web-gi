@@ -4,8 +4,7 @@
 
 @group(1) @binding(0) var src: texture_2d<f32>;
 @group(1) @binding(1) var srcSecond: texture_2d<f32>;
-@group(1) @binding(2) var srcThird: texture_2d<f32>;
-@group(1) @binding(3) var dst: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(2) var dst: texture_storage_2d<rgba16float, write>;
 
 struct GlarePass {
   /** The level written. */
@@ -15,7 +14,7 @@ struct GlarePass {
   /** In texels of `level`. */
   sigma: f32,
 }
-@group(1) @binding(4) var<uniform> glare: GlarePass;
+@group(1) @binding(3) var<uniform> glare: GlarePass;
 
 fn levelExtent(level: u32) -> vec2i {
   let pixels = 1u << level;
@@ -72,8 +71,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   } else if (GLARE_MODE == 2u) {
     result = blurred(texel, vec2i(0, 1));
   } else {
-    result = GLARE_WEIGHTS.x * fromBlurLevel(src, texel) + GLARE_WEIGHTS.y * fromBlurLevel(srcSecond, texel)
-      + GLARE_WEIGHTS.z * fromBlurLevel(srcThird, texel);
+    result = GLARE_WEIGHTS.x * fromBlurLevel(src, texel) + GLARE_WEIGHTS.y * fromBlurLevel(srcSecond, texel);
   }
   textureStore(dst, gid.xy, result);
 }

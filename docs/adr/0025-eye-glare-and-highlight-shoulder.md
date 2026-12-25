@@ -12,13 +12,13 @@ Gaussians sized by the screen height, 3 to 18 times weaker than an eye's at
 ## Decision
 
 - Glare follows the narrow part of the CIE general disability glare equation
-  (CIE 146:2002, age 25, pigment factor 0.5): Gaussians of sigma 0.1, 0.2 and
-  0.4 degrees, 20% of the light in total. The weights come from a non-negative
-  fit of seven octaves over 0.2 to 10 degrees; the four wider ones are left out
+  (CIE 146:2002, age 25, pigment factor 0.5): Gaussians of sigma 0.1 and 0.2
+  degrees, 17% of the light in total. The weights come from a non-negative
+  fit of seven octaves over 0.2 to 10 degrees; the five wider ones are left out
   because a halo that far out looked like a badly defocused lens (owner's
   decision).
 - It applies at every hour; the eye does not stop scattering by day.
-- All three are blurred at one level, half size at a normal field of view, each
+- Both are blurred at one level, half size at a normal field of view, each
   pass widening the last one's result. A zoomed view halves first, so that the
   narrowest Gaussian is one to two texels.
 - A texel also carries the share of its light that came from inside the frame,
@@ -34,7 +34,7 @@ Gaussians sized by the screen height, 3 to 18 times weaker than an eye's at
 
 Night moon near full, 720 rows, 35 degrees, width at half of peak over the
 surround: 49 pixels before, 13 after (true size 10.3). The glare pass median is
-about 0.37 ms of GPU time (0.17 ms before).
+about 0.27 ms of GPU time (0.17 ms before).
 
 ## Known limits
 

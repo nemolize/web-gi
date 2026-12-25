@@ -7,7 +7,7 @@ import pyramidWgsl from "@/gi/shaders/glare-pyramid.wgsl?raw";
 /** The eye's scatter as Gaussians an octave apart from this sigma up; the weights are the narrow
  * part of a fit to the CIE disability glare equation (ADR 0025). */
 export const GLARE_FIRST_SIGMA_DEG = 0.1;
-export const GLARE_WEIGHTS = [0.11107, 0.05989, 0.03349] as const;
+export const GLARE_WEIGHTS = [0.11107, 0.05989] as const;
 /** Levels allocated; level `l` is the render size over `2^l`. */
 const LEVELS = 4;
 const HALO_FORMAT: GPUTextureFormat = "rgba16float";
@@ -72,14 +72,13 @@ export const createGlareLayouts = (device: GPUDevice): GlareLayouts => {
       entries: [
         sampled(0, compute),
         sampled(1, compute),
-        sampled(2, compute),
         {
-          binding: 3,
+          binding: 2,
           visibility: compute,
           storageTexture: { access: "write-only", format: HALO_FORMAT },
         },
         {
-          binding: 4,
+          binding: 3,
           visibility: compute,
           buffer: { type: "uniform" },
         },
@@ -140,7 +139,7 @@ export const createGlarePipelines = (
   const pyramid = (label: string, mode: number): GPUComputePipeline =>
     pipeline(
       label,
-      `const GLARE_MODE: u32 = ${String(mode)}u;\nconst GLARE_WEIGHTS = vec3f(${GLARE_WEIGHTS.join(", ")});\n${pyramidWgsl}`,
+      `const GLARE_MODE: u32 = ${String(mode)}u;\nconst GLARE_WEIGHTS = vec2f(${GLARE_WEIGHTS.join(", ")});\n${pyramidWgsl}`,
       layouts.pyramid,
     );
   return {
@@ -249,19 +248,18 @@ export const createGlareTargets = (
     ]),
   );
   const pass = (
-    from: readonly [GPUTexture, GPUTexture, GPUTexture],
+    from: readonly [GPUTexture, GPUTexture],
     into: GPUTexture,
     uniform: GPUBuffer,
   ): GPUBindGroup =>
     group(layouts.pyramid, [
       view(from[0]),
       view(from[1]),
-      view(from[2]),
       view(into),
       { buffer: uniform },
     ]);
   const single = (from: GPUTexture, into: GPUTexture, uniform: GPUBuffer) =>
-    pass([from, from, from], into, uniform);
+    pass([from, from], into, uniform);
   const levels = source.map((own, i): GlareLevel => {
     const scratch = at(temp, i);
     const results = at(blurred, i);
@@ -277,7 +275,7 @@ export const createGlareTargets = (
         vertical: single(scratch, into, at(uniforms, step)),
       })),
       combine: pass(
-        [at(results, 0), at(results, 1), at(results, 2)],
+        [at(results, 0), at(results, 1)],
         halo,
         at(uniforms, GLARE_WEIGHTS.length),
       ),
