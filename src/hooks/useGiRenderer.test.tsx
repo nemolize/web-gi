@@ -1241,4 +1241,35 @@ describe("useGiRenderer", () => {
       linkedCamera,
     );
   });
+  const startRunning = async (search: string) => {
+    window.history.replaceState(null, "", search);
+    vi.useFakeTimers();
+    const fake = createFakeRenderer();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn((callback: FrameRequestCallback) => frames.push(callback)),
+    );
+    render(
+      <RendererHarness
+        rendererFactory={vi.fn().mockResolvedValue(fake.renderer)}
+      />,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    act(() => frames.at(-1)?.(performance.now()));
+    fireEvent.click(screen.getByText("Turn camera"));
+    await act(() => vi.advanceTimersByTimeAsync(500));
+  };
+
+  it("keeps the address in step with the camera", async () => {
+    await startRunning("/");
+
+    expect(reproFromSearch(window.location.search)?.camera?.yaw).toBe(-1);
+  });
+
+  it("leaves a benchmark's address alone", async () => {
+    await startRunning("?compare=restir");
+
+    expect(window.location.search).toBe("?compare=restir");
+  });
 });

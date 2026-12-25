@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { cameraForScene } from "@/gi/camera";
+import { sanitizePerformanceReportUrl } from "@/gi/performance";
 import { reproFromSearch, reproUrl } from "@/gi/repro";
 import { DEFAULT_SETTINGS, type RenderSettings } from "@/gi/settings";
 import { initialSettings } from "@/utils/lastScene";
@@ -82,5 +83,15 @@ describe("reproduction link", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
     expect(reproFromSearch(`?repro=${encodeURIComponent(raw)}`)).toBeNull();
+  });
+  it("survives in a performance report's URL", () => {
+    const url = reproUrl(location, settings, camera, null);
+
+    const recorded = new URL(sanitizePerformanceReportUrl(url));
+
+    expect(reproFromSearch(recorded.search)).toStrictEqual({
+      settings,
+      camera,
+    });
   });
 });

@@ -162,7 +162,13 @@ export const useGiRenderer = (
   const measurementRef = useRef<ActiveMeasurement | null>(null);
   const wakeLockRef = useRef<WakeLockSession | null>(null);
   const { takeLinkedCamera, dropLinkedCamera, reproductionUrl } =
-    useReproductionLink(canvasRef, settingsRef, cameraRef, rendererRef);
+    useReproductionLink(
+      canvasRef,
+      settingsRef,
+      cameraRef,
+      rendererRef,
+      status === "running",
+    );
 
   const keepingScreenAwake = useCallback(
     async <T>(benchmark: () => Promise<T>): Promise<T> => {

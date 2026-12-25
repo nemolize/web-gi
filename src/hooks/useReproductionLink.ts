@@ -1,16 +1,24 @@
 import type { RefObject } from "react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { OrbitCamera } from "@/gi/camera";
 import { reproFromSearch, reproUrl } from "@/gi/repro";
 import type { SelectableScene } from "@/gi/scene";
-import type { RenderSettings } from "@/gi/settings";
+import {
+  isBenchmarkLink,
+  type RenderSettings,
+  sanitizedRenderQueryParams,
+} from "@/gi/settings";
+
+// Safari throws past 100 history writes in 30 seconds.
+const ADDRESS_SYNC_INTERVAL_MS = 500;
 
 export const useReproductionLink = (
   canvasRef: RefObject<HTMLCanvasElement | null>,
   settingsRef: RefObject<RenderSettings>,
   cameraRef: RefObject<OrbitCamera>,
   rendererRef: RefObject<object | null>,
+  running: boolean,
 ) => {
   const [link] = useState(() => reproFromSearch(window.location.search));
   // Held until its scene is installed, which would otherwise reframe over it.
@@ -55,6 +63,22 @@ export const useReproductionLink = (
           },
     );
   }, [cameraRef, canvasRef, rendererRef, settingsRef]);
+
+  // A renderer that failed to start must not rewrite the link it was given.
+  useEffect(() => {
+    if (!running) return;
+    const given = sanitizedRenderQueryParams(window.location.search);
+    // A benchmark reads its parameters back from the address while it runs.
+    if (isBenchmarkLink(given)) return;
+    const interval = window.setInterval(() => {
+      const url = reproductionUrl();
+      if (url !== null && url !== window.location.href)
+        window.history.replaceState(window.history.state, "", url);
+    }, ADDRESS_SYNC_INTERVAL_MS);
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [reproductionUrl, running]);
 
   return { takeLinkedCamera, dropLinkedCamera, reproductionUrl };
 };
