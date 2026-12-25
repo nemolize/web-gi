@@ -1,11 +1,18 @@
 import { expect, test } from "@playwright/test";
 
+import { allocatedLightingDivisor } from "../src/gi/render-size";
+import { DEFAULT_SETTINGS } from "../src/gi/settings";
 import { requireRenderer } from "./renderer-startup";
+import { installReservoirProbe } from "./reservoir-history";
 
 const WARM_FRAMES = 40;
 const SETTLE_FRAMES = 40;
 const EARLY_FRAMES = 2;
-const MAX_MEAN_ABSOLUTE = 0.01;
+// Sound runs reach 0.0102 (lighting 1/4); a wrong reservoir stride gives 0.0176
+// or more (measured on a Mac GPU, #703). This sits about 1.3x from both.
+const MAX_MEAN_ABSOLUTE = 0.013;
+// Without carry-over the share is 0; sound runs give 0.86 or more.
+const MIN_REUSED_SHARE = 0.5;
 
 const moveCameraAndSettle = async (page, smooth, divisor) => {
   await page.getByLabel("Lighting resolution").selectOption(String(divisor));
@@ -17,24 +24,33 @@ const moveCameraAndSettle = async (page, smooth, divisor) => {
     .poll(async () => page.evaluate(() => globalThis.__gi.accumFrames()))
     .toBeGreaterThan(WARM_FRAMES);
   return page.evaluate(
-    async ([settleFrames, earlyFrames]) => {
+    async ([settleFrames, earlyFrames, lighting]) => {
       const canvas = document.querySelector("canvas");
       const frame = () =>
         new Promise((resolve) => requestAnimationFrame(resolve));
       const full = [canvas.width, canvas.height];
       const before = globalThis.__gi.accumFrames();
       const dragged = [];
+      let reduced = null;
       for (let i = 0; i < 10; i++) {
         canvas.dispatchEvent(
           new WheelEvent("wheel", { deltaY: 1, cancelable: true }),
         );
         await frame();
+        if (!reduced && canvas.width < full[0]) {
+          reduced = globalThis.__reservoirHistory(canvas, full[0], lighting);
+        }
         dragged.push({
           size: [canvas.width, canvas.height],
           frames: globalThis.__gi.accumFrames(),
         });
       }
       while (canvas.width !== full[0]) await frame();
+      const restoredHistory = globalThis.__reservoirHistory(
+        canvas,
+        full[0],
+        lighting,
+      );
       const afterRelease = [];
       let early = null;
       for (let i = 0; i < settleFrames; i++) {
@@ -50,13 +66,18 @@ const moveCameraAndSettle = async (page, smooth, divisor) => {
         full,
         before,
         dragged,
+        history: { reduce: await reduced, restore: await restoredHistory },
         afterRelease,
         restored: [canvas.width, canvas.height],
         early,
         image: { width: image.width, height: image.height, data: image.data },
       };
     },
-    [SETTLE_FRAMES, EARLY_FRAMES],
+    [
+      SETTLE_FRAMES,
+      EARLY_FRAMES,
+      { divisor, strideDivisor: allocatedLightingDivisor(divisor) },
+    ],
   );
 };
 
@@ -67,6 +88,7 @@ for (const divisor of [1, 2, 3, 4]) {
     test.setTimeout(120_000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    await installReservoirProbe(page, DEFAULT_SETTINGS.diCandidates);
     await page.goto("/");
     await requireRenderer(page, { minFrames: 31 });
 
@@ -75,6 +97,14 @@ for (const divisor of [1, 2, 3, 4]) {
       true,
     );
     expect(moved.restored).toEqual(moved.full);
+    test.info().annotations.push({
+      type: "share of reservoirs holding history on the switch frames",
+      description: JSON.stringify(moved.history),
+    });
+    for (const share of Object.values(moved.history)) {
+      expect(share.di).toBeGreaterThan(MIN_REUSED_SHARE);
+      expect(share.gi).toBeGreaterThan(MIN_REUSED_SHARE);
+    }
     for (const { frames } of moved.dragged) {
       expect(frames).toBeGreaterThanOrEqual(moved.before);
     }
