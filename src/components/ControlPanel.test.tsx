@@ -44,6 +44,7 @@ const renderPanel = (
       presentedScene={presentedScene}
       updateSettings={updateSettings}
       resetView={vi.fn()}
+      reproductionUrl={vi.fn()}
       meteredExposure={1}
       joysticksVisible={false}
       onJoysticksVisibleChange={vi.fn()}
@@ -284,6 +285,7 @@ describe("exposure control", () => {
         presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
+        reproductionUrl={vi.fn()}
         meteredExposure={2.5}
         joysticksVisible={false}
         onJoysticksVisibleChange={vi.fn()}
@@ -301,6 +303,7 @@ describe("exposure control", () => {
         presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
+        reproductionUrl={vi.fn()}
         meteredExposure={5e8}
         joysticksVisible={false}
         onJoysticksVisibleChange={vi.fn()}
@@ -320,6 +323,7 @@ describe("exposure control", () => {
         presentedScene="classic"
         updateSettings={updateSettings}
         resetView={vi.fn()}
+        reproductionUrl={vi.fn()}
         meteredExposure={2.5}
         joysticksVisible={false}
         onJoysticksVisibleChange={vi.fn()}
@@ -345,6 +349,7 @@ describe("exposure control", () => {
           presentedScene="classic"
           updateSettings={updateSettings}
           resetView={vi.fn()}
+          reproductionUrl={vi.fn()}
           meteredExposure={metered}
           joysticksVisible={false}
           onJoysticksVisibleChange={vi.fn()}
@@ -381,6 +386,7 @@ describe("joysticks toggle", () => {
         presentedScene="classic"
         updateSettings={vi.fn()}
         resetView={vi.fn()}
+        reproductionUrl={vi.fn()}
         meteredExposure={1}
         joysticksVisible={visible}
         onJoysticksVisibleChange={onJoysticksVisibleChange}
@@ -501,6 +507,7 @@ describe("terrain generation controls", () => {
       const props = {
         updateSettings,
         resetView: vi.fn(),
+        reproductionUrl: vi.fn(),
         meteredExposure: 1,
         joysticksVisible: false,
         onJoysticksVisibleChange: vi.fn(),

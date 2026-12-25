@@ -99,6 +99,18 @@ export const EXPOSURE_RANGE = {
   min: AUTO_EXPOSURE_MIN,
   max: AUTO_EXPOSURE_MAX,
 } as const;
+/** Slider extents, shared with the check on a reproduction link. */
+export const SETTING_RANGES = {
+  resolutionScale: { min: 0.25, max: 1 },
+  motionResolutionScale: { min: 0.25, max: 0.95 },
+  motionRestoreDelayMs: { min: 50, max: 1000 },
+  diCandidates: { min: 1, max: 128 },
+  maxBounces: { min: 1, max: 12 },
+  spatialSamples: { min: 0, max: 32 },
+  spatialRadius: { min: 0.005, max: 0.16 },
+  atrousTangentSigma: { min: 0.02, max: 0.32 },
+  maxHistory: { min: 1, max: 1024 },
+} as const;
 export const SUN_DAY_RANGE = { min: 1, max: 365 } as const;
 export const SUN_HOUR_RANGE = { min: 0, max: 24 } as const;
 

@@ -63,6 +63,7 @@ const renderApp = (
     runAutomaticComparison: vi.fn(),
     runAutomaticComparisonMatrix: vi.fn(),
     resetView: vi.fn(),
+    reproductionUrl: vi.fn(),
     updateCamera: vi.fn(),
     navigationMode: "orbit",
     setNavigationMode: vi.fn(),

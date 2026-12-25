@@ -16,6 +16,7 @@ import {
 } from "@/gi/comparison-matrix";
 import type { LinearComparisonReport } from "@/gi/comparison-session";
 import type { DeviceLossInfo, RendererStats } from "@/gi/renderer";
+import { reproFromSearch } from "@/gi/repro";
 import { DEFAULT_SETTINGS, sceneChangePatch } from "@/gi/settings";
 import type { WakeLockRequester } from "@/gi/wake-lock";
 import type { RendererFactory, RendererHandle } from "@/hooks/useGiRenderer";
@@ -129,7 +130,9 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
     runAutomaticComparisonMatrix,
     resetView,
     updateCamera,
+    reproductionUrl,
   } = useGiRenderer(rendererFactory);
+  const [copied, setCopied] = useState<string | null>(null);
   const [capturedCallbacks, setCapturedCallbacks] = useState<number | null>(
     null,
   );
@@ -155,6 +158,10 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
       <button type="button" onClick={retryRenderer}>
         Retry
       </button>
+      <button type="button" onClick={() => setCopied(reproductionUrl())}>
+        Copy link
+      </button>
+      <output data-testid="link">{copied}</output>
       <button type="button" onClick={resetView}>
         Reset view
       </button>
@@ -231,6 +238,14 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
 };
 
 describe("useGiRenderer", () => {
+  const linkedCamera = { ...DEFAULT_CAMERA, yaw: 1.25, radius: 2.5 };
+  const linkedSearch = `?${new URLSearchParams({
+    repro: JSON.stringify({
+      settings: { ...DEFAULT_SETTINGS, scene: "bistro", mode: "reference" },
+      camera: linkedCamera,
+    }),
+  }).toString()}`;
+
   beforeEach(() => {
     let frame = 0;
     vi.stubGlobal(
@@ -1175,5 +1190,55 @@ describe("useGiRenderer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Auto compare" }));
 
     await waitFor(() => expect(release).toHaveBeenCalledOnce());
+  });
+  const startLinked = async () => {
+    window.history.replaceState(null, "", linkedSearch);
+    const fake = createFakeRenderer();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn((callback: FrameRequestCallback) => frames.push(callback)),
+    );
+    render(
+      <RendererHarness
+        rendererFactory={vi.fn().mockResolvedValue(fake.renderer)}
+      />,
+    );
+    await waitFor(() => expect(frames).not.toHaveLength(0));
+    const step = () => act(() => frames.at(-1)?.(performance.now()));
+    const copy = () => {
+      fireEvent.click(screen.getByText("Copy link"));
+      return screen.getByTestId("link").textContent;
+    };
+    return { fake, step, copy };
+  };
+
+  it("applies a linked camera once its scene is installed, not before", async () => {
+    const { fake, step, copy } = await startLinked();
+
+    fake.setStats({ shownScene: "outdoor" });
+    step();
+    expect(fake.renderer.renderFrame).toHaveBeenLastCalledWith(
+      cameraForScene("outdoor"),
+    );
+
+    fake.setStats({ shownScene: "bistro" });
+    step();
+    expect(fake.renderer.renderFrame).toHaveBeenLastCalledWith(linkedCamera);
+    expect(reproFromSearch(new URL(copy() ?? "").search)?.camera).toStrictEqual(
+      linkedCamera,
+    );
+  });
+
+  it("drops a linked camera once the viewer moves it", async () => {
+    const { fake, step } = await startLinked();
+
+    fireEvent.click(screen.getByText("Turn camera"));
+    fake.setStats({ shownScene: "bistro" });
+    step();
+
+    expect(fake.renderer.renderFrame).not.toHaveBeenLastCalledWith(
+      linkedCamera,
+    );
   });
 });

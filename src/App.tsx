@@ -65,6 +65,7 @@ export const App = () => {
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
     resetView,
+    reproductionUrl,
     updateCamera,
     navigationMode,
     setNavigationMode,
@@ -153,6 +154,7 @@ export const App = () => {
           presentedScene={stats.presentedScene}
           updateSettings={updateSettings}
           resetView={resetView}
+          reproductionUrl={reproductionUrl}
           joysticksVisible={joysticksVisible}
           onJoysticksVisibleChange={setJoysticksVisible}
           meteredExposure={stats.meteredExposure}

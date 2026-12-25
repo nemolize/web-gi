@@ -29,6 +29,7 @@ import { DEFAULT_SETTINGS } from "@/gi/settings";
 import type { WakeLockSession } from "@/gi/wake-lock";
 import { createWakeLockSession } from "@/gi/wake-lock";
 import { useCameraNavigation } from "@/hooks/useCameraNavigation";
+import { useReproductionLink } from "@/hooks/useReproductionLink";
 import { initialSettings } from "@/utils/lastScene";
 
 export type RendererStatus =
@@ -58,6 +59,8 @@ export type UseGiRenderer = {
     onProgress: (progress: ComparisonMatrixProgress) => void,
   ) => Promise<LinearComparisonMatrixReport>;
   readonly resetView: () => void;
+  /** Null while the selected scene has no camera of its own yet. */
+  readonly reproductionUrl: () => string | null;
   readonly updateCamera: (
     transform: (camera: OrbitCamera) => OrbitCamera,
   ) => void;
@@ -158,6 +161,8 @@ export const useGiRenderer = (
   const [rendererVersion, setRendererVersion] = useState(0);
   const measurementRef = useRef<ActiveMeasurement | null>(null);
   const wakeLockRef = useRef<WakeLockSession | null>(null);
+  const { takeLinkedCamera, dropLinkedCamera, reproductionUrl } =
+    useReproductionLink(canvasRef, settingsRef, cameraRef, rendererRef);
 
   const keepingScreenAwake = useCallback(
     async <T>(benchmark: () => Promise<T>): Promise<T> => {
@@ -281,6 +286,8 @@ export const useGiRenderer = (
             cameraPresetRef.current = preset;
             setCamera(preset);
           }
+          const linked = takeLinkedCamera(installedScene);
+          if (linked !== null) setCamera(linked);
           const submitted = active.renderFrame(cameraRef.current);
           const presentedScene = active.presentedScene;
           // A renderer that cannot allocate its targets keeps running and keeps
@@ -422,6 +429,8 @@ export const useGiRenderer = (
               sceneLoadFailure !== handledSceneLoadFailure
             ) {
               handledSceneLoadFailure = sceneLoadFailure;
+              if (settingsRef.current.scene === sceneLoadFailure.scene)
+                dropLinkedCamera();
               setSettings((current) =>
                 current.scene === sceneLoadFailure.scene
                   ? { ...current, ...sceneRevertPatch(shownScene, current) }
@@ -453,7 +462,13 @@ export const useGiRenderer = (
       rendererRef.current = null;
       renderer?.destroy();
     };
-  }, [cancelMeasurement, rendererVersion, setCamera]);
+  }, [
+    cancelMeasurement,
+    dropLinkedCamera,
+    rendererVersion,
+    setCamera,
+    takeLinkedCamera,
+  ]);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -483,9 +498,10 @@ export const useGiRenderer = (
 
   const transformCamera = useCallback(
     (transform: (camera: OrbitCamera) => OrbitCamera): void => {
+      dropLinkedCamera();
       setCamera(transform(cameraRef.current));
     },
-    [setCamera],
+    [dropLinkedCamera, setCamera],
   );
   const { navigationMode, setNavigationMode } = useCameraNavigation(
     canvasRef,
@@ -494,6 +510,11 @@ export const useGiRenderer = (
 
   const updateSettings = useCallback(
     (patch: Partial<RenderSettings>): void => {
+      if (
+        patch.scene !== undefined &&
+        patch.scene !== settingsRef.current.scene
+      )
+        dropLinkedCamera();
       setSettings((current) => ({ ...current, ...patch }));
       if (
         status === "error" &&
@@ -508,12 +529,13 @@ export const useGiRenderer = (
         setRendererVersion((version) => version + 1);
       }
     },
-    [status],
+    [dropLinkedCamera, status],
   );
 
   const resetView = useCallback((): void => {
+    dropLinkedCamera();
     setCamera(cameraPresetRef.current);
-  }, [setCamera]);
+  }, [dropLinkedCamera, setCamera]);
 
   const retryRenderer = useCallback((): void => {
     setStatus("initializing");
@@ -728,6 +750,7 @@ export const useGiRenderer = (
     runAutomaticComparison,
     runAutomaticComparisonMatrix,
     resetView,
+    reproductionUrl,
     updateCamera: transformCamera,
     navigationMode,
     setNavigationMode,

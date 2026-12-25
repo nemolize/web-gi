@@ -1,16 +1,19 @@
 import { Toggle } from "@nemolize/frame-ui";
 
 import { Section } from "@/components/controls";
+import { CopyReproButton } from "@/components/CopyReproButton";
 import { Pinnable } from "@/components/Pinnable";
 
 type NavigationSectionProps = {
   readonly resetView: () => void;
+  readonly reproductionUrl: () => string | null;
   readonly joysticksVisible: boolean;
   readonly onJoysticksVisibleChange: (visible: boolean) => void;
 };
 
 export const NavigationSection = ({
   resetView,
+  reproductionUrl,
   joysticksVisible,
   onJoysticksVisibleChange,
 }: NavigationSectionProps) => (
@@ -29,5 +32,6 @@ export const NavigationSection = ({
     >
       Reset view
     </button>
+    <CopyReproButton reproductionUrl={reproductionUrl} />
   </Section>
 );
