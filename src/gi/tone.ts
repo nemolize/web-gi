@@ -16,8 +16,6 @@ export const METER_LUMINANCE_MAX = 1e3;
 export const SUN_DISC_PROFILE_POWER = 6;
 export const SUN_DISC_MAX = 30000;
 
-export const GLARE_NEAR_GAIN = 0.01;
-export const GLARE_WIDE_GAIN = 0.01;
 export const GLARE_TEXEL_MAX = 60000;
 
 export const linearToSrgb = (c: number): number =>

@@ -3023,12 +3023,17 @@ export class GiRenderer {
           const pass = encoder.beginComputePass(timestampWrites("glare"));
           pass.setBindGroup(0, this.sceneBindGroup);
           recordGlare(
+            this.device,
             pass,
             this.variant.glare,
             targets.glare,
             this.settings,
             reference ? 1 + parity : resolve.glareSource,
-            targets,
+            {
+              width: targets.width,
+              height: targets.height,
+              tanHalfFov: basis.tanHalfFov,
+            },
           );
           pass.end();
         }

@@ -112,11 +112,42 @@ const dimmingScale = (lwa: number): number => {
   );
 };
 
+// How far above the adaptation luminance the shoulder starts: asinh stays within 1% of
+// linear there. A perceptual choice (ADR 0025).
+const SHOULDER_SOFTNESS = 4;
+
+/** [0, white] onto [0, 1], unit slope at black, in display ranges: asinh (Lupton et al. 2004)
+ * plus the linear share that lands `white` on 1. */
+export const highlightShoulder = (
+  x: number,
+  white: number,
+  adapted: number,
+): number => {
+  if (white <= 1) return Math.min(x, 1);
+  const curve = (softness: number, v: number) =>
+    softness * Math.asinh(v / softness);
+  let softness = SHOULDER_SOFTNESS * adapted;
+  if (curve(softness, white) > 1) {
+    let low = 0;
+    let high = softness;
+    for (let i = 0; i < 60; i++) {
+      const middle = (low + high) / 2;
+      if (curve(middle, white) > 1) high = middle;
+      else low = middle;
+    }
+    softness = low;
+  }
+  const top = curve(softness, white);
+  const linear = (1 - top) / (white - top);
+  return Math.min((1 - linear) * curve(softness, x) + linear * x, 1);
+};
+
 // ADR 0024 records why the scene's adaptation is not the paper's.
 const dimmed = (
   curve: ToneCurve,
   samples: readonly ToneSample[],
   logs: readonly number[],
+  peak?: number,
 ): ToneCurve => {
   let sum = 0;
   let weight = 0;
@@ -124,11 +155,24 @@ const dimmed = (
     sum += sample.weight * (logs[index] ?? 0);
     weight += sample.weight;
   }
-  const scale = dimmingScale(Math.exp(sum / weight));
+  const lwa = Math.exp(sum / weight);
+  const scale = dimmingScale(lwa);
+  const range = DISPLAY_WHITE - SCREEN_BLACK;
+  const cap = (world: number): number =>
+    SCREEN_BLACK +
+    (peak === undefined
+      ? scale * world
+      : range *
+        highlightShoulder(
+          (scale * world) / range,
+          (scale * peak) / range,
+          (scale * lwa) / range,
+        ));
   // The axis runs on until the cap reaches white, so light the meter missed is not flattened.
   const lnMax = Math.max(
     curve.lnMax,
-    Math.log((DISPLAY_WHITE - SCREEN_BLACK) / scale),
+    Math.log(range / scale),
+    Math.log(peak ?? WORLD_LUMINANCE_FLOOR),
   );
   const step = (lnMax - curve.lnMin) / HISTOGRAM_BINS;
   return {
@@ -138,7 +182,7 @@ const dimmed = (
       const world = Math.exp(curve.lnMin + edge * step);
       return Math.min(
         Math.log(displayLuminanceOf(curve, world)),
-        Math.log(SCREEN_BLACK + scale * world),
+        Math.log(cap(world)),
       );
     }),
   };
@@ -146,6 +190,8 @@ const dimmed = (
 
 export const toneCurveOf = (
   samples: readonly ToneSample[],
+  // Brightest luminance of any pixel; the samples are cell means and lose small sources.
+  scenePeak = 0,
 ): ToneCurve | null => {
   if (samples.length === 0) return null;
   const logs = samples.map(({ luminance }) =>
@@ -198,6 +244,9 @@ export const toneCurveOf = (
     },
     samples,
     logs,
+    counts === null
+      ? Math.max(Math.exp(lnMax), Number.isFinite(scenePeak) ? scenePeak : 0)
+      : undefined,
   );
 };
 

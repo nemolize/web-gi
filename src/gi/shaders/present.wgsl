@@ -7,10 +7,9 @@
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
 @group(1) @binding(2) var texEmission: texture_2d<f32>;
 @group(1) @binding(3) var texSnapshot: texture_2d<f32>;
-// Glare halos and the flare state; see `glare.ts`.
-@group(2) @binding(0) var glareNear: texture_2d<f32>;
-@group(2) @binding(1) var glareWide: texture_2d<f32>;
-@group(2) @binding(2) var<storage, read> flareState: array<vec4f, 2>;
+// The glare halo and the flare state; see `glare.ts`.
+@group(2) @binding(0) var glareHalo: texture_2d<f32>;
+@group(2) @binding(1) var<storage, read> flareState: array<vec4f, 2>;
 
 @vertex
 fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -19,15 +18,15 @@ fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
 }
 
 /** `pixel` is the render pixel, `scale` the render pixels per texel; the halo covers only the current render size, not the allocation. */
-fn bilinear(tex: texture_2d<f32>, pixel: vec2f, scale: u32) -> vec3f {
+fn bilinear(tex: texture_2d<f32>, pixel: vec2f, scale: u32) -> vec4f {
   let texel = pixel / f32(scale) - vec2f(0.5);
   let base = vec2i(floor(texel));
   let fraction = fract(texel);
   let limit = vec2i((uni.resolution + vec2u(scale - 1u)) / vec2u(scale)) - vec2i(1);
-  let a = textureLoad(tex, clamp(base, vec2i(0), limit), 0).xyz;
-  let b = textureLoad(tex, clamp(base + vec2i(1, 0), vec2i(0), limit), 0).xyz;
-  let c = textureLoad(tex, clamp(base + vec2i(0, 1), vec2i(0), limit), 0).xyz;
-  let d = textureLoad(tex, clamp(base + vec2i(1, 1), vec2i(0), limit), 0).xyz;
+  let a = textureLoad(tex, clamp(base, vec2i(0), limit), 0);
+  let b = textureLoad(tex, clamp(base + vec2i(1, 0), vec2i(0), limit), 0);
+  let c = textureLoad(tex, clamp(base + vec2i(0, 1), vec2i(0), limit), 0);
+  let d = textureLoad(tex, clamp(base + vec2i(1, 1), vec2i(0), limit), 0);
   return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
 }
 
@@ -83,14 +82,12 @@ fn flareLight(pixel: vec2f) -> vec3f {
   return state.z * (irradiance * ghosts + diffraction);
 }
 
-fn glareLight(pixel: vec2f) -> vec3f {
-  return GLARE_NEAR_GAIN * bilinear(glareNear, pixel, 4u) + GLARE_WIDE_GAIN * bilinear(glareWide, pixel, 16u);
-}
-
 fn displayExposed(exposedIn: vec3f, pixel: vec2f) -> vec4f {
   var exposed = exposedIn;
   if ((uni.flags & FLAG_GLARE) != 0u) {
-    exposed = exposed * (1.0 - GLARE_NEAR_GAIN - GLARE_WIDE_GAIN) + glareLight(pixel);
+    // The pixel keeps what it does not scatter into the frame.
+    let halo = bilinear(glareHalo, pixel, 2u);
+    exposed = exposed * (1.0 - halo.a) + halo.rgb;
   }
   if ((uni.flags & FLAG_LENS_FLARE) != 0u) {
     exposed += flareLight(pixel);
