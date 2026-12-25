@@ -161,14 +161,19 @@ export const useGiRenderer = (
   const [rendererVersion, setRendererVersion] = useState(0);
   const measurementRef = useRef<ActiveMeasurement | null>(null);
   const wakeLockRef = useRef<WakeLockSession | null>(null);
-  const { takeLinkedCamera, dropLinkedCamera, reproductionUrl } =
-    useReproductionLink(
-      canvasRef,
-      settingsRef,
-      cameraRef,
-      rendererRef,
-      status === "running",
-    );
+  const {
+    takeLinkedCamera,
+    dropLinkedCamera,
+    holdAddress,
+    releaseAddress,
+    reproductionUrl,
+  } = useReproductionLink(
+    canvasRef,
+    settingsRef,
+    cameraRef,
+    rendererRef,
+    status === "running",
+  );
 
   const keepingScreenAwake = useCallback(
     async <T>(benchmark: () => Promise<T>): Promise<T> => {
@@ -436,7 +441,7 @@ export const useGiRenderer = (
             ) {
               handledSceneLoadFailure = sceneLoadFailure;
               if (settingsRef.current.scene === sceneLoadFailure.scene)
-                dropLinkedCamera();
+                holdAddress(sceneLoadFailure.scene);
               setSettings((current) =>
                 current.scene === sceneLoadFailure.scene
                   ? { ...current, ...sceneRevertPatch(shownScene, current) }
@@ -470,7 +475,7 @@ export const useGiRenderer = (
     };
   }, [
     cancelMeasurement,
-    dropLinkedCamera,
+    holdAddress,
     rendererVersion,
     setCamera,
     takeLinkedCamera,
@@ -502,12 +507,19 @@ export const useGiRenderer = (
     };
   }, [cancelMeasurement]);
 
+  const moveByViewer = useCallback(
+    (camera: OrbitCamera): void => {
+      dropLinkedCamera();
+      releaseAddress();
+      setCamera(camera);
+    },
+    [dropLinkedCamera, releaseAddress, setCamera],
+  );
   const transformCamera = useCallback(
     (transform: (camera: OrbitCamera) => OrbitCamera): void => {
-      dropLinkedCamera();
-      setCamera(transform(cameraRef.current));
+      moveByViewer(transform(cameraRef.current));
     },
-    [dropLinkedCamera, setCamera],
+    [moveByViewer],
   );
   const { navigationMode, setNavigationMode } = useCameraNavigation(
     canvasRef,
@@ -516,11 +528,7 @@ export const useGiRenderer = (
 
   const updateSettings = useCallback(
     (patch: Partial<RenderSettings>): void => {
-      if (
-        patch.scene !== undefined &&
-        patch.scene !== settingsRef.current.scene
-      )
-        dropLinkedCamera();
+      releaseAddress();
       setSettings((current) => ({ ...current, ...patch }));
       if (
         status === "error" &&
@@ -535,13 +543,12 @@ export const useGiRenderer = (
         setRendererVersion((version) => version + 1);
       }
     },
-    [dropLinkedCamera, status],
+    [releaseAddress, status],
   );
 
   const resetView = useCallback((): void => {
-    dropLinkedCamera();
-    setCamera(cameraPresetRef.current);
-  }, [dropLinkedCamera, setCamera]);
+    moveByViewer(cameraPresetRef.current);
+  }, [moveByViewer]);
 
   const retryRenderer = useCallback((): void => {
     setStatus("initializing");

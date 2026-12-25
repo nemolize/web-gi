@@ -1,4 +1,5 @@
-import { availableScene, reproFromSearch } from "@/gi/repro";
+import { availableScene } from "@/gi/mesh-models";
+import { reproFromSearch } from "@/gi/repro";
 import type { SelectableScene } from "@/gi/scene";
 import {
   isBenchmarkLink,

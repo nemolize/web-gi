@@ -1,13 +1,8 @@
 import type { OrbitCamera } from "@/gi/camera";
 import { MAX_EXTENT, MAX_PITCH } from "@/gi/camera";
-import { meshSceneSource } from "@/gi/mesh-models";
+import { availableScene } from "@/gi/mesh-models";
 import { MOON_AGE_RANGE } from "@/gi/moon";
-import {
-  isMeshScene,
-  MESH_SCENE_VARIANTS,
-  SCENE_VARIANTS,
-  type SelectableScene,
-} from "@/gi/scene";
+import type { SelectableScene } from "@/gi/scene";
 import {
   CONTROLLED_SCENES,
   sceneControlSection,
@@ -16,17 +11,27 @@ import {
 } from "@/gi/scene-controls";
 import {
   ANTI_ALIASING_MODES,
+  ATROUS_TANGENT_SIGMA_RANGE,
   DEFAULT_SETTINGS,
+  DI_CANDIDATES_RANGE,
   EXPOSURE_RANGE,
+  isBenchmarkLink,
   LATITUDE_RANGE,
   LENS_FLARE_BLADES,
   LIGHTING_DIVISORS,
   LONGITUDE_RANGE,
   MATRIX_ATROUS_TANGENT_SIGMAS,
+  MAX_BOUNCES_RANGE,
+  MAX_HISTORY_RANGE,
+  MOTION_RESOLUTION_SCALE_RANGE,
+  MOTION_RESTORE_DELAY_RANGE,
   RENDER_MODES,
   type RenderSettings,
+  RESOLUTION_SCALE_RANGE,
   RESTIR_METHODS,
-  SETTING_RANGES,
+  sanitizedRenderQueryParams,
+  SPATIAL_RADIUS_RANGE,
+  SPATIAL_SAMPLES_RANGE,
   SUN_AZIMUTH_RANGE,
   SUN_DAY_RANGE,
   SUN_ELEVATION_RANGE,
@@ -54,16 +59,6 @@ export type ReproView = {
 export type Repro = {
   readonly settings: RenderSettings;
   readonly camera: OrbitCamera | null;
-};
-
-export const availableScene = (name: unknown): SelectableScene | undefined => {
-  const scene = [...SCENE_VARIANTS, ...MESH_SCENE_VARIANTS].find(
-    (variant) => variant === name,
-  );
-  if (scene === undefined) return undefined;
-  return isMeshScene(scene) && meshSceneSource(scene) === undefined
-    ? undefined
-    : scene;
 };
 
 type Check<T> = (value: unknown) => value is T;
@@ -111,20 +106,20 @@ const SETTING_CHECKS: {
   giTemporal: boolean,
   giSpatial: boolean,
   denoise: boolean,
-  diCandidates: integerWithin(SETTING_RANGES.diCandidates),
-  spatialSamples: integerWithin(SETTING_RANGES.spatialSamples),
-  spatialRadius: within(SETTING_RANGES.spatialRadius),
+  diCandidates: integerWithin(DI_CANDIDATES_RANGE),
+  spatialSamples: integerWithin(SPATIAL_SAMPLES_RANGE),
+  spatialRadius: within(SPATIAL_RADIUS_RANGE),
   atrousTangentSigma: within({
-    min: SETTING_RANGES.atrousTangentSigma.min,
+    min: ATROUS_TANGENT_SIGMA_RANGE.min,
     // The comparison matrix sweeps past the slider.
     max: Math.max(...MATRIX_ATROUS_TANGENT_SIGMAS.map(Number)),
   }),
-  maxBounces: integerWithin(SETTING_RANGES.maxBounces),
-  maxHistory: integerWithin(SETTING_RANGES.maxHistory),
-  resolutionScale: within(SETTING_RANGES.resolutionScale),
+  maxBounces: integerWithin(MAX_BOUNCES_RANGE),
+  maxHistory: integerWithin(MAX_HISTORY_RANGE),
+  resolutionScale: within(RESOLUTION_SCALE_RANGE),
   smoothMotion: boolean,
-  motionResolutionScale: within(SETTING_RANGES.motionResolutionScale),
-  motionRestoreDelayMs: within(SETTING_RANGES.motionRestoreDelayMs),
+  motionResolutionScale: within(MOTION_RESOLUTION_SCALE_RANGE),
+  motionRestoreDelayMs: within(MOTION_RESTORE_DELAY_RANGE),
   lightingDivisor: oneOf(LIGHTING_DIVISORS),
   autoExposure: boolean,
   exposure: within(EXPOSURE_RANGE),
@@ -183,7 +178,9 @@ const parseCamera = (raw: unknown): OrbitCamera | null => {
 
 export const reproFromSearch = (search: string): Repro | null => {
   const raw = new URLSearchParams(search).get(REPRO_PARAM);
-  if (raw === null) return null;
+  // Parameters appended to start a benchmark win over the linked settings.
+  if (raw === null || isBenchmarkLink(sanitizedRenderQueryParams(search)))
+    return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -197,10 +194,11 @@ export const reproFromSearch = (search: string): Repro | null => {
     return null;
   }
   const settings = parseSettings(parsed["settings"]);
-  const camera =
-    settings.scene === parsed["settings"]["scene"]
-      ? parseCamera(parsed["camera"])
-      : null;
+  const framed = settings.scene === parsed["settings"]["scene"];
+  const camera = framed ? parseCamera(parsed["camera"]) : null;
+  if (framed && parsed["camera"] != null && camera === null) {
+    console.warn("Reproduction link: its camera is outside the limits.");
+  }
   return { settings, camera };
 };
 

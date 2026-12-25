@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cameraForScene } from "@/gi/camera";
 import { sanitizePerformanceReportUrl } from "@/gi/performance";
 import { reproFromSearch, reproUrl } from "@/gi/repro";
-import { DEFAULT_SETTINGS, type RenderSettings } from "@/gi/settings";
+import {
+  DEFAULT_SETTINGS,
+  type RenderSettings,
+  sceneRevertPatch,
+} from "@/gi/settings";
 import { initialSettings } from "@/utils/lastScene";
 
 const location = {
@@ -66,6 +70,9 @@ describe("reproduction link", () => {
     expect(warn).toHaveBeenCalledWith(
       "Reproduction link: defaults used for mode, maxBounces.",
     );
+    expect(warn).toHaveBeenCalledWith(
+      "Reproduction link: its camera is outside the limits.",
+    );
   });
 
   it("drops the camera when its scene cannot be restored", () => {
@@ -92,6 +99,26 @@ describe("reproduction link", () => {
     expect(reproFromSearch(recorded.search)).toStrictEqual({
       settings,
       camera,
+    });
+  });
+  it("gives way to benchmark parameters appended to it", () => {
+    const url = reproUrl(location, settings, camera, null);
+
+    expect(initialSettings(`${new URL(url).search}&compare=restir`).mode).toBe(
+      "reference",
+    );
+  });
+  it("gives a fallback the default sun when a linked scene fails", () => {
+    const linked: RenderSettings = {
+      ...DEFAULT_SETTINGS,
+      scene: "berlin",
+      sunHour: 18.25,
+      latitudeDeg: 52.5,
+    };
+
+    expect(sceneRevertPatch("outdoor", linked)).toMatchObject({
+      sunHour: DEFAULT_SETTINGS.sunHour,
+      latitudeDeg: DEFAULT_SETTINGS.latitudeDeg,
     });
   });
 });

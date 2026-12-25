@@ -22,30 +22,50 @@ export const useReproductionLink = (
 ) => {
   const [link] = useState(() => reproFromSearch(window.location.search));
   // Held until its scene is installed, which would otherwise reframe over it.
-  const linkedCameraRef = useRef(link?.camera ?? null);
+  const linkedRef = useRef(
+    link?.camera ? { camera: link.camera, scene: link.settings.scene } : null,
+  );
   const framedSceneRef = useRef<SelectableScene | null>(null);
+  const addressHeldRef = useRef(false);
+
+  const linkedCamera = useCallback((): OrbitCamera | null => {
+    // A scene switched away from takes its camera with it.
+    if (linkedRef.current?.scene !== settingsRef.current.scene)
+      linkedRef.current = null;
+    return linkedRef.current?.camera ?? null;
+  }, [settingsRef]);
 
   /** Call every frame; returns the linked camera once, when it is due. */
   const takeLinkedCamera = useCallback(
     (installedScene: SelectableScene): OrbitCamera | null => {
       framedSceneRef.current = installedScene;
-      const linked = linkedCameraRef.current;
-      if (linked === null || installedScene !== settingsRef.current.scene)
+      const camera = linkedCamera();
+      if (camera === null || installedScene !== settingsRef.current.scene)
         return null;
-      linkedCameraRef.current = null;
-      return linked;
+      linkedRef.current = null;
+      return camera;
     },
-    [settingsRef],
+    [linkedCamera, settingsRef],
   );
 
   const dropLinkedCamera = useCallback((): void => {
-    linkedCameraRef.current = null;
+    linkedRef.current = null;
+  }, []);
+
+  /** An address naming the failed scene stays as is, so a reload retries it. */
+  const holdAddress = useCallback((failed: SelectableScene): void => {
+    const named = reproFromSearch(window.location.search)?.settings.scene;
+    // A bare address retries the remembered scene, so it is kept too.
+    addressHeldRef.current = named === undefined || named === failed;
+  }, []);
+  const releaseAddress = useCallback((): void => {
+    addressHeldRef.current = false;
   }, []);
 
   const reproductionUrl = useCallback((): string | null => {
     const settings = settingsRef.current;
     const camera =
-      linkedCameraRef.current ??
+      linkedCamera() ??
       (framedSceneRef.current === settings.scene ? cameraRef.current : null);
     // A renderer that never ran has no framing to record, only settings.
     if (camera === null && rendererRef.current !== null) return null;
@@ -62,7 +82,7 @@ export const useReproductionLink = (
             devicePixelRatio: window.devicePixelRatio,
           },
     );
-  }, [cameraRef, canvasRef, rendererRef, settingsRef]);
+  }, [cameraRef, canvasRef, linkedCamera, rendererRef, settingsRef]);
 
   // A renderer that failed to start must not rewrite the link it was given.
   useEffect(() => {
@@ -71,6 +91,7 @@ export const useReproductionLink = (
     // A benchmark reads its parameters back from the address while it runs.
     if (isBenchmarkLink(given)) return;
     const interval = window.setInterval(() => {
+      if (addressHeldRef.current) return;
       const url = reproductionUrl();
       if (url !== null && url !== window.location.href)
         window.history.replaceState(window.history.state, "", url);
@@ -80,5 +101,11 @@ export const useReproductionLink = (
     };
   }, [reproductionUrl, running]);
 
-  return { takeLinkedCamera, dropLinkedCamera, reproductionUrl };
+  return {
+    takeLinkedCamera,
+    dropLinkedCamera,
+    holdAddress,
+    releaseAddress,
+    reproductionUrl,
+  };
 };

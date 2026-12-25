@@ -121,15 +121,15 @@ white furnace for checking energy conservation.
 
 To share a Generated terrain configuration, open a URL with
 `?scene=generatedTerrain&terrainSeed=42&terrainCells=96&terrainRiverWidth=1.25`.
+Missing or invalid values use the defaults.
 
 The address bar follows the settings and the camera, so reloading returns to
-them; open the bare address to start over. To hand what is on screen to someone,
+them. Opening the bare address resets the settings and the camera, and still
+reopens the last scene. To hand what is on screen to someone,
 press **Copy reproduction URL** in the Navigation section or copy the address.
 Opening the URL restores the settings and the camera. Its
 `repro` parameter is JSON that also records the canvas size; resize the window
 to match it when the framing matters. Accumulated frames are not restored.
-Missing or invalid values use the defaults, and panel edits stay in the current
-session.
 
 ## Running locally
 

@@ -28,10 +28,15 @@ import {
 import { sceneControlSection } from "@/gi/scene-controls";
 import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
 import {
+  ATROUS_TANGENT_SIGMA_RANGE,
+  DI_CANDIDATES_RANGE,
   LATITUDE_RANGE,
   LONGITUDE_RANGE,
+  MAX_BOUNCES_RANGE,
+  MAX_HISTORY_RANGE,
   sceneChangePatch,
-  SETTING_RANGES,
+  SPATIAL_RADIUS_RANGE,
+  SPATIAL_SAMPLES_RANGE,
   SUN_DAY_RANGE,
   SUN_HOUR_RANGE,
   sunTimePatch,
@@ -284,8 +289,8 @@ const SettingsSections = memo(
                 <Slider
                   label="RIS candidates"
                   value={settings.diCandidates}
-                  min={SETTING_RANGES.diCandidates.min}
-                  max={SETTING_RANGES.diCandidates.max}
+                  min={DI_CANDIDATES_RANGE.min}
+                  max={DI_CANDIDATES_RANGE.max}
                   step={1}
                   format={(value) => `M = ${String(value)}`}
                   onChange={(diCandidates) => {
@@ -341,8 +346,8 @@ const SettingsSections = memo(
             <Slider
               label="Bounces"
               value={settings.maxBounces}
-              min={SETTING_RANGES.maxBounces.min}
-              max={SETTING_RANGES.maxBounces.max}
+              min={MAX_BOUNCES_RANGE.min}
+              max={MAX_BOUNCES_RANGE.max}
               step={1}
               format={(value) => String(value)}
               onChange={(maxBounces) => {
@@ -357,8 +362,8 @@ const SettingsSections = memo(
             <Slider
               label="Spatial neighbours"
               value={settings.spatialSamples}
-              min={SETTING_RANGES.spatialSamples.min}
-              max={SETTING_RANGES.spatialSamples.max}
+              min={SPATIAL_SAMPLES_RANGE.min}
+              max={SPATIAL_SAMPLES_RANGE.max}
               step={1}
               format={(value) => String(value)}
               onChange={(spatialSamples) => {
@@ -370,8 +375,8 @@ const SettingsSections = memo(
             <Slider
               label="Spatial radius (world)"
               value={settings.spatialRadius}
-              min={SETTING_RANGES.spatialRadius.min}
-              max={SETTING_RANGES.spatialRadius.max}
+              min={SPATIAL_RADIUS_RANGE.min}
+              max={SPATIAL_RADIUS_RANGE.max}
               step={0.005}
               format={(value) => value.toFixed(3)}
               onChange={(spatialRadius) => {
@@ -383,8 +388,8 @@ const SettingsSections = memo(
             <Slider
               label="A-trous falloff (world)"
               value={settings.atrousTangentSigma}
-              min={SETTING_RANGES.atrousTangentSigma.min}
-              max={SETTING_RANGES.atrousTangentSigma.max}
+              min={ATROUS_TANGENT_SIGMA_RANGE.min}
+              max={ATROUS_TANGENT_SIGMA_RANGE.max}
               step={0.01}
               format={(value) => value.toFixed(2)}
               onChange={(atrousTangentSigma) => {
@@ -396,8 +401,8 @@ const SettingsSections = memo(
             <Slider
               label="Accumulation window"
               value={settings.maxHistory}
-              min={SETTING_RANGES.maxHistory.min}
-              max={SETTING_RANGES.maxHistory.max}
+              min={MAX_HISTORY_RANGE.min}
+              max={MAX_HISTORY_RANGE.max}
               step={1}
               format={(value) => `${String(value)} frames`}
               onChange={(maxHistory) => {

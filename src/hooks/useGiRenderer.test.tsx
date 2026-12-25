@@ -155,6 +155,9 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
       >
         Lower resolution
       </button>
+      <button type="button" onClick={() => updateSettings({ scene: "bistro" })}>
+        Pick Bistro
+      </button>
       <button type="button" onClick={retryRenderer}>
         Retry
       </button>
@@ -1256,20 +1259,64 @@ describe("useGiRenderer", () => {
       />,
     );
     await act(() => vi.advanceTimersByTimeAsync(0));
-    act(() => frames.at(-1)?.(performance.now()));
-    fireEvent.click(screen.getByText("Turn camera"));
-    await act(() => vi.advanceTimersByTimeAsync(500));
+    const step = () => act(() => frames.at(-1)?.(performance.now() + 1_000));
+    step();
+    const turnAndSync = async () => {
+      fireEvent.click(screen.getByText("Turn camera"));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+    };
+    return { fake, step, turnAndSync };
   };
 
   it("keeps the address in step with the camera", async () => {
-    await startRunning("/");
+    const { turnAndSync } = await startRunning("/");
+    await turnAndSync();
 
     expect(reproFromSearch(window.location.search)?.camera?.yaw).toBe(-1);
   });
 
   it("leaves a benchmark's address alone", async () => {
-    await startRunning("?compare=restir");
+    const { turnAndSync } = await startRunning("?compare=restir");
+    await turnAndSync();
 
     expect(window.location.search).toBe("?compare=restir");
+  });
+  it.each(["Turn camera", "Lower resolution"])(
+    "keeps a link whose scene failed to load until the viewer acts: %s",
+    async (action) => {
+      const { fake, step } = await startRunning(linkedSearch);
+
+      fake.setStats({
+        shownScene: "outdoor",
+        presentedScene: "outdoor",
+        sceneLoadFailure: { scene: "bistro", message: "offline" },
+      });
+      step();
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(window.location.search).toBe(linkedSearch);
+
+      fireEvent.click(screen.getByText(action));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(reproFromSearch(window.location.search)?.settings.scene).toBe(
+        "outdoor",
+      );
+    },
+  );
+  it("follows the viewer past a picked scene that fails to load", async () => {
+    const { fake, step, turnAndSync } = await startRunning("/");
+    await turnAndSync();
+
+    fireEvent.click(screen.getByText("Pick Bistro"));
+    fireEvent.click(screen.getByText("Lower resolution"));
+    fake.setStats({
+      sceneLoadFailure: { scene: "bistro", message: "offline" },
+    });
+    step();
+    await act(() => vi.advanceTimersByTimeAsync(500));
+
+    expect(reproFromSearch(window.location.search)?.settings).toMatchObject({
+      scene: "classic",
+      resolutionScale: 0.5,
+    });
   });
 });
