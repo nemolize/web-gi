@@ -11,16 +11,16 @@ Gaussians sized by the screen height, 3 to 18 times weaker than an eye's at
 
 ## Decision
 
-- Glare follows the narrow part of the CIE general disability glare equation
-  (CIE 146:2002, age 25, pigment factor 0.5): Gaussians of sigma 0.1 and 0.2
-  degrees, 17% of the light in total. The weights come from a non-negative
-  fit of seven octaves over 0.2 to 10 degrees; the five wider ones are left out
-  because a halo that far out looked like a badly defocused lens (owner's
-  decision).
-- It applies at every hour; the eye does not stop scattering by day.
-- Both are blurred at one level, half size at a normal field of view, each
-  pass widening the last one's result. A zoomed view halves first, so that the
-  narrowest Gaussian is one to two texels.
+- Glare is five Gaussians of sigma 0.1 to 1.6 degrees, an octave apart, in the
+  proportions of a non-negative fit to the CIE general disability glare
+  equation (CIE 146:2002, age 25, pigment factor 0.5). That near power-law
+  falloff has no visible rim.
+- They scatter 1% of the light, about a good camera lens's amount. This is the
+  owner's choice of look; the equation's eye scatters far more.
+- It applies at every hour.
+- The two narrowest are blurred at half size at a normal field of view and the
+  rest a level coarser, each pass widening the last one's result. A zoomed view
+  halves first, so that the narrowest is one to two texels.
 - A texel also carries the share of its light that came from inside the frame,
   and a pixel gives up only that share. A uniform field stays uniform at the
   edges.
@@ -33,14 +33,15 @@ Gaussians sized by the screen height, 3 to 18 times weaker than an eye's at
 ## Measured effect
 
 Night moon near full, 720 rows, 35 degrees, width at half of peak over the
-surround: 49 pixels before, 13 after (true size 10.3). The glare pass median is
-about 0.27 ms of GPU time (0.17 ms before).
+surround: 49 pixels before, 12 after (true size 10.3). The glare pass median
+varied from 0.19 to 0.94 ms of GPU time between runs, against 0.18 ms for two
+blurs run alternately with it; the cause of the spread is not known.
 
 ## Known limits
 
 - The Gaussians are sized for the centre of the view; a rectilinear lens
   stretches angles towards the edges.
-- The eye's long faint tail past about a degree is not drawn.
+- The scatter is far weaker than an eye's, and ends past 1.6 degrees.
 - The viewer's own eye scatters the displayed picture again.
 - Where the histogram trim does not collapse, as with the sun by day, bright
   light still clips.
@@ -51,6 +52,8 @@ about 0.27 ms of GPU time (0.17 ms before).
 - Extended Reinhard (2002) and a plain logarithm: a halo at 1% of the peak
   still showed bright.
 - A fixed knee and top: the knee showed as the edge of a plateau.
+- Two or three narrow Gaussians: the halo ended in a rim and read as a flat
+  ring.
 - A pyramid with one Gaussian per halving level, out to 6.4 degrees: its
   coarse levels showed as blocks while the camera moved.
 - The eye's glare at night only: no physical ground for dropping it by day.

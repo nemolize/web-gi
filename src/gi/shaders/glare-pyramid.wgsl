@@ -3,18 +3,22 @@
 // came from inside the frame.
 
 @group(1) @binding(0) var src: texture_2d<f32>;
+// Read by the combine pass alone, one per remaining Gaussian.
 @group(1) @binding(1) var srcSecond: texture_2d<f32>;
-@group(1) @binding(2) var dst: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(2) var srcThird: texture_2d<f32>;
+@group(1) @binding(3) var srcFourth: texture_2d<f32>;
+@group(1) @binding(4) var srcFifth: texture_2d<f32>;
+@group(1) @binding(5) var dst: texture_storage_2d<rgba16float, write>;
 
 struct GlarePass {
   /** The level written. */
   level: u32,
-  /** The level the blurs run at. */
+  /** The level the narrowest blurs run at. */
   blurLevel: u32,
   /** In texels of `level`. */
   sigma: f32,
 }
-@group(1) @binding(3) var<uniform> glare: GlarePass;
+@group(1) @binding(6) var<uniform> glare: GlarePass;
 
 fn levelExtent(level: u32) -> vec2i {
   let pixels = 1u << level;
@@ -39,10 +43,10 @@ fn blurred(texel: vec2i, axis: vec2i) -> vec4f {
   return sum / weightSum;
 }
 
-/** Reads a texture at the blur level at the place of a half-size texel. */
-fn fromBlurLevel(tex: texture_2d<f32>, texel: vec2i) -> vec4f {
-  let limit = levelExtent(glare.blurLevel) - vec2i(1);
-  let at = (vec2f(texel) + vec2f(0.5)) * 2.0 / f32(1u << glare.blurLevel) - vec2f(0.5);
+/** Reads a texture of `level` at the place of a half-size texel. */
+fn fromLevel(tex: texture_2d<f32>, texel: vec2i, level: u32) -> vec4f {
+  let limit = levelExtent(level) - vec2i(1);
+  let at = (vec2f(texel) + vec2f(0.5)) * 2.0 / f32(1u << level) - vec2f(0.5);
   let base = vec2i(floor(at));
   let fraction = fract(at);
   let a = textureLoad(tex, clamp(base, vec2i(0), limit), 0);
@@ -71,7 +75,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   } else if (GLARE_MODE == 2u) {
     result = blurred(texel, vec2i(0, 1));
   } else {
-    result = GLARE_WEIGHTS.x * fromBlurLevel(src, texel) + GLARE_WEIGHTS.y * fromBlurLevel(srcSecond, texel);
+    let fine = glare.blurLevel;
+    result = GLARE_WEIGHTS[0] * fromLevel(src, texel, fine) + GLARE_WEIGHTS[1] * fromLevel(srcSecond, texel, fine)
+      + GLARE_WEIGHTS[2] * fromLevel(srcThird, texel, fine + 1u) + GLARE_WEIGHTS[3] * fromLevel(srcFourth, texel, fine + 1u)
+      + GLARE_WEIGHTS[4] * fromLevel(srcFifth, texel, fine + 1u);
   }
   textureStore(dst, gid.xy, result);
 }
