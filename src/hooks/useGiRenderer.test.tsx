@@ -16,6 +16,7 @@ import {
 } from "@/gi/comparison-matrix";
 import type { LinearComparisonReport } from "@/gi/comparison-session";
 import type { DeviceLossInfo, RendererStats } from "@/gi/renderer";
+import { reproFromSearch } from "@/gi/repro";
 import { DEFAULT_SETTINGS, sceneChangePatch } from "@/gi/settings";
 import type { WakeLockRequester } from "@/gi/wake-lock";
 import type { RendererFactory, RendererHandle } from "@/hooks/useGiRenderer";
@@ -129,7 +130,9 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
     runAutomaticComparisonMatrix,
     resetView,
     updateCamera,
+    reproductionUrl,
   } = useGiRenderer(rendererFactory);
+  const [copied, setCopied] = useState<string | null>(null);
   const [capturedCallbacks, setCapturedCallbacks] = useState<number | null>(
     null,
   );
@@ -152,9 +155,16 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
       >
         Lower resolution
       </button>
+      <button type="button" onClick={() => updateSettings({ scene: "bistro" })}>
+        Pick Bistro
+      </button>
       <button type="button" onClick={retryRenderer}>
         Retry
       </button>
+      <button type="button" onClick={() => setCopied(reproductionUrl())}>
+        Copy link
+      </button>
+      <output data-testid="link">{copied}</output>
       <button type="button" onClick={resetView}>
         Reset view
       </button>
@@ -231,6 +241,14 @@ const RendererHarness = ({ rendererFactory }: RendererHarnessProps) => {
 };
 
 describe("useGiRenderer", () => {
+  const linkedCamera = { ...DEFAULT_CAMERA, yaw: 1.25, radius: 2.5 };
+  const linkedSearch = `?${new URLSearchParams({
+    repro: JSON.stringify({
+      settings: { ...DEFAULT_SETTINGS, scene: "bistro", mode: "reference" },
+      camera: linkedCamera,
+    }),
+  }).toString()}`;
+
   beforeEach(() => {
     let frame = 0;
     vi.stubGlobal(
@@ -1175,5 +1193,130 @@ describe("useGiRenderer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Auto compare" }));
 
     await waitFor(() => expect(release).toHaveBeenCalledOnce());
+  });
+  const startLinked = async () => {
+    window.history.replaceState(null, "", linkedSearch);
+    const fake = createFakeRenderer();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn((callback: FrameRequestCallback) => frames.push(callback)),
+    );
+    render(
+      <RendererHarness
+        rendererFactory={vi.fn().mockResolvedValue(fake.renderer)}
+      />,
+    );
+    await waitFor(() => expect(frames).not.toHaveLength(0));
+    const step = () => act(() => frames.at(-1)?.(performance.now()));
+    const copy = () => {
+      fireEvent.click(screen.getByText("Copy link"));
+      return screen.getByTestId("link").textContent;
+    };
+    return { fake, step, copy };
+  };
+
+  it("applies a linked camera once its scene is installed, not before", async () => {
+    const { fake, step, copy } = await startLinked();
+
+    fake.setStats({ shownScene: "outdoor" });
+    step();
+    expect(fake.renderer.renderFrame).toHaveBeenLastCalledWith(
+      cameraForScene("outdoor"),
+    );
+
+    fake.setStats({ shownScene: "bistro" });
+    step();
+    expect(fake.renderer.renderFrame).toHaveBeenLastCalledWith(linkedCamera);
+    expect(reproFromSearch(new URL(copy() ?? "").search)?.camera).toStrictEqual(
+      linkedCamera,
+    );
+  });
+
+  it("drops a linked camera once the viewer moves it", async () => {
+    const { fake, step } = await startLinked();
+
+    fireEvent.click(screen.getByText("Turn camera"));
+    fake.setStats({ shownScene: "bistro" });
+    step();
+
+    expect(fake.renderer.renderFrame).not.toHaveBeenLastCalledWith(
+      linkedCamera,
+    );
+  });
+  const startRunning = async (search: string) => {
+    window.history.replaceState(null, "", search);
+    vi.useFakeTimers();
+    const fake = createFakeRenderer();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn((callback: FrameRequestCallback) => frames.push(callback)),
+    );
+    render(
+      <RendererHarness
+        rendererFactory={vi.fn().mockResolvedValue(fake.renderer)}
+      />,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const step = () => act(() => frames.at(-1)?.(performance.now() + 1_000));
+    step();
+    const turnAndSync = async () => {
+      fireEvent.click(screen.getByText("Turn camera"));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+    };
+    return { fake, step, turnAndSync };
+  };
+
+  it("keeps the address in step with the camera", async () => {
+    const { turnAndSync } = await startRunning("/");
+    await turnAndSync();
+
+    expect(reproFromSearch(window.location.search)?.camera?.yaw).toBe(-1);
+  });
+
+  it("leaves a benchmark's address alone", async () => {
+    const { turnAndSync } = await startRunning("?compare=restir");
+    await turnAndSync();
+
+    expect(window.location.search).toBe("?compare=restir");
+  });
+  it.each(["Turn camera", "Lower resolution"])(
+    "keeps a link whose scene failed to load until the viewer acts: %s",
+    async (action) => {
+      const { fake, step } = await startRunning(linkedSearch);
+
+      fake.setStats({
+        shownScene: "outdoor",
+        presentedScene: "outdoor",
+        sceneLoadFailure: { scene: "bistro", message: "offline" },
+      });
+      step();
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(window.location.search).toBe(linkedSearch);
+
+      fireEvent.click(screen.getByText(action));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(reproFromSearch(window.location.search)?.settings.scene).toBe(
+        "outdoor",
+      );
+    },
+  );
+  it("follows the viewer past a picked scene that fails to load", async () => {
+    const { fake, step, turnAndSync } = await startRunning("/");
+    await turnAndSync();
+
+    fireEvent.click(screen.getByText("Pick Bistro"));
+    fireEvent.click(screen.getByText("Lower resolution"));
+    fake.setStats({
+      sceneLoadFailure: { scene: "bistro", message: "offline" },
+    });
+    step();
+    await act(() => vi.advanceTimersByTimeAsync(500));
+
+    expect(reproFromSearch(window.location.search)?.settings).toMatchObject({
+      scene: "classic",
+      resolutionScale: 0.5,
+    });
   });
 });

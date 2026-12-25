@@ -12,7 +12,6 @@ import {
 import type { MeshModelManifest } from "@/gi/mesh-loader";
 import { makeCornellKnotMesh } from "@/gi/mesh-shapes";
 import { makeRooftopCityMesh } from "@/gi/rooftop-city";
-import type { MeshSceneVariant, Scene } from "@/gi/scene";
 import {
   buildCornellKnotScene,
   buildFestivalShrineScene,
@@ -23,7 +22,13 @@ import {
   buildStreetLowOccludersScene,
   buildSunsetDunesScene,
   CORNELL_KNOT_PEDESTAL_TOP,
+  isMeshScene,
   makeMengerSpongeMesh,
+  MESH_SCENE_VARIANTS,
+  type MeshSceneVariant,
+  type Scene,
+  SCENE_VARIANTS,
+  type SelectableScene,
 } from "@/gi/scene";
 import type { RenderSettings } from "@/gi/settings";
 import { makeStreetLowOccludersMesh } from "@/gi/street-low-occluders";
@@ -342,6 +347,16 @@ export const meshSceneSource = (
   return manifest === undefined
     ? undefined
     : { manifest, scale: downloadedScales[variant] };
+};
+
+export const availableScene = (name: unknown): SelectableScene | undefined => {
+  const scene = [...SCENE_VARIANTS, ...MESH_SCENE_VARIANTS].find(
+    (variant) => variant === name,
+  );
+  if (scene === undefined) return undefined;
+  return isMeshScene(scene) && meshSceneSource(scene) === undefined
+    ? undefined
+    : scene;
 };
 
 export const sceneBuildKey = (

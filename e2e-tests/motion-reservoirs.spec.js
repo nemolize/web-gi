@@ -83,7 +83,8 @@ for (const divisor of [1, 2, 3, 4]) {
     }
     expect(moved.image.data.every(Number.isFinite)).toBe(true);
 
-    await page.reload();
+    // Not a reload: the address would bring the moved camera back.
+    await page.goto("/");
     const fixed = await moveCameraAndSettle(page, false, divisor);
     const stats = await page.evaluate(
       ({ a, b }) =>

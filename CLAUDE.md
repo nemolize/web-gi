@@ -18,7 +18,7 @@ Building or converting a scene mesh → rounded surfaces (cylindrical towers, cu
 
 ## Verifying renders in the browser
 
-- Before/after comparison → remove `web-gi.last-scene` from `localStorage`, then reload: the app reopens the last scene, and its sun time carries into the next one picked unless that scene sets its own (`SCENE_SUN_TIMES` in `src/gi/settings.ts`; brightness measured 10× off).
+- Before/after comparison → remove `web-gi.last-scene` from `localStorage`, then open the bare address (no query): a reload keeps the `repro` query, which restores the scene, settings and camera; without the key removed the app reopens the last scene, and its sun time carries into the next one picked unless that scene sets its own (`SCENE_SUN_TIMES` in `src/gi/settings.ts`; brightness measured 10× off).
 - `?scene=` selects only the scenes in `CONTROLLED_SCENES` (`src/gi/scene-controls.ts`) → pick any other, e.g. Chicago or London, from the scene dropdown.
 - Claiming something is _not_ drawn (double surface, leak) → also put the camera inside and between surfaces (underwater, between water and riverbed) and look at each enclosing face, bed and walls included (#617 was missed from 3 top-down views).
 - Water-flagged mesh faces render as water from both sides.

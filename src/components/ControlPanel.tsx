@@ -28,9 +28,15 @@ import {
 import { sceneControlSection } from "@/gi/scene-controls";
 import type { RenderMode, RenderSettings, RestirMethod } from "@/gi/settings";
 import {
+  ATROUS_TANGENT_SIGMA_RANGE,
+  DI_CANDIDATES_RANGE,
   LATITUDE_RANGE,
   LONGITUDE_RANGE,
+  MAX_BOUNCES_RANGE,
+  MAX_HISTORY_RANGE,
   sceneChangePatch,
+  SPATIAL_RADIUS_RANGE,
+  SPATIAL_SAMPLES_RANGE,
   SUN_DAY_RANGE,
   SUN_HOUR_RANGE,
   sunTimePatch,
@@ -59,6 +65,7 @@ export type ControlPanelProps = {
   readonly presentedScene: SelectableScene | null;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly resetView: () => void;
+  readonly reproductionUrl: () => string | null;
   readonly meteredExposure: number;
   readonly joysticksVisible: boolean;
   readonly onJoysticksVisibleChange: (visible: boolean) => void;
@@ -70,6 +77,7 @@ type SettingsSectionsProps = Pick<
   | "presentedScene"
   | "updateSettings"
   | "resetView"
+  | "reproductionUrl"
   | "meteredExposure"
   | "joysticksVisible"
   | "onJoysticksVisibleChange"
@@ -81,6 +89,7 @@ const SettingsSections = memo(
     presentedScene,
     updateSettings,
     resetView,
+    reproductionUrl,
     meteredExposure,
     joysticksVisible,
     onJoysticksVisibleChange,
@@ -280,8 +289,8 @@ const SettingsSections = memo(
                 <Slider
                   label="RIS candidates"
                   value={settings.diCandidates}
-                  min={1}
-                  max={128}
+                  min={DI_CANDIDATES_RANGE.min}
+                  max={DI_CANDIDATES_RANGE.max}
                   step={1}
                   format={(value) => `M = ${String(value)}`}
                   onChange={(diCandidates) => {
@@ -337,8 +346,8 @@ const SettingsSections = memo(
             <Slider
               label="Bounces"
               value={settings.maxBounces}
-              min={1}
-              max={12}
+              min={MAX_BOUNCES_RANGE.min}
+              max={MAX_BOUNCES_RANGE.max}
               step={1}
               format={(value) => String(value)}
               onChange={(maxBounces) => {
@@ -353,8 +362,8 @@ const SettingsSections = memo(
             <Slider
               label="Spatial neighbours"
               value={settings.spatialSamples}
-              min={0}
-              max={32}
+              min={SPATIAL_SAMPLES_RANGE.min}
+              max={SPATIAL_SAMPLES_RANGE.max}
               step={1}
               format={(value) => String(value)}
               onChange={(spatialSamples) => {
@@ -366,8 +375,8 @@ const SettingsSections = memo(
             <Slider
               label="Spatial radius (world)"
               value={settings.spatialRadius}
-              min={0.005}
-              max={0.16}
+              min={SPATIAL_RADIUS_RANGE.min}
+              max={SPATIAL_RADIUS_RANGE.max}
               step={0.005}
               format={(value) => value.toFixed(3)}
               onChange={(spatialRadius) => {
@@ -379,8 +388,8 @@ const SettingsSections = memo(
             <Slider
               label="A-trous falloff (world)"
               value={settings.atrousTangentSigma}
-              min={0.02}
-              max={0.32}
+              min={ATROUS_TANGENT_SIGMA_RANGE.min}
+              max={ATROUS_TANGENT_SIGMA_RANGE.max}
               step={0.01}
               format={(value) => value.toFixed(2)}
               onChange={(atrousTangentSigma) => {
@@ -392,8 +401,8 @@ const SettingsSections = memo(
             <Slider
               label="Accumulation window"
               value={settings.maxHistory}
-              min={1}
-              max={1024}
+              min={MAX_HISTORY_RANGE.min}
+              max={MAX_HISTORY_RANGE.max}
               step={1}
               format={(value) => `${String(value)} frames`}
               onChange={(maxHistory) => {
@@ -417,6 +426,7 @@ const SettingsSections = memo(
 
         <NavigationSection
           resetView={resetView}
+          reproductionUrl={reproductionUrl}
           joysticksVisible={joysticksVisible}
           onJoysticksVisibleChange={onJoysticksVisibleChange}
         />
@@ -430,6 +440,7 @@ export const ControlPanel = ({
   presentedScene,
   updateSettings,
   resetView,
+  reproductionUrl,
   meteredExposure,
   joysticksVisible,
   onJoysticksVisibleChange,
@@ -600,6 +611,7 @@ export const ControlPanel = ({
           presentedScene={presentedScene}
           updateSettings={updateSettings}
           resetView={resetView}
+          reproductionUrl={reproductionUrl}
           meteredExposure={meteredExposure}
           joysticksVisible={joysticksVisible}
           onJoysticksVisibleChange={onJoysticksVisibleChange}

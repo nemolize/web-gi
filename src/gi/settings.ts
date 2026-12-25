@@ -99,6 +99,15 @@ export const EXPOSURE_RANGE = {
   min: AUTO_EXPOSURE_MIN,
   max: AUTO_EXPOSURE_MAX,
 } as const;
+export const RESOLUTION_SCALE_RANGE = { min: 0.25, max: 1 } as const;
+export const MOTION_RESOLUTION_SCALE_RANGE = { min: 0.25, max: 0.95 } as const;
+export const MOTION_RESTORE_DELAY_RANGE = { min: 50, max: 1000 } as const;
+export const DI_CANDIDATES_RANGE = { min: 1, max: 128 } as const;
+export const MAX_BOUNCES_RANGE = { min: 1, max: 12 } as const;
+export const SPATIAL_SAMPLES_RANGE = { min: 0, max: 32 } as const;
+export const SPATIAL_RADIUS_RANGE = { min: 0.005, max: 0.16 } as const;
+export const ATROUS_TANGENT_SIGMA_RANGE = { min: 0.02, max: 0.32 } as const;
+export const MAX_HISTORY_RANGE = { min: 1, max: 1024 } as const;
 export const SUN_DAY_RANGE = { min: 1, max: 365 } as const;
 export const SUN_HOUR_RANGE = { min: 0, max: 24 } as const;
 
@@ -205,10 +214,18 @@ export const sceneRevertPatch = (
   ...sceneChangePatch(shown, current),
   // A scene with its own exposure also has its own sun, which stays.
   ...(SCENE_EXPOSURES[current.scene] === undefined ||
-  SCENE_EXPOSURES[shown] !== undefined ||
-  viewerSun === undefined
+  SCENE_EXPOSURES[shown] !== undefined
     ? {}
-    : sunTimePatch(current, viewerSun)),
+    : sunTimePatch(
+        current,
+        // A link opens such a scene with no sun of the viewer's to go back to.
+        viewerSun ?? {
+          sunDayOfYear: DEFAULT_SETTINGS.sunDayOfYear,
+          sunHour: DEFAULT_SETTINGS.sunHour,
+          latitudeDeg: DEFAULT_SETTINGS.latitudeDeg,
+          longitudeDeg: DEFAULT_SETTINGS.longitudeDeg,
+        },
+      )),
 });
 
 const DEFAULT_SUN = solarAngles(172, 15);

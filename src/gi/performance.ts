@@ -1,4 +1,5 @@
 import type { AtrousVariant } from "@/gi/atrous";
+import { REPRO_PARAM, reproFromSearch } from "@/gi/repro";
 import type { RenderSettings } from "@/gi/settings";
 import { sanitizedRenderQueryParams } from "@/gi/settings";
 
@@ -669,6 +670,11 @@ export const sanitizePerformanceReportUrl = (url: string): string => {
   const atrous = source.searchParams.get("atrous");
   if (atrous === "tiled") {
     sanitized.searchParams.set("atrous", atrous);
+  }
+  // Re-serialised from the checked values, so nothing unrecognised survives.
+  const repro = reproFromSearch(source.search);
+  if (repro !== null) {
+    sanitized.searchParams.set(REPRO_PARAM, JSON.stringify(repro));
   }
   return sanitized.toString();
 };

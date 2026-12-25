@@ -7,6 +7,9 @@ import {
   ANTI_ALIASING_MODES,
   antiAliasingApplies,
   LIGHTING_DIVISORS,
+  MOTION_RESOLUTION_SCALE_RANGE,
+  MOTION_RESTORE_DELAY_RANGE,
+  RESOLUTION_SCALE_RANGE,
   supportsReducedLighting,
 } from "@/gi/settings";
 
@@ -37,8 +40,8 @@ export const QualitySection = ({
         <Slider
           label="Resolution scale"
           value={settings.resolutionScale}
-          min={0.25}
-          max={1}
+          min={RESOLUTION_SCALE_RANGE.min}
+          max={RESOLUTION_SCALE_RANGE.max}
           step={0.05}
           format={(value) => `${String(Math.round(value * 100))}%`}
           onChange={(resolutionScale) => {
@@ -114,8 +117,8 @@ export const QualitySection = ({
         <Slider
           label="Resolution while moving"
           value={settings.motionResolutionScale}
-          min={0.25}
-          max={0.95}
+          min={MOTION_RESOLUTION_SCALE_RANGE.min}
+          max={MOTION_RESOLUTION_SCALE_RANGE.max}
           step={0.05}
           disabled={motionControlsOff}
           format={(value) => `${String(Math.round(value * 100))}%`}
@@ -128,8 +131,8 @@ export const QualitySection = ({
         <Slider
           label="Wait before restoring"
           value={settings.motionRestoreDelayMs}
-          min={50}
-          max={1000}
+          min={MOTION_RESTORE_DELAY_RANGE.min}
+          max={MOTION_RESTORE_DELAY_RANGE.max}
           step={50}
           disabled={motionControlsOff}
           format={(value) => `${String(value)} ms`}

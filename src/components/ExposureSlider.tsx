@@ -25,7 +25,8 @@ export const ExposureSlider = ({
     step={0.02}
     format={(decades) => formatExposure(10 ** decades)}
     onChange={(decades) => {
-      onChange(10 ** decades);
+      // The logarithm round trip lands just outside the range at either end.
+      onChange(clamp(10 ** decades, EXPOSURE_RANGE.min, EXPOSURE_RANGE.max));
     }}
   />
 );
