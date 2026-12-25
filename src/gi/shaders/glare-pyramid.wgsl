@@ -1,45 +1,35 @@
-// Glare pyramid. `GLARE_MODE` (0 halve, 1 horizontal blur, 2 vertical blur, 3 accumulate),
-// `GLARE_COMPONENTS` and `GLARE_WEIGHTS` are prepended; see `glare.ts`. `rgb` is light and `a`
-// the share of it that came from inside the frame.
+// Glare blurs. `GLARE_MODE` (0 halve, 1 horizontal blur, 2 vertical blur, 3 combine) and
+// `GLARE_WEIGHTS` are prepended; see `glare.ts`. `rgb` is light and `a` the share of it that
+// came from inside the frame.
 
 @group(1) @binding(0) var src: texture_2d<f32>;
-@group(1) @binding(1) var coarse: texture_2d<f32>;
-@group(1) @binding(2) var dst: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(1) var srcSecond: texture_2d<f32>;
+@group(1) @binding(2) var srcThird: texture_2d<f32>;
+@group(1) @binding(3) var dst: texture_storage_2d<rgba16float, write>;
 
-struct GlareLevel {
+struct GlarePass {
+  /** The level written. */
   level: u32,
-  base: u32,
-  /** Every Gaussian's sigma in the texels of its own level. */
+  /** The level the blurs run at. */
+  blurLevel: u32,
+  /** In texels of `level`. */
   sigma: f32,
 }
-@group(1) @binding(3) var<uniform> glare: GlareLevel;
+@group(1) @binding(4) var<uniform> glare: GlarePass;
 
 fn levelExtent(level: u32) -> vec2i {
   let pixels = 1u << level;
   return vec2i((uni.resolution + vec2u(pixels - 1u)) / vec2u(pixels));
 }
 
-fn coarseSample(texel: vec2i) -> vec4f {
-  let limit = levelExtent(glare.level + 1u) - vec2i(1);
-  let at = (vec2f(texel) + vec2f(0.5)) / 2.0 - vec2f(0.5);
-  let base = vec2i(floor(at));
-  let fraction = fract(at);
-  let a = textureLoad(coarse, clamp(base, vec2i(0), limit), 0);
-  let b = textureLoad(coarse, clamp(base + vec2i(1, 0), vec2i(0), limit), 0);
-  let c = textureLoad(coarse, clamp(base + vec2i(0, 1), vec2i(0), limit), 0);
-  let d = textureLoad(coarse, clamp(base + vec2i(1, 1), vec2i(0), limit), 0);
-  return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
-}
-
 fn blurred(texel: vec2i, axis: vec2i) -> vec4f {
   let limit = levelExtent(glare.level) - vec2i(1);
-  // Halving and reading back bilinearly already spread a texel by about half a texel.
-  let sigma = sqrt(max(glare.sigma * glare.sigma - 0.25, 0.01));
-  let radius = i32(ceil(3.0 * sigma));
+  // Night gains show a Gaussian's tail far out, so it is cut late.
+  let radius = i32(ceil(4.0 * glare.sigma));
   var sum = vec4f(0.0);
   var weightSum = 0.0;
   for (var d = -radius; d <= radius; d++) {
-    let weight = exp(-0.5 * f32(d * d) / (sigma * sigma));
+    let weight = exp(-0.5 * f32(d * d) / (glare.sigma * glare.sigma));
     // Nothing is known past the frame: repeating the edge there would brighten a lamp cut by it.
     let at = texel + axis * d;
     if (all(at >= vec2i(0)) && all(at <= limit)) {
@@ -48,6 +38,19 @@ fn blurred(texel: vec2i, axis: vec2i) -> vec4f {
     weightSum += weight;
   }
   return sum / weightSum;
+}
+
+/** Reads a texture at the blur level at the place of a half-size texel. */
+fn fromBlurLevel(tex: texture_2d<f32>, texel: vec2i) -> vec4f {
+  let limit = levelExtent(glare.blurLevel) - vec2i(1);
+  let at = (vec2f(texel) + vec2f(0.5)) * 2.0 / f32(1u << glare.blurLevel) - vec2f(0.5);
+  let base = vec2i(floor(at));
+  let fraction = fract(at);
+  let a = textureLoad(tex, clamp(base, vec2i(0), limit), 0);
+  let b = textureLoad(tex, clamp(base + vec2i(1, 0), vec2i(0), limit), 0);
+  let c = textureLoad(tex, clamp(base + vec2i(0, 1), vec2i(0), limit), 0);
+  let d = textureLoad(tex, clamp(base + vec2i(1, 1), vec2i(0), limit), 0);
+  return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
 }
 
 @compute @workgroup_size(8, 8)
@@ -69,12 +72,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   } else if (GLARE_MODE == 2u) {
     result = blurred(texel, vec2i(0, 1));
   } else {
-    if (glare.level >= glare.base) {
-      result = GLARE_WEIGHTS[glare.level - glare.base] * textureLoad(src, texel, 0);
-    }
-    if (glare.level + 1u < glare.base + GLARE_COMPONENTS) {
-      result += coarseSample(texel);
-    }
+    result = GLARE_WEIGHTS.x * fromBlurLevel(src, texel) + GLARE_WEIGHTS.y * fromBlurLevel(srcSecond, texel)
+      + GLARE_WEIGHTS.z * fromBlurLevel(srcThird, texel);
   }
   textureStore(dst, gid.xy, result);
 }

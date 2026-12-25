@@ -4,33 +4,34 @@ import extractWgsl from "@/gi/shaders/glare-extract.wgsl?raw";
 import flareWgsl from "@/gi/shaders/glare-flare.wgsl?raw";
 import pyramidWgsl from "@/gi/shaders/glare-pyramid.wgsl?raw";
 
-/** Narrowest of the Gaussians, an octave apart, whose shares of scattered light fit the eye's
- * CIE disability glare over 0.2 to 10 degrees (ADR 0025). */
+/** The eye's scatter as Gaussians an octave apart from this sigma up; the weights are the narrow
+ * part of a fit to the CIE disability glare equation (ADR 0025). */
 export const GLARE_FIRST_SIGMA_DEG = 0.1;
-export const GLARE_WEIGHTS = [
-  0.11107, 0.05989, 0.03349, 0.01964, 0.01437, 0.00808, 0.01567,
-] as const;
-const MAX_BASE_LEVEL = 4;
-/** Pyramid levels allocated; level `l` is the render size over `2^l`. */
-const LEVELS = MAX_BASE_LEVEL + GLARE_WEIGHTS.length - 1;
+export const GLARE_WEIGHTS = [0.11107, 0.05989, 0.03349] as const;
+/** Levels allocated; level `l` is the render size over `2^l`. */
+const LEVELS = 4;
 const HALO_FORMAT: GPUTextureFormat = "rgba16float";
 export const FLARE_STATE_BYTES = 32;
 const WORKGROUP = 8;
-const LEVEL_BYTES = 16;
+const UNIFORM_BYTES = 16;
 
 /**
- * The level that takes the narrowest Gaussian, and its sigma in that level's texels. Level `base + i`
- * then takes Gaussian `i` with the same sigma in texels.
+ * The one level every Gaussian is blurred at, and the sigma each pass adds there: pass `i` widens
+ * the result of pass `i - 1` to Gaussian `i`.
  */
 export const glarePlan = (renderHeight: number, tanHalfFov: number) => {
   const pixels =
     (renderHeight / (2 * tanHalfFov)) *
     Math.tan((GLARE_FIRST_SIGMA_DEG * Math.PI) / 180);
-  const base = Math.min(
-    Math.max(Math.floor(Math.log2(pixels)), 1),
-    MAX_BASE_LEVEL,
+  const level = Math.min(Math.max(Math.floor(Math.log2(pixels)), 1), LEVELS);
+  const first = pixels / 2 ** level;
+  // Halving and reading back bilinearly already spread a texel by about half a texel.
+  const sigmas = GLARE_WEIGHTS.map((_, i) =>
+    i === 0
+      ? Math.sqrt(Math.max(first * first - 0.25, 0.01))
+      : first * 2 ** (i - 1) * Math.sqrt(3),
   );
-  return { base, sigma: pixels / 2 ** base };
+  return { level, sigmas };
 };
 
 export type GlareLayouts = {
@@ -71,13 +72,14 @@ export const createGlareLayouts = (device: GPUDevice): GlareLayouts => {
       entries: [
         sampled(0, compute),
         sampled(1, compute),
+        sampled(2, compute),
         {
-          binding: 2,
+          binding: 3,
           visibility: compute,
           storageTexture: { access: "write-only", format: HALO_FORMAT },
         },
         {
-          binding: 3,
+          binding: 4,
           visibility: compute,
           buffer: { type: "uniform" },
         },
@@ -114,7 +116,7 @@ export type GlarePipelines = {
   readonly downsample: GPUComputePipeline;
   readonly horizontal: GPUComputePipeline;
   readonly vertical: GPUComputePipeline;
-  readonly accumulate: GPUComputePipeline;
+  readonly combine: GPUComputePipeline;
 };
 
 export const createGlarePipelines = (
@@ -138,7 +140,7 @@ export const createGlarePipelines = (
   const pyramid = (label: string, mode: number): GPUComputePipeline =>
     pipeline(
       label,
-      `const GLARE_MODE: u32 = ${String(mode)}u;\nconst GLARE_COMPONENTS: u32 = ${String(GLARE_WEIGHTS.length)}u;\nconst GLARE_WEIGHTS = array(${GLARE_WEIGHTS.join(", ")});\n${pyramidWgsl}`,
+      `const GLARE_MODE: u32 = ${String(mode)}u;\nconst GLARE_WEIGHTS = vec3f(${GLARE_WEIGHTS.join(", ")});\n${pyramidWgsl}`,
       layouts.pyramid,
     );
   return {
@@ -147,7 +149,7 @@ export const createGlarePipelines = (
     downsample: pyramid("glare-down", 0),
     horizontal: pyramid("glare-blur-h", 1),
     vertical: pyramid("glare-blur-v", 2),
-    accumulate: pyramid("glare-accumulate", 3),
+    combine: pyramid("glare-combine", 3),
   };
 };
 
@@ -158,11 +160,12 @@ export type GlareSource = {
 };
 
 type GlareLevel = {
-  readonly uniform: GPUBuffer;
   readonly downsample: GPUBindGroup | null;
-  readonly horizontal: GPUBindGroup;
-  readonly vertical: GPUBindGroup;
-  readonly accumulate: GPUBindGroup;
+  readonly blurs: readonly {
+    readonly horizontal: GPUBindGroup;
+    readonly vertical: GPUBindGroup;
+  }[];
+  readonly combine: GPUBindGroup;
 };
 
 export type GlareTargets = {
@@ -174,6 +177,7 @@ export type GlareTargets = {
   readonly flare: GPUBindGroup;
   /** Index `l - 1` holds level `l`. */
   readonly levels: readonly GlareLevel[];
+  readonly uniforms: readonly GPUBuffer[];
 };
 
 export const createGlareTargets = (
@@ -183,30 +187,40 @@ export const createGlareTargets = (
   height: number,
   sources: readonly GlareSource[],
 ): GlareTargets => {
-  const chain = (name: string) =>
-    Array.from({ length: LEVELS }, (_, i) =>
-      device.createTexture({
-        label: `glare-${name}-${String(i + 1)}`,
-        size: {
-          width: Math.ceil(width / 2 ** (i + 1)),
-          height: Math.ceil(height / 2 ** (i + 1)),
-        },
-        format: HALO_FORMAT,
-        usage:
-          GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-      }),
-    );
-  const source = chain("source");
-  const temp = chain("temp");
-  const blurred = chain("blurred");
-  const halo = chain("halo");
-  const uniforms = source.map((_, i) =>
-    device.createBuffer({
-      label: `glare-level-${String(i + 1)}`,
-      size: LEVEL_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+  const texture = (name: string, level: number): GPUTexture =>
+    device.createTexture({
+      label: `glare-${name}-${String(level)}`,
+      size: {
+        width: Math.ceil(width / 2 ** level),
+        height: Math.ceil(height / 2 ** level),
+      },
+      format: HALO_FORMAT,
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+  const perLevel = <T>(make: (level: number) => T): T[] =>
+    Array.from({ length: LEVELS }, (_, i) => make(i + 1));
+  const source = perLevel((l) => texture("source", l));
+  const temp = perLevel((l) => texture("temp", l));
+  const blurred = perLevel((l) =>
+    GLARE_WEIGHTS.map((_, i) => texture(`blurred${String(i)}`, l)),
   );
+  // Half size whatever level the blurs run at, so that the display reads one texture.
+  const halo = texture("halo", 1);
+  const buffer = (label: string): GPUBuffer =>
+    device.createBuffer({
+      label,
+      size: UNIFORM_BYTES,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+  const uniforms = [
+    ...GLARE_WEIGHTS.map((_, i) => buffer(`glare-blur-${String(i)}`)),
+    buffer("glare-combine"),
+  ];
+  const downUniforms = perLevel((level) => {
+    const made = buffer(`glare-down-${String(level)}`);
+    device.queue.writeBuffer(made, 0, new Uint32Array([level, 0, 0, 0]));
+    return made;
+  });
   const state = device.createBuffer({
     label: "flare-state",
     size: FLARE_STATE_BYTES,
@@ -234,37 +248,47 @@ export const createGlareTargets = (
       view(at(source, 0)),
     ]),
   );
-  const levels = uniforms.map((buffer, i): GlareLevel => {
-    const pass = (
-      from: GPUTexture,
-      coarse: GPUTexture,
-      into: GPUTexture,
-    ): GPUBindGroup =>
-      group(layouts.pyramid, [
-        view(from),
-        view(coarse),
-        view(into),
-        { buffer },
-      ]);
-    const own = at(source, i);
+  const pass = (
+    from: readonly [GPUTexture, GPUTexture, GPUTexture],
+    into: GPUTexture,
+    uniform: GPUBuffer,
+  ): GPUBindGroup =>
+    group(layouts.pyramid, [
+      view(from[0]),
+      view(from[1]),
+      view(from[2]),
+      view(into),
+      { buffer: uniform },
+    ]);
+  const single = (from: GPUTexture, into: GPUTexture, uniform: GPUBuffer) =>
+    pass([from, from, from], into, uniform);
+  const levels = source.map((own, i): GlareLevel => {
+    const scratch = at(temp, i);
+    const results = at(blurred, i);
     return {
-      uniform: buffer,
       downsample:
-        i === 0 ? null : pass(at(source, i - 1), at(source, i - 1), own),
-      horizontal: pass(own, own, at(temp, i)),
-      vertical: pass(at(temp, i), own, at(blurred, i)),
-      accumulate: pass(
-        at(blurred, i),
-        halo[i + 1] ?? at(blurred, i),
-        at(halo, i),
+        i === 0 ? null : single(at(source, i - 1), own, at(downUniforms, i)),
+      blurs: results.map((into, step) => ({
+        horizontal: single(
+          step === 0 ? own : at(results, step - 1),
+          scratch,
+          at(uniforms, step),
+        ),
+        vertical: single(scratch, into, at(uniforms, step)),
+      })),
+      combine: pass(
+        [at(results, 0), at(results, 1), at(results, 2)],
+        halo,
+        at(uniforms, GLARE_WEIGHTS.length),
       ),
     };
   });
+  const textures = [...source, ...temp, ...blurred.flat(), halo];
   return {
-    textures: [...source, ...temp, ...blurred, ...halo],
-    buffers: [state, ...uniforms],
+    textures,
+    buffers: [state, ...uniforms, ...downUniforms],
     flareState: state,
-    present: group(layouts.present, [view(at(halo, 0)), { buffer: state }]),
+    present: group(layouts.present, [view(halo), { buffer: state }]),
     extract: (index) => {
       const found = extract[index];
       if (found === undefined) throw new Error("No glare extract group");
@@ -272,6 +296,7 @@ export const createGlareTargets = (
     },
     flare: group(layouts.flare, [{ buffer: state }]),
     levels,
+    uniforms,
   };
 };
 
@@ -301,28 +326,29 @@ export const recordGlare = (
     );
   };
   if (settings.glare) {
-    const { base, sigma } = glarePlan(view.height, view.tanHalfFov);
-    const top = base + GLARE_WEIGHTS.length - 1;
-    const used = targets.levels.slice(0, top);
-    for (const [i, level] of used.entries()) {
-      const data = new ArrayBuffer(LEVEL_BYTES);
-      new Uint32Array(data, 0, 2).set([i + 1, base]);
+    const { level, sigmas } = glarePlan(view.height, view.tanHalfFov);
+    const write = (index: number, at: number, sigma: number): void => {
+      const uniform = targets.uniforms[index];
+      if (uniform === undefined) throw new Error("No glare uniform");
+      const data = new ArrayBuffer(UNIFORM_BYTES);
+      new Uint32Array(data, 0, 2).set([at, level]);
       new Float32Array(data, 8, 1).set([sigma]);
-      device.queue.writeBuffer(level.uniform, 0, data);
-    }
+      device.queue.writeBuffer(uniform, 0, data);
+    };
+    for (const [i, sigma] of sigmas.entries()) write(i, level, sigma);
+    write(sigmas.length, 1, 0);
+    const chain = targets.levels.slice(0, level);
+    const own = chain[level - 1];
+    if (own === undefined) throw new Error("No glare level");
     run(pipelines.extract, targets.extract(source), 1);
-    for (const [i, level] of used.entries())
-      if (level.downsample !== null)
-        run(pipelines.downsample, level.downsample, i + 1);
-    for (const [i, level] of used.entries()) {
-      if (i + 1 < base) continue;
-      run(pipelines.horizontal, level.horizontal, i + 1);
-      run(pipelines.vertical, level.vertical, i + 1);
+    for (const [i, lower] of chain.entries())
+      if (lower.downsample !== null)
+        run(pipelines.downsample, lower.downsample, i + 1);
+    for (const blur of own.blurs) {
+      run(pipelines.horizontal, blur.horizontal, level);
+      run(pipelines.vertical, blur.vertical, level);
     }
-    for (let l = top; l >= 1; l--) {
-      const level = used[l - 1];
-      if (level !== undefined) run(pipelines.accumulate, level.accumulate, l);
-    }
+    run(pipelines.combine, own.combine, 1);
   }
   if (settings.lensFlare) {
     pass.setPipeline(pipelines.flare);
