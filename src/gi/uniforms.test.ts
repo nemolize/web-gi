@@ -96,17 +96,19 @@ const curve = (lnMin: number, value: number) => ({
   lnMin,
   lnMax: lnMin + 2,
   table: new Array<number>(101).fill(value),
+  scale: 2,
+  adapted: 9,
 });
 
 describe("the tone curve written to the uniforms", () => {
   it("writes the range, the built flag and the table, and clears the flag without a curve", () => {
-    const view = new DataView(new ArrayBuffer(16 + 16 * 27));
+    const view = new DataView(new ArrayBuffer(16 + 16 * 28));
     writeToneCurve(view, 16, null);
     expect(view.getFloat32(24, true)).toBe(0);
     writeToneCurve(view, 16, curve(3, 7));
     expect(
-      [16, 20, 24, 32, 432].map((at) => view.getFloat32(at, true)),
-    ).toEqual([3, 5, 1, 7, 7]);
+      [16, 20, 24, 32, 432, 448, 452].map((at) => view.getFloat32(at, true)),
+    ).toEqual([3, 5, 1, 7, 7, 2, 9]);
     writeToneCurve(view, 16, null);
     expect(view.getFloat32(24, true)).toBe(0);
   });

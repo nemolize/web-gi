@@ -77,6 +77,7 @@ struct Uniforms {
   skyTable: array<vec4f, SKY_LUT_TEXELS>, // xyz = atmosphere radiance by view elevation row and sun-relative azimuth column
   toneRange: vec4f, // x, y = ln of the world luminance range; z = 1 once the curve is built
   toneTable: array<vec4f, TONE_TABLE_VECTORS>, // ln display luminance at each histogram bin edge
+  toneShoulder: vec4f, // x = the dimming scale, y = the scene's adaptation luminance
   moonDirection: vec4f, // xyz = unit vector towards the moon; w = 1 while the moon lights the scene and the sky
   moonRadianceScale: vec4f, // xyz = transmitted radiance per unit of the reflection law, w = earthshine added to the law; zero without an atmosphere
   moonToSun: vec4f,     // xyz = unit vector from the moon towards the sun

@@ -37,10 +37,15 @@ export const thresholdAt = (la: number): number => {
 };
 
 /** `table[i]` is the natural log of the display luminance at world log luminance edge i. */
-export type ToneCurve = {
+export type ToneTable = {
   readonly lnMin: number;
   readonly lnMax: number;
   readonly table: readonly number[];
+};
+
+export type ToneCurve = ToneTable & {
+  readonly scale: number;
+  readonly adapted: number;
 };
 
 export type ToneSample = {
@@ -116,10 +121,9 @@ const dimmingScale = (lwa: number): number => {
 
 // ADR 0024 records why the scene's adaptation is not the paper's.
 const dimmed = (
-  curve: ToneCurve,
+  curve: ToneTable,
   samples: readonly ToneSample[],
   logs: readonly number[],
-  peak: number,
 ): ToneCurve => {
   let sum = 0;
   let weight = 0;
@@ -127,37 +131,12 @@ const dimmed = (
     sum += sample.weight * (logs[index] ?? 0);
     weight += sample.weight;
   }
-  const lwa = Math.exp(sum / weight);
-  const scale = dimmingScale(lwa);
-  const range = DISPLAY_WHITE - SCREEN_BLACK;
-  const cap = (world: number): number =>
-    SCREEN_BLACK +
-    range *
-      highlightShoulder(
-        (scale * world) / range,
-        (scale * peak) / range,
-        (scale * lwa) / range,
-      );
-  // The axis runs on until the cap reaches white, so light the meter missed is not flattened.
-  const lnMax = Math.max(curve.lnMax, Math.log(range / scale), Math.log(peak));
-  const step = (lnMax - curve.lnMin) / HISTOGRAM_BINS;
-  return {
-    lnMin: curve.lnMin,
-    lnMax,
-    table: curve.table.map((_, edge) => {
-      const world = Math.exp(curve.lnMin + edge * step);
-      return Math.min(
-        Math.log(displayLuminanceOf(curve, world)),
-        Math.log(cap(world)),
-      );
-    }),
-  };
+  const adapted = Math.exp(sum / weight);
+  return { ...curve, scale: dimmingScale(adapted), adapted };
 };
 
 export const toneCurveOf = (
   samples: readonly ToneSample[],
-  // Brightest luminance of any pixel; the samples are cell means and lose small sources.
-  scenePeak = 0,
 ): ToneCurve | null => {
   if (samples.length === 0) return null;
   const logs = samples.map(({ luminance }) =>
@@ -174,10 +153,6 @@ export const toneCurveOf = (
     );
     histogram[bin] = (histogram[bin] ?? 0) + weight;
   }
-  const peak = Math.max(
-    Math.exp(lnMax),
-    Number.isFinite(scenePeak) ? scenePeak : 0,
-  );
   const fits = lnMax - lnMin <= LN_DISPLAY_RANGE;
   const counts = fits ? null : trimmed(histogram, lnMin, binWidth);
   if (fits) {
@@ -195,11 +170,10 @@ export const toneCurveOf = (
       },
       samples,
       logs,
-      peak,
     );
   }
   // The trim can collapse on a peaked histogram with a wide range (a dark scene around the moon).
-  // Centring the range would then black the scene out, so only the cap applies.
+  // Centring the range would then black the scene out, so only the shoulder applies.
   const shape =
     counts === null
       ? new Array<number>(HISTOGRAM_BINS + 1).fill(Math.log(DISPLAY_WHITE))
@@ -215,12 +189,11 @@ export const toneCurveOf = (
     },
     samples,
     logs,
-    peak,
   );
 };
 
-export const displayLuminanceOf = (
-  { lnMin, lnMax, table }: ToneCurve,
+const tableLuminanceOf = (
+  { lnMin, lnMax, table }: ToneTable,
   world: number,
 ): number => {
   const position =
@@ -237,6 +210,25 @@ export const displayLuminanceOf = (
   return below < 1 ? SCREEN_BLACK + (shown - SCREEN_BLACK) * below : shown;
 };
 
+/** `peak` is the brightest luminance of any pixel of the frame shown: the shoulder's white. */
+export const displayLuminanceOf = (
+  curve: ToneCurve,
+  world: number,
+  peak: number,
+): number => {
+  const { scale, adapted } = curve;
+  const range = DISPLAY_WHITE - SCREEN_BLACK;
+  const shoulder = highlightShoulder(
+    (scale * world) / range,
+    (scale * peak) / range,
+    (scale * adapted) / range,
+  );
+  return Math.min(
+    tableLuminanceOf(curve, world),
+    SCREEN_BLACK + range * shoulder,
+  );
+};
+
 export const intoGamut = (rgb: Rgb): Rgb => {
   const peak = Math.max(rgb[0], rgb[1], rgb[2]);
   if (peak <= 1) return rgb;
@@ -251,7 +243,7 @@ export const intoGamut = (rgb: Rgb): Rgb => {
 };
 
 /** `rgb` in cd/m2 to linear display values. */
-export const toneMapRgb = (rgb: Rgb, curve: ToneCurve): Rgb => {
+export const toneMapRgb = (rgb: Rgb, curve: ToneCurve, peak: number): Rgb => {
   const seen: Rgb = [
     Math.max(rgb[0], 0),
     Math.max(rgb[1], 0),
@@ -260,7 +252,7 @@ export const toneMapRgb = (rgb: Rgb, curve: ToneCurve): Rgb => {
   const y = luminanceOf(seen[0], seen[1], seen[2]);
   if (!(y > 0)) return [0, 0, 0];
   const linear = Math.max(
-    (displayLuminanceOf(curve, y) - SCREEN_BLACK) /
+    (displayLuminanceOf(curve, y, peak) - SCREEN_BLACK) /
       (DISPLAY_WHITE - SCREEN_BLACK),
     0,
   );
@@ -271,12 +263,12 @@ export const toneMapRgb = (rgb: Rgb, curve: ToneCurve): Rgb => {
 // A difference in ln display luminance small enough to drop without a visible step.
 const EASE_SETTLED = 0.01;
 
-const lnShown = (curve: ToneCurve, lnWorld: number): number =>
-  Math.log(displayLuminanceOf(curve, Math.exp(lnWorld)));
+const lnShown = (curve: ToneTable, lnWorld: number): number =>
+  Math.log(tableLuminanceOf(curve, Math.exp(lnWorld)));
 
 const differs = (
-  a: ToneCurve,
-  b: ToneCurve,
+  a: ToneTable,
+  b: ToneTable,
   lnFrom: number,
   lnTo: number,
 ): boolean => {
@@ -306,9 +298,12 @@ export const easeToneCurve = (
       ? from.lnMax
       : to.lnMax;
   const step = (lnMax - lnMin) / HISTOGRAM_BINS;
+  const geometric = (a: number, b: number): number => a * (b / a) ** blend;
   return {
     lnMin,
     lnMax,
+    scale: geometric(from.scale, to.scale),
+    adapted: geometric(from.adapted, to.adapted),
     table: to.table.map((_, edge) => {
       const before = lnShown(from, lnMin + edge * step);
       return before + (lnShown(to, lnMin + edge * step) - before) * blend;

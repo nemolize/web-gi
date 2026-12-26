@@ -3,6 +3,8 @@
 // framebuffer coordinate indexes the source textures directly.
 
 @group(0) @binding(0) var<uniform> uni: Uniforms;
+// The meter's exposure state, written earlier in the same frame; see `meter.wgsl`.
+@group(0) @binding(1) var<storage, read> meterState: array<f32>;
 @group(1) @binding(0) var texColor: texture_2d<f32>;
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
 @group(1) @binding(2) var texEmission: texture_2d<f32>;

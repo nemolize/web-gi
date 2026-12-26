@@ -58,7 +58,8 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
 
 The curve is built on the CPU from samples read back from the meter, so it
 follows the picture a few frames behind, and is eased over time with the
-brightening time constant of the exposure. Building it in one GPU invocation
+brightening time constant of the exposure. The highlight shoulder's white does
+not wait for it (ADR 0025). Building it in one GPU invocation
 took about 2.5 ms of a 10 ms frame and was rejected. Manual exposure, which San Francisco and Berlin use, keeps the previous ACES-like
 curve and shoulder: it fixes a camera rather than adapting a viewer. Exposure is
 still metered for glare and the lens flare.

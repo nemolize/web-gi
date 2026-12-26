@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { PEAK_SLOT, TONE_SAMPLE_SLOT } from "@/gi/exposure-readback";
+import { TONE_SAMPLE_SLOT } from "@/gi/exposure-readback";
+import { SHOULDER_SOFTNESS } from "@/gi/highlight-shoulder";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import sceneSkyWgsl from "@/gi/shaders/scene-sky.wgsl?raw";
 import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
+import toneMapWgsl from "@/gi/shaders/tone-map.wgsl?raw";
 import {
   AUTO_EXPOSURE_KEY,
   AUTO_EXPOSURE_MAX,
@@ -41,8 +43,8 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [toneCommonWgsl, "SCREEN_BLACK", SCREEN_BLACK],
     [toneCommonWgsl, "HISTOGRAM_BINS", HISTOGRAM_BINS],
     [toneCommonWgsl, "WORLD_LUMINANCE_FLOOR", WORLD_LUMINANCE_FLOOR],
-    [meterWgsl, "PEAK_SLOT", PEAK_SLOT],
     [meterWgsl, "TONE_SAMPLE_SLOT", TONE_SAMPLE_SLOT],
+    [toneMapWgsl, "SHOULDER_SOFTNESS", SHOULDER_SOFTNESS],
     [meterWgsl, "AUTO_EXPOSURE_MIN", AUTO_EXPOSURE_MIN],
     [meterWgsl, "AUTO_EXPOSURE_MAX", AUTO_EXPOSURE_MAX],
     [meterWgsl, "AUTO_EXPOSURE_TAU_BRIGHTEN", AUTO_EXPOSURE_TAU_BRIGHTEN],

@@ -1,5 +1,5 @@
 // Keeps the adaptation luminance within 1% of linear. A perceptual choice (ADR 0025).
-const SHOULDER_SOFTNESS = 4;
+export const SHOULDER_SOFTNESS = 4;
 
 /** [0, white] onto [0, 1], unit slope at black, in display ranges: asinh (Lupton et al. 2004)
  * plus the linear share that lands `white` on 1, or a clip where asinh alone passes 1. */

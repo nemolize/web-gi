@@ -1053,7 +1053,7 @@ export class GiRenderer {
     this.presentUniformBindGroup = createBindGroup(
       device,
       this.layouts.presentUniform,
-      [{ buffer: this.uniformBuffer }],
+      [{ buffer: this.uniformBuffer }, { buffer: this.exposureBuffer }],
     );
     this.atrousBuffers = Array.from({ length: ATROUS_ITERATIONS }, (_, i) => {
       const buffer = device.createBuffer({
@@ -1402,6 +1402,7 @@ export class GiRenderer {
       taa: createTaaLayout(device),
       presentUniform: createLayout(device, "present-uniform", fragment, [
         uniformBinding,
+        readOnlyStorage,
       ]),
       presentRestir: createLayout(device, "present-restir", fragment, [
         floatTexture,

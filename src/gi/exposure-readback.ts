@@ -5,7 +5,6 @@ import {
   type ToneSample,
 } from "@/gi/tone-map";
 
-export const PEAK_SLOT = 3;
 /** Where `meter.wgsl` writes its (ln luminance, solid-angle weight) pairs inside the exposure state. */
 export const TONE_SAMPLE_SLOT = 4;
 export const TONE_SAMPLES = 4096;
@@ -96,10 +95,8 @@ export const createExposureReadback = (
             latest = value;
           if (curveIssuedIn === curveGeneration)
             target =
-              toneCurveOf(
-                samplesOf(floats.subarray(TONE_SAMPLE_SLOT)),
-                floats[PEAK_SLOT],
-              ) ?? target;
+              toneCurveOf(samplesOf(floats.subarray(TONE_SAMPLE_SLOT))) ??
+              target;
         })
         .catch(onFailure)
         .finally(() => {

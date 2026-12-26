@@ -21,7 +21,7 @@ export const SKY_LUT_OFFSET = 304;
 
 /** Left 0 unless metered; the display shader then shows the exposed radiance linearly. */
 export const TONE_CURVE_OFFSET = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
-export const TONE_CURVE_BYTES = 16 * 27;
+export const TONE_CURVE_BYTES = 16 * 28;
 export const MOON_LANES_OFFSET = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
 
 export const MOON_SKY_LUT_OFFSET = MOON_LANES_OFFSET + 16 * 4;
@@ -160,7 +160,11 @@ export const writeSkyAndBodies = (
   lane(SKY_LANES_OFFSET, 3, irradiance.x, irradiance.y, irradiance.z, visible);
 };
 
-/** `toneRange` then `toneTable` of the uniforms; without a curve only the built flag is cleared. */
+const TONE_RANGE_FLOATS = 4;
+const TONE_TABLE_FLOATS = 4 * 26;
+const TONE_SHOULDER_FLOAT = TONE_RANGE_FLOATS + TONE_TABLE_FLOATS;
+
+/** `toneRange`, `toneTable` then `toneShoulder` of the uniforms; without a curve only the built flag is cleared. */
 export const writeToneCurve = (
   view: DataView,
   offset: number,
@@ -173,8 +177,9 @@ export const writeToneCurve = (
   const floats = new Float32Array(
     view.buffer,
     view.byteOffset + offset,
-    4 + HISTOGRAM_BINS + 1,
+    TONE_SHOULDER_FLOAT + 2,
   );
   floats.set([curve.lnMin, curve.lnMax, 1, 0]);
-  floats.set(curve.table, 4);
+  floats.set(curve.table.slice(0, HISTOGRAM_BINS + 1), 4);
+  floats.set([curve.scale, curve.adapted], TONE_SHOULDER_FLOAT);
 };

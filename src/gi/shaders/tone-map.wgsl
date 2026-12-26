@@ -13,6 +13,22 @@ fn intoGamut(rgb: vec3f) -> vec3f {
   return vec3f(grey) + (rgb - vec3f(grey)) * ((1.0 - grey) / (peak - grey));
 }
 
+const SHOULDER_SOFTNESS: f32 = 4.0;
+
+// Mirrors `highlight-shoulder.ts`.
+fn highlightShoulder(x: f32, white: f32, adapted: f32) -> f32 {
+  if (white <= 1.0) {
+    return min(x, 1.0);
+  }
+  let softness = SHOULDER_SOFTNESS * adapted;
+  let top = softness * asinh(white / softness);
+  var linear = 0.0;
+  if (top < 1.0) {
+    linear = (1.0 - top) / (white - top);
+  }
+  return min((1.0 - linear) * softness * asinh(x / softness) + linear * x, 1.0);
+}
+
 fn toneTableAt(edge: u32) -> f32 {
   return uni.toneTable[edge / 4u][edge % 4u];
 }
@@ -64,6 +80,10 @@ fn toneCurve(exposed: vec3f) -> vec3f {
   if (!(y > 0.0)) {
     return vec3f(0.0);
   }
-  let linear = max((displayLuminance(y) - SCREEN_BLACK) / (DISPLAY_WHITE - SCREEN_BLACK), 0.0);
+  let range = DISPLAY_WHITE - SCREEN_BLACK;
+  // The white is this frame's, not the eased curve's: a source just come into view would clip.
+  let perDisplay = uni.toneShoulder.x / range;
+  let shoulder = highlightShoulder(y * perDisplay, meterState[PEAK_SLOT] * perDisplay, uni.toneShoulder.y * perDisplay);
+  let linear = min(max((displayLuminance(y) - SCREEN_BLACK) / range, 0.0), shoulder);
   return intoGamut(seen * (linear / y));
 }

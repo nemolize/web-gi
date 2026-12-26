@@ -7,7 +7,6 @@
 @group(1) @binding(3) var<storage, read_write> exposureState: array<f32>;
 
 // From TONE_SAMPLE_SLOT, one (ln luminance, solid-angle weight) pair per sample for the tone curve.
-const PEAK_SLOT: u32 = 3u;
 const TONE_SAMPLE_SLOT: u32 = 4u;
 const METER_THREADS: u32 = 16u;
 const METER_STRIDE: u32 = 4u;
@@ -121,6 +120,11 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     let blend = 1.0 - exp(-max(exposureState[2], 0.0) / tau);
     exposureState[0] = select(desired, exp(logPrevious + (logDesired - logPrevious) * blend), metered);
     exposureState[1] = 1.0;
-    exposureState[PEAK_SLOT] = peaks[0] * LUMINANCE_PER_UNIT;
+    // Up at once: a shoulder whose white is under the frame's brightest clips it flat. Down
+    // eased, so that one noisy pixel does not flicker.
+    let peak = max(peaks[0] * LUMINANCE_PER_UNIT, WORLD_LUMINANCE_FLOOR);
+    let held = exposureState[PEAK_SLOT];
+    let release = 1.0 - exp(-max(exposureState[2], 0.0) / AUTO_EXPOSURE_TAU_BRIGHTEN);
+    exposureState[PEAK_SLOT] = select(peak, held * pow(peak / held, release), metered && held > peak);
   }
 }
