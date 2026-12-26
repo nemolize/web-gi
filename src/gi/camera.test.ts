@@ -8,12 +8,16 @@ import {
   lookAroundCamera,
   MAX_EXTENT,
   MAX_PITCH,
+  MAX_ZOOM_FOV_Y,
+  MIN_ZOOM_FOV_Y,
   moveCamera,
   orbitCamera,
   panCamera,
   primaryRayDirection,
   projectToUv,
   travelCamera,
+  zoomCamera,
+  zoomTurnScale,
 } from "@/gi/camera";
 import { add, dot, length, scale, sub } from "@/gi/math";
 
@@ -245,5 +249,21 @@ describe("lookAroundCamera", () => {
     expect(
       length(sub(cameraPosition(turned), cameraPosition(start))),
     ).toBeLessThan(1e-9);
+  });
+});
+
+describe("zoomCamera", () => {
+  it.each([
+    [1e-9, MIN_ZOOM_FOV_Y],
+    [1e9, MAX_ZOOM_FOV_Y],
+  ])("stops at the field of view limit for %d", (extentScale, limit) => {
+    expect(zoomCamera(DEFAULT_CAMERA, extentScale).fovY).toBe(limit);
+  });
+});
+
+describe("zoomTurnScale", () => {
+  it("does not speed turning up past the scene's own field of view", () => {
+    const wide = zoomCamera(DEFAULT_CAMERA, 4);
+    expect(zoomTurnScale(wide, DEFAULT_CAMERA.fovY)).toBe(1);
   });
 });

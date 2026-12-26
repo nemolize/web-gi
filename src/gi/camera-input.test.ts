@@ -31,18 +31,26 @@ describe("bindCameraInput", () => {
     unbind = null;
   });
 
-  const run = (mode: NavigationMode): OrbitCamera => {
+  const bind = (
+    settings: Partial<CameraInputSettings> = {},
+    start = DEFAULT_CAMERA,
+  ) => {
     const canvas = document.createElement("canvas");
-    let camera = DEFAULT_CAMERA;
+    const state = { camera: start };
     unbind = bindCameraInput(
       canvas,
       (transform) => {
-        camera = transform(camera);
+        state.camera = transform(state.camera);
       },
-      () => ({ ...SETTINGS, navigationMode: mode }),
+      () => ({ ...SETTINGS, ...settings }),
     );
+    return { canvas, state };
+  };
+
+  const run = (navigationMode: NavigationMode): OrbitCamera => {
+    const { canvas, state } = bind({ navigationMode });
     drag(canvas, 40, 25);
-    return camera;
+    return state.camera;
   };
 
   it("orbits around the target in orbit mode", () => {
@@ -65,35 +73,13 @@ describe("bindCameraInput", () => {
     [-100, -1],
     [100, 1],
   ])("moves along the view direction on wheel deltaY %d", (deltaY, sign) => {
-    const canvas = document.createElement("canvas");
-    let camera = DEFAULT_CAMERA;
-    unbind = bindCameraInput(
-      canvas,
-      (transform) => {
-        camera = transform(camera);
-      },
-      () => SETTINGS,
-    );
+    const { canvas, state } = bind();
     canvas.dispatchEvent(new WheelEvent("wheel", { deltaY, cancelable: true }));
-    expect(camera.radius).toBe(DEFAULT_CAMERA.radius);
-    expect(Math.sign(camera.target.z - DEFAULT_CAMERA.target.z)).toBe(sign);
-  });
-
-  const bind = (
-    settings: Partial<CameraInputSettings>,
-    start = DEFAULT_CAMERA,
-  ) => {
-    const canvas = document.createElement("canvas");
-    const state = { camera: start };
-    unbind = bindCameraInput(
-      canvas,
-      (transform) => {
-        state.camera = transform(state.camera);
-      },
-      () => ({ ...SETTINGS, ...settings }),
+    expect(state.camera.radius).toBe(DEFAULT_CAMERA.radius);
+    expect(Math.sign(state.camera.target.z - DEFAULT_CAMERA.target.z)).toBe(
+      sign,
     );
-    return { canvas, state };
-  };
+  });
 
   it.each([
     [-100, -1],
@@ -104,6 +90,24 @@ describe("bindCameraInput", () => {
     expect(state.camera.target).toEqual(DEFAULT_CAMERA.target);
     expect(state.camera.radius).toBe(DEFAULT_CAMERA.radius);
     expect(Math.sign(state.camera.fovY - DEFAULT_CAMERA.fovY)).toBe(sign);
+  });
+
+  it.each([
+    ["a trackpad pinch by its own scale", -10, Math.exp(-0.1)],
+    ["a Ctrl+wheel notch by no more than a notch", -100, Math.exp(-0.15)],
+  ])("zooms %s", (_, deltaY, extentScale) => {
+    const { canvas, state } = bind({ pinchMode: "zoom" });
+    // happy-dom drops modifier keys from the WheelEvent initialiser.
+    canvas.dispatchEvent(
+      Object.defineProperty(
+        new WheelEvent("wheel", { deltaY, cancelable: true }),
+        "ctrlKey",
+        { value: true },
+      ),
+    );
+    expect(Math.tan(state.camera.fovY / 2)).toBeCloseTo(
+      Math.tan(DEFAULT_CAMERA.fovY / 2) * extentScale,
+    );
   });
 
   it("magnifies by the spread of a two-finger pinch in zoom mode", async () => {

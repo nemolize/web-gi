@@ -937,6 +937,53 @@ describe("useGiRenderer", () => {
     expect(renderFrame).toHaveBeenLastCalledWith(DEFAULT_CAMERA);
   });
 
+  it("zooms from the switch and slows a drag against the scene's lens", async () => {
+    const fake = createFakeRenderer();
+    const create = vi.fn<RendererFactory>().mockResolvedValue(fake.renderer);
+    let nextFrame: FrameRequestCallback | null = null;
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn((callback: FrameRequestCallback) => {
+        nextFrame = callback;
+        return 1;
+      }),
+    );
+    const advance = (at: number) => act(() => nextFrame?.(at));
+    const ZoomHarness = () => {
+      const { canvasRef, status, setPinchMode } = useGiRenderer(create);
+      return (
+        <>
+          <canvas ref={canvasRef} aria-label="View" />
+          <output aria-label="Renderer status">{status}</output>
+          <button type="button" onClick={() => setPinchMode("zoom")}>
+            Zoom
+          </button>
+        </>
+      );
+    };
+    render(<ZoomHarness />);
+    await waitFor(() =>
+      expect(screen.getByLabelText("Renderer status")).toHaveTextContent(
+        "running",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Zoom" }));
+    const canvas = screen.getByLabelText<HTMLCanvasElement>("View");
+    canvas.setPointerCapture = () => undefined;
+    canvas.hasPointerCapture = () => false;
+    fireEvent.wheel(canvas, { deltaY: -400 });
+    const pointer = { pointerId: 1, pointerType: "mouse" };
+    fireEvent.pointerDown(canvas, { ...pointer, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { ...pointer, clientX: 140, clientY: 100 });
+    advance(500);
+
+    const extentScale = Math.exp(-400 * 0.0015);
+    const [camera] = vi.mocked(fake.renderer.renderFrame).mock.lastCall ?? [];
+    expect(camera?.target).toEqual(DEFAULT_CAMERA.target);
+    expect(camera?.fovY).toBeLessThan(DEFAULT_CAMERA.fovY);
+    expect(camera?.yaw).toBeCloseTo(-40 * 0.005 * extentScale);
+  });
+
   it("builds an exact reference before switching and releases readback resources", async () => {
     const fake = createFakeRenderer();
     const create = vi.fn<RendererFactory>().mockResolvedValue(fake.renderer);

@@ -1,10 +1,10 @@
 import { useState } from "react";
 
 import { AutomaticRuns } from "@/components/AutomaticRuns";
+import { CanvasSwitches } from "@/components/CanvasSwitches";
 import { ControlPanel } from "@/components/ControlPanel";
 import { FailureReport } from "@/components/FailureReport";
 import { JoystickControls } from "@/components/JoystickControls";
-import { NavigationModeSelector } from "@/components/NavigationModeSelector";
 import { PinContext } from "@/components/Pinnable";
 import { PinTray } from "@/components/PinTray";
 import { RendererProgress } from "@/components/RendererProgress";
@@ -95,9 +95,9 @@ export const App = () => {
           className="block size-full cursor-grab touch-none active:cursor-grabbing"
         />
         {status !== "unsupported" && status !== "error" && (
-          <NavigationModeSelector
-            mode={navigationMode}
-            onChange={setNavigationMode}
+          <CanvasSwitches
+            navigationMode={navigationMode}
+            onNavigationModeChange={setNavigationMode}
             pinchMode={pinchMode}
             onPinchModeChange={setPinchMode}
           />

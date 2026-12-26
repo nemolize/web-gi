@@ -1,16 +1,16 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { NavigationModeSelector } from "@/components/NavigationModeSelector";
+import { CanvasSwitches } from "@/components/CanvasSwitches";
 
-describe("NavigationModeSelector", () => {
+describe("CanvasSwitches", () => {
   it("marks the active mode as pressed and reports a change", () => {
     const onChange = vi.fn();
     const onPinchModeChange = vi.fn();
     render(
-      <NavigationModeSelector
-        mode="orbit"
-        onChange={onChange}
+      <CanvasSwitches
+        navigationMode="orbit"
+        onNavigationModeChange={onChange}
         pinchMode="move"
         onPinchModeChange={onPinchModeChange}
       />,

@@ -86,6 +86,7 @@ test.describe("stats panel and pinned controls", () => {
         page.getByRole("button", { name: "Rise" }),
         page.getByRole("button", { name: "Descend" }),
         page.getByRole("group", { name: "Navigation mode" }),
+        page.getByRole("group", { name: "Pinch and scroll action" }),
         // The desktop sidebar replaces the button.
         ...(size.width < 1024
           ? [page.getByRole("button", { name: "Controls" })]
@@ -189,6 +190,7 @@ for (const size of [
       page.getByRole("button", { name: "Rise" }),
       page.getByRole("button", { name: "Descend" }),
       page.getByRole("group", { name: "Navigation mode" }),
+      page.getByRole("group", { name: "Pinch and scroll action" }),
       page.getByRole("button", { name: "Controls" }),
     ];
     await expectClearOfTray(page, [card, ...controls]);

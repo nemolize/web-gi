@@ -7,6 +7,7 @@ import {
   zoomCamera,
   zoomTurnScale,
 } from "@/gi/camera";
+import { clamp } from "@/gi/math";
 
 export const NAVIGATION_MODES = ["orbit", "look-around"] as const;
 export type NavigationMode = (typeof NAVIGATION_MODES)[number];
@@ -22,13 +23,20 @@ export type CameraInputSettings = {
 
 const TURN_SPEED = 0.005;
 const TRAVEL_SPEED = 0.0015;
+/** Chromium sends a trackpad pinch as Ctrl+wheel with deltaY = -100 ln(scale). */
+const TRACKPAD_PINCH_SPEED = 0.01;
+/** One mouse wheel notch, so that Ctrl+wheel on a mouse does not jump. */
+const MAX_PINCH_WHEEL_STEP = 100 * TRAVEL_SPEED;
 
 export const bindCameraInput = (
   canvas: HTMLCanvasElement,
   updateCamera: (transform: (camera: OrbitCamera) => OrbitCamera) => void,
   getSettings: () => CameraInputSettings,
 ): (() => void) => {
-  const dolly = (camera: OrbitCamera, factor: number): OrbitCamera =>
+  const applyPinchOrScroll = (
+    camera: OrbitCamera,
+    factor: number,
+  ): OrbitCamera =>
     getSettings().pinchMode === "zoom"
       ? zoomCamera(camera, factor)
       : travelCamera(camera, factor);
@@ -64,7 +72,7 @@ export const bindCameraInput = (
     if (width <= 0 || height <= 0) return;
 
     updateCamera((camera) => {
-      const moved = dolly(camera, factor);
+      const moved = applyPinchOrScroll(camera, factor);
       return dx === 0 && dy === 0
         ? moved
         : panCamera(
@@ -122,9 +130,15 @@ export const bindCameraInput = (
   };
   const onWheel = (event: WheelEvent): void => {
     event.preventDefault();
-    updateCamera((camera) =>
-      dolly(camera, Math.exp(event.deltaY * TRAVEL_SPEED)),
-    );
+    const exponent =
+      event.ctrlKey && getSettings().pinchMode === "zoom"
+        ? clamp(
+            event.deltaY * TRACKPAD_PINCH_SPEED,
+            -MAX_PINCH_WHEEL_STEP,
+            MAX_PINCH_WHEEL_STEP,
+          )
+        : event.deltaY * TRAVEL_SPEED;
+    updateCamera((camera) => applyPinchOrScroll(camera, Math.exp(exponent)));
   };
 
   canvas.addEventListener("pointerdown", onPointerDown);
