@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { openBlankPage } from "./blank-page";
 import { isPreviewTarget } from "./target";
 
 const TECHNIQUES = [
@@ -196,7 +197,7 @@ for (const settings of TECHNIQUES) {
   }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(240_000);
-    await page.goto("/@vite/client");
+    await openBlankPage(page);
     const result = await page.evaluate(inPage, {
       settings,
       experiment: "match",
@@ -213,7 +214,7 @@ for (const settings of TECHNIQUES) {
   }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(240_000);
-    await page.goto("/@vite/client");
+    await openBlankPage(page);
     const result = await page.evaluate(inPage, {
       settings,
       experiment: "replace",

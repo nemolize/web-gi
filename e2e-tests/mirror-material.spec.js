@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { openBlankPage } from "./blank-page";
 import { isPreviewTarget } from "./target";
 
 const techniques = [
@@ -271,7 +272,7 @@ for (const technique of techniques) {
   }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(180_000);
-    await page.goto("/@vite/client");
+    await openBlankPage(page);
     const result = await measure(technique, [
       "litViaMirror",
       "litViaBlack",
@@ -289,7 +290,7 @@ for (const technique of techniques) {
   test(`a mirror shows the sun's disc in ${name}`, async ({ page }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(180_000);
-    await page.goto("/@vite/client");
+    await openBlankPage(page);
     const result = await measure(technique, ["sunMirror", "sunDirect"])(page);
     test.skip(result === null, "requires WebGPU");
     console.info(name, result);
@@ -306,7 +307,7 @@ for (const technique of techniques) {
   }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(180_000);
-    await page.goto("/@vite/client");
+    await openBlankPage(page);
     const result = await measure(technique, [
       "seamNear",
       "seamFar",
@@ -328,7 +329,7 @@ for (const technique of techniques) {
   }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(180_000);
-    await page.goto("/@vite/client");
+    await openBlankPage(page);
     const result = await measure(technique, ["trail", "direct"])(page);
     test.skip(result === null, "requires WebGPU");
     console.info(name, result);
@@ -342,7 +343,7 @@ for (const technique of techniques) {
   }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(180_000);
-    await page.goto("/@vite/client");
+    await openBlankPage(page);
     const result = await measure(technique, [
       "floorAndWall",
       "floorAndBlackWall",
@@ -362,7 +363,7 @@ for (const technique of techniques) {
   }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(180_000);
-    await page.goto("/@vite/client");
+    await openBlankPage(page);
     const result = await measure(technique, [
       "patchBesideMirror",
       "patchBesideBlack",

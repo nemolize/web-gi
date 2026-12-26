@@ -1,13 +1,9 @@
 import { expect, test } from "@playwright/test";
 
+import { openBlankPage } from "./blank-page";
 import { isPreviewTarget } from "./target";
 
 const SIZE = 64;
-
-const open = async (page) => {
-  await page.goto("/@vite/client");
-  return page;
-};
 
 const withRenderer = (page, work, argument) =>
   page.evaluate(
@@ -55,7 +51,7 @@ test("the GPU traversal of instanced meshes matches brute force over the expande
 }) => {
   test.skip(isPreviewTarget, "Uses development scene and capture modules.");
   test.setTimeout(180_000);
-  await open(page);
+  await openBlankPage(page);
   const outcome = await withRenderer(
     page,
     async ({ renderer }) => {
@@ -145,7 +141,7 @@ test("raster and traced primary hits agree on instance, triangle, depth and norm
 }) => {
   test.skip(isPreviewTarget, "Uses development scene and capture modules.");
   test.setTimeout(180_000);
-  await open(page);
+  await openBlankPage(page);
   const outcome = await withRenderer(
     page,
     async ({ renderer, size }) => {
@@ -228,7 +224,7 @@ for (const settings of TECHNIQUES) {
   }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(180_000);
-    await open(page);
+    await openBlankPage(page);
     const outcome = await withRenderer(
       page,
       async ({ renderer, messages }) => {
