@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { openBlankPage } from "./blank-page";
 import { isPreviewTarget } from "./target";
 
 const techniques = [
@@ -16,7 +17,7 @@ for (const technique of techniques) {
   }) => {
     test.skip(isPreviewTarget, "Uses development scene and capture modules.");
     test.setTimeout(180_000);
-    await page.goto("/@vite/client");
+    await openBlankPage(page);
     const result = await page.evaluate(async (technique) => {
       const adapter = await navigator.gpu?.requestAdapter();
       if (!adapter) return null;

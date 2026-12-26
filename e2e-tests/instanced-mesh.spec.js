@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+import { openBlankPage } from "./blank-page";
 import { isPreviewTarget } from "./target";
 
 const SIZE = 64;
 
 const open = async (page) => {
-  await page.goto("/@vite/client");
+  await openBlankPage(page);
   return page;
 };
 

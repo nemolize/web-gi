@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 
+import { openBlankPage } from "./blank-page";
 import { isPreviewTarget } from "./target";
 
 const common = readFileSync(
@@ -13,7 +14,7 @@ test("matches linear traversal for primary, closest and bounded visibility rays"
   page,
 }) => {
   test.skip(isPreviewTarget, "requires the development scene packer");
-  await page.goto("/@vite/client");
+  await openBlankPage(page);
   const result = await page.evaluate(async (source) => {
     const adapter = await navigator.gpu?.requestAdapter();
     if (!adapter) return null;
