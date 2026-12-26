@@ -57,7 +57,8 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   [interaction rendering](docs/interaction-rendering.md#reduced-resolution-lighting).
 - **Drag** to orbit around the target (`Orbit`) or to turn the view on the spot
   (`Look around`); switch with the selector at the bottom centre of the canvas.
-  **Drag with two fingers** to pan, and **pinch** or **scroll** to move the camera forward and back.
+  **Drag with two fingers** to pan, and **pinch** or **scroll** to move the camera forward and back —
+  or, with `Pinch` set to `Zoom`, to magnify by narrowing the field of view without moving (spread to zoom in).
   The `Joysticks` setting adds an on-screen move stick (bottom left) and look
   stick (bottom right) with hold buttons to rise and descend beside it, on by
   default on touch devices.

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { OrbitCamera } from "@/gi/camera";
-import { cameraPosition, DEFAULT_CAMERA } from "@/gi/camera";
-import type { NavigationMode } from "@/gi/camera-input";
+import { cameraPosition, DEFAULT_CAMERA, zoomCamera } from "@/gi/camera";
+import type { CameraInputSettings, NavigationMode } from "@/gi/camera-input";
 import { bindCameraInput } from "@/gi/camera-input";
 import { length, sub } from "@/gi/math";
 
@@ -18,6 +18,12 @@ const drag = (canvas: HTMLCanvasElement, dx: number, dy: number): void => {
   canvas.dispatchEvent(event("pointerup", 100 + dx, 100 + dy));
 };
 
+const SETTINGS: CameraInputSettings = {
+  navigationMode: "orbit",
+  pinchMode: "move",
+  sceneFovY: DEFAULT_CAMERA.fovY,
+};
+
 describe("bindCameraInput", () => {
   let unbind: (() => void) | null = null;
   afterEach(() => {
@@ -25,18 +31,26 @@ describe("bindCameraInput", () => {
     unbind = null;
   });
 
-  const run = (mode: NavigationMode): OrbitCamera => {
+  const bind = (
+    settings: Partial<CameraInputSettings> = {},
+    start = DEFAULT_CAMERA,
+  ) => {
     const canvas = document.createElement("canvas");
-    let camera = DEFAULT_CAMERA;
+    const state = { camera: start };
     unbind = bindCameraInput(
       canvas,
       (transform) => {
-        camera = transform(camera);
+        state.camera = transform(state.camera);
       },
-      () => mode,
+      () => ({ ...SETTINGS, ...settings }),
     );
+    return { canvas, state };
+  };
+
+  const run = (navigationMode: NavigationMode): OrbitCamera => {
+    const { canvas, state } = bind({ navigationMode });
     drag(canvas, 40, 25);
-    return camera;
+    return state.camera;
   };
 
   it("orbits around the target in orbit mode", () => {
@@ -59,17 +73,72 @@ describe("bindCameraInput", () => {
     [-100, -1],
     [100, 1],
   ])("moves along the view direction on wheel deltaY %d", (deltaY, sign) => {
-    const canvas = document.createElement("canvas");
-    let camera = DEFAULT_CAMERA;
-    unbind = bindCameraInput(
-      canvas,
-      (transform) => {
-        camera = transform(camera);
-      },
-      () => "orbit",
-    );
+    const { canvas, state } = bind();
     canvas.dispatchEvent(new WheelEvent("wheel", { deltaY, cancelable: true }));
-    expect(camera.radius).toBe(DEFAULT_CAMERA.radius);
-    expect(Math.sign(camera.target.z - DEFAULT_CAMERA.target.z)).toBe(sign);
+    expect(state.camera.radius).toBe(DEFAULT_CAMERA.radius);
+    expect(Math.sign(state.camera.target.z - DEFAULT_CAMERA.target.z)).toBe(
+      sign,
+    );
+  });
+
+  it.each([
+    [-100, -1],
+    [100, 1],
+  ])("zooms the lens in place on wheel deltaY %d", (deltaY, sign) => {
+    const { canvas, state } = bind({ pinchMode: "zoom" });
+    canvas.dispatchEvent(new WheelEvent("wheel", { deltaY, cancelable: true }));
+    expect(state.camera.target).toEqual(DEFAULT_CAMERA.target);
+    expect(state.camera.radius).toBe(DEFAULT_CAMERA.radius);
+    expect(Math.sign(state.camera.fovY - DEFAULT_CAMERA.fovY)).toBe(sign);
+  });
+
+  it.each([
+    ["a trackpad pinch by its own scale", -10, Math.exp(-0.1)],
+    ["a Ctrl+wheel notch by no more than a notch", -100, Math.exp(-0.15)],
+  ])("zooms %s", (_, deltaY, extentScale) => {
+    const { canvas, state } = bind({ pinchMode: "zoom" });
+    // happy-dom drops modifier keys from the WheelEvent initialiser.
+    canvas.dispatchEvent(
+      Object.defineProperty(
+        new WheelEvent("wheel", { deltaY, cancelable: true }),
+        "ctrlKey",
+        { value: true },
+      ),
+    );
+    expect(Math.tan(state.camera.fovY / 2)).toBeCloseTo(
+      Math.tan(DEFAULT_CAMERA.fovY / 2) * extentScale,
+    );
+  });
+
+  it("magnifies by the spread of a two-finger pinch in zoom mode", async () => {
+    const { canvas, state } = bind({ pinchMode: "zoom" });
+    canvas.getBoundingClientRect = () => new DOMRect(0, 0, 400, 400);
+    canvas.hasPointerCapture = () => false;
+    canvas.setPointerCapture = () => undefined;
+    const send = (type: string, pointerId: number, x: number) =>
+      canvas.dispatchEvent(
+        Object.assign(new MouseEvent(type, { clientX: x, clientY: 200 }), {
+          pointerId,
+          pointerType: "touch",
+        }),
+      );
+    send("pointerdown", 1, 150);
+    send("pointerdown", 2, 250);
+    send("pointermove", 1, 100);
+    send("pointermove", 2, 300);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(state.camera.target).toEqual(DEFAULT_CAMERA.target);
+    expect(Math.tan(state.camera.fovY / 2)).toBeCloseTo(
+      Math.tan(DEFAULT_CAMERA.fovY / 2) / 2,
+    );
+  });
+
+  it("turns less per pixel while magnified", () => {
+    const start = zoomCamera(DEFAULT_CAMERA, 0.25);
+    const { canvas, state } = bind({}, start);
+    drag(canvas, 40, 0);
+    const plain = run("orbit");
+    expect(state.camera.yaw / plain.yaw).toBeCloseTo(0.25);
   });
 });

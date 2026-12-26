@@ -67,6 +67,9 @@ const renderApp = (
     updateCamera: vi.fn(),
     navigationMode: "orbit",
     setNavigationMode: vi.fn(),
+    pinchMode: "move",
+    setPinchMode: vi.fn(),
+    getSceneFovY: () => Math.PI / 4,
     retryRenderer: vi.fn(),
   });
 

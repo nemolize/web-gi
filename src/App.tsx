@@ -1,10 +1,10 @@
 import { useState } from "react";
 
 import { AutomaticRuns } from "@/components/AutomaticRuns";
+import { CanvasSwitches } from "@/components/CanvasSwitches";
 import { ControlPanel } from "@/components/ControlPanel";
 import { FailureReport } from "@/components/FailureReport";
 import { JoystickControls } from "@/components/JoystickControls";
-import { NavigationModeSelector } from "@/components/NavigationModeSelector";
 import { PinContext } from "@/components/Pinnable";
 import { PinTray } from "@/components/PinTray";
 import { RendererProgress } from "@/components/RendererProgress";
@@ -69,6 +69,9 @@ export const App = () => {
     updateCamera,
     navigationMode,
     setNavigationMode,
+    pinchMode,
+    setPinchMode,
+    getSceneFovY,
     retryRenderer,
   } = useGiRenderer();
   const [joysticksVisible, setJoysticksVisible] = useState(
@@ -92,14 +95,17 @@ export const App = () => {
           className="block size-full cursor-grab touch-none active:cursor-grabbing"
         />
         {status !== "unsupported" && status !== "error" && (
-          <NavigationModeSelector
-            mode={navigationMode}
-            onChange={setNavigationMode}
+          <CanvasSwitches
+            navigationMode={navigationMode}
+            onNavigationModeChange={setNavigationMode}
+            pinchMode={pinchMode}
+            onPinchModeChange={setPinchMode}
           />
         )}
         {joysticksVisible && status !== "unsupported" && status !== "error" && (
           <JoystickControls
             navigationMode={navigationMode}
+            getSceneFovY={getSceneFovY}
             updateCamera={updateCamera}
           />
         )}

@@ -66,7 +66,8 @@ const shoot = async (page) =>
   decode(
     page,
     await page.getByLabel("Render output").screenshot({
-      style: '[aria-label="Navigation mode"] { visibility: hidden }',
+      style:
+        '[aria-label="Navigation mode"], [aria-label="Pinch and scroll action"] { visibility: hidden }',
     }),
   );
 

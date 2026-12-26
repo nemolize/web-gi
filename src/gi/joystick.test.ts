@@ -5,6 +5,7 @@ import {
   DEFAULT_CAMERA,
   lookAroundCamera,
   orbitCamera,
+  zoomCamera,
 } from "@/gi/camera";
 import {
   applyLift,
@@ -66,7 +67,9 @@ describe("applyLookStick", () => {
   const stick = { x: 0.5, y: -0.25 };
 
   it("turns like a drag in orbit mode", () => {
-    expect(applyLookStick(DEFAULT_CAMERA, stick, 0.2, "orbit")).toEqual(
+    expect(
+      applyLookStick(DEFAULT_CAMERA, stick, 0.2, "orbit", DEFAULT_CAMERA.fovY),
+    ).toEqual(
       orbitCamera(
         DEFAULT_CAMERA,
         -0.5 * LOOK_RADIANS_PER_SECOND * 0.2,
@@ -76,13 +79,35 @@ describe("applyLookStick", () => {
   });
 
   it("turns like a drag in look-around mode", () => {
-    expect(applyLookStick(DEFAULT_CAMERA, stick, 0.2, "look-around")).toEqual(
+    expect(
+      applyLookStick(
+        DEFAULT_CAMERA,
+        stick,
+        0.2,
+        "look-around",
+        DEFAULT_CAMERA.fovY,
+      ),
+    ).toEqual(
       lookAroundCamera(
         DEFAULT_CAMERA,
         -0.5 * LOOK_RADIANS_PER_SECOND * 0.2,
         -0.25 * LOOK_RADIANS_PER_SECOND * 0.2,
       ),
     );
+  });
+});
+
+describe("applyLookStick while magnified", () => {
+  it("turns by the zoom's share of the usual angle", () => {
+    const zoomed = zoomCamera(DEFAULT_CAMERA, 0.25);
+    const turned = applyLookStick(
+      zoomed,
+      { x: 1, y: 0 },
+      0.2,
+      "orbit",
+      DEFAULT_CAMERA.fovY,
+    );
+    expect(turned.yaw).toBeCloseTo(-LOOK_RADIANS_PER_SECOND * 0.2 * 0.25);
   });
 });
 

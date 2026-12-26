@@ -4,6 +4,7 @@ import {
   lookAroundCamera,
   moveCamera,
   orbitCamera,
+  zoomTurnScale,
 } from "@/gi/camera";
 import type { NavigationMode } from "@/gi/camera-input";
 
@@ -46,13 +47,12 @@ export const applyLookStick = (
   stick: StickVector,
   seconds: number,
   mode: NavigationMode,
+  sceneFovY: number,
 ): OrbitCamera => {
   const turn = mode === "look-around" ? lookAroundCamera : orbitCamera;
-  return turn(
-    camera,
-    -stick.x * LOOK_RADIANS_PER_SECOND * seconds,
-    stick.y * LOOK_RADIANS_PER_SECOND * seconds,
-  );
+  const angle =
+    LOOK_RADIANS_PER_SECOND * seconds * zoomTurnScale(camera, sceneFovY);
+  return turn(camera, -stick.x * angle, stick.y * angle);
 };
 
 export const applyLift = (

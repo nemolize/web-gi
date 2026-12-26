@@ -4,19 +4,42 @@ import {
   orbitCamera,
   panCamera,
   travelCamera,
+  zoomCamera,
+  zoomTurnScale,
 } from "@/gi/camera";
+import { clamp } from "@/gi/math";
 
 export const NAVIGATION_MODES = ["orbit", "look-around"] as const;
 export type NavigationMode = (typeof NAVIGATION_MODES)[number];
 
+export const PINCH_MODES = ["move", "zoom"] as const;
+export type PinchMode = (typeof PINCH_MODES)[number];
+
+export type CameraInputSettings = {
+  readonly navigationMode: NavigationMode;
+  readonly pinchMode: PinchMode;
+  readonly sceneFovY: number;
+};
+
 const TURN_SPEED = 0.005;
 const TRAVEL_SPEED = 0.0015;
+/** Chromium sends a trackpad pinch as Ctrl+wheel with deltaY = -100 ln(scale). */
+const TRACKPAD_PINCH_SPEED = 0.01;
+/** One mouse wheel notch, so that Ctrl+wheel on a mouse does not jump. */
+const MAX_PINCH_WHEEL_STEP = 100 * TRAVEL_SPEED;
 
 export const bindCameraInput = (
   canvas: HTMLCanvasElement,
   updateCamera: (transform: (camera: OrbitCamera) => OrbitCamera) => void,
-  getMode: () => NavigationMode,
+  getSettings: () => CameraInputSettings,
 ): (() => void) => {
+  const applyPinchOrScroll = (
+    camera: OrbitCamera,
+    factor: number,
+  ): OrbitCamera =>
+    getSettings().pinchMode === "zoom"
+      ? zoomCamera(camera, factor)
+      : travelCamera(camera, factor);
   const pointers = new Map<number, PointerEvent>();
   const readGesture = () => {
     const [first, second] = pointers.values();
@@ -49,7 +72,7 @@ export const bindCameraInput = (
     if (width <= 0 || height <= 0) return;
 
     updateCamera((camera) => {
-      const moved = travelCamera(camera, factor);
+      const moved = applyPinchOrScroll(camera, factor);
       return dx === 0 && dy === 0
         ? moved
         : panCamera(
@@ -85,8 +108,13 @@ export const bindCameraInput = (
     }
     const dx = event.clientX - previous.clientX;
     const dy = event.clientY - previous.clientY;
-    const turn = getMode() === "look-around" ? lookAroundCamera : orbitCamera;
-    updateCamera((camera) => turn(camera, -dx * TURN_SPEED, dy * TURN_SPEED));
+    const { navigationMode, sceneFovY } = getSettings();
+    const turn =
+      navigationMode === "look-around" ? lookAroundCamera : orbitCamera;
+    updateCamera((camera) => {
+      const speed = TURN_SPEED * zoomTurnScale(camera, sceneFovY);
+      return turn(camera, -dx * speed, dy * speed);
+    });
   };
   const onPointerUp = (event: PointerEvent): void => {
     if (!pointers.has(event.pointerId)) return;
@@ -102,9 +130,15 @@ export const bindCameraInput = (
   };
   const onWheel = (event: WheelEvent): void => {
     event.preventDefault();
-    updateCamera((camera) =>
-      travelCamera(camera, Math.exp(event.deltaY * TRAVEL_SPEED)),
-    );
+    const exponent =
+      event.ctrlKey && getSettings().pinchMode === "zoom"
+        ? clamp(
+            event.deltaY * TRACKPAD_PINCH_SPEED,
+            -MAX_PINCH_WHEEL_STEP,
+            MAX_PINCH_WHEEL_STEP,
+          )
+        : event.deltaY * TRAVEL_SPEED;
+    updateCamera((camera) => applyPinchOrScroll(camera, Math.exp(exponent)));
   };
 
   canvas.addEventListener("pointerdown", onPointerDown);

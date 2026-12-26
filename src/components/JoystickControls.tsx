@@ -15,6 +15,7 @@ import {
 
 type JoystickControlsProps = {
   readonly navigationMode: NavigationMode;
+  readonly getSceneFovY: () => number;
   readonly updateCamera: (
     transform: (camera: OrbitCamera) => OrbitCamera,
   ) => void;
@@ -24,6 +25,7 @@ const MAX_FRAME_SECONDS = 0.1;
 
 export const JoystickControls = ({
   navigationMode,
+  getSceneFovY,
   updateCamera,
 }: JoystickControlsProps) => {
   const moveRef = useRef<StickVector>(NEUTRAL_STICK);
@@ -56,7 +58,13 @@ export const JoystickControls = ({
         const moved = moving ? applyMoveStick(camera, move, seconds) : camera;
         const lifted = lift === 0 ? moved : applyLift(moved, lift, seconds);
         return looking
-          ? applyLookStick(lifted, look, seconds, modeRef.current)
+          ? applyLookStick(
+              lifted,
+              look,
+              seconds,
+              modeRef.current,
+              getSceneFovY(),
+            )
           : lifted;
       });
     };
@@ -64,7 +72,7 @@ export const JoystickControls = ({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [updateCamera]);
+  }, [getSceneFovY, updateCamera]);
 
   return (
     <>
