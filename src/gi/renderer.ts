@@ -2248,8 +2248,8 @@ export class GiRenderer {
     const parities = [0, 1];
     // Denoised modes leave `reference[1]` idle. It takes the raw illumination, then the
     // middle a-trous step, then the upsample; none of these is read after the next starts.
-    const scratch = at(reference, 1);
-    const atrous = [at(filtered, 0), scratch];
+    const sharedRadiance = at(reference, 1);
+    const atrous = [at(filtered, 0), sharedRadiance];
     const render = { depth, normal, albedo: at(albedo, 0) };
     const reducedLighting = reduced
       ? createReducedLightingTargets(
@@ -2258,7 +2258,7 @@ export class GiRenderer {
           { width, height },
           render,
           at(atrous, 0),
-          scratch,
+          sharedRadiance,
         )
       : null;
 
@@ -2335,19 +2335,19 @@ export class GiRenderer {
             normalAt(p),
             { buffer: at(diFinal, p) },
             { buffer: at(giFinal, p) },
-            view(scratch),
+            view(sharedRadiance),
           ]),
         ),
         pathTrace: parities.map((p) =>
           createBindGroup(device, this.layouts.pathTrace, [
             depthAt(p),
             normalAt(p),
-            view(scratch),
+            view(sharedRadiance),
           ]),
         ),
         temporal: parities.map((p) =>
           createBindGroup(device, this.layouts.temporal, [
-            view(scratch),
+            view(sharedRadiance),
             depthAt(p),
             normalAt(p),
             depthAt(1 - p),
@@ -2499,7 +2499,7 @@ export class GiRenderer {
           { buffer: this.exposureBuffer },
         ]),
       ),
-      illuminationView: view(scratch),
+      illuminationView: view(sharedRadiance),
       albedoView: view(at(albedo, 0)),
       emissionView: view(at(emission, 0)),
       referenceViews: parities.map((p) => view(at(reference, p))),
