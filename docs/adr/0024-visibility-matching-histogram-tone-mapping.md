@@ -39,9 +39,10 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
   - Combining the key with the histogram curve is this renderer's own design.
 - Where the trim of eq. 7c collapses although the range is wider than the
   display's (a peaked histogram, such as a night scene with the moon in view),
-  only the scale above applies and brighter light clips. Centring the range
-  instead showed the whole scene black. By day this can whiten a bright window
-  seen from a dim room.
+  the scale above applies. Centring the range instead showed the whole scene
+  black.
+- A shoulder rolls light brighter than the adaptation level off, up to the
+  brightest pixel of the frame (ADR 0025).
 - Automatic exposure spans the key over the meter's luminance limits (1.8e-4 to
   1.8e7); the slider covers the same range on a log track.
 - Display: the curve is built for 4 to 125 cd/m2 (Pattanaik et al. 2000,

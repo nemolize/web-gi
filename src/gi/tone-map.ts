@@ -1,3 +1,5 @@
+import { highlightShoulder } from "@/gi/highlight-shoulder";
+
 // Ward Larson, Rushmeier and Piatko 1997 (ADR 0024): the curve, and the CPU mirror of how
 // `shaders/tone-map.wgsl` applies it. Luminances are in cd/m2; `tone.test.ts` pins the shared constants.
 
@@ -117,6 +119,7 @@ const dimmed = (
   curve: ToneCurve,
   samples: readonly ToneSample[],
   logs: readonly number[],
+  peak: number,
 ): ToneCurve => {
   let sum = 0;
   let weight = 0;
@@ -124,12 +127,19 @@ const dimmed = (
     sum += sample.weight * (logs[index] ?? 0);
     weight += sample.weight;
   }
-  const scale = dimmingScale(Math.exp(sum / weight));
+  const lwa = Math.exp(sum / weight);
+  const scale = dimmingScale(lwa);
+  const range = DISPLAY_WHITE - SCREEN_BLACK;
+  const cap = (world: number): number =>
+    SCREEN_BLACK +
+    range *
+      highlightShoulder(
+        (scale * world) / range,
+        (scale * peak) / range,
+        (scale * lwa) / range,
+      );
   // The axis runs on until the cap reaches white, so light the meter missed is not flattened.
-  const lnMax = Math.max(
-    curve.lnMax,
-    Math.log((DISPLAY_WHITE - SCREEN_BLACK) / scale),
-  );
+  const lnMax = Math.max(curve.lnMax, Math.log(range / scale), Math.log(peak));
   const step = (lnMax - curve.lnMin) / HISTOGRAM_BINS;
   return {
     lnMin: curve.lnMin,
@@ -138,7 +148,7 @@ const dimmed = (
       const world = Math.exp(curve.lnMin + edge * step);
       return Math.min(
         Math.log(displayLuminanceOf(curve, world)),
-        Math.log(SCREEN_BLACK + scale * world),
+        Math.log(cap(world)),
       );
     }),
   };
@@ -146,6 +156,8 @@ const dimmed = (
 
 export const toneCurveOf = (
   samples: readonly ToneSample[],
+  // Brightest luminance of any pixel; the samples are cell means and lose small sources.
+  scenePeak = 0,
 ): ToneCurve | null => {
   if (samples.length === 0) return null;
   const logs = samples.map(({ luminance }) =>
@@ -162,6 +174,10 @@ export const toneCurveOf = (
     );
     histogram[bin] = (histogram[bin] ?? 0) + weight;
   }
+  const peak = Math.max(
+    Math.exp(lnMax),
+    Number.isFinite(scenePeak) ? scenePeak : 0,
+  );
   const fits = lnMax - lnMin <= LN_DISPLAY_RANGE;
   const counts = fits ? null : trimmed(histogram, lnMin, binWidth);
   if (fits) {
@@ -179,10 +195,11 @@ export const toneCurveOf = (
       },
       samples,
       logs,
+      peak,
     );
   }
   // The trim can collapse on a peaked histogram with a wide range (a dark scene around the moon).
-  // Centring the range would then black the scene out, so only the threshold-matched cap applies.
+  // Centring the range would then black the scene out, so only the cap applies.
   const shape =
     counts === null
       ? new Array<number>(HISTOGRAM_BINS + 1).fill(Math.log(DISPLAY_WHITE))
@@ -198,6 +215,7 @@ export const toneCurveOf = (
     },
     samples,
     logs,
+    peak,
   );
 };
 

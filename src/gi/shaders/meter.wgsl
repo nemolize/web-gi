@@ -7,6 +7,7 @@
 @group(1) @binding(3) var<storage, read_write> exposureState: array<f32>;
 
 // From TONE_SAMPLE_SLOT, one (ln luminance, solid-angle weight) pair per sample for the tone curve.
+const PEAK_SLOT: u32 = 3u;
 const TONE_SAMPLE_SLOT: u32 = 4u;
 const METER_THREADS: u32 = 16u;
 const METER_STRIDE: u32 = 4u;
@@ -21,6 +22,12 @@ const AUTO_EXPOSURE_TAU_DARKEN: f32 = 1.0;
 
 var<workgroup> sums: array<f32, METER_SLOTS>;
 var<workgroup> weights: array<f32, METER_SLOTS>;
+var<workgroup> peaks: array<f32, METER_SLOTS>;
+
+struct Cell {
+  mean: vec3f,
+  peak: f32,
+}
 
 fn meteredRadiance(pixel: vec2u) -> vec3f {
   let color = textureLoad(texColor, pixel, 0).xyz;
@@ -32,22 +39,24 @@ fn meteredRadiance(pixel: vec2u) -> vec3f {
 
 // Larson et al. take each sample as the average over about one degree (ADR 0024). A single
 // pixel either hits or misses the sun's disc, and the curve jumps with it.
-fn cellRadiance(cell: vec2u) -> vec3f {
+fn cellRadiance(cell: vec2u) -> Cell {
   let grid = vec2u(METER_THREADS * METER_STRIDE);
   let first = cell * uni.resolution / grid;
   let end = max((cell + vec2u(1u)) * uni.resolution / grid, first + vec2u(1u));
   var sum = vec3f(0.0);
   var count = 0.0;
+  var peak = 0.0;
   for (var y = first.y; y < end.y; y++) {
     for (var x = first.x; x < end.x; x++) {
       let radiance = meteredRadiance(vec2u(x, y));
       if (all(radiance == radiance) && all(abs(radiance) < vec3f(1e30))) {
         sum += max(radiance, vec3f(0.0));
+        peak = max(peak, luminance(max(radiance, vec3f(0.0))));
         count += 1.0;
       }
     }
   }
-  return sum / max(count, 1.0);
+  return Cell(sum / max(count, 1.0), peak);
 }
 
 /** The tone histogram's sample of one cell, in cd/m2; a non-finite one carries no weight. */
@@ -64,11 +73,14 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   let slot = lid.y * METER_THREADS + lid.x;
   var sum = 0.0;
   var weight = 0.0;
+  var peak = 0.0;
   for (var j = 0u; j < METER_STRIDE; j++) {
     for (var i = 0u; i < METER_STRIDE; i++) {
       let index = lid.xy * METER_STRIDE + vec2u(i, j);
       let cell = vec2f(index);
-      let radiance = cellRadiance(index);
+      let sampled = cellRadiance(index);
+      let radiance = sampled.mean;
+      peak = max(peak, sampled.peak);
       // Each sample counts by the solid angle it covers, so the metered average is that of the visual field.
       let ray = viewRay(uni.cam, filmNdc(cell + 0.5, vec2f(METER_GRID)));
       let invLength = inverseSqrt(dot(ray, ray));
@@ -85,11 +97,13 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
   }
   sums[slot] = sum;
   weights[slot] = weight;
+  peaks[slot] = peak;
   workgroupBarrier();
   for (var stride = METER_SLOTS / 2u; stride > 0u; stride >>= 1u) {
     if (slot < stride) {
       sums[slot] += sums[slot + stride];
       weights[slot] += weights[slot + stride];
+      peaks[slot] = max(peaks[slot], peaks[slot + stride]);
     }
     workgroupBarrier();
   }
@@ -107,5 +121,6 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     let blend = 1.0 - exp(-max(exposureState[2], 0.0) / tau);
     exposureState[0] = select(desired, exp(logPrevious + (logDesired - logPrevious) * blend), metered);
     exposureState[1] = 1.0;
+    exposureState[PEAK_SLOT] = peaks[0] * LUMINANCE_PER_UNIT;
   }
 }

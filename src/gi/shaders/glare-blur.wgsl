@@ -1,44 +1,86 @@
-// Glare blur. `GLARE_MODE` (0 horizontal, 1 vertical, 2 4x4 box down-sample),
-// `GLARE_SIGMA` (fraction of the render height) and `GLARE_TEXEL_PIXELS` (render
-// pixels per texel of this level) are prepended per pipeline.
+// Glare blurs. `GLARE_MODE` (0 halve, 1 horizontal blur, 2 vertical blur, 3 combine),
+// `GLARE_WEIGHTS` and `GLARE_STRENGTH` are prepended; see `glare.ts`. `rgb` is the light that
+// scatters and `a` the share of its texel that came from inside the frame.
 
 @group(1) @binding(0) var src: texture_2d<f32>;
-@group(1) @binding(1) var dst: texture_storage_2d<rgba16float, write>;
+// Read by the combine pass alone, one per remaining Gaussian.
+@group(1) @binding(1) var srcSecond: texture_2d<f32>;
+@group(1) @binding(2) var srcThird: texture_2d<f32>;
+@group(1) @binding(3) var srcFourth: texture_2d<f32>;
+@group(1) @binding(4) var srcFifth: texture_2d<f32>;
+@group(1) @binding(5) var dst: texture_storage_2d<rgba16float, write>;
 
-const GLARE_MAX_RADIUS: i32 = 48;
+struct GlarePass {
+  /** The level written. */
+  level: u32,
+  /** The level the narrowest blurs run at. */
+  blurLevel: u32,
+  /** In texels of `level`. */
+  sigma: f32,
+}
+@group(1) @binding(6) var<uniform> glare: GlarePass;
 
-@compute @workgroup_size(8, 8)
-fn main(@builtin(global_invocation_id) gid: vec3u) {
-  let pixels = u32(GLARE_TEXEL_PIXELS);
-  let extent = vec2i((uni.resolution + vec2u(pixels - 1u)) / vec2u(pixels));
-  let texel = vec2i(gid.xy);
-  if (texel.x >= extent.x || texel.y >= extent.y) {
-    return;
-  }
-  let sourceExtent = select(extent, vec2i((uni.resolution + vec2u(3u)) / vec2u(4u)), GLARE_MODE == 2u);
-  let limit = sourceExtent - vec2i(1);
-  var sum = vec3f(0.0);
-  if (GLARE_MODE == 2u) {
-    for (var j = 0; j < 4; j++) {
-      for (var i = 0; i < 4; i++) {
-        sum += textureLoad(src, clamp(texel * 4 + vec2i(i, j), vec2i(0), limit), 0).xyz;
-      }
-    }
-    textureStore(dst, gid.xy, vec4f(sum / 16.0, 1.0));
-    return;
-  }
-  let sigma = max(GLARE_SIGMA * f32(uni.resolution.y) / GLARE_TEXEL_PIXELS, 0.75);
-  let radius = min(i32(ceil(2.5 * sigma)), GLARE_MAX_RADIUS);
-  let axis = select(vec2i(0, 1), vec2i(1, 0), GLARE_MODE == 0u);
+fn levelExtent(level: u32) -> vec2i {
+  let pixels = 1u << level;
+  return vec2i((uni.resolution + vec2u(pixels - 1u)) / vec2u(pixels));
+}
+
+fn blurred(texel: vec2i, axis: vec2i) -> vec4f {
+  let limit = levelExtent(glare.level) - vec2i(1);
+  // Night gains show a Gaussian's tail far out, so it is cut late.
+  let radius = i32(ceil(4.0 * glare.sigma));
+  var sum = vec4f(0.0);
   var weightSum = 0.0;
   for (var d = -radius; d <= radius; d++) {
-    let weight = exp(-0.5 * f32(d * d) / (sigma * sigma));
+    let weight = exp(-0.5 * f32(d * d) / (glare.sigma * glare.sigma));
     // Nothing is known past the frame: repeating the edge there would brighten a lamp cut by it.
     let at = texel + axis * d;
     if (all(at >= vec2i(0)) && all(at <= limit)) {
-      sum += weight * textureLoad(src, at, 0).xyz;
+      sum += weight * textureLoad(src, at, 0);
     }
     weightSum += weight;
   }
-  textureStore(dst, gid.xy, vec4f(sum / weightSum, 1.0));
+  return sum / weightSum;
+}
+
+/** Reads a texture of `level` at the place of a half-size texel. */
+fn fromLevel(tex: texture_2d<f32>, texel: vec2i, level: u32) -> vec4f {
+  let limit = levelExtent(level) - vec2i(1);
+  let at = (vec2f(texel) + vec2f(0.5)) * 2.0 / f32(1u << level) - vec2f(0.5);
+  let base = vec2i(floor(at));
+  let fraction = fract(at);
+  let a = textureLoad(tex, clamp(base, vec2i(0), limit), 0);
+  let b = textureLoad(tex, clamp(base + vec2i(1, 0), vec2i(0), limit), 0);
+  let c = textureLoad(tex, clamp(base + vec2i(0, 1), vec2i(0), limit), 0);
+  let d = textureLoad(tex, clamp(base + vec2i(1, 1), vec2i(0), limit), 0);
+  return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let texel = vec2i(gid.xy);
+  if (any(texel >= levelExtent(glare.level))) {
+    return;
+  }
+  var result = vec4f(0.0);
+  if (GLARE_MODE == 0u) {
+    let limit = levelExtent(glare.level - 1u) - vec2i(1);
+    for (var j = 0; j < 2; j++) {
+      for (var i = 0; i < 2; i++) {
+        result += 0.25 * textureLoad(src, min(texel * 2 + vec2i(i, j), limit), 0);
+      }
+    }
+  } else if (GLARE_MODE == 1u) {
+    result = blurred(texel, vec2i(1, 0));
+  } else if (GLARE_MODE == 2u) {
+    result = blurred(texel, vec2i(0, 1));
+  } else {
+    let fine = glare.blurLevel;
+    result = GLARE_WEIGHTS[0] * fromLevel(src, texel, fine) + GLARE_WEIGHTS[1] * fromLevel(srcSecond, texel, fine)
+      + GLARE_WEIGHTS[2] * fromLevel(srcThird, texel, fine + 1u) + GLARE_WEIGHTS[3] * fromLevel(srcFourth, texel, fine + 1u)
+      + GLARE_WEIGHTS[4] * fromLevel(srcFifth, texel, fine + 1u);
+    // The source already holds the scattered share alone.
+    result = vec4f(result.rgb / GLARE_STRENGTH, result.a);
+  }
+  textureStore(dst, gid.xy, result);
 }

@@ -96,7 +96,7 @@ describe("the tone reproduction operator", () => {
     }
   });
 
-  // Accepted by ADR 0024: the trim collapses on two separated clusters.
+  // By day the shoulder cannot fit the window below white without darkening the room (ADR 0025).
   it("clips the bright cluster of a room with a window", () => {
     const curve = curveOf(
       [
@@ -106,6 +106,34 @@ describe("the tone reproduction operator", () => {
     );
     expect(displayLuminanceOf(curve, 8000)).toBeCloseTo(DISPLAY_WHITE, 6);
     expect(displayLuminanceOf(curve, 12000)).toBeCloseTo(DISPLAY_WHITE, 6);
+  });
+
+  it("rolls highlights off where the histogram does not collapse too", () => {
+    const samples = [100, 200, 400, 800].map((luminance) => ({
+      luminance,
+      weight: 1,
+    }));
+    const plain = toneCurveOf(samples);
+    const lit = toneCurveOf(samples, 1e6);
+    if (plain === null || lit === null) throw new Error("no curve");
+    expect(displayLuminanceOf(plain, 800)).toBeGreaterThan(
+      displayLuminanceOf(lit, 800),
+    );
+    expect(displayLuminanceOf(lit, 1e6)).toBeCloseTo(DISPLAY_WHITE, 6);
+  });
+
+  it("takes the top of the roll-off from a source the cell means miss", () => {
+    const samples = spread(-2.4, -1.8).map((luminance) => ({
+      luminance,
+      weight: 1,
+    }));
+    const curve = toneCurveOf(
+      [...samples, { luminance: 120, weight: 1 }],
+      2500,
+    );
+    if (curve === null) throw new Error("no curve");
+    expect(displayLuminanceOf(curve, 120)).toBeLessThan(DISPLAY_WHITE - 10);
+    expect(displayLuminanceOf(curve, 2500)).toBeCloseTo(DISPLAY_WHITE, 6);
   });
 
   it("keeps brightening above the brightest sample of a night", () => {

@@ -1,9 +1,9 @@
 @group(1) @binding(0) var texColor: texture_2d<f32>;
 @group(1) @binding(1) var texAlbedo: texture_2d<f32>;
 @group(1) @binding(2) var texEmission: texture_2d<f32>;
-@group(1) @binding(3) var outNear: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(3) var outSource: texture_storage_2d<rgba16float, write>;
 
-const GLARE_STRIDE: u32 = 4u;
+const GLARE_STRIDE: u32 = 2u;
 
 fn exposedRadiance(pixel: vec2u) -> vec3f {
   let color = textureLoad(texColor, pixel, 0).xyz;
@@ -27,5 +27,6 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     }
   }
   let mean = sum / f32(GLARE_STRIDE * GLARE_STRIDE);
-  textureStore(outNear, gid.xy, vec4f(min(mean, vec3f(GLARE_TEXEL_MAX)), 1.0));
+  // Only the scattered share is stored, so that a bright source stays under the half-float ceiling.
+  textureStore(outSource, gid.xy, vec4f(min(mean * GLARE_STRENGTH, vec3f(GLARE_TEXEL_MAX)), 1.0));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TONE_SAMPLE_SLOT } from "@/gi/exposure-readback";
+import { PEAK_SLOT, TONE_SAMPLE_SLOT } from "@/gi/exposure-readback";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import sceneSkyWgsl from "@/gi/shaders/scene-sky.wgsl?raw";
@@ -11,9 +11,7 @@ import {
   AUTO_EXPOSURE_MIN,
   AUTO_EXPOSURE_TAU_BRIGHTEN,
   AUTO_EXPOSURE_TAU_DARKEN,
-  GLARE_NEAR_GAIN,
   GLARE_TEXEL_MAX,
-  GLARE_WIDE_GAIN,
   METER_LUMINANCE_MAX,
   METER_LUMINANCE_MIN,
   smoothExposure,
@@ -43,6 +41,7 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [toneCommonWgsl, "SCREEN_BLACK", SCREEN_BLACK],
     [toneCommonWgsl, "HISTOGRAM_BINS", HISTOGRAM_BINS],
     [toneCommonWgsl, "WORLD_LUMINANCE_FLOOR", WORLD_LUMINANCE_FLOOR],
+    [meterWgsl, "PEAK_SLOT", PEAK_SLOT],
     [meterWgsl, "TONE_SAMPLE_SLOT", TONE_SAMPLE_SLOT],
     [meterWgsl, "AUTO_EXPOSURE_MIN", AUTO_EXPOSURE_MIN],
     [meterWgsl, "AUTO_EXPOSURE_MAX", AUTO_EXPOSURE_MAX],
@@ -50,8 +49,6 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [meterWgsl, "AUTO_EXPOSURE_TAU_DARKEN", AUTO_EXPOSURE_TAU_DARKEN],
     [meterWgsl, "METER_LUMINANCE_MIN", METER_LUMINANCE_MIN],
     [meterWgsl, "METER_LUMINANCE_MAX", METER_LUMINANCE_MAX],
-    [commonWgsl, "GLARE_NEAR_GAIN", GLARE_NEAR_GAIN],
-    [commonWgsl, "GLARE_WIDE_GAIN", GLARE_WIDE_GAIN],
     [commonWgsl, "GLARE_TEXEL_MAX", GLARE_TEXEL_MAX],
     [sceneSkyWgsl, "SUN_DISC_MAX", SUN_DISC_MAX],
     [sceneSkyWgsl, "SUN_DISC_PROFILE_POWER", SUN_DISC_PROFILE_POWER],

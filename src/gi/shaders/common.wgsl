@@ -584,9 +584,6 @@ fn srgbToLinear(c: vec3f) -> vec3f {
 const AUTO_EXPOSURE_KEY: f32 = 0.18;
 const TONE_TABLE_VECTORS: u32 = 26u;
 
-/** Share of every pixel's exposed light the lens scatters into each halo; the pixel keeps the rest. Mirrored by `tone.ts`. */
-const GLARE_NEAR_GAIN: f32 = 0.01;
-const GLARE_WIDE_GAIN: f32 = 0.01;
 /** Half-float ceiling for one glare texel. */
 const GLARE_TEXEL_MAX: f32 = 60000.0;
 

@@ -5,6 +5,7 @@ import { requireRenderer } from "./renderer-startup";
 
 const FOV_Y_DEG = 29;
 const SUN_RADIUS_DEG = 0.265;
+const MOON_RADIUS_DEG = 0.259;
 const SUN_VIEW = {
   target: { x: 0.5, y: 2, z: 0.5 },
   pitch: (-25 * Math.PI) / 180,
@@ -117,11 +118,11 @@ test.describe("glare and lens flare", () => {
       (plain.height / 2);
     const controlX = Math.floor(plain.width * 0.85);
     // The sky itself brightens towards the sun, so the ring is compared with and
-    // without glare, and the far control ring shows the glare leaves it alone.
+    // without glare.
     const lift = (x) =>
       ringMean(lit, x, cy, 2 * r, 4 * r) / ringMean(plain, x, cy, 2 * r, 4 * r);
     expect(lift(cx)).toBeGreaterThanOrEqual(1.2);
-    expect(lift(controlX)).toBeLessThan(1.02);
+    expect(lift(controlX)).toBeLessThan(1.05);
   });
 
   test("the halo stays on the sun while the camera moves and the render is reduced", async ({
@@ -278,7 +279,7 @@ test.describe("glare and lens flare", () => {
     );
   });
 
-  test("a closed room with no bright pixel looks the same with the effects on", async ({
+  test("glare moves a closed room's light around without adding or losing any", async ({
     page,
   }) => {
     await stage(page, {
@@ -287,22 +288,67 @@ test.describe("glare and lens flare", () => {
       settings: { glare: false, lensFlare: false },
     });
     await settle(page);
-    const first = await shoot(page);
-    await settle(page);
-    const second = await shoot(page);
-    await configure(page, { glare: true, lensFlare: true });
+    const plain = await shoot(page);
+    await configure(page, { glare: true });
     await settle(page);
     const lit = await shoot(page);
-    const difference = (a, b) => {
+    const mean = (image) => {
       let sum = 0;
-      for (let i = 0; i < a.data.length; i++)
-        sum += Math.abs(a.data[i] - b.data[i]);
-      return sum / a.data.length;
+      for (let y = 0; y < image.height; y++)
+        for (let x = 0; x < image.width; x++) sum += luminanceAt(image, x, y);
+      return sum / (image.width * image.height);
     };
-    const floor = difference(first, second);
-    expect(difference(first, lit)).toBeLessThanOrEqual(
-      Math.max(floor * 2, 0.5),
-    );
+    expect(mean(lit) / mean(plain)).toBeGreaterThan(0.97);
+    expect(mean(lit) / mean(plain)).toBeLessThan(1.03);
+  });
+
+  test("the night moon reads at its true size", async ({ page }) => {
+    await stage(page, {
+      scene: "outdoor",
+      camera: {},
+      settings: { glare: true, lensFlare: false },
+    });
+    await page.evaluate(async () => {
+      const { DEFAULT_SETTINGS, sunTimePatch } =
+        await import("/src/gi/settings.ts");
+      const { moonDisc } = await import("/src/gi/moon-disc.ts");
+      const { buildScene } = await import("/src/gi/scene.ts");
+      const { DEFAULT_CAMERA } = await import("/src/gi/camera.ts");
+      const settings = {
+        ...DEFAULT_SETTINGS,
+        ...sunTimePatch(DEFAULT_SETTINGS, {
+          sunDayOfYear: 260,
+          sunHour: 22,
+        }),
+        moonAgeDays: 15,
+        autoExposure: true,
+        lensFlare: false,
+      };
+      globalThis.__gi.configure(settings);
+      const moon = moonDisc(
+        buildScene("outdoor").sun.irradiance,
+        settings,
+      ).direction;
+      globalThis.__gi.setCamera({
+        ...DEFAULT_CAMERA,
+        target: { x: 0, y: 5, z: 0 },
+        radius: 1,
+        yaw: Math.atan2(-moon.x, -moon.z),
+        pitch: -Math.asin(moon.y),
+        fovY: (10 * Math.PI) / 180,
+      });
+    });
+    await settle(page);
+    const image = await shoot(page);
+    const cx = Math.floor(image.width / 2);
+    const cy = Math.floor(image.height / 2);
+    const radius =
+      (Math.tan((MOON_RADIUS_DEG * Math.PI) / 180) /
+        Math.tan((10 * Math.PI) / 360)) *
+      (image.height / 2);
+    const disc = ringMean(image, cx, cy, 0, radius / 2);
+    const outside = ringMean(image, cx, cy, 1.4 * radius, 1.6 * radius);
+    expect(outside).toBeLessThan(disc / 3);
   });
 
   test("toggling either effect keeps the accumulation going", async ({
