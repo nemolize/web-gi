@@ -21,16 +21,40 @@ import {
 import {
   DISPLAY_BLACK,
   DISPLAY_WHITE,
-  displayLuminanceOf,
+  displayLuminanceOf as shownAt,
   SCREEN_BLACK,
   thresholdAt,
   type ToneCurve,
-  toneCurveOf,
-  toneMapRgb,
+  toneCurveOf as measuredCurveOf,
+  toneMapRgb as mappedAt,
+  type ToneSample,
+  WORLD_LUMINANCE_FLOOR,
 } from "@/gi/tone-map";
 import { easeToneCurve } from "@/gi/tone-map";
 
-const curveOf = (radiances: readonly number[]): ToneCurve => {
+type Shown = ToneCurve & { readonly peak: number };
+
+const toneCurveOf = (
+  samples: readonly ToneSample[],
+  framePeak = 0,
+): Shown | null => {
+  const curve = measuredCurveOf(samples, framePeak);
+  if (curve === null) return null;
+  const peak = Math.max(
+    framePeak,
+    WORLD_LUMINANCE_FLOOR,
+    ...samples.map(({ luminance }) => luminance),
+  );
+  return { ...curve, peak };
+};
+
+const displayLuminanceOf = (curve: Shown, world: number): number =>
+  shownAt(curve, world, curve.peak);
+
+const toneMapRgb = (rgb: readonly [number, number, number], curve: Shown) =>
+  mappedAt(rgb, curve, curve.peak);
+
+const curveOf = (radiances: readonly number[]): Shown => {
   const curve = toneCurveOf(
     radiances.map((radiance) => ({ luminance: radiance * UNIT, weight: 1 })),
   );
@@ -38,7 +62,7 @@ const curveOf = (radiances: readonly number[]): ToneCurve => {
   return curve;
 };
 
-const displayCode = (radiance: number, curve: ToneCurve): number =>
+const displayCode = (radiance: number, curve: Shown): number =>
   Math.round(
     linearToSrgb(
       toneMapRgb([radiance * UNIT, radiance * UNIT, radiance * UNIT], curve)[0],
@@ -109,15 +133,12 @@ describe("the tone reproduction operator", () => {
   });
 
   it("rolls highlights off where the histogram does not collapse too", () => {
-    const samples = [100, 200, 400, 800].map((luminance) => ({
-      luminance,
-      weight: 1,
-    }));
+    const samples = [0.01, 0.02].map((luminance) => ({ luminance, weight: 1 }));
     const plain = toneCurveOf(samples);
     const lit = toneCurveOf(samples, 1e6);
     if (plain === null || lit === null) throw new Error("no curve");
-    expect(displayLuminanceOf(plain, 800)).toBeGreaterThan(
-      displayLuminanceOf(lit, 800),
+    expect(displayLuminanceOf(plain, 1)).toBeGreaterThan(
+      2 * displayLuminanceOf(lit, 1),
     );
     expect(displayLuminanceOf(lit, 1e6)).toBeCloseTo(DISPLAY_WHITE, 6);
   });
@@ -220,7 +241,7 @@ describe("the tone reproduction operator", () => {
 const codes = (rgb: readonly number[]) =>
   rgb.map((c) => Math.round(linearToSrgb(c) * 255));
 
-const curveOfMeter = (samples: readonly MeterSample[]): ToneCurve => {
+const curveOfMeter = (samples: readonly MeterSample[]): Shown => {
   const curve = toneCurveOf(
     samples.map(({ luminance, cosine }) => ({
       luminance: luminance * UNIT,
@@ -303,7 +324,7 @@ describe("the low sun seen head on at 18:00", () => {
   });
 });
 
-const displayedLuminance = (radiance: number, curve: ToneCurve): number => {
+const displayedLuminance = (radiance: number, curve: Shown): number => {
   const code = displayCode(radiance, curve) / 255;
   return srgbToLinear(code);
 };
@@ -312,12 +333,12 @@ describe("automatic exposure on the outdoor scene", () => {
   const noon = frameAt(12);
   const dusk = frameAt(hourAtElevation(5));
 
-  const meanGround = (frame: Frame, curve: ToneCurve): number =>
+  const meanGround = (frame: Frame, curve: Shown): number =>
     frame.ground.reduce(
       (total, luminance) => total + displayedLuminance(luminance, curve),
       0,
     ) / frame.ground.length;
-  const metered = (frame: Frame): ToneCurve => curveOfMeter(frame.all);
+  const metered = (frame: Frame): Shown => curveOfMeter(frame.all);
 
   it("premise: one exposure cannot serve both times of day", () => {
     const fixed = curveOf([1e-3, 30]);
@@ -369,7 +390,10 @@ describe("automatic exposure on the outdoor scene", () => {
   });
 });
 
+const UNSHOULDERED = { scale: 1e12, adapted: 1 };
+
 const curve = (lnMin: number, value: number) => ({
+  ...UNSHOULDERED,
   lnMin,
   lnMax: lnMin + 2,
   table: new Array<number>(101).fill(value),
@@ -388,22 +412,23 @@ describe("easing between tone curves", () => {
         ),
       );
     const to = measured(after);
-    let shown = measured(before);
-    let expected = Math.log(displayLuminanceOf(shown, y));
-    const target = Math.log(displayLuminanceOf(to, y));
+    const shown = measured(before);
+    const lnShownAt = (curve: ToneCurve) => Math.log(shownAt(curve, y, 3e4));
+    let next: ToneCurve = shown;
+    let expected = lnShownAt(next);
+    const target = lnShownAt(to);
     for (let frame = 0; frame < 120; frame++) {
-      shown = easeToneCurve(shown, to, 0.08);
+      next = easeToneCurve(next, to, 0.08);
       expected += (target - expected) * 0.08;
-      expect(
-        Math.abs(Math.log(displayLuminanceOf(shown, y)) - expected),
-      ).toBeLessThan(0.04);
+      expect(Math.abs(lnShownAt(next) - expected)).toBeLessThan(0.04);
     }
-    expect([shown.lnMin, shown.lnMax]).toEqual([to.lnMin, to.lnMax]);
+    expect([next.lnMin, next.lnMax]).toEqual([to.lnMin, to.lnMax]);
   });
 
   it("eases light above the new curve's top from where it was", () => {
     // L -> min(4 + 60 L, 125), over a range that stops at e^-4 and over one that reaches e^5.
     const over = (lnMax: number) => ({
+      ...UNSHOULDERED,
       lnMin: -6,
       lnMax,
       table: Array.from({ length: 101 }, (_, edge) =>
@@ -414,11 +439,66 @@ describe("easing between tone curves", () => {
     });
     const eased = easeToneCurve(over(5), over(-4), 0.1);
     // At 1 cd/m2: 64 before, the new curve's top after, a tenth of the way in log.
-    expect(displayLuminanceOf(eased, 1)).toBeCloseTo(
+    expect(shownAt(eased, 1, 0)).toBeCloseTo(
       64 ** 0.9 * (4 + 60 * Math.exp(-4)) ** 0.1,
       0,
     );
   });
+
+  it.each([0, 0.04, 0.5])(
+    "keeps a gradient under a source just come into view, %d of the way eased",
+    (blend) => {
+      const ground = Array.from({ length: 401 }, (_, i) => ({
+        luminance: 0.004 * 4 ** (i / 400),
+        weight: 1,
+      }));
+      const hidden = measuredCurveOf(ground);
+      const seen = measuredCurveOf([...ground, { luminance: 120, weight: 1 }]);
+      if (hidden === null || seen === null) throw new Error("no curve");
+      const eased = easeToneCurve(hidden, seen, blend);
+      let previous = 0;
+      for (let y = 1; y <= 3000; y *= 1.3) {
+        const shown = shownAt(eased, y, 3780);
+        expect(shown).toBeGreaterThan(previous * 1.02);
+        previous = shown;
+      }
+      expect(previous).toBeLessThan(DISPLAY_WHITE);
+    },
+  );
+
+  it.each([
+    ["moonlit night to dusk", [0.004, 0.016], [4, 40]],
+    ["dusk to a moonlit night", [4, 40], [0.004, 0.016]],
+  ])(
+    "never shows a luminance brighter or darker than both ends, %s",
+    (_, before, after) => {
+      const measured = ([low = 1, high = 1]: readonly number[]) => {
+        const curve = measuredCurveOf(
+          Array.from({ length: 401 }, (_, i) => ({
+            luminance: low * (high / low) ** (i / 400),
+            weight: 1,
+          })),
+          3780,
+        );
+        if (curve === null) throw new Error("no curve");
+        return curve;
+      };
+      const from = measured(before);
+      const to = measured(after);
+      let eased = from;
+      for (let frame = 0; frame < 120; frame++) {
+        eased = easeToneCurve(eased, to, 0.08);
+        for (const y of [0.01, 0.1, 1, 12, 100, 1000]) {
+          const ends = [shownAt(from, y, 3780), shownAt(to, y, 3780)];
+          const shown = shownAt(eased, y, 3780);
+          expect(shown).toBeLessThanOrEqual(Math.max(...ends) * 1.05);
+          expect(shown).toBeGreaterThanOrEqual(Math.min(...ends) * 0.95);
+        }
+      }
+      expect(eased.scale / to.scale).toBeCloseTo(1, 2);
+      expect(eased.adapted / to.adapted).toBeCloseTo(1, 2);
+    },
+  );
 
   it("starts at the first curve, then moves part of the way to the next", () => {
     expect(easeToneCurve(null, curve(0, 1), 0.25)).toEqual(curve(0, 1));
@@ -430,6 +510,7 @@ describe("easing between tone curves", () => {
   it("keeps a luminance both curves agree on while the range widens", () => {
     // One mapping, L -> 4 + 60 L cd/m2 up to the display's 125, over a night's range and over one with the moon in it.
     const over = (lnMin: number, lnMax: number) => ({
+      ...UNSHOULDERED,
       lnMin,
       lnMax,
       table: Array.from({ length: 101 }, (_, edge) =>
@@ -448,7 +529,7 @@ describe("easing between tone curves", () => {
       [moon, night],
     ] as const) {
       const eased = easeToneCurve(from, to, 0.1);
-      expect(displayLuminanceOf(eased, Math.exp(-5))).toBeCloseTo(4.404, 2);
+      expect(shownAt(eased, Math.exp(-5), 0)).toBeCloseTo(4.404, 2);
     }
   });
 });

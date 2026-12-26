@@ -81,3 +81,10 @@ export function smoothExposure(
   const blend = 1 - Math.exp(-Math.max(dt, 0) / tau);
   return Math.exp(from + (to - from) * blend);
 }
+
+/** The highlight shoulder's white; mirrors `meter.wgsl`. */
+export const heldPeak = (held: number, peak: number, dt: number): number => {
+  if (held <= peak) return peak;
+  const release = 1 - Math.exp(-Math.max(dt, 0) / AUTO_EXPOSURE_TAU_BRIGHTEN);
+  return held * (peak / held) ** release;
+};

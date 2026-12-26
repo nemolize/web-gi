@@ -30,6 +30,11 @@ Gaussians sized by the screen height, 3 to 18 times weaker than an eye's at
   softness passes white before the scene's top, the rest clips. Both the
   softness of 4 times the adaptation level and the linear share are perceptual
   and design choices, not physics.
+- The display shader caps the eased curve with the shoulder once more, with the
+  white the meter measured in the same frame. The white rises at once and falls with the exposure's
+  brightening time constant. With the white built into the eased curve, a moon
+  coming out from behind a tower was drawn with the curve of the frame without
+  it: the halo around it showed as a flat disc.
 
 ## Measured effect
 
@@ -46,13 +51,16 @@ blurs run alternately with it; the cause of the spread is not known.
 - The viewer's own eye scatters the displayed picture again.
 - By day the shoulder reaches white close above the adaptation level, so the
   sun and what lies next to it still clip.
-- The brightest pixel sets the shoulder's top, so one firefly can move it.
+- The brightest pixel sets the shoulder's top, so one firefly can move it: up at
+  once, and back over a fraction of a second.
 - Manual exposure keeps the camera curve and has no shoulder. A night exposed to
   show its ground blows out the moon and its halo, as a camera would; the owner
   accepted this.
 
 ## Rejected
 
+- Easing the curve's parameters on the CPU and letting its white jump there:
+  the readback arrives frames late, and those frames would still clip.
 - Extended Reinhard (2002) and a plain logarithm: a halo at 1% of the peak
   still showed bright.
 - A fixed knee and top: the knee showed as the edge of a plateau.

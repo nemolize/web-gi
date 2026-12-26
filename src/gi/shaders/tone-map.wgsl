@@ -13,11 +13,27 @@ fn intoGamut(rgb: vec3f) -> vec3f {
   return vec3f(grey) + (rgb - vec3f(grey)) * ((1.0 - grey) / (peak - grey));
 }
 
+const SHOULDER_SOFTNESS: f32 = 4.0;
+
+// Mirrors `highlight-shoulder.ts`.
+fn highlightShoulder(x: f32, white: f32, adapted: f32) -> f32 {
+  if (white <= 1.0) {
+    return min(x, 1.0);
+  }
+  let softness = SHOULDER_SOFTNESS * adapted;
+  let top = softness * asinh(white / softness);
+  var linear = 0.0;
+  if (top < 1.0) {
+    linear = (1.0 - top) / (white - top);
+  }
+  return min((1.0 - linear) * softness * asinh(x / softness) + linear * x, 1.0);
+}
+
 fn toneTableAt(edge: u32) -> f32 {
   return uni.toneTable[edge / 4u][edge % 4u];
 }
 
-fn displayLuminance(world: f32) -> f32 {
+fn tableLuminance(world: f32) -> f32 {
   let lnMin = uni.toneRange.x;
   let position = (log(max(world, WORLD_LUMINANCE_FLOOR)) - lnMin) / (uni.toneRange.y - lnMin) * f32(HISTOGRAM_BINS);
   let clamped = clamp(position, 0.0, f32(HISTOGRAM_BINS));
@@ -28,6 +44,14 @@ fn displayLuminance(world: f32) -> f32 {
     return SCREEN_BLACK + (shown - SCREEN_BLACK) * below;
   }
   return shown;
+}
+
+fn displayLuminance(world: f32) -> f32 {
+  let range = DISPLAY_WHITE - SCREEN_BLACK;
+  // The white is the meter's, not eased with the curve: a source just come into view would clip.
+  let perDisplay = uni.toneShoulder.x / range;
+  let shoulder = highlightShoulder(world * perDisplay, exposureState[PEAK_SLOT] * perDisplay, uni.toneShoulder.y * perDisplay);
+  return min(tableLuminance(world), SCREEN_BLACK + range * shoulder);
 }
 
 // The curve for a manual exposure, which fixes the camera instead of adapting a viewer. Its

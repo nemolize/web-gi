@@ -44,6 +44,7 @@ import { installDevHooks } from "@/gi/dev-hooks";
 import {
   createExposureReadback,
   EXPOSURE_STATE_BYTES,
+  PEAK_SLOT,
 } from "@/gi/exposure-readback";
 import { readFlareStrength } from "@/gi/flare-readback";
 import {
@@ -326,7 +327,7 @@ type Binding =
 const uniformBinding: Binding = { kind: "uniform" };
 const EXPOSURE_UNIFORM_OFFSET = 176;
 const EXPOSURE_DT_OFFSET = 8;
-/** x = exposure, y = 1 once metered, z = frame seconds. */
+const EXPOSURE_PEAK_OFFSET = PEAK_SLOT * Float32Array.BYTES_PER_ELEMENT;
 
 const readOnlyStorage: Binding = { kind: "readOnlyStorage" };
 const storageBinding: Binding = { kind: "storage" };
@@ -1053,7 +1054,7 @@ export class GiRenderer {
     this.presentUniformBindGroup = createBindGroup(
       device,
       this.layouts.presentUniform,
-      [{ buffer: this.uniformBuffer }],
+      [{ buffer: this.uniformBuffer }, { buffer: this.exposureBuffer }],
     );
     this.atrousBuffers = Array.from({ length: ATROUS_ITERATIONS }, (_, i) => {
       const buffer = device.createBuffer({
@@ -1402,6 +1403,7 @@ export class GiRenderer {
       taa: createTaaLayout(device),
       presentUniform: createLayout(device, "present-uniform", fragment, [
         uniformBinding,
+        readOnlyStorage,
       ]),
       presentRestir: createLayout(device, "present-restir", fragment, [
         floatTexture,
@@ -1813,6 +1815,12 @@ export class GiRenderer {
       for (const id of retiredIds) this.sceneLedger.release(id);
     });
     this.exposureReadback.resetToneCurve();
+    // The meter would otherwise ease down from the white of the scene being left.
+    this.device.queue.writeBuffer(
+      this.exposureBuffer,
+      EXPOSURE_PEAK_OFFSET,
+      new Float32Array([0]),
+    );
     this.scene = scene;
     this.variant = this.shaderVariant(isInstancedScene(scene));
     this.sceneFeatureFlags = sceneFlags(scene);

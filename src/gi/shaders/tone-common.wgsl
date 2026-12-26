@@ -9,3 +9,5 @@ const DISPLAY_BLACK: f32 = 4.0;
 const SCREEN_BLACK: f32 = 0.2;
 const HISTOGRAM_BINS: u32 = 100u;
 const WORLD_LUMINANCE_FLOOR: f32 = 1e-4;
+/** The slot of the exposure state holding the highlight shoulder's white. */
+const PEAK_SLOT: u32 = 3u;

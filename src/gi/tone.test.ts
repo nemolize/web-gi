@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { PEAK_SLOT, TONE_SAMPLE_SLOT } from "@/gi/exposure-readback";
+import { SHOULDER_SOFTNESS } from "@/gi/highlight-shoulder";
 import commonWgsl from "@/gi/shaders/common.wgsl?raw";
 import meterWgsl from "@/gi/shaders/meter.wgsl?raw";
 import sceneSkyWgsl from "@/gi/shaders/scene-sky.wgsl?raw";
 import toneCommonWgsl from "@/gi/shaders/tone-common.wgsl?raw";
+import toneMapWgsl from "@/gi/shaders/tone-map.wgsl?raw";
 import {
   AUTO_EXPOSURE_KEY,
   AUTO_EXPOSURE_MAX,
@@ -12,6 +14,7 @@ import {
   AUTO_EXPOSURE_TAU_BRIGHTEN,
   AUTO_EXPOSURE_TAU_DARKEN,
   GLARE_TEXEL_MAX,
+  heldPeak,
   METER_LUMINANCE_MAX,
   METER_LUMINANCE_MIN,
   smoothExposure,
@@ -41,8 +44,9 @@ describe("the WGSL constants the CPU mirror pins", () => {
     [toneCommonWgsl, "SCREEN_BLACK", SCREEN_BLACK],
     [toneCommonWgsl, "HISTOGRAM_BINS", HISTOGRAM_BINS],
     [toneCommonWgsl, "WORLD_LUMINANCE_FLOOR", WORLD_LUMINANCE_FLOOR],
-    [meterWgsl, "PEAK_SLOT", PEAK_SLOT],
     [meterWgsl, "TONE_SAMPLE_SLOT", TONE_SAMPLE_SLOT],
+    [toneCommonWgsl, "PEAK_SLOT", PEAK_SLOT],
+    [toneMapWgsl, "SHOULDER_SOFTNESS", SHOULDER_SOFTNESS],
     [meterWgsl, "AUTO_EXPOSURE_MIN", AUTO_EXPOSURE_MIN],
     [meterWgsl, "AUTO_EXPOSURE_MAX", AUTO_EXPOSURE_MAX],
     [meterWgsl, "AUTO_EXPOSURE_TAU_BRIGHTEN", AUTO_EXPOSURE_TAU_BRIGHTEN],
@@ -145,5 +149,20 @@ describe("exposure smoothing and guards", () => {
       expect(smoothExposure(2.5, target, 1 / 60)).toBe(2.5);
       expect(smoothExposure(null, target, 1 / 60)).toBeNull();
     }
+  });
+});
+
+describe("the highlight shoulder's white", () => {
+  it("rises to a brighter frame at once", () => {
+    expect(heldPeak(0.02, 3780, 1 / 60)).toBe(3780);
+    expect(heldPeak(0, 3780, 0)).toBe(3780);
+  });
+
+  it("falls in log space with the brightening time constant", () => {
+    const next = heldPeak(1000, 10, AUTO_EXPOSURE_TAU_BRIGHTEN);
+    expect(Math.log(1000 / next)).toBeCloseTo(
+      Math.log(100) * (1 - Math.exp(-1)),
+      9,
+    );
   });
 });
