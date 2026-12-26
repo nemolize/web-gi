@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-import { allocatedLightingDivisor } from "../src/gi/render-size";
 import { DEFAULT_SETTINGS } from "../src/gi/settings";
 import { requireRenderer } from "./renderer-startup";
-import { installReservoirProbe } from "./reservoir-history";
+import { installReservoirProbe, reservoirShares } from "./reservoir-history";
 
 const WARM_FRAMES = 40;
 const SETTLE_FRAMES = 40;
@@ -24,21 +23,22 @@ const moveCameraAndSettle = async (page, smooth, divisor) => {
     .poll(async () => page.evaluate(() => globalThis.__gi.accumFrames()))
     .toBeGreaterThan(WARM_FRAMES);
   return page.evaluate(
-    async ([settleFrames, earlyFrames, lighting]) => {
+    async ([settleFrames, earlyFrames]) => {
       const canvas = document.querySelector("canvas");
       const frame = () =>
         new Promise((resolve) => requestAnimationFrame(resolve));
       const full = [canvas.width, canvas.height];
       const before = globalThis.__gi.accumFrames();
       const dragged = [];
-      let reduced = null;
+      let reducedSize = null;
       for (let i = 0; i < 10; i++) {
         canvas.dispatchEvent(
           new WheelEvent("wheel", { deltaY: 1, cancelable: true }),
         );
         await frame();
-        if (!reduced && canvas.width < full[0]) {
-          reduced = globalThis.__reservoirHistory(canvas, full[0], lighting);
+        if (!reducedSize && canvas.width < full[0]) {
+          globalThis.__snapshotReservoirs("reduce");
+          reducedSize = { width: canvas.width, height: canvas.height };
         }
         dragged.push({
           size: [canvas.width, canvas.height],
@@ -46,11 +46,7 @@ const moveCameraAndSettle = async (page, smooth, divisor) => {
         });
       }
       while (canvas.width !== full[0]) await frame();
-      const restoredHistory = globalThis.__reservoirHistory(
-        canvas,
-        full[0],
-        lighting,
-      );
+      globalThis.__snapshotReservoirs("restore");
       const afterRelease = [];
       let early = null;
       for (let i = 0; i < settleFrames; i++) {
@@ -66,18 +62,14 @@ const moveCameraAndSettle = async (page, smooth, divisor) => {
         full,
         before,
         dragged,
-        history: { reduce: await reduced, restore: await restoredHistory },
+        reducedSize,
         afterRelease,
         restored: [canvas.width, canvas.height],
         early,
         image: { width: image.width, height: image.height, data: image.data },
       };
     },
-    [
-      SETTLE_FRAMES,
-      EARLY_FRAMES,
-      { divisor, strideDivisor: allocatedLightingDivisor(divisor) },
-    ],
+    [SETTLE_FRAMES, EARLY_FRAMES],
   );
 };
 
@@ -97,11 +89,22 @@ for (const divisor of [1, 2, 3, 4]) {
       true,
     );
     expect(moved.restored).toEqual(moved.full);
+    const switched = { canvasWidth: moved.full[0], divisor };
+    const history = {
+      reduce: await reservoirShares(page, "reduce", {
+        ...switched,
+        size: moved.reducedSize,
+      }),
+      restore: await reservoirShares(page, "restore", {
+        ...switched,
+        size: { width: moved.full[0], height: moved.full[1] },
+      }),
+    };
     test.info().annotations.push({
       type: "share of reservoirs holding history on the switch frames",
-      description: JSON.stringify(moved.history),
+      description: JSON.stringify(history),
     });
-    for (const share of Object.values(moved.history)) {
+    for (const share of Object.values(history)) {
       expect(share.di).toBeGreaterThan(MIN_REUSED_SHARE);
       expect(share.gi).toBeGreaterThan(MIN_REUSED_SHARE);
     }
