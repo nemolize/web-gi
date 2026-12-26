@@ -6,16 +6,15 @@
 @group(1) @binding(3) var texPrevDepth: texture_2d<f32>;
 @group(1) @binding(4) var texPrevNormal: texture_2d<f32>;
 @group(1) @binding(5) var texHistory: texture_2d<f32>;
-@group(1) @binding(6) var outHistory: texture_storage_2d<rgba16float, write>;
-@group(1) @binding(7) var outColor: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(6) var outHistory: texture_storage_2d<rgba32float, write>;
 struct TaaParams {
   mode: u32,
   padding0: u32,
   padding1: u32,
   padding2: u32,
 }
-@group(1) @binding(8) var<uniform> taaParams: TaaParams;
-@group(1) @binding(9) var texEmission: texture_2d<f32>;
+@group(1) @binding(7) var<uniform> taaParams: TaaParams;
+@group(1) @binding(8) var texEmission: texture_2d<f32>;
 
 const TAA_FRESH: u32 = 0u;
 const TAA_STILL: u32 = 1u;
@@ -178,5 +177,4 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let count = min(history.w + 1.0, TAA_MAX_FRAMES);
   let blended = select(radiance, mix(history.xyz, radiance, 1.0 / count), history.w > 0.0);
   textureStore(outHistory, pixel, vec4f(blended, count));
-  textureStore(outColor, pixel, vec4f(blended, 1.0));
 }

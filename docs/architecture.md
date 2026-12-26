@@ -86,7 +86,7 @@ history is untouched; `taa.wgsl` runs after the resolve (and the lighting
 upsample) and before the meter, glare and present passes. For each pixel it
 traces one primary ray with a sub-pixel Halton offset (`traceScenePrimary`, the
 BVH path, also in mesh scenes), composites `illumination * albedo + emission` for
-that hit, and accumulates the result in a half-float history before exposure.
+that hit, and accumulates the result in a 32-bit float history before exposure.
 Illumination comes from the render pixels on the hit's surface (the same
 plane, normal and material test as the upsample), or from
 `illumination-fallback.wgsl`'s path sample when none matches.

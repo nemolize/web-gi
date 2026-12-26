@@ -21,7 +21,7 @@ const shader = [
     return pathRadiance(p, n, a, m, f, i, b);
   }`,
   source("illumination-fallback"),
-  source("lighting-upsample").replace("rgba16float", "rgba32float"),
+  source("lighting-upsample"),
 ].join("\n");
 
 const DI = 1;
