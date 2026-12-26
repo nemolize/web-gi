@@ -482,7 +482,7 @@ type Targets = {
   readonly resolve: {
     readonly full: ResolveGroups;
     readonly reduced: ResolveGroups | null;
-    readonly taa: ResolveGroups;
+    readonly taa: readonly ResolveGroups[];
   };
   readonly taa: TaaTargets;
   readonly reducedLighting: ReducedLightingTargets | null;
@@ -519,7 +519,7 @@ type CaptureResources = {
     readonly reduced: GPUBindGroup | null;
   };
   readonly reference: readonly GPUBindGroup[];
-  readonly composited: GPUBindGroup;
+  readonly composited: readonly GPUBindGroup[];
 };
 
 type CapturePipelines = {
@@ -1321,7 +1321,7 @@ export class GiRenderer {
         storageTexture("r32float"),
         storageTexture("rgba16float"),
         storageTexture("rgba8unorm"),
-        storageTexture("rgba16float"),
+        storageTexture("rgba32float"),
       ]),
       meshRaster: createLayout(
         device,
@@ -1333,7 +1333,7 @@ export class GiRenderer {
         storageTexture("r32float"),
         storageTexture("rgba16float"),
         storageTexture("rgba8unorm"),
-        storageTexture("rgba16float"),
+        storageTexture("rgba32float"),
         uintTexture,
       ]),
       resample: createLayout(device, "resample", compute, [
@@ -1357,33 +1357,33 @@ export class GiRenderer {
         floatTexture,
         readOnlyStorage,
         readOnlyStorage,
-        storageTexture("rgba16float"),
+        storageTexture("rgba32float"),
       ]),
       pathTrace: createLayout(device, "path-trace", compute, [
         rawTexture,
         floatTexture,
-        storageTexture("rgba16float"),
+        storageTexture("rgba32float"),
       ]),
       reference: createLayout(device, "reference", compute, [
         rawTexture,
         storageTexture("rgba32float"),
       ]),
       temporal: createLayout(device, "temporal", compute, [
-        floatTexture,
+        rawTexture,
         rawTexture,
         floatTexture,
         rawTexture,
         floatTexture,
         rawTexture,
         storageTexture("rgba32float"),
-        floatTexture,
-        floatTexture,
+        rawTexture,
+        rawTexture,
       ]),
       atrous: createLayout(device, "atrous", compute, [
         rawTexture,
         rawTexture,
         floatTexture,
-        storageTexture("rgba16float"),
+        storageTexture("rgba32float"),
         uniformBinding,
       ]),
       lightingGbuffer: createLayout(device, "lighting-gbuffer", compute, [
@@ -1395,10 +1395,10 @@ export class GiRenderer {
         storageTexture("rgba8unorm"),
       ]),
       upsample: createLayout(device, "lighting-upsample", compute, [
-        floatTexture,
+        rawTexture,
         rawTexture,
         floatTexture,
-        storageTexture("rgba16float"),
+        storageTexture("rgba32float"),
       ]),
       taa: createTaaLayout(device),
       presentUniform: createLayout(device, "present-uniform", fragment, [
@@ -1406,9 +1406,9 @@ export class GiRenderer {
         readOnlyStorage,
       ]),
       presentRestir: createLayout(device, "present-restir", fragment, [
+        rawTexture,
         floatTexture,
-        floatTexture,
-        floatTexture,
+        rawTexture,
         rawTexture,
       ]),
       presentReference: createLayout(device, "present-reference", fragment, [
@@ -2217,14 +2217,14 @@ export class GiRenderer {
       format: "depth32float",
       usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
-    const emission = texture("emission", "rgba16float", 1);
-    const illumination = texture("illumination", "rgba16float", 1);
+    // f32 because a half float has only a few steps at twilight and moonlit radiance.
+    const emission = texture("emission", "rgba32float", 1);
     // f32 because the accumulator is a running mean: at a long history length
     // the per-frame increment falls under half precision's resolution and the
     // average stalls below the converged value. rgba32float is unfilterable, so
     // every layout entry that samples this texture binds it as `rawTexture`.
     const history = texture("history", "rgba32float", 2);
-    const atrous = texture("atrous", "rgba16float", 2);
+    const filtered = texture("atrous", "rgba32float", 1);
     const reference = texture("reference", "rgba32float", 2);
 
     const storage = (label: string, stride: number): GPUBuffer =>
@@ -2246,6 +2246,10 @@ export class GiRenderer {
 
     const view = (t: GPUTexture): GPUTextureView => t.createView();
     const parities = [0, 1];
+    // Denoised modes leave `reference[1]` idle. It takes the raw illumination, then the
+    // middle a-trous step, then the upsample; none of these is read after the next starts.
+    const sharedRadiance = at(reference, 1);
+    const atrous = [at(filtered, 0), sharedRadiance];
     const render = { depth, normal, albedo: at(albedo, 0) };
     const reducedLighting = reduced
       ? createReducedLightingTargets(
@@ -2254,6 +2258,7 @@ export class GiRenderer {
           { width, height },
           render,
           at(atrous, 0),
+          sharedRadiance,
         )
       : null;
 
@@ -2283,7 +2288,7 @@ export class GiRenderer {
         ...(reducedLighting === null
           ? []
           : [sourceViews(reducedLighting.upsampled)]),
-        sourceViews(taa.color),
+        ...taa.colors.map(sourceViews),
       ],
     );
 
@@ -2330,19 +2335,19 @@ export class GiRenderer {
             normalAt(p),
             { buffer: at(diFinal, p) },
             { buffer: at(giFinal, p) },
-            view(at(illumination, 0)),
+            view(sharedRadiance),
           ]),
         ),
         pathTrace: parities.map((p) =>
           createBindGroup(device, this.layouts.pathTrace, [
             depthAt(p),
             normalAt(p),
-            view(at(illumination, 0)),
+            view(sharedRadiance),
           ]),
         ),
         temporal: parities.map((p) =>
           createBindGroup(device, this.layouts.temporal, [
-            view(at(illumination, 0)),
+            view(sharedRadiance),
             depthAt(p),
             normalAt(p),
             depthAt(1 - p),
@@ -2374,14 +2379,15 @@ export class GiRenderer {
       };
     };
 
-    // Denoised modes leave reference targets idle, so a transition needs no
+    // Denoised modes leave `reference[0]` idle, so a transition needs no
     // additional image allocation. Switching modes cancels the transition.
     const resolveGroups = (
       color: GPUTextureView,
       glareSource: number,
+      previousColor = color,
     ): ResolveGroups => ({
       snapshot: createBindGroup(device, this.layouts.capture, [
-        color,
+        previousColor,
         view(at(albedo, 0)),
         view(at(emission, 0)),
         view(at(reference, 0)),
@@ -2409,9 +2415,8 @@ export class GiRenderer {
       meshTriangle,
       meshDepth,
       ...emission,
-      ...illumination,
       ...history,
-      ...atrous,
+      ...filtered,
       ...reference,
       ...(reducedLighting?.textures ?? []),
       ...taa.textures,
@@ -2445,7 +2450,13 @@ export class GiRenderer {
           reducedLighting === null
             ? null
             : resolveGroups(reducedLighting.upsampled, 3),
-        taa: resolveGroups(taa.color, reducedLighting === null ? 3 : 4),
+        taa: parities.map((p) =>
+          resolveGroups(
+            at(taa.colors, p),
+            (reducedLighting === null ? 3 : 4) + p,
+            at(taa.colors, 1 - p),
+          ),
+        ),
       },
       taa,
       textures: allTextures,
@@ -2488,7 +2499,7 @@ export class GiRenderer {
           { buffer: this.exposureBuffer },
         ]),
       ),
-      illuminationView: view(at(illumination, 0)),
+      illuminationView: view(sharedRadiance),
       albedoView: view(at(albedo, 0)),
       emissionView: view(at(emission, 0)),
       referenceViews: parities.map((p) => view(at(reference, p))),
@@ -2914,7 +2925,7 @@ export class GiRenderer {
       ? requireReduced(targets.lighting.reduced)
       : targets.lighting.full;
     const resolve = taaActive
-      ? targets.resolve.taa
+      ? at(targets.resolve.taa, parity)
       : reduced
         ? requireReduced(targets.resolve.reduced)
         : targets.resolve.full;
@@ -3756,7 +3767,7 @@ export class GiRenderer {
     pass.setBindGroup(
       1,
       composited
-        ? capture.composited
+        ? at(capture.composited, 1 - this.parity)
         : reference
           ? at(capture.reference, 1 - this.parity)
           : activeLightingDivisor(this.settings) > 1
@@ -3892,12 +3903,14 @@ export class GiRenderer {
           view,
         ]),
       ),
-      composited: createBindGroup(this.device, this.layouts.capture, [
-        targets.taa.color,
-        targets.albedoView,
-        targets.emissionView,
-        view,
-      ]),
+      composited: targets.taa.colors.map((color) =>
+        createBindGroup(this.device, this.layouts.capture, [
+          color,
+          targets.albedoView,
+          targets.emissionView,
+          view,
+        ]),
+      ),
     };
     this.capture = created;
     return created;

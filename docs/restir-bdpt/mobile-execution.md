@@ -124,7 +124,7 @@ without the cap, intermediate caps, and changes to spatial replay itself.
 At 353x738, the BDPT storage buffers in `initial-passes.ts` and `passes.ts`
 use 1,032 bytes per pixel, about 256.40 MiB. The execution diagnostic's two
 reservoir readback buffers add about 79.50 MiB before GPU execution. Including
-its output texture and padded image readback gives about 340.05 MiB, excluding
+its output texture and padded image readback gives about 344.02 MiB, excluding
 scene data, compiled code, driver scratch and allocation granularity. Tiling
 retains these resources so its comparison does not also change explicit memory
 pressure. Low-resolution success cannot distinguish dispatch duration from

@@ -22,9 +22,8 @@ phase law.
 
 The moon's light and sky are left out while the sun's centre is above the
 horizon, so a day frame costs no second shadow ray or table read. Even a full
-moon at the zenith then adds under 2^-11, the step of the half-float frame
-buffers, to diffuse light and sky beside a sun on the horizon
-(`sky-light.test.ts`). Its glint on water is as unseen: measured on the
+moon at the zenith then adds under 2^-11, half precision's relative step, to
+diffuse light and sky beside a sun on the horizon (`sky-light.test.ts`). Its glint on water is as unseen: measured on the
 generated terrain's river in Reference PT, adding it brightened the water by
 0.01% at 16:00 and 0.02% at 18:30. Summing at every hour was tried and cost 2
 to 7% of frame time in the realtime methods and 19 to 28% in Reference PT (one
@@ -73,9 +72,6 @@ These approximate a real moon and are deliberate:
   The disc then carries less than the irradiance the moon gives as the light.
 - One lens flare, not one per body (#705). The moon's takes the disc as
   uniform, not as its lit part.
-- The frame buffers that hold unexposed radiance (`rgba16float`: TAA history,
-  illumination, a-trous) quantise moonlight to f16 subnormal steps (about 6e-8),
-  which can band at the highest gains; pre-exposing them is not done here.
 - As the light, near new moon, Allen's law gives about 3e-4 of full, which is
   still dark.
 

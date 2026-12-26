@@ -45,7 +45,8 @@ type SurfaceTextures = {
 export type TaaTargets = {
   readonly textures: readonly GPUTexture[];
   readonly buffers: readonly GPUBuffer[];
-  readonly color: GPUTextureView;
+  /** The frame's composite, by the parity of the frame that wrote it. */
+  readonly colors: readonly GPUTextureView[];
   readonly mode: GPUBuffer;
   readonly full: readonly GPUBindGroup[];
   readonly reduced: readonly GPUBindGroup[] | null;
@@ -65,11 +66,10 @@ export const createTaaTargets = (
     device.createTexture({
       label,
       size,
-      format: "rgba16float",
+      format: "rgba32float",
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
   const history = [texture("taa-history-0"), texture("taa-history-1")];
-  const output = texture("taa-color");
   const mode = device.createBuffer({
     label: "taa-mode",
     size: 16,
@@ -92,16 +92,15 @@ export const createTaaTargets = (
           at(surfaces.normal, 1 - p).createView(),
           at(history, 1 - p).createView(),
           at(history, p).createView(),
-          output.createView(),
           { buffer: mode },
           surfaces.emission.createView(),
         ].map((resource, binding) => ({ binding, resource })),
       }),
     );
   return {
-    textures: [...history, output],
+    textures: history,
     buffers: [mode],
-    color: output.createView(),
+    colors: history.map((t) => t.createView()),
     mode,
     full: groups(illumination.full),
     reduced:
@@ -132,21 +131,20 @@ export const createTaaLayout = (device: GPUDevice): GPUBindGroupLayout => {
   const storage = (binding: number): GPUBindGroupLayoutEntry => ({
     binding,
     visibility: compute,
-    storageTexture: { access: "write-only", format: "rgba16float" },
+    storageTexture: { access: "write-only", format: "rgba32float" },
   });
   return device.createBindGroupLayout({
     label: "taa",
     entries: [
-      texture(0, "float"),
+      texture(0, "unfilterable-float"),
       texture(1, "unfilterable-float"),
       texture(2, "float"),
       texture(3, "unfilterable-float"),
       texture(4, "float"),
-      texture(5, "float"),
+      texture(5, "unfilterable-float"),
       storage(6),
-      storage(7),
-      { binding: 8, visibility: compute, buffer: { type: "uniform" } },
-      texture(9, "float"),
+      { binding: 7, visibility: compute, buffer: { type: "uniform" } },
+      texture(8, "unfilterable-float"),
     ],
   });
 };

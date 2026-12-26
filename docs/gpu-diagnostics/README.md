@@ -36,7 +36,7 @@ adapter, retained failures, cancellation, and device loss. Add a real-device
 check for new shader probes; capability-gated CI may skip GPU execution.
 
 The `?diagnostics=bdpt-execution` suite runs three 39x31 glass frames using
-production BDPT passes, then reads initial/reused reservoirs and rgba16float
+production BDPT passes, then reads initial/reused reservoirs and rgba32float
 resolve output. Each stage reports finite/positive channel counts and mean
 radiance. This is a smoke test, not a convergence or full-resolution performance
 check, and excludes denoising and canvas presentation.
