@@ -192,6 +192,27 @@ export const travelCamera = (
     : camera;
 };
 
+/** Chosen empirically, no fixed source. */
+export const MIN_ZOOM_FOV_Y = (1 * Math.PI) / 180;
+export const MAX_ZOOM_FOV_Y = (120 * Math.PI) / 180;
+
+export const zoomCamera = (
+  camera: OrbitCamera,
+  extentScale: number,
+): OrbitCamera => {
+  if (!Number.isFinite(extentScale) || extentScale <= 0 || extentScale === 1)
+    return camera;
+  const fovY = clamp(
+    2 * Math.atan(Math.tan(camera.fovY / 2) * extentScale),
+    MIN_ZOOM_FOV_Y,
+    MAX_ZOOM_FOV_Y,
+  );
+  return { ...camera, fovY };
+};
+
+export const zoomTurnScale = (camera: OrbitCamera, sceneFovY: number): number =>
+  Math.min(1, Math.tan(camera.fovY / 2) / Math.tan(sceneFovY / 2));
+
 export const liftCamera = (
   camera: OrbitCamera,
   distance: number,

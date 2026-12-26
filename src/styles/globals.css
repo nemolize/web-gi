@@ -14,5 +14,11 @@
   --pin-tray-short-width: 14rem;
   /* Short wide screens: the navigation selector sits bottom right and the
      loading card stops left of it. */
-  --navigation-mode-short-wide-width: 12rem;
+  --navigation-mode-short-wide-width: 22rem;
+}
+
+@media (max-width: 42rem) {
+  :root {
+    --navigation-mode-short-wide-width: 17.5rem;
+  }
 }

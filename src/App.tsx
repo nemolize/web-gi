@@ -69,6 +69,9 @@ export const App = () => {
     updateCamera,
     navigationMode,
     setNavigationMode,
+    pinchMode,
+    setPinchMode,
+    getSceneFovY,
     retryRenderer,
   } = useGiRenderer();
   const [joysticksVisible, setJoysticksVisible] = useState(
@@ -95,11 +98,14 @@ export const App = () => {
           <NavigationModeSelector
             mode={navigationMode}
             onChange={setNavigationMode}
+            pinchMode={pinchMode}
+            onPinchModeChange={setPinchMode}
           />
         )}
         {joysticksVisible && status !== "unsupported" && status !== "error" && (
           <JoystickControls
             navigationMode={navigationMode}
+            getSceneFovY={getSceneFovY}
             updateCamera={updateCamera}
           />
         )}

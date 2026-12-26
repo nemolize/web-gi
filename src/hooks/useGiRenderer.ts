@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { OrbitCamera } from "@/gi/camera";
 import { cameraForScene, DEFAULT_CAMERA } from "@/gi/camera";
-import type { NavigationMode } from "@/gi/camera-input";
+import type { NavigationMode, PinchMode } from "@/gi/camera-input";
 import {
   COMPARISON_MATRIX_CASES,
   type ComparisonMatrixProgress,
@@ -66,6 +66,9 @@ export type UseGiRenderer = {
   ) => void;
   readonly navigationMode: NavigationMode;
   readonly setNavigationMode: (mode: NavigationMode) => void;
+  readonly pinchMode: PinchMode;
+  readonly setPinchMode: (mode: PinchMode) => void;
+  readonly getSceneFovY: () => number;
   readonly retryRenderer: () => void;
 };
 
@@ -521,10 +524,9 @@ export const useGiRenderer = (
     },
     [moveByViewer],
   );
-  const { navigationMode, setNavigationMode } = useCameraNavigation(
-    canvasRef,
-    transformCamera,
-  );
+  const getSceneFovY = useCallback(() => cameraPresetRef.current.fovY, []);
+  const { navigationMode, setNavigationMode, pinchMode, setPinchMode } =
+    useCameraNavigation(canvasRef, transformCamera, getSceneFovY);
 
   const updateSettings = useCallback(
     (patch: Partial<RenderSettings>): void => {
@@ -767,6 +769,9 @@ export const useGiRenderer = (
     updateCamera: transformCamera,
     navigationMode,
     setNavigationMode,
+    pinchMode,
+    setPinchMode,
+    getSceneFovY,
     retryRenderer,
   };
 };
