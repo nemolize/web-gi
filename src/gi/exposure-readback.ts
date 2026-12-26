@@ -22,7 +22,11 @@ const samplesOf = (pairs: Float32Array): ToneSample[] => {
   return samples;
 };
 
-export const createExposureReadback = (device: GPUDevice, initial: number) => {
+export const createExposureReadback = (
+  device: GPUDevice,
+  initial: number,
+  onFailure: (error: unknown) => void,
+) => {
   const staging = device.createBuffer({
     label: "exposure-readback",
     size: EXPOSURE_STATE_BYTES,
@@ -37,6 +41,7 @@ export const createExposureReadback = (device: GPUDevice, initial: number) => {
   // Stamped with the copy: a reset can fall between it and a later frame's flush.
   let issuedIn = 0;
   let curveIssuedIn = 0;
+  let mapped = Promise.resolve();
 
   const resetToneCurve = () => {
     target = null;
@@ -54,21 +59,29 @@ export const createExposureReadback = (device: GPUDevice, initial: number) => {
       resetToneCurve();
     },
     resetToneCurve,
+    get hasCurve() {
+      return target !== null;
+    },
+    get mapping() {
+      return state === "mapping";
+    },
     nextToneCurve(blend: number): ToneCurve | null {
       if (target !== null) shown = easeToneCurve(shown, target, blend);
       return shown;
     },
     record(encoder: GPUCommandEncoder, source: GPUBuffer) {
-      if (state !== "idle") return;
+      // A copy left unflushed by an abandoned frame is overwritten.
+      if (state === "mapping") return;
       encoder.copyBufferToBuffer(source, 0, staging, 0, EXPOSURE_STATE_BYTES);
       state = "copied";
       issuedIn = generation;
       curveIssuedIn = curveGeneration;
     },
-    flush() {
-      if (state !== "copied") return;
+    /** The returned promise settles once the copy has been read; it never rejects. */
+    flush(): Promise<void> {
+      if (state !== "copied") return mapped;
       state = "mapping";
-      staging
+      mapped = staging
         .mapAsync(GPUMapMode.READ)
         .then(() => {
           const floats = new Float32Array(staging.getMappedRange().slice(0));
@@ -88,10 +101,11 @@ export const createExposureReadback = (device: GPUDevice, initial: number) => {
                 floats[PEAK_SLOT],
               ) ?? target;
         })
-        .catch(() => undefined)
+        .catch(onFailure)
         .finally(() => {
           state = "idle";
         });
+      return mapped;
     },
     destroy() {
       staging.destroy();
