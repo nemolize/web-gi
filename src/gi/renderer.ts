@@ -326,6 +326,7 @@ type Binding =
 const uniformBinding: Binding = { kind: "uniform" };
 const EXPOSURE_UNIFORM_OFFSET = 176;
 const EXPOSURE_DT_OFFSET = 8;
+const EXPOSURE_PEAK_OFFSET = 12;
 /** x = exposure, y = 1 once metered, z = frame seconds. */
 
 const readOnlyStorage: Binding = { kind: "readOnlyStorage" };
@@ -1814,6 +1815,12 @@ export class GiRenderer {
       for (const id of retiredIds) this.sceneLedger.release(id);
     });
     this.exposureReadback.resetToneCurve();
+    // The meter would otherwise ease down from the white of the scene being left.
+    this.device.queue.writeBuffer(
+      this.exposureBuffer,
+      EXPOSURE_PEAK_OFFSET,
+      new Float32Array([0]),
+    );
     this.scene = scene;
     this.variant = this.shaderVariant(isInstancedScene(scene));
     this.sceneFeatureFlags = sceneFlags(scene);

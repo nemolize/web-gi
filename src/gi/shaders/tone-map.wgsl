@@ -33,7 +33,7 @@ fn toneTableAt(edge: u32) -> f32 {
   return uni.toneTable[edge / 4u][edge % 4u];
 }
 
-fn displayLuminance(world: f32) -> f32 {
+fn tableLuminance(world: f32) -> f32 {
   let lnMin = uni.toneRange.x;
   let position = (log(max(world, WORLD_LUMINANCE_FLOOR)) - lnMin) / (uni.toneRange.y - lnMin) * f32(HISTOGRAM_BINS);
   let clamped = clamp(position, 0.0, f32(HISTOGRAM_BINS));
@@ -44,6 +44,14 @@ fn displayLuminance(world: f32) -> f32 {
     return SCREEN_BLACK + (shown - SCREEN_BLACK) * below;
   }
   return shown;
+}
+
+fn displayLuminance(world: f32) -> f32 {
+  let range = DISPLAY_WHITE - SCREEN_BLACK;
+  // The white is the meter's, not eased with the curve: a source just come into view would clip.
+  let perDisplay = uni.toneShoulder.x / range;
+  let shoulder = highlightShoulder(world * perDisplay, exposureState[PEAK_SLOT] * perDisplay, uni.toneShoulder.y * perDisplay);
+  return min(tableLuminance(world), SCREEN_BLACK + range * shoulder);
 }
 
 // The curve for a manual exposure, which fixes the camera instead of adapting a viewer. Its
@@ -80,10 +88,6 @@ fn toneCurve(exposed: vec3f) -> vec3f {
   if (!(y > 0.0)) {
     return vec3f(0.0);
   }
-  let range = DISPLAY_WHITE - SCREEN_BLACK;
-  // The white is this frame's, not the eased curve's: a source just come into view would clip.
-  let perDisplay = uni.toneShoulder.x / range;
-  let shoulder = highlightShoulder(y * perDisplay, meterState[PEAK_SLOT] * perDisplay, uni.toneShoulder.y * perDisplay);
-  let linear = min(max((displayLuminance(y) - SCREEN_BLACK) / range, 0.0), shoulder);
+  let linear = max((displayLuminance(y) - SCREEN_BLACK) / (DISPLAY_WHITE - SCREEN_BLACK), 0.0);
   return intoGamut(seen * (linear / y));
 }

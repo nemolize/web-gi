@@ -21,7 +21,11 @@ export const SKY_LUT_OFFSET = 304;
 
 /** Left 0 unless metered; the display shader then shows the exposed radiance linearly. */
 export const TONE_CURVE_OFFSET = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
-export const TONE_CURVE_BYTES = 16 * 28;
+const TONE_RANGE_FLOATS = 4;
+const TONE_TABLE_FLOATS = 4 * 26;
+const TONE_SHOULDER_FLOATS = 4;
+export const TONE_CURVE_BYTES =
+  4 * (TONE_RANGE_FLOATS + TONE_TABLE_FLOATS + TONE_SHOULDER_FLOATS);
 export const MOON_LANES_OFFSET = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
 
 export const MOON_SKY_LUT_OFFSET = MOON_LANES_OFFSET + 16 * 4;
@@ -160,8 +164,6 @@ export const writeSkyAndBodies = (
   lane(SKY_LANES_OFFSET, 3, irradiance.x, irradiance.y, irradiance.z, visible);
 };
 
-const TONE_RANGE_FLOATS = 4;
-const TONE_TABLE_FLOATS = 4 * 26;
 const TONE_SHOULDER_FLOAT = TONE_RANGE_FLOATS + TONE_TABLE_FLOATS;
 
 /** `toneRange`, `toneTable` then `toneShoulder` of the uniforms; without a curve only the built flag is cleared. */

@@ -67,6 +67,16 @@ fn writeToneSample(sampleIndex: u32, radianceLuminance: f32, weight: f32) {
   exposureState[slot + 1u] = select(0.0, weight, counted);
 }
 
+// Up at once: a white under the frame's brightest clips it flat. Down eased, so that one noisy
+// pixel does not flicker. Mirrored by `tone.ts`.
+fn heldPeak(held: f32, peak: f32, dt: f32) -> f32 {
+  if (held <= peak) {
+    return peak;
+  }
+  let release = 1.0 - exp(-max(dt, 0.0) / AUTO_EXPOSURE_TAU_BRIGHTEN);
+  return held * pow(peak / held, release);
+}
+
 @compute @workgroup_size(METER_THREADS, METER_THREADS)
 fn main(@builtin(local_invocation_id) lid: vec3u) {
   let slot = lid.y * METER_THREADS + lid.x;
@@ -120,11 +130,7 @@ fn main(@builtin(local_invocation_id) lid: vec3u) {
     let blend = 1.0 - exp(-max(exposureState[2], 0.0) / tau);
     exposureState[0] = select(desired, exp(logPrevious + (logDesired - logPrevious) * blend), metered);
     exposureState[1] = 1.0;
-    // Up at once: a shoulder whose white is under the frame's brightest clips it flat. Down
-    // eased, so that one noisy pixel does not flicker.
     let peak = max(peaks[0] * LUMINANCE_PER_UNIT, WORLD_LUMINANCE_FLOOR);
-    let held = exposureState[PEAK_SLOT];
-    let release = 1.0 - exp(-max(exposureState[2], 0.0) / AUTO_EXPOSURE_TAU_BRIGHTEN);
-    exposureState[PEAK_SLOT] = select(peak, held * pow(peak / held, release), metered && held > peak);
+    exposureState[PEAK_SLOT] = heldPeak(select(0.0, exposureState[PEAK_SLOT], metered), peak, exposureState[2]);
   }
 }

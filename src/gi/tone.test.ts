@@ -14,6 +14,7 @@ import {
   AUTO_EXPOSURE_TAU_BRIGHTEN,
   AUTO_EXPOSURE_TAU_DARKEN,
   GLARE_TEXEL_MAX,
+  heldPeak,
   METER_LUMINANCE_MAX,
   METER_LUMINANCE_MIN,
   smoothExposure,
@@ -147,5 +148,20 @@ describe("exposure smoothing and guards", () => {
       expect(smoothExposure(2.5, target, 1 / 60)).toBe(2.5);
       expect(smoothExposure(null, target, 1 / 60)).toBeNull();
     }
+  });
+});
+
+describe("the highlight shoulder's white", () => {
+  it("rises to a brighter frame at once", () => {
+    expect(heldPeak(0.02, 3780, 1 / 60)).toBe(3780);
+    expect(heldPeak(0, 3780, 0)).toBe(3780);
+  });
+
+  it("falls in log space with the brightening time constant", () => {
+    const next = heldPeak(1000, 10, AUTO_EXPOSURE_TAU_BRIGHTEN);
+    expect(Math.log(1000 / next)).toBeCloseTo(
+      Math.log(100) * (1 - Math.exp(-1)),
+      9,
+    );
   });
 });
