@@ -118,6 +118,7 @@ for (const divisor of [1, 2, 3, 4]) {
 
     // Not a reload: the address would bring the moved camera back.
     await page.goto("/");
+    await requireRenderer(page, { minFrames: 31 });
     const fixed = await moveCameraAndSettle(page, false, divisor);
     const stats = await page.evaluate(
       ({ a, b }) =>
