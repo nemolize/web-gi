@@ -27,6 +27,6 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     }
   }
   let mean = sum / f32(GLARE_STRIDE * GLARE_STRIDE);
-  // Alpha is the share of the frame a texel stands for; the blurs take none from past it.
-  textureStore(outSource, gid.xy, vec4f(min(mean, vec3f(GLARE_TEXEL_MAX)), 1.0));
+  // Only the scattered share is stored, so that a bright source stays under the half-float ceiling.
+  textureStore(outSource, gid.xy, vec4f(min(mean * GLARE_STRENGTH, vec3f(GLARE_TEXEL_MAX)), 1.0));
 }

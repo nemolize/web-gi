@@ -22,7 +22,6 @@ import {
   DISPLAY_BLACK,
   DISPLAY_WHITE,
   displayLuminanceOf,
-  highlightShoulder,
   SCREEN_BLACK,
   thresholdAt,
   type ToneCurve,
@@ -97,15 +96,30 @@ describe("the tone reproduction operator", () => {
     }
   });
 
-  it("rolls the bright cluster of a room with a window off up to its top", () => {
+  // By day the shoulder cannot fit the window below white without darkening the room (ADR 0025).
+  it("clips the bright cluster of a room with a window", () => {
     const curve = curveOf(
       [
         ...spread(Math.log10(200), Math.log10(400)),
         ...spread(Math.log10(8000), Math.log10(12000)),
       ].map((y) => y / UNIT),
     );
-    expect(displayLuminanceOf(curve, 8000)).toBeLessThan(DISPLAY_WHITE - 10);
+    expect(displayLuminanceOf(curve, 8000)).toBeCloseTo(DISPLAY_WHITE, 6);
     expect(displayLuminanceOf(curve, 12000)).toBeCloseTo(DISPLAY_WHITE, 6);
+  });
+
+  it("rolls highlights off where the histogram does not collapse too", () => {
+    const samples = [100, 200, 400, 800].map((luminance) => ({
+      luminance,
+      weight: 1,
+    }));
+    const plain = toneCurveOf(samples);
+    const lit = toneCurveOf(samples, 1e6);
+    if (plain === null || lit === null) throw new Error("no curve");
+    expect(displayLuminanceOf(plain, 800)).toBeGreaterThan(
+      displayLuminanceOf(lit, 800),
+    );
+    expect(displayLuminanceOf(lit, 1e6)).toBeCloseTo(DISPLAY_WHITE, 6);
   });
 
   it("takes the top of the roll-off from a source the cell means miss", () => {
@@ -436,31 +450,5 @@ describe("easing between tone curves", () => {
       const eased = easeToneCurve(from, to, 0.1);
       expect(displayLuminanceOf(eased, Math.exp(-5))).toBeCloseTo(4.404, 2);
     }
-  });
-});
-
-describe("the highlight shoulder", () => {
-  it.each([
-    [1140, 0.005],
-    [1e5, 0.2],
-    [3, 0.5],
-  ])("spans black to a white of %d", (white, adapted) => {
-    expect(highlightShoulder(0, white, adapted)).toBe(0);
-    expect(highlightShoulder(white, white, adapted)).toBeCloseTo(1, 9);
-    expect(highlightShoulder(1e-9, white, adapted) / 1e-9).toBeCloseTo(1, 6);
-    let previous = 0;
-    for (let i = 1; i <= 200; i++) {
-      const shown = highlightShoulder(white ** (i / 200), white, adapted);
-      expect(shown).toBeGreaterThanOrEqual(previous);
-      previous = shown;
-    }
-  });
-
-  it("stays linear when the scene fits", () => {
-    expect(highlightShoulder(0.4, 0.8, 0.1)).toBe(0.4);
-  });
-
-  it("keeps the adaptation level within 1% where the top allows", () => {
-    expect(highlightShoulder(0.005, 1140, 0.005) / 0.005).toBeCloseTo(0.99, 2);
   });
 });

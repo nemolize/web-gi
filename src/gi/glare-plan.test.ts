@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { GLARE_FIRST_SIGMA_DEG, glarePlan } from "@/gi/glare";
+import {
+  GLARE_FIRST_SIGMA_DEG,
+  GLARE_WEIGHTS,
+  glarePlan,
+} from "@/gi/glare-plan";
 
 describe("the glare plan", () => {
   it.each([
@@ -28,6 +32,13 @@ describe("the glare plan", () => {
       }
     },
   );
+
+  it("scatters 1% of the light in all", () => {
+    expect(GLARE_WEIGHTS.reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(
+      0.01,
+      12,
+    );
+  });
 
   it("blurs at the half size at least", () => {
     expect(glarePlan(100, 1).level).toBe(1);

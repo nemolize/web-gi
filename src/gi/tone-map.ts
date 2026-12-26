@@ -1,3 +1,5 @@
+import { highlightShoulder } from "@/gi/highlight-shoulder";
+
 // Ward Larson, Rushmeier and Piatko 1997 (ADR 0024): the curve, and the CPU mirror of how
 // `shaders/tone-map.wgsl` applies it. Luminances are in cd/m2; `tone.test.ts` pins the shared constants.
 
@@ -112,42 +114,12 @@ const dimmingScale = (lwa: number): number => {
   );
 };
 
-// How far above the adaptation luminance the shoulder starts: asinh stays within 1% of
-// linear there. A perceptual choice (ADR 0025).
-const SHOULDER_SOFTNESS = 4;
-
-/** [0, white] onto [0, 1], unit slope at black, in display ranges: asinh (Lupton et al. 2004)
- * plus the linear share that lands `white` on 1. */
-export const highlightShoulder = (
-  x: number,
-  white: number,
-  adapted: number,
-): number => {
-  if (white <= 1) return Math.min(x, 1);
-  const curve = (softness: number, v: number) =>
-    softness * Math.asinh(v / softness);
-  let softness = SHOULDER_SOFTNESS * adapted;
-  if (curve(softness, white) > 1) {
-    let low = 0;
-    let high = softness;
-    for (let i = 0; i < 60; i++) {
-      const middle = (low + high) / 2;
-      if (curve(middle, white) > 1) high = middle;
-      else low = middle;
-    }
-    softness = low;
-  }
-  const top = curve(softness, white);
-  const linear = (1 - top) / (white - top);
-  return Math.min((1 - linear) * curve(softness, x) + linear * x, 1);
-};
-
 // ADR 0024 records why the scene's adaptation is not the paper's.
 const dimmed = (
   curve: ToneCurve,
   samples: readonly ToneSample[],
   logs: readonly number[],
-  peak?: number,
+  peak: number,
 ): ToneCurve => {
   let sum = 0;
   let weight = 0;
@@ -160,20 +132,14 @@ const dimmed = (
   const range = DISPLAY_WHITE - SCREEN_BLACK;
   const cap = (world: number): number =>
     SCREEN_BLACK +
-    (peak === undefined
-      ? scale * world
-      : range *
-        highlightShoulder(
-          (scale * world) / range,
-          (scale * peak) / range,
-          (scale * lwa) / range,
-        ));
+    range *
+      highlightShoulder(
+        (scale * world) / range,
+        (scale * peak) / range,
+        (scale * lwa) / range,
+      );
   // The axis runs on until the cap reaches white, so light the meter missed is not flattened.
-  const lnMax = Math.max(
-    curve.lnMax,
-    Math.log(range / scale),
-    Math.log(peak ?? WORLD_LUMINANCE_FLOOR),
-  );
+  const lnMax = Math.max(curve.lnMax, Math.log(range / scale), Math.log(peak));
   const step = (lnMax - curve.lnMin) / HISTOGRAM_BINS;
   return {
     lnMin: curve.lnMin,
@@ -208,6 +174,10 @@ export const toneCurveOf = (
     );
     histogram[bin] = (histogram[bin] ?? 0) + weight;
   }
+  const peak = Math.max(
+    Math.exp(lnMax),
+    Number.isFinite(scenePeak) ? scenePeak : 0,
+  );
   const fits = lnMax - lnMin <= LN_DISPLAY_RANGE;
   const counts = fits ? null : trimmed(histogram, lnMin, binWidth);
   if (fits) {
@@ -225,10 +195,11 @@ export const toneCurveOf = (
       },
       samples,
       logs,
+      peak,
     );
   }
   // The trim can collapse on a peaked histogram with a wide range (a dark scene around the moon).
-  // Centring the range would then black the scene out, so only the threshold-matched cap applies.
+  // Centring the range would then black the scene out, so only the cap applies.
   const shape =
     counts === null
       ? new Array<number>(HISTOGRAM_BINS + 1).fill(Math.log(DISPLAY_WHITE))
@@ -244,9 +215,7 @@ export const toneCurveOf = (
     },
     samples,
     logs,
-    counts === null
-      ? Math.max(Math.exp(lnMax), Number.isFinite(scenePeak) ? scenePeak : 0)
-      : undefined,
+    peak,
   );
 };
 

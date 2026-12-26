@@ -54,7 +54,9 @@ import {
   type GlarePipelines,
   type GlareTargets,
   recordGlare,
+  writeGlarePlan,
 } from "@/gi/glare";
+import { glarePlan } from "@/gi/glare-plan";
 import {
   createReducedLightingTargets,
   type LightingSurfaces,
@@ -3022,18 +3024,16 @@ export class GiRenderer {
         if (this.settings.glare || this.settings.lensFlare) {
           const pass = encoder.beginComputePass(timestampWrites("glare"));
           pass.setBindGroup(0, this.sceneBindGroup);
+          const glarePlanned = glarePlan(targets.height, basis.tanHalfFov);
+          writeGlarePlan(this.device, targets.glare, glarePlanned);
           recordGlare(
-            this.device,
             pass,
             this.variant.glare,
             targets.glare,
             this.settings,
             reference ? 1 + parity : resolve.glareSource,
-            {
-              width: targets.width,
-              height: targets.height,
-              tanHalfFov: basis.tanHalfFov,
-            },
+            targets,
+            glarePlanned,
           );
           pass.end();
         }

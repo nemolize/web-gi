@@ -24,11 +24,12 @@ Gaussians sized by the screen height, 3 to 18 times weaker than an eye's at
 - A texel also carries the share of its light that came from inside the frame,
   and a pixel gives up only that share. A uniform field stays uniform at the
   edges.
-- Where the histogram trim collapses, `highlightShoulder` (asinh, Lupton et
-  al. 2004, plus a linear share) takes the brightest pixel of the frame to
-  white. It keeps the adaptation luminance within 1% of linear where the top
-  allows. Both the softness of 4 times the adaptation level and the linear
-  share are perceptual and design choices, not physics.
+- `highlightShoulder` (asinh, Lupton et al. 2004, plus a linear share) caps the
+  metered curve in every view, with the brightest pixel of the frame as its
+  white. It keeps the adaptation luminance within 1% of linear. Where that
+  softness passes white before the scene's top, the rest clips. Both the
+  softness of 4 times the adaptation level and the linear share are perceptual
+  and design choices, not physics.
 
 ## Measured effect
 
@@ -43,15 +44,22 @@ blurs run alternately with it; the cause of the spread is not known.
   stretches angles towards the edges.
 - The scatter is far weaker than an eye's, and ends past 1.6 degrees.
 - The viewer's own eye scatters the displayed picture again.
-- Where the histogram trim does not collapse, as with the sun by day, bright
-  light still clips.
+- By day the shoulder reaches white close above the adaptation level, so the
+  sun and what lies next to it still clip.
 - The brightest pixel sets the shoulder's top, so one firefly can move it.
+- Manual exposure keeps the camera curve and has no shoulder. A night exposed to
+  show its ground blows out the moon and its halo, as a camera would; the owner
+  accepted this.
 
 ## Rejected
 
 - Extended Reinhard (2002) and a plain logarithm: a halo at 1% of the peak
   still showed bright.
 - A fixed knee and top: the knee showed as the edge of a plateau.
+- A shoulder only where the histogram trim collapses: the same source looked
+  different from one view to the next.
+- Softening the shoulder until the scene's top fits: with the sun in view it
+  darkened the sky.
 - Two or three narrow Gaussians: the halo ended in a rim and read as a flat
   ring.
 - A pyramid with one Gaussian per halving level, out to 6.4 degrees: its

@@ -1,56 +1,24 @@
 // Display-only passes: nothing here reaches the capture or the reference accumulation.
 
+import {
+  FINE_PASSES,
+  GLARE_STRENGTH,
+  GLARE_WEIGHTS,
+  type GlarePlan,
+  MAX_BASE_LEVEL,
+} from "@/gi/glare-plan";
+import blurWgsl from "@/gi/shaders/glare-blur.wgsl?raw";
 import extractWgsl from "@/gi/shaders/glare-extract.wgsl?raw";
 import flareWgsl from "@/gi/shaders/glare-flare.wgsl?raw";
-import pyramidWgsl from "@/gi/shaders/glare-pyramid.wgsl?raw";
 
-/** The share of light scattered. A choice of look, about a good camera lens's (ADR 0025). */
-const GLARE_STRENGTH = 0.01;
-/** Gaussians an octave apart from this sigma up, in the proportions of a fit to the CIE disability
- * glare equation: the long faint tail keeps the halo from ending in a rim. */
-export const GLARE_FIRST_SIGMA_DEG = 0.1;
-const GLARE_SHAPE = [0.11107, 0.05989, 0.03349, 0.01964, 0.01437];
-const SHAPE_TOTAL = GLARE_SHAPE.reduce((sum, share) => sum + share, 0);
-export const GLARE_WEIGHTS: readonly number[] = GLARE_SHAPE.map(
-  (share) => (share * GLARE_STRENGTH) / SHAPE_TOTAL,
-);
-const FINE_PASSES = 2;
-/** Level `l` is the render size over `2^l`. */
-const MAX_BASE_LEVEL = 4;
 const HALO_FORMAT: GPUTextureFormat = "rgba16float";
 export const FLARE_STATE_BYTES = 32;
 const WORKGROUP = 8;
 const UNIFORM_BYTES = 16;
 
-/**
- * Where each Gaussian is blurred and the sigma its pass adds, in that level's texels. The narrow
- * ones run at `level` and the rest one level coarser, each widening the last one at its level.
- */
-export const glarePlan = (renderHeight: number, tanHalfFov: number) => {
-  const pixels =
-    (renderHeight / (2 * tanHalfFov)) *
-    Math.tan((GLARE_FIRST_SIGMA_DEG * Math.PI) / 180);
-  const level = Math.min(
-    Math.max(Math.floor(Math.log2(pixels)), 1),
-    MAX_BASE_LEVEL,
-  );
-  const passes = GLARE_WEIGHTS.map((_, i) => {
-    const at = i < FINE_PASSES ? level : level + 1;
-    const target = (pixels * 2 ** i) / 2 ** at;
-    // Halving and reading back bilinearly already spread a texel by about half a texel.
-    const before =
-      i === 0 || i === FINE_PASSES ? 0.5 : (pixels * 2 ** (i - 1)) / 2 ** at;
-    return {
-      level: at,
-      sigma: Math.sqrt(Math.max(target * target - before * before, 0.01)),
-    };
-  });
-  return { level, passes };
-};
-
 export type GlareLayouts = {
   readonly extract: GPUBindGroupLayout;
-  readonly pyramid: GPUBindGroupLayout;
+  readonly blur: GPUBindGroupLayout;
   readonly flare: GPUBindGroupLayout;
   readonly present: GPUBindGroupLayout;
 };
@@ -81,8 +49,8 @@ export const createGlareLayouts = (device: GPUDevice): GlareLayouts => {
         },
       ],
     }),
-    pyramid: device.createBindGroupLayout({
-      label: "glare-pyramid",
+    blur: device.createBindGroupLayout({
+      label: "glare-blur",
       entries: [
         ...GLARE_WEIGHTS.map((_, i) => sampled(i, compute)),
         {
@@ -149,19 +117,24 @@ export const createGlarePipelines = (
       }),
       compute: { module: traced(label, body), entryPoint: "main" },
     });
-  const pyramid = (label: string, mode: number): GPUComputePipeline =>
+  const scattered = `const GLARE_STRENGTH: f32 = ${String(GLARE_STRENGTH)};\n`;
+  const blur = (label: string, mode: number): GPUComputePipeline =>
     pipeline(
       label,
-      `const GLARE_MODE: u32 = ${String(mode)}u;\nconst GLARE_WEIGHTS = array(${GLARE_WEIGHTS.join(", ")});\n${pyramidWgsl}`,
-      layouts.pyramid,
+      `${scattered}const GLARE_MODE: u32 = ${String(mode)}u;\nconst GLARE_WEIGHTS = array(${GLARE_WEIGHTS.join(", ")});\n${blurWgsl}`,
+      layouts.blur,
     );
   return {
-    extract: pipeline("glare-extract", extractWgsl, layouts.extract),
+    extract: pipeline(
+      "glare-extract",
+      `${scattered}${extractWgsl}`,
+      layouts.extract,
+    ),
     flare: pipeline("glare-flare", flareWgsl, layouts.flare),
-    downsample: pyramid("glare-down", 0),
-    horizontal: pyramid("glare-blur-h", 1),
-    vertical: pyramid("glare-blur-v", 2),
-    combine: pyramid("glare-combine", 3),
+    downsample: blur("glare-down", 0),
+    horizontal: blur("glare-blur-h", 1),
+    vertical: blur("glare-blur-v", 2),
+    combine: blur("glare-combine", 3),
   };
 };
 
@@ -269,11 +242,7 @@ export const createGlareTargets = (
     into: GPUTexture,
     uniform: GPUBuffer,
   ): GPUBindGroup =>
-    group(layouts.pyramid, [
-      ...from.map(view),
-      view(into),
-      { buffer: uniform },
-    ]);
+    group(layouts.blur, [...from.map(view), view(into), { buffer: uniform }]);
   const single = (from: GPUTexture, into: GPUTexture, uniform: GPUBuffer) =>
     pass(
       GLARE_WEIGHTS.map(() => from),
@@ -316,18 +285,31 @@ export const createGlareTargets = (
   };
 };
 
-export const recordGlare = (
+export const writeGlarePlan = (
   device: GPUDevice,
+  targets: GlareTargets,
+  { level, passes }: GlarePlan,
+): void => {
+  const write = (index: number, at: number, sigma: number): void => {
+    const uniform = targets.uniforms[index];
+    if (uniform === undefined) throw new Error("No glare uniform");
+    const data = new ArrayBuffer(UNIFORM_BYTES);
+    new Uint32Array(data, 0, 2).set([at, level]);
+    new Float32Array(data, 8, 1).set([sigma]);
+    device.queue.writeBuffer(uniform, 0, data);
+  };
+  for (const [i, blur] of passes.entries()) write(i, blur.level, blur.sigma);
+  write(passes.length, 1, 0);
+};
+
+export const recordGlare = (
   pass: GPUComputePassEncoder,
   pipelines: GlarePipelines,
   targets: GlareTargets,
   settings: GlareSettings,
   source: number,
-  view: {
-    readonly width: number;
-    readonly height: number;
-    readonly tanHalfFov: number;
-  },
+  view: { readonly width: number; readonly height: number },
+  { level, passes }: GlarePlan,
 ): void => {
   const run = (
     pipeline: GPUComputePipeline,
@@ -342,17 +324,6 @@ export const recordGlare = (
     );
   };
   if (settings.glare) {
-    const { level, passes } = glarePlan(view.height, view.tanHalfFov);
-    const write = (index: number, at: number, sigma: number): void => {
-      const uniform = targets.uniforms[index];
-      if (uniform === undefined) throw new Error("No glare uniform");
-      const data = new ArrayBuffer(UNIFORM_BYTES);
-      new Uint32Array(data, 0, 2).set([at, level]);
-      new Float32Array(data, 8, 1).set([sigma]);
-      device.queue.writeBuffer(uniform, 0, data);
-    };
-    for (const [i, blur] of passes.entries()) write(i, blur.level, blur.sigma);
-    write(passes.length, 1, 0);
     const chain = targets.chains[level - 1];
     if (chain === undefined) throw new Error("No glare level");
     run(pipelines.extract, targets.extract(source), 1);

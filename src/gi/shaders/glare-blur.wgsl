@@ -1,6 +1,6 @@
-// Glare blurs. `GLARE_MODE` (0 halve, 1 horizontal blur, 2 vertical blur, 3 combine) and
-// `GLARE_WEIGHTS` are prepended; see `glare.ts`. `rgb` is light and `a` the share of it that
-// came from inside the frame.
+// Glare blurs. `GLARE_MODE` (0 halve, 1 horizontal blur, 2 vertical blur, 3 combine),
+// `GLARE_WEIGHTS` and `GLARE_STRENGTH` are prepended; see `glare.ts`. `rgb` is the light that
+// scatters and `a` the share of its texel that came from inside the frame.
 
 @group(1) @binding(0) var src: texture_2d<f32>;
 // Read by the combine pass alone, one per remaining Gaussian.
@@ -79,6 +79,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     result = GLARE_WEIGHTS[0] * fromLevel(src, texel, fine) + GLARE_WEIGHTS[1] * fromLevel(srcSecond, texel, fine)
       + GLARE_WEIGHTS[2] * fromLevel(srcThird, texel, fine + 1u) + GLARE_WEIGHTS[3] * fromLevel(srcFourth, texel, fine + 1u)
       + GLARE_WEIGHTS[4] * fromLevel(srcFifth, texel, fine + 1u);
+    // The source already holds the scattered share alone.
+    result = vec4f(result.rgb / GLARE_STRENGTH, result.a);
   }
   textureStore(dst, gid.xy, result);
 }
