@@ -57,6 +57,7 @@ import {
   writeGlarePlan,
 } from "@/gi/glare";
 import { glarePlan } from "@/gi/glare-plan";
+import { presentWhenMetered } from "@/gi/held-presentation";
 import {
   createReducedLightingTargets,
   type LightingSurfaces,
@@ -169,7 +170,6 @@ import {
   createUniformData,
   RESERVOIR_STRIDE_OFFSET,
   sceneFlags,
-  TONE_CURVE_BYTES,
   TONE_CURVE_OFFSET,
   UNIFORM_BYTES,
   WATER_PHASE_OFFSET,
@@ -916,8 +916,7 @@ export class GiRenderer {
   private bdpt: BdptRenderRuntime | null = null;
   private bdptInitialization: Promise<void> | null = null;
   private bdptPresentation: Promise<void> | null = null;
-  /** A rendered frame waiting for its scene's first metered curve. */
-  private heldFrame: Promise<void> | null = null;
+  private heldPresentation: Promise<void> | null = null;
   private bdptFrameActive = false;
   private bdptFrameInvalidated = false;
   private bdptCompletedFrame = false;
@@ -2755,7 +2754,7 @@ export class GiRenderer {
         );
       }
     }
-    if (this.comparisonInProgress || this.bdptPresentation !== null)
+    if (this.comparisonInProgress || this.pendingPresentation !== null)
       return completed;
     if (this.backdropOnly) return completed;
     const previousFrame = this.frame;
@@ -2763,57 +2762,21 @@ export class GiRenderer {
     return completed || this.frame !== previousFrame;
   }
 
-  private get pendingPresentation(): Promise<void> | null {
-    return this.heldFrame ?? this.bdptPresentation;
+  private get pendingPresentation(): Promise<unknown> | null {
+    const { heldPresentation, bdptPresentation } = this;
+    // Untiled BDPT has both for its first frame.
+    if (heldPresentation && bdptPresentation)
+      return Promise.all([heldPresentation, bdptPresentation]);
+    return heldPresentation ?? bdptPresentation;
   }
 
-  private async presentWhenMetered(
-    metered: Promise<void>,
-    scene: Scene,
-    targets: Targets,
-    renderedScene: SelectableScene,
-    display: (encoder: GPUCommandEncoder) => void,
-  ): Promise<void> {
-    await metered;
-    if (
-      this.destroyed ||
-      this.deviceIsLost ||
-      this.allocationFailure !== null ||
-      this.scene !== scene ||
-      this.targets !== targets ||
-      !this.settings.autoExposure
-    )
-      return;
-    const encoder = this.device.createCommandEncoder();
-    const curve = this.exposureReadback.nextToneCurve(1);
-    if (curve === null) {
-      // Black rather than the manual curve; the next frame meters again.
-      encoder
-        .beginRenderPass({
-          colorAttachments: [
-            {
-              view: this.context.getCurrentTexture().createView(),
-              loadOp: "clear",
-              storeOp: "store",
-              clearValue: { r: 0, g: 0, b: 0, a: 1 },
-            },
-          ],
-        })
-        .end();
-    } else {
-      writeToneCurve(new DataView(this.uniformData), TONE_CURVE_OFFSET, curve);
-      // Only the curve: the exposure in the uniform buffer is the meter's.
-      this.device.queue.writeBuffer(
-        this.uniformBuffer,
-        TONE_CURVE_OFFSET,
-        this.uniformData,
-        TONE_CURVE_OFFSET,
-        TONE_CURVE_BYTES,
-      );
-      display(encoder);
-    }
-    this.device.queue.submit([encoder.finish()]);
-    this.lastPresentedScene = renderedScene;
+  /** Presenting now would show the manual curve under automatic brightness. */
+  private lacksMeteredCurve(output: "present" | "headless"): boolean {
+    return (
+      output === "present" &&
+      this.settings.autoExposure &&
+      !this.exposureReadback.hasCurve
+    );
   }
 
   private renderFrameNow(
@@ -2823,21 +2786,13 @@ export class GiRenderer {
     if (
       this.destroyed ||
       this.allocationFailure !== null ||
-      this.bdptFrameActive ||
-      this.heldFrame !== null
+      this.bdptFrameActive
     )
       return;
     // A mapping in flight would leave this frame's samples uncopied, so it
     // could never be shown.
-    if (
-      output === "present" &&
-      this.settings.autoExposure &&
-      !this.exposureReadback.hasCurve &&
-      this.exposureReadback.mapping
-    )
-      return;
-    // Wall-clock interval between submissions. requestAnimationFrame paces the
-    // loop, so this reports the real (vsync- or GPU-bound) frame time rather
+    if (this.lacksMeteredCurve(output) && this.exposureReadback.mapping) return;
+    // Between submissions, so it is the vsync- or GPU-bound frame time rather
     // than the negligible command-encoding cost.
     const started = performance.now();
     if (output === "present") {
@@ -2873,11 +2828,9 @@ export class GiRenderer {
     const parity = this.parity;
     let encoder = this.device.createCommandEncoder();
     this.syncAutoExposure(encoder);
-    // Presenting now would show the manual curve under automatic brightness.
-    const held =
-      output === "present" &&
-      this.settings.autoExposure &&
-      !this.exposureReadback.hasCurve;
+    const held = this.lacksMeteredCurve(output);
+    // A held frame is drawn later, with flags its uniforms took from these.
+    const settings = this.settings;
     const tiled = this.usesTiledBdpt();
     const commands: BdptFrameSubmission[] = [];
     const probe = this.passProbe;
@@ -3071,7 +3024,7 @@ export class GiRenderer {
       encoder: GPUCommandEncoder,
       stamps: typeof timestampWrites,
     ) => {
-      if (this.settings.glare || this.settings.lensFlare) {
+      if (settings.glare || settings.lensFlare) {
         const pass = encoder.beginComputePass(stamps("glare"));
         pass.setBindGroup(0, this.sceneBindGroup);
         const glarePlanned = glarePlan(targets.height, basis.tanHalfFov);
@@ -3080,7 +3033,7 @@ export class GiRenderer {
           pass,
           this.variant.glare,
           targets.glare,
-          this.settings,
+          settings,
           reference ? 1 + parity : resolve.glareSource,
           targets,
           glarePlanned,
@@ -3088,7 +3041,7 @@ export class GiRenderer {
         pass.end();
       }
       const canvasView = this.context.getCurrentTexture().createView();
-      const filter = activeAntiAliasing(this.settings);
+      const filter = activeAntiAliasing(settings);
       const filtered =
         filter === "off" || filter === "taa"
           ? null
@@ -3186,13 +3139,32 @@ export class GiRenderer {
       this.historyFrames += 1;
       const metered = this.exposureReadback.flush();
       if (!held) return null;
-      // Its timestamps would land after the frame's were resolved, so none are taken.
-      return this.presentWhenMetered(
-        metered,
-        scene,
-        targets,
-        renderedScene,
-        (late) => recordDisplay(late, () => undefined),
+      return presentWhenMetered(
+        {
+          device: this.device,
+          context: this.context,
+          uniformBuffer: this.uniformBuffer,
+          uniformData: this.uniformData,
+        },
+        {
+          metered,
+          isCurrent: () =>
+            !this.destroyed &&
+            !this.deviceIsLost &&
+            this.allocationFailure === null &&
+            this.scene === scene &&
+            this.targets === targets &&
+            this.settings.autoExposure,
+          takeCurve: () => this.exposureReadback.nextToneCurve(1),
+          // Its timestamps would land after the frame's were resolved.
+          display: (late) => recordDisplay(late, () => undefined),
+          onPresented: () => {
+            this.lastPresentedScene = renderedScene;
+          },
+          onFailure: (error) => {
+            this.report?.(`FIRST FRAME PRESENTATION FAILED: ${String(error)}`);
+          },
+        },
       );
     };
     if (tiled && this.bdpt !== null) {
@@ -3311,8 +3283,8 @@ export class GiRenderer {
 
     const shown = commitFrame();
     if (shown !== null)
-      this.heldFrame = shown.finally(() => {
-        this.heldFrame = null;
+      this.heldPresentation = shown.finally(() => {
+        this.heldPresentation = null;
       });
   }
 
@@ -3748,7 +3720,7 @@ export class GiRenderer {
   private async captureLinearImageNow(
     composited: boolean,
   ): Promise<LinearImage | null> {
-    await this.bdptPresentation;
+    await this.pendingPresentation;
     const targets = this.targets;
     if (
       this.destroyed ||

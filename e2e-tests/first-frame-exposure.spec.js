@@ -4,7 +4,7 @@ import { decode } from "./png";
 import { requireRenderer } from "./renderer-startup";
 
 const gateMeter = () => {
-  const gate = { mode: "hold", waiting: [], drawn: 0 };
+  const gate = { mode: "hold", waiting: [], drawn: 0, computed: 0 };
   globalThis.__meter = gate;
   if (!globalThis.GPUBuffer) return;
   const map = GPUBuffer.prototype.mapAsync;
@@ -17,8 +17,14 @@ const gateMeter = () => {
       map.apply(this, args),
     );
   };
+  const compute = GPUCommandEncoder.prototype.beginComputePass;
+  GPUCommandEncoder.prototype.beginComputePass = function (...args) {
+    gate.computed += 1;
+    return compute.apply(this, args);
+  };
   const acquire = GPUCanvasContext.prototype.getCurrentTexture;
   GPUCanvasContext.prototype.getCurrentTexture = function (...args) {
+    gate.computedAtFirstDraw ??= gate.computed;
     gate.drawn += 1;
     return acquire.apply(this, args);
   };
@@ -66,6 +72,55 @@ test.describe("the first frames under automatic brightness", () => {
     expect(await drawn(page)).toBe(0);
     await release(page);
     await expect.poll(() => drawn(page)).toBeGreaterThan(0);
+  });
+
+  test("the held frame keeps the glare it was rendered with", async ({
+    page,
+  }) => {
+    await held(page);
+    const before = await page.evaluate(() => {
+      globalThis.__gi.configure({ glare: false, lensFlare: false });
+      return globalThis.__meter.computed;
+    });
+    await release(page);
+    await expect.poll(() => drawn(page)).toBeGreaterThan(0);
+    expect(
+      await page.evaluate(() => globalThis.__meter.computedAtFirstDraw),
+    ).toBe(before + 1);
+  });
+
+  test("a scene changed during the hold drops the held frame", async ({
+    page,
+  }) => {
+    const source = await page.request.get("/src/gi/scene.ts");
+    test.skip(
+      !source.headers()["content-type"]?.includes("javascript"),
+      "Development modules unavailable",
+    );
+    await held(page);
+    await page.evaluate(async () => {
+      const { buildScene } = await import("/src/gi/scene.ts");
+      globalThis.__gi.useScene(buildScene("outdoor"));
+      for (const resume of globalThis.__meter.waiting.splice(0)) resume();
+    });
+    await held(page);
+    expect(await drawn(page)).toBe(0);
+  });
+
+  test("automatic brightness switched off during the hold drops the held frame", async ({
+    page,
+  }) => {
+    await held(page);
+    const before = await page.evaluate(() => {
+      globalThis.__gi.configure({ autoExposure: false });
+      return globalThis.__meter.computed;
+    });
+    await release(page);
+    await expect.poll(() => drawn(page)).toBeGreaterThan(0);
+    // The held frame needs only its glare pass; a manual frame is rendered anew.
+    expect(
+      await page.evaluate(() => globalThis.__meter.computedAtFirstDraw),
+    ).toBeGreaterThan(before + 1);
   });
 
   test("switching automatic brightness on holds the previous picture", async ({
@@ -133,11 +188,6 @@ test.describe("the first frames under automatic brightness", () => {
     page,
   }) => {
     await held(page);
-    await page.evaluate(() => {
-      const gate = globalThis.__meter;
-      gate.mode = "fail";
-      for (const resume of gate.waiting.splice(0)) resume();
-    });
     await release(page);
     await expect.poll(() => brightest(page)).toBeGreaterThan(0);
     const manualFrom = await drawn(page);
