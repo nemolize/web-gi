@@ -124,6 +124,7 @@ const dimmed = (
   curve: ToneTable,
   samples: readonly ToneSample[],
   logs: readonly number[],
+  peak: number,
 ): ToneCurve => {
   let sum = 0;
   let weight = 0;
@@ -131,12 +132,39 @@ const dimmed = (
     sum += sample.weight * (logs[index] ?? 0);
     weight += sample.weight;
   }
-  const adapted = Math.exp(sum / weight);
-  return { ...curve, scale: dimmingScale(adapted), adapted };
+  const lwa = Math.exp(sum / weight);
+  const scale = dimmingScale(lwa);
+  const range = DISPLAY_WHITE - SCREEN_BLACK;
+  const cap = (world: number): number =>
+    SCREEN_BLACK +
+    range *
+      highlightShoulder(
+        (scale * world) / range,
+        (scale * peak) / range,
+        (scale * lwa) / range,
+      );
+  // The axis runs on until the cap reaches white, so light the meter missed is not flattened.
+  const lnMax = Math.max(curve.lnMax, Math.log(range / scale), Math.log(peak));
+  const step = (lnMax - curve.lnMin) / HISTOGRAM_BINS;
+  return {
+    lnMin: curve.lnMin,
+    lnMax,
+    scale,
+    adapted: lwa,
+    table: curve.table.map((_, edge) => {
+      const world = Math.exp(curve.lnMin + edge * step);
+      return Math.min(
+        Math.log(tableLuminanceOf(curve, world)),
+        Math.log(cap(world)),
+      );
+    }),
+  };
 };
 
 export const toneCurveOf = (
   samples: readonly ToneSample[],
+  // Brightest luminance of any pixel; the samples are cell means and lose small sources.
+  scenePeak = 0,
 ): ToneCurve | null => {
   if (samples.length === 0) return null;
   const logs = samples.map(({ luminance }) =>
@@ -153,6 +181,10 @@ export const toneCurveOf = (
     );
     histogram[bin] = (histogram[bin] ?? 0) + weight;
   }
+  const peak = Math.max(
+    Math.exp(lnMax),
+    Number.isFinite(scenePeak) ? scenePeak : 0,
+  );
   const fits = lnMax - lnMin <= LN_DISPLAY_RANGE;
   const counts = fits ? null : trimmed(histogram, lnMin, binWidth);
   if (fits) {
@@ -170,10 +202,11 @@ export const toneCurveOf = (
       },
       samples,
       logs,
+      peak,
     );
   }
   // The trim can collapse on a peaked histogram with a wide range (a dark scene around the moon).
-  // Centring the range would then black the scene out, so only the shoulder applies.
+  // Centring the range would then black the scene out, so only the cap applies.
   const shape =
     counts === null
       ? new Array<number>(HISTOGRAM_BINS + 1).fill(Math.log(DISPLAY_WHITE))
@@ -189,6 +222,7 @@ export const toneCurveOf = (
     },
     samples,
     logs,
+    peak,
   );
 };
 
@@ -210,17 +244,17 @@ const tableLuminanceOf = (
   return below < 1 ? SCREEN_BLACK + (shown - SCREEN_BLACK) * below : shown;
 };
 
-/** `peak` is the brightest luminance of any pixel of the frame shown: the shoulder's white. */
+/** `white` is the luminance the meter holds for the shoulder, never under the frame's brightest. */
 export const displayLuminanceOf = (
   curve: ToneCurve,
   world: number,
-  peak: number,
+  white: number,
 ): number => {
   const { scale, adapted } = curve;
   const range = DISPLAY_WHITE - SCREEN_BLACK;
   const shoulder = highlightShoulder(
     (scale * world) / range,
-    (scale * peak) / range,
+    (scale * white) / range,
     (scale * adapted) / range,
   );
   return Math.min(
@@ -243,7 +277,7 @@ export const intoGamut = (rgb: Rgb): Rgb => {
 };
 
 /** `rgb` in cd/m2 to linear display values. */
-export const toneMapRgb = (rgb: Rgb, curve: ToneCurve, peak: number): Rgb => {
+export const toneMapRgb = (rgb: Rgb, curve: ToneCurve, white: number): Rgb => {
   const seen: Rgb = [
     Math.max(rgb[0], 0),
     Math.max(rgb[1], 0),
@@ -252,7 +286,7 @@ export const toneMapRgb = (rgb: Rgb, curve: ToneCurve, peak: number): Rgb => {
   const y = luminanceOf(seen[0], seen[1], seen[2]);
   if (!(y > 0)) return [0, 0, 0];
   const linear = Math.max(
-    (displayLuminanceOf(curve, y, peak) - SCREEN_BLACK) /
+    (displayLuminanceOf(curve, y, white) - SCREEN_BLACK) /
       (DISPLAY_WHITE - SCREEN_BLACK),
     0,
   );

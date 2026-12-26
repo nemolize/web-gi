@@ -30,8 +30,8 @@ Gaussians sized by the screen height, 3 to 18 times weaker than an eye's at
   softness passes white before the scene's top, the rest clips. Both the
   softness of 4 times the adaptation level and the linear share are perceptual
   and design choices, not physics.
-- The display shader applies the shoulder, with the white the meter measured in
-  the same frame. The white rises at once and falls with the exposure's
+- The display shader caps the eased curve with the shoulder once more, with the
+  white the meter measured in the same frame. The white rises at once and falls with the exposure's
   brightening time constant. With the white built into the eased curve, a moon
   coming out from behind a tower was drawn with the curve of the frame without
   it: the halo around it showed as a flat disc.

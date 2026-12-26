@@ -44,6 +44,7 @@ import { installDevHooks } from "@/gi/dev-hooks";
 import {
   createExposureReadback,
   EXPOSURE_STATE_BYTES,
+  PEAK_SLOT,
 } from "@/gi/exposure-readback";
 import { readFlareStrength } from "@/gi/flare-readback";
 import {
@@ -326,8 +327,7 @@ type Binding =
 const uniformBinding: Binding = { kind: "uniform" };
 const EXPOSURE_UNIFORM_OFFSET = 176;
 const EXPOSURE_DT_OFFSET = 8;
-const EXPOSURE_PEAK_OFFSET = 12;
-/** x = exposure, y = 1 once metered, z = frame seconds. */
+const EXPOSURE_PEAK_OFFSET = PEAK_SLOT * Float32Array.BYTES_PER_ELEMENT;
 
 const readOnlyStorage: Binding = { kind: "readOnlyStorage" };
 const storageBinding: Binding = { kind: "storage" };

@@ -164,7 +164,7 @@ export const writeSkyAndBodies = (
   lane(SKY_LANES_OFFSET, 3, irradiance.x, irradiance.y, irradiance.z, visible);
 };
 
-const TONE_SHOULDER_FLOAT = TONE_RANGE_FLOATS + TONE_TABLE_FLOATS;
+const TONE_SHOULDER_FLOAT_OFFSET = TONE_RANGE_FLOATS + TONE_TABLE_FLOATS;
 
 /** `toneRange`, `toneTable` then `toneShoulder` of the uniforms; without a curve only the built flag is cleared. */
 export const writeToneCurve = (
@@ -179,9 +179,9 @@ export const writeToneCurve = (
   const floats = new Float32Array(
     view.buffer,
     view.byteOffset + offset,
-    TONE_SHOULDER_FLOAT + 2,
+    TONE_SHOULDER_FLOAT_OFFSET + 2,
   );
   floats.set([curve.lnMin, curve.lnMax, 1, 0]);
   floats.set(curve.table.slice(0, HISTOGRAM_BINS + 1), 4);
-  floats.set([curve.scale, curve.adapted], TONE_SHOULDER_FLOAT);
+  floats.set([curve.scale, curve.adapted], TONE_SHOULDER_FLOAT_OFFSET);
 };

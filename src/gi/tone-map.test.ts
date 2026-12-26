@@ -38,7 +38,7 @@ const toneCurveOf = (
   samples: readonly ToneSample[],
   framePeak = 0,
 ): Shown | null => {
-  const curve = measuredCurveOf(samples);
+  const curve = measuredCurveOf(samples, framePeak);
   if (curve === null) return null;
   const peak = Math.max(
     framePeak,
@@ -463,6 +463,40 @@ describe("easing between tone curves", () => {
         previous = shown;
       }
       expect(previous).toBeLessThan(DISPLAY_WHITE);
+    },
+  );
+
+  it.each([
+    ["moonlit night to dusk", [0.004, 0.016], [4, 40]],
+    ["dusk to a moonlit night", [4, 40], [0.004, 0.016]],
+  ])(
+    "never shows a luminance brighter or darker than both ends, %s",
+    (_, before, after) => {
+      const measured = ([low = 1, high = 1]: readonly number[]) => {
+        const curve = measuredCurveOf(
+          Array.from({ length: 401 }, (_, i) => ({
+            luminance: low * (high / low) ** (i / 400),
+            weight: 1,
+          })),
+          3780,
+        );
+        if (curve === null) throw new Error("no curve");
+        return curve;
+      };
+      const from = measured(before);
+      const to = measured(after);
+      let eased = from;
+      for (let frame = 0; frame < 120; frame++) {
+        eased = easeToneCurve(eased, to, 0.08);
+        for (const y of [0.01, 0.1, 1, 12, 100, 1000]) {
+          const ends = [shownAt(from, y, 3780), shownAt(to, y, 3780)];
+          const shown = shownAt(eased, y, 3780);
+          expect(shown).toBeLessThanOrEqual(Math.max(...ends) * 1.05);
+          expect(shown).toBeGreaterThanOrEqual(Math.min(...ends) * 0.95);
+        }
+      }
+      expect(eased.scale / to.scale).toBeCloseTo(1, 2);
+      expect(eased.adapted / to.adapted).toBeCloseTo(1, 2);
     },
   );
 
