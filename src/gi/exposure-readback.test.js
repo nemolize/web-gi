@@ -25,11 +25,12 @@ const setup = () => {
   const device = { createBuffer: () => staging };
   const encoder = { copyBufferToBuffer: vi.fn() };
   const source = {};
-  const readback = createExposureReadback(device, 1);
+  const onFailure = vi.fn();
+  const readback = createExposureReadback(device, 1, onFailure);
   const record = () => {
     readback.record(encoder, source);
   };
-  return { readback, record, staging, encoder, value, mapping };
+  return { readback, record, staging, encoder, value, mapping, onFailure };
 };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -51,18 +52,36 @@ describe("createExposureReadback", () => {
     expect(staging.mapAsync).not.toHaveBeenCalled();
   });
 
-  it("records one copy at a time until the map finishes", async () => {
+  it("copies nothing while a map is in flight", async () => {
     const { readback, record, encoder, mapping } = setup();
     record();
-    record();
-    expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(1);
     readback.flush();
+    expect(readback.mapping).toBe(true);
     record();
     expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(1);
     mapping.resolve();
     await settle();
     record();
+    expect(readback.mapping).toBe(false);
     expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(2);
+  });
+
+  it("overwrites a copy that an abandoned frame never flushed", () => {
+    const { record, encoder } = setup();
+    record();
+    record();
+    expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(2);
+  });
+
+  it("settles the flushed promise once the curve has been built", async () => {
+    const { readback, record, value, mapping } = setup();
+    value.current = new Float32Array([1, 0, 0, 0, Math.log(100), 1]);
+    record();
+    const done = readback.flush();
+    expect(readback.hasCurve).toBe(false);
+    mapping.resolve();
+    await done;
+    expect(readback.hasCurve).toBe(true);
   });
 
   it.each([Number.NaN, 0, -1, Number.POSITIVE_INFINITY])(
@@ -78,12 +97,15 @@ describe("createExposureReadback", () => {
     },
   );
 
-  it("returns to idle after a failed map and keeps the last value", async () => {
-    const { readback, record, encoder, mapping } = setup();
+  it("reports a failed map, returns to idle and keeps the last value", async () => {
+    const { readback, record, encoder, mapping, onFailure } = setup();
     record();
-    readback.flush();
-    mapping.reject(new Error("lost"));
-    await settle();
+    const done = readback.flush();
+    const failure = new Error("lost");
+    mapping.reject(failure);
+    await done;
+    expect(onFailure).toHaveBeenCalledWith(failure);
+    expect(readback.hasCurve).toBe(false);
     expect(readback.latest).toBe(1);
     record();
     expect(encoder.copyBufferToBuffer).toHaveBeenCalledTimes(2);

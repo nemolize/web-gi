@@ -57,6 +57,7 @@ import {
   writeGlarePlan,
 } from "@/gi/glare";
 import { glarePlan } from "@/gi/glare-plan";
+import { presentWhenMetered } from "@/gi/held-presentation";
 import {
   createReducedLightingTargets,
   type LightingSurfaces,
@@ -915,6 +916,7 @@ export class GiRenderer {
   private bdpt: BdptRenderRuntime | null = null;
   private bdptInitialization: Promise<void> | null = null;
   private bdptPresentation: Promise<void> | null = null;
+  private heldPresentation: Promise<void> | null = null;
   private bdptFrameActive = false;
   private bdptFrameInvalidated = false;
   private bdptCompletedFrame = false;
@@ -1040,7 +1042,14 @@ export class GiRenderer {
         GPUBufferUsage.COPY_SRC |
         GPUBufferUsage.COPY_DST,
     });
-    this.exposureReadback = createExposureReadback(device, settings.exposure);
+    this.exposureReadback = createExposureReadback(
+      device,
+      settings.exposure,
+      (error) => {
+        if (!this.destroyed && !this.deviceIsLost)
+          this.report?.(`METER READBACK FAILED: ${String(error)}`);
+      },
+    );
     this.presentUniformBindGroup = createBindGroup(
       device,
       this.layouts.presentUniform,
@@ -1975,9 +1984,10 @@ export class GiRenderer {
     const controller = new AbortController();
     this.comparisonReadinessController = controller;
     try {
-      if (this.bdptPresentation !== null) {
+      const pending = this.pendingPresentation;
+      if (pending !== null) {
         await this.waitForComparisonOperation(
-          this.bdptPresentation,
+          pending,
           controller.signal,
           performance.now() + REFERENCE_CAPTURE_TIMEOUT_MS,
           "The GPU could not finish the pending frame.",
@@ -2113,7 +2123,7 @@ export class GiRenderer {
 
   private async prepareComparisonRenderer(signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
-    await this.bdptPresentation;
+    await this.pendingPresentation;
     signal.throwIfAborted();
     const targets = this.ensureTargets();
     while (!this.destroyed && this.allocationFailure === null) {
@@ -2744,12 +2754,29 @@ export class GiRenderer {
         );
       }
     }
-    if (this.comparisonInProgress || this.bdptPresentation !== null)
+    if (this.comparisonInProgress || this.pendingPresentation !== null)
       return completed;
     if (this.backdropOnly) return completed;
     const previousFrame = this.frame;
     this.renderFrameNow(camera);
     return completed || this.frame !== previousFrame;
+  }
+
+  private get pendingPresentation(): Promise<unknown> | null {
+    const { heldPresentation, bdptPresentation } = this;
+    // Untiled BDPT has both for its first frame.
+    if (heldPresentation && bdptPresentation)
+      return Promise.all([heldPresentation, bdptPresentation]);
+    return heldPresentation ?? bdptPresentation;
+  }
+
+  /** Presenting now would show the manual curve under automatic brightness. */
+  private lacksMeteredCurve(output: "present" | "headless"): boolean {
+    return (
+      output === "present" &&
+      this.settings.autoExposure &&
+      !this.exposureReadback.hasCurve
+    );
   }
 
   private renderFrameNow(
@@ -2762,8 +2789,10 @@ export class GiRenderer {
       this.bdptFrameActive
     )
       return;
-    // Wall-clock interval between submissions. requestAnimationFrame paces the
-    // loop, so this reports the real (vsync- or GPU-bound) frame time rather
+    // A mapping in flight would leave this frame's samples uncopied, so it
+    // could never be shown.
+    if (this.lacksMeteredCurve(output) && this.exposureReadback.mapping) return;
+    // Between submissions, so it is the vsync- or GPU-bound frame time rather
     // than the negligible command-encoding cost.
     const started = performance.now();
     if (output === "present") {
@@ -2773,6 +2802,7 @@ export class GiRenderer {
     const targets = this.ensureTargets();
     if (!this.prepareBdpt(targets)) return;
     const renderedScene = this.shownScene;
+    const scene = this.scene;
     const basis = cameraBasis(camera, targets.width / targets.height);
     const taaActive =
       output === "present" && activeAntiAliasing(this.settings) === "taa";
@@ -2798,6 +2828,9 @@ export class GiRenderer {
     const parity = this.parity;
     let encoder = this.device.createCommandEncoder();
     this.syncAutoExposure(encoder);
+    const held = this.lacksMeteredCurve(output);
+    // A held frame is drawn later, with flags its uniforms took from these.
+    const settings = this.settings;
     const tiled = this.usesTiledBdpt();
     const commands: BdptFrameSubmission[] = [];
     const probe = this.passProbe;
@@ -2987,6 +3020,73 @@ export class GiRenderer {
     }
     sharedPass?.end();
 
+    const recordDisplay = (
+      encoder: GPUCommandEncoder,
+      stamps: typeof timestampWrites,
+    ) => {
+      if (settings.glare || settings.lensFlare) {
+        const pass = encoder.beginComputePass(stamps("glare"));
+        pass.setBindGroup(0, this.sceneBindGroup);
+        const glarePlanned = glarePlan(targets.height, basis.tanHalfFov);
+        writeGlarePlan(this.device, targets.glare, glarePlanned);
+        recordGlare(
+          pass,
+          this.variant.glare,
+          targets.glare,
+          settings,
+          reference ? 1 + parity : resolve.glareSource,
+          targets,
+          glarePlanned,
+        );
+        pass.end();
+      }
+      const canvasView = this.context.getCurrentTexture().createView();
+      const filter = activeAntiAliasing(settings);
+      const filtered =
+        filter === "off" || filter === "taa"
+          ? null
+          : this.antiAliasing.prepare(filter, this.targetCapacity ?? targets);
+      // Timed too: without it the per-pass total is not the frame's GPU time.
+      const presentTimestamps = stamps("present");
+      const renderPass = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: filtered?.color ?? canvasView,
+            loadOp: "clear",
+            storeOp: "store",
+            clearValue: { r: 0, g: 0, b: 0, a: 1 },
+          },
+        ],
+        ...(presentTimestamps === undefined
+          ? {}
+          : { timestampWrites: presentTimestamps.timestampWrites }),
+      });
+      if (filtered !== null) {
+        renderPass.setViewport(0, 0, targets.width, targets.height, 0, 1);
+      }
+      renderPass.setPipeline(
+        reference
+          ? this.variant.pipelines.presentReference
+          : this.variant.pipelines.presentRestir,
+      );
+      renderPass.setBindGroup(0, this.presentUniformBindGroup);
+      renderPass.setBindGroup(2, targets.glare.present);
+      renderPass.setBindGroup(
+        1,
+        reference ? at(targets.presentReference, parity) : resolve.present,
+      );
+      renderPass.draw(3);
+      renderPass.end();
+      if (filtered !== null) {
+        this.antiAliasing.record(
+          encoder,
+          filtered,
+          targets,
+          canvasView,
+          (label) => stamps(label)?.timestampWrites,
+        );
+      }
+    };
     const recordPresentation = () => {
       if (output === "present") {
         if (taaActive) {
@@ -3021,73 +3121,12 @@ export class GiRenderer {
           this.copyExposureToUniforms(encoder);
           this.exposureReadback.record(encoder, this.exposureBuffer);
         }
-        if (this.settings.glare || this.settings.lensFlare) {
-          const pass = encoder.beginComputePass(timestampWrites("glare"));
-          pass.setBindGroup(0, this.sceneBindGroup);
-          const glarePlanned = glarePlan(targets.height, basis.tanHalfFov);
-          writeGlarePlan(this.device, targets.glare, glarePlanned);
-          recordGlare(
-            pass,
-            this.variant.glare,
-            targets.glare,
-            this.settings,
-            reference ? 1 + parity : resolve.glareSource,
-            targets,
-            glarePlanned,
-          );
-          pass.end();
-        }
-        const canvasView = this.context.getCurrentTexture().createView();
-        const filter = activeAntiAliasing(this.settings);
-        const filtered =
-          filter === "off" || filter === "taa"
-            ? null
-            : this.antiAliasing.prepare(filter, this.targetCapacity ?? targets);
-        // Timed too: without it the per-pass total is not the frame's GPU time.
-        const presentTimestamps = timestampWrites("present");
-        const renderPass = encoder.beginRenderPass({
-          colorAttachments: [
-            {
-              view: filtered?.color ?? canvasView,
-              loadOp: "clear",
-              storeOp: "store",
-              clearValue: { r: 0, g: 0, b: 0, a: 1 },
-            },
-          ],
-          ...(presentTimestamps === undefined
-            ? {}
-            : { timestampWrites: presentTimestamps.timestampWrites }),
-        });
-        if (filtered !== null) {
-          renderPass.setViewport(0, 0, targets.width, targets.height, 0, 1);
-        }
-        renderPass.setPipeline(
-          reference
-            ? this.variant.pipelines.presentReference
-            : this.variant.pipelines.presentRestir,
-        );
-        renderPass.setBindGroup(0, this.presentUniformBindGroup);
-        renderPass.setBindGroup(2, targets.glare.present);
-        renderPass.setBindGroup(
-          1,
-          reference ? at(targets.presentReference, parity) : resolve.present,
-        );
-        renderPass.draw(3);
-        renderPass.end();
-        if (filtered !== null) {
-          this.antiAliasing.record(
-            encoder,
-            filtered,
-            targets,
-            canvasView,
-            (label) => timestampWrites(label)?.timestampWrites,
-          );
-        }
+        if (!held) recordDisplay(encoder, timestampWrites);
       }
     };
     if (!tiled) recordPresentation();
 
-    const commitFrame = () => {
+    const commitFrame = (): Promise<void> | null => {
       this.previousBasis = basis;
       this.taaPreviousRecorded = taaActive;
       this.previousResolution = {
@@ -3098,16 +3137,45 @@ export class GiRenderer {
       this.frame += 1;
       this.accumFrames += 1;
       this.historyFrames += 1;
-      this.exposureReadback.flush();
+      const metered = this.exposureReadback.flush();
+      if (!held) return null;
+      return presentWhenMetered(
+        {
+          device: this.device,
+          context: this.context,
+          uniformBuffer: this.uniformBuffer,
+          uniformData: this.uniformData,
+        },
+        {
+          metered,
+          isCurrent: () =>
+            !this.destroyed &&
+            !this.deviceIsLost &&
+            this.allocationFailure === null &&
+            this.scene === scene &&
+            this.targets === targets &&
+            this.settings.autoExposure,
+          takeCurve: () => this.exposureReadback.nextToneCurve(1),
+          // Its timestamps would land after the frame's were resolved.
+          display: (late) => recordDisplay(late, () => undefined),
+          onPresented: () => {
+            this.lastPresentedScene = renderedScene;
+          },
+          onFailure: (error) => {
+            this.report?.(`FIRST FRAME PRESENTATION FAILED: ${String(error)}`);
+          },
+        },
+      );
     };
     if (tiled && this.bdpt !== null) {
       commands.push({
-        label: output === "present" ? "denoise-present" : "denoise",
-        ...(output === "present" && {
-          onSubmitted: () => {
-            this.lastPresentedScene = renderedScene;
-          },
-        }),
+        label: output === "present" && !held ? "denoise-present" : "denoise",
+        ...(output === "present" &&
+          !held && {
+            onSubmitted: () => {
+              this.lastPresentedScene = renderedScene;
+            },
+          }),
         finish: () => {
           recordPresentation();
           tiledTiming?.checkpoint(encoder);
@@ -3141,7 +3209,7 @@ export class GiRenderer {
     }
 
     this.device.queue.submit([encoder.finish()]);
-    if (output === "present") this.lastPresentedScene = renderedScene;
+    if (output === "present" && !held) this.lastPresentedScene = renderedScene;
     if (output === "present" && this.usesBdpt()) {
       const sequence = ++this.bdptSubmittedFrames;
       const submittedAt = performance.now();
@@ -3213,7 +3281,11 @@ export class GiRenderer {
         });
     }
 
-    commitFrame();
+    const shown = commitFrame();
+    if (shown !== null)
+      this.heldPresentation = shown.finally(() => {
+        this.heldPresentation = null;
+      });
   }
 
   private abortComparison(message: string): void {
@@ -3226,7 +3298,7 @@ export class GiRenderer {
 
   private submitTiledFrame(
     commands: readonly BdptFrameSubmission[],
-    commit: () => void,
+    commit: () => Promise<void> | null,
     present: boolean,
     startedAt: number,
     timing?: BdptFrameTiming,
@@ -3301,7 +3373,8 @@ export class GiRenderer {
           !this.bdptFrameInvalidated;
         finished = completed;
         if (finished) {
-          commit();
+          const shown = commit();
+          if (shown !== null) await shown;
           if (present) {
             this.lastFrameMs = performance.now() - startedAt;
             this.bdptCompletedFrame = true;
@@ -3416,9 +3489,10 @@ export class GiRenderer {
     signal: AbortSignal,
     deadline: number,
   ): Promise<void> {
-    if (this.bdptPresentation !== null)
+    const pending = this.pendingPresentation;
+    if (pending !== null)
       await this.waitForComparisonOperation(
-        this.bdptPresentation,
+        pending,
         signal,
         deadline,
         "BDPT completion failed during the comparison.",
@@ -3646,7 +3720,7 @@ export class GiRenderer {
   private async captureLinearImageNow(
     composited: boolean,
   ): Promise<LinearImage | null> {
-    await this.bdptPresentation;
+    await this.pendingPresentation;
     const targets = this.targets;
     if (
       this.destroyed ||

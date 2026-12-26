@@ -39,11 +39,12 @@ test("BDPT waits for GPU completion before another frame or resize allocation", 
   await expect(page.getByRole("status")).toContainText(
     "Rendering the first frame",
   );
-  expect(await page.evaluate(() => window.__submits)).toBe(1);
+  // The first frame is submitted twice: rendering, then presenting once metered.
+  await expect.poll(() => page.evaluate(() => window.__submits)).toBe(2);
   await page.setViewportSize({ width: 460, height: 520 });
   await page.locator("canvas").dispatchEvent("wheel", { deltaY: 40 });
   await page.waitForTimeout(350);
-  expect(await page.evaluate(() => window.__submits)).toBe(1);
+  expect(await page.evaluate(() => window.__submits)).toBe(2);
   await page.evaluate(() => window.__releaseFrame());
   await expect
     .poll(() => page.evaluate(() => window.__submits), { timeout: 30_000 })

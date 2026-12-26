@@ -21,7 +21,7 @@ export const SKY_LUT_OFFSET = 304;
 
 /** Left 0 unless metered; the display shader then shows the exposed radiance linearly. */
 export const TONE_CURVE_OFFSET = SKY_LUT_OFFSET + 16 * SKY_LUT_TEXELS;
-const TONE_CURVE_BYTES = 16 * 27;
+export const TONE_CURVE_BYTES = 16 * 27;
 export const MOON_LANES_OFFSET = TONE_CURVE_OFFSET + TONE_CURVE_BYTES;
 
 export const MOON_SKY_LUT_OFFSET = MOON_LANES_OFFSET + 16 * 4;
