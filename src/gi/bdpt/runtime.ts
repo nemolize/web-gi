@@ -46,7 +46,7 @@ export const createBdptRuntime = async (
         {
           binding: 1,
           visibility: GPUShaderStage.COMPUTE,
-          storageTexture: { access: "write-only", format: "rgba16float" },
+          storageTexture: { access: "write-only", format: "rgba32float" },
         },
       ],
     });
@@ -142,7 +142,7 @@ export const createBdptSkyRuntime = async (
       {
         binding: 1,
         visibility: GPUShaderStage.COMPUTE,
-        storageTexture: { access: "write-only", format: "rgba16float" },
+        storageTexture: { access: "write-only", format: "rgba32float" },
       },
     ],
   });

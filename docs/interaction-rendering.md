@@ -86,7 +86,7 @@ the previous frame up on its own lighting grid (the previous render size divided
 by the same fraction, rounded up). Changing **Lighting resolution** itself
 still resets them.
 
-The extra textures (the lighting G-buffer copy and the upsampled image) exist
+The extra textures (the lighting G-buffer copy) exist
 only below Full, and the DI and GI reservoirs are allocated at the lighting
 grid, sized for 1/2 and shared by 1/3 and 1/4. Switching between Full and a
 reduced fraction therefore re-allocates the render targets. The render size cap

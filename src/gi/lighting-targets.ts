@@ -1,5 +1,5 @@
 // Resources that only reduced-resolution lighting uses: its own copy of the G-buffer
-// and the render-sized illumination the upsample writes.
+// and the bind groups that upsample its illumination to the render size.
 
 import {
   FINEST_REDUCED_DIVISOR,
@@ -32,6 +32,7 @@ export const createReducedLightingTargets = (
   size: RenderSize,
   render: LightingSurfaces,
   filtered: GPUTexture,
+  upsampled: GPUTexture,
 ): ReducedLightingTargets => {
   const texture = (
     label: string,
@@ -53,7 +54,6 @@ export const createReducedLightingTargets = (
     texture(`lighting-normal-${String(p)}`, "rgba16float", lighting),
   );
   const albedo = texture("lighting-albedo", "rgba8unorm", lighting);
-  const upsampled = texture("upsampled", "rgba16float", size);
   const upsampledView = upsampled.createView();
 
   const group = (
@@ -71,7 +71,7 @@ export const createReducedLightingTargets = (
     });
 
   return {
-    textures: [...depth, ...normal, albedo, upsampled],
+    textures: [...depth, ...normal, albedo],
     surfaces: { depth, normal, albedo },
     upsampled: upsampledView,
     gbuffer: parities.map((p) =>

@@ -28,7 +28,7 @@ const run = async (
   device.addEventListener("uncapturederror", onError);
   const texture = device.createTexture({
     size: [width, height],
-    format: "rgba16float",
+    format: "rgba32float",
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC,
   });
   let runtime: Awaited<ReturnType<typeof createBdptRuntime>> | undefined;
@@ -125,7 +125,7 @@ const run = async (
       pixels * 160,
       GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     );
-    const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
+    const bytesPerRow = Math.ceil((width * 16) / 256) * 256;
     const output = buffer(
       bytesPerRow * height,
       GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
@@ -248,23 +248,12 @@ const run = async (
         }
         summarize(`frame ${frame} ${label}`, radiance);
       }
-      const halves = new Uint16Array(output.getMappedRange());
+      const floats = new Float32Array(output.getMappedRange());
       const radiance: number[] = [];
       for (let y = 0; y < height; y++)
         for (let x = 0; x < width; x++)
           for (let c = 0; c < 3; c++) {
-            const bits = halves[(y * bytesPerRow) / 2 + x * 4 + c] ?? 0x7e00;
-            const exponent = (bits >> 10) & 31;
-            const fraction = bits & 1023;
-            const magnitude =
-              exponent === 31
-                ? fraction
-                  ? NaN
-                  : Infinity
-                : exponent === 0
-                  ? fraction * 2 ** -24
-                  : (1 + fraction / 1024) * 2 ** (exponent - 15);
-            radiance.push(bits & 32768 ? -magnitude : magnitude);
+            radiance.push(floats[(y * bytesPerRow) / 4 + x * 4 + c] ?? NaN);
           }
       summarize(`frame ${frame} resolve`, radiance);
       [initial, reused, output].forEach((resource) => resource.unmap());

@@ -64,6 +64,20 @@ took about 2.5 ms of a 10 ms frame and was rejected. Manual exposure, which San 
 curve and shoulder: it fixes a camera rather than adapting a viewer. Exposure is
 still metered for glare and the lens flare.
 
+## Precision of the stored radiance
+
+Twilight and moonlit radiance is about 1e-6 render units, where a half float
+has only a few steps (about 6e-8 apart) and the night gain showed each one as
+several display codes. Every target that holds unexposed radiance is therefore
+`rgba32float`. `reference[1]`, idle outside Reference PT, also serves as the raw
+illumination, the middle a-trous step and the lighting upsample, and TAA
+presents its history directly, so a 720x540 frame grows by at most 3 MiB.
+`e2e-tests/sky-precision.spec.js` compares the stored sky with its tables.
+
+Rejected: a fixed pre-scale of the stored radiance (the sun's disc, capped at
+30000 units, leaves room for about 2x), and a square-root encoding in half float
+(no extra memory or bandwidth, but every reader and writer has to apply it).
+
 ## Measured effect
 
 The figures below, up to the sun's disc section, were taken before the output
@@ -107,9 +121,6 @@ to 0.07 ms (median GPU time, `e2e-tests/bdpt-timing.spec.js`).
   absolute levels are not realistic.
 - The paper measures on 1 degree foveal samples; a cell of the meter's grid is
   only about that size, and varies with the field of view.
-- The rounding of the half-float render targets (ADR 0022) under the night
-  gain: in twilight and under a partial moon one step can span several display
-  codes, which shows as bands in the sky.
 
 ## Rejected
 
