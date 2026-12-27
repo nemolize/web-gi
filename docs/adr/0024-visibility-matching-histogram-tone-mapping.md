@@ -19,9 +19,21 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
   meter's samples weighted by the solid angle it covers. A sample is the mean
   radiance of its whole cell in the 64x64 grid, as the paper averages about one
   degree per sample.
+  - Deviation: a sample's weight is split between the two nearest bin centres,
+    not put in one bin.
 - Ceiling (eq. 7c, thresholds of table 1): a bin gets no more display range
   than keeps scene contrast from looking stronger than it would in the scene.
-- A scene that fits the display's range is scaled linearly.
+- A scene that fits the display's range is scaled linearly, centred in it.
+  - Deviation: a wider scene does not jump to the histogram. Its curve moves from
+    that linear scale, held at the darkest sample, to the histogram's as the
+    scene's log range goes from one display range to two. The width of the move
+    is this renderer's choice.
+- Stopping the trim (section 4.4): the paper stops at one tolerance, 2.5% of the
+  samples.
+  - Deviation: the curve is the mean over tolerances spread evenly from half of
+    that value up to it. With one tolerance, a sample moving a little could
+    change the number of passes, or collapse the trim, and repaint the frame.
+    The half is a numerical choice.
 - Dimming: no world luminance shows brighter than `m * L`, with
   `m = t(Lda) / t(Lwa)` (Ward 1994, as used by Ferwerda et al. 1996) and `t` the
   thresholds of table 1. `Lda` is half the display's peak. Without it the
@@ -39,8 +51,8 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
   - Combining the key with the histogram curve is this renderer's own design.
 - Where the trim of eq. 7c collapses although the range is wider than the
   display's (a peaked histogram, such as a night scene with the moon in view),
-  the scale above applies. Centring the range instead showed the whole scene
-  black.
+  the scale above applies; a tolerance that collapses adds it to the mean.
+  Centring the range instead showed the whole scene black.
 - A shoulder rolls light brighter than the adaptation level off, up to the
   brightest pixel of the frame (ADR 0025).
 - Automatic exposure spans the key over the meter's luminance limits (1.8e-4 to
@@ -107,6 +119,26 @@ pixels, over 10 frames (at rest: 627 to 705):
 
 On a 960x720 view the range did not change. The meter pass went from under 0.01
 to 0.07 ms (median GPU time, `e2e-tests/bdpt-timing.spec.js`).
+
+## Continuity in the metered samples
+
+The three cases (fits, trimmed, collapsed) did not meet, so one bright cell
+could repaint the frame, and easing over time only turned the jump into a pulse.
+`tone-map-continuity.test.ts` sweeps one bright sample over five decades and
+bounds the step of a fixed luminance's display code.
+
+Rejected, each failing that sweep: the averaged tolerance without the move from
+the linear scale (steps of 50 to 105 codes), one bin per sample (3.6 codes), and
+a single tolerance (1.8 codes).
+
+Known limits:
+
+- The averaged curve, and the mix with the linear scale, do not solve eq. 7c
+  exactly.
+- A scene somewhat wider than the display's range looks different from one that
+  takes the histogram at once, and can be darker.
+- The threshold fit of table 1, as rounded, steps by 2.7% at an adaptation of
+  0.036 cd/m2 and by 0.7% at 79 cd/m2. It is not corrected.
 
 ## Not modelled
 
