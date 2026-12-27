@@ -10,7 +10,12 @@ import {
 
 import { CameraSection } from "@/components/CameraSection";
 import { Section } from "@/components/controls";
-import { formatDayOfYear, formatHour } from "@/components/format";
+import {
+  formatDayOfYear,
+  formatHour,
+  snapToDefault,
+  unbroken,
+} from "@/components/format";
 import { NavigationSection } from "@/components/NavigationSection";
 import { Pinnable } from "@/components/Pinnable";
 import { QualitySection } from "@/components/QualitySection";
@@ -42,6 +47,12 @@ import {
   SUN_HOUR_RANGE,
   sunTimePatch,
 } from "@/gi/settings";
+
+// Safari before 17 has no popovers, and rejects the selector.
+const hasOpenPopover = (root: HTMLElement | null): boolean =>
+  typeof CSS !== "undefined" &&
+  CSS.supports("selector(:popover-open)") &&
+  root?.querySelector(":popover-open") != null;
 
 const sceneOptions = (active: SelectableScene) =>
   [
@@ -169,9 +180,17 @@ const SettingsSections = memo(
               max={LATITUDE_RANGE.max}
               step={0.1}
               format={(value) =>
-                `${Math.abs(value).toFixed(1)}° ${value < 0 ? "S" : "N"}`
+                unbroken(
+                  `${Math.abs(value).toFixed(1)}°`,
+                  value < 0 ? "S" : "N",
+                )
               }
-              onChange={(latitudeDeg) => {
+              onChange={(next) => {
+                const latitudeDeg = snapToDefault(
+                  next,
+                  defaults.latitudeDeg,
+                  0.1,
+                );
                 updateSettings(sunTimePatch(settings, { latitudeDeg }));
               }}
             />
@@ -185,9 +204,17 @@ const SettingsSections = memo(
               max={LONGITUDE_RANGE.max}
               step={0.1}
               format={(value) =>
-                `${Math.abs(value).toFixed(1)}° ${value < 0 ? "W" : "E"}`
+                unbroken(
+                  `${Math.abs(value).toFixed(1)}°`,
+                  value < 0 ? "W" : "E",
+                )
               }
-              onChange={(longitudeDeg) => {
+              onChange={(next) => {
+                const longitudeDeg = snapToDefault(
+                  next,
+                  defaults.longitudeDeg,
+                  0.1,
+                );
                 updateSettings(sunTimePatch(settings, { longitudeDeg }));
               }}
             />
@@ -230,8 +257,13 @@ const SettingsSections = memo(
               min={MOON_AGE_RANGE.min}
               max={MOON_AGE_RANGE.max}
               step={0.1}
-              format={(days) => `${days.toFixed(1)}\u00a0d`}
-              onChange={(moonAgeDays) => {
+              format={(days) => unbroken(days.toFixed(1), "d")}
+              onChange={(next) => {
+                const moonAgeDays = snapToDefault(
+                  next,
+                  defaults.moonAgeDays,
+                  0.1,
+                );
                 updateSettings({ moonAgeDays });
               }}
             />
@@ -308,7 +340,7 @@ const SettingsSections = memo(
                   min={DI_CANDIDATES_RANGE.min}
                   max={DI_CANDIDATES_RANGE.max}
                   step={1}
-                  format={(value) => `M\u00a0=\u00a0${String(value)}`}
+                  format={(value) => unbroken("M", "=", String(value))}
                   onChange={(diCandidates) => {
                     updateSettings({ diCandidates });
                   }}
@@ -428,7 +460,7 @@ const SettingsSections = memo(
               min={MAX_HISTORY_RANGE.min}
               max={MAX_HISTORY_RANGE.max}
               step={1}
-              format={(value) => `${String(value)} frames`}
+              format={(value) => unbroken(String(value), "frames")}
               onChange={(maxHistory) => {
                 updateSettings({ maxHistory });
               }}
@@ -549,6 +581,8 @@ export const ControlPanel = ({
     if (!isOpen) return;
 
     if (event.key === "Escape") {
+      // Left uncancelled, the key closes the open hint and not the panel.
+      if (hasOpenPopover(panelRef.current)) return;
       event.preventDefault();
       closePanel();
       return;

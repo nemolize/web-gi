@@ -1,6 +1,7 @@
 import { Select, Slider, Toggle } from "@nemolize/frame-ui";
 
 import { Section } from "@/components/controls";
+import { unbroken } from "@/components/format";
 import { Pinnable } from "@/components/Pinnable";
 import type { AntiAliasing, RenderSettings } from "@/gi/settings";
 import {
@@ -135,7 +136,7 @@ export const QualitySection = ({
           max={MOTION_RESTORE_DELAY_RANGE.max}
           step={50}
           disabled={motionControlsOff}
-          format={(value) => `${String(value)} ms`}
+          format={(value) => unbroken(String(value), "ms")}
           onChange={(motionRestoreDelayMs) => {
             updateSettings({ motionRestoreDelayMs });
           }}

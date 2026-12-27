@@ -29,7 +29,7 @@ export const CameraSection = ({
         checked={settings.autoExposure}
         onChange={(autoExposure) => {
           updateSettings(
-            autoExposure
+            autoExposure || !defaults.autoExposure
               ? { autoExposure }
               : {
                   autoExposure,
@@ -46,7 +46,7 @@ export const CameraSection = ({
     <Pinnable id="exposure" label="Exposure">
       <ExposureSlider
         exposure={settings.autoExposure ? meteredExposure : settings.exposure}
-        defaultExposure={defaults.exposure}
+        defaultExposure={defaults.autoExposure ? undefined : defaults.exposure}
         disabled={settings.autoExposure}
         onChange={(exposure) => {
           updateSettings({ exposure });

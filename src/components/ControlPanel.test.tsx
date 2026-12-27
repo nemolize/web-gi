@@ -16,6 +16,7 @@ import {
   LATITUDE_RANGE,
   sceneChangePatch,
 } from "@/gi/settings";
+import { defaultJoysticksVisible } from "@/utils/pointer";
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -46,7 +47,7 @@ const renderPanel = (
       resetView={vi.fn()}
       reproductionUrl={vi.fn()}
       meteredExposure={1}
-      joysticksVisible={false}
+      joysticksVisible={defaultJoysticksVisible()}
       onJoysticksVisibleChange={vi.fn()}
     />,
   );
@@ -56,29 +57,23 @@ const renderPanel = (
 describe("sun controls", () => {
   it("offers place, date and time sliders, and no angle sliders", () => {
     renderPanel();
-    const latitude = screen.getByLabelText(/Latitude/, { selector: "input" });
+    const latitude = screen.getByRole("slider", { name: /Latitude/ });
     expect(latitude).toHaveAttribute("min", String(LATITUDE_RANGE.min));
     expect(latitude).toHaveAttribute("max", String(LATITUDE_RANGE.max));
     expect(
-      screen.getByLabelText(/Longitude/, { selector: "input" }),
+      screen.getByRole("slider", { name: /Longitude/ }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /Date/ })).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/Date/, { selector: "input" }),
+      screen.getByRole("slider", { name: /Time of day/ }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText(/Time of day/, { selector: "input" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByLabelText(/Sun azimuth/, { selector: "input" }),
-    ).toBeNull();
-    expect(
-      screen.queryByLabelText(/Sun elevation/, { selector: "input" }),
-    ).toBeNull();
+    expect(screen.queryByRole("slider", { name: /Sun azimuth/ })).toBeNull();
+    expect(screen.queryByRole("slider", { name: /Sun elevation/ })).toBeNull();
   });
 
   it("moves the sun along with a moved place slider", () => {
     const updateSettings = renderPanel();
-    fireEvent.change(screen.getByLabelText(/Latitude/, { selector: "input" }), {
+    fireEvent.change(screen.getByRole("slider", { name: /Latitude/ }), {
       target: { value: "-30" },
     });
     expect(updateSettings).toHaveBeenLastCalledWith(
@@ -132,7 +127,7 @@ describe("smooth motion controls", () => {
       smoothMotion: true,
     });
     fireEvent.change(
-      screen.getByLabelText(/Resolution while moving/, { selector: "input" }),
+      screen.getByRole("slider", { name: /Resolution while moving/ }),
       {
         target: { value: "0.3" },
       },
@@ -141,7 +136,7 @@ describe("smooth motion controls", () => {
       motionResolutionScale: 0.3,
     });
     fireEvent.change(
-      screen.getByLabelText(/Wait before restoring/, { selector: "input" }),
+      screen.getByRole("slider", { name: /Wait before restoring/ }),
       {
         target: { value: "500" },
       },
@@ -154,20 +149,20 @@ describe("smooth motion controls", () => {
   it("keeps both ranges clear of the values that switch the reduction off", () => {
     renderPanel({ ...DEFAULT_SETTINGS, smoothMotion: true });
     expect(
-      screen.getByLabelText(/Resolution while moving/, { selector: "input" }),
+      screen.getByRole("slider", { name: /Resolution while moving/ }),
     ).toHaveAttribute("max", "0.95");
     expect(
-      screen.getByLabelText(/Wait before restoring/, { selector: "input" }),
+      screen.getByRole("slider", { name: /Wait before restoring/ }),
     ).toHaveAttribute("min", "50");
   });
 
   it("disables both sliders while smooth motion is off", () => {
     renderPanel({ ...DEFAULT_SETTINGS, smoothMotion: false });
     expect(
-      screen.getByLabelText(/Resolution while moving/, { selector: "input" }),
+      screen.getByRole("slider", { name: /Resolution while moving/ }),
     ).toBeDisabled();
     expect(
-      screen.getByLabelText(/Wait before restoring/, { selector: "input" }),
+      screen.getByRole("slider", { name: /Wait before restoring/ }),
     ).toBeDisabled();
   });
 });
@@ -309,8 +304,8 @@ describe("exposure control", () => {
         onJoysticksVisibleChange={vi.fn()}
       />,
     );
-    const slider = screen.getByLabelText<HTMLInputElement>(/Exposure/, {
-      selector: "input",
+    const slider = screen.getByRole<HTMLInputElement>("slider", {
+      name: /Exposure/,
     });
     expect(slider).toBeDisabled();
     expect(Number(slider.value)).toBeCloseTo(Math.log10(2.5), 2);
@@ -332,9 +327,8 @@ describe("exposure control", () => {
     expect(screen.getByText("5.0e+8")).toBeInTheDocument();
     expect(
       Number(
-        screen.getByLabelText<HTMLInputElement>(/Exposure/, {
-          selector: "input",
-        }).value,
+        screen.getByRole<HTMLInputElement>("slider", { name: /Exposure/ })
+          .value,
       ),
     ).toBeCloseTo(Math.log10(1.8e7), 2);
   });
@@ -353,9 +347,7 @@ describe("exposure control", () => {
         onJoysticksVisibleChange={vi.fn()}
       />,
     );
-    fireEvent.click(
-      screen.getByLabelText(/Automatic brightness/, { selector: "input" }),
-    );
+    fireEvent.click(screen.getByLabelText("Automatic brightness"));
     expect(updateSettings).toHaveBeenLastCalledWith({
       autoExposure: false,
       exposure: 2.5,
@@ -381,9 +373,7 @@ describe("exposure control", () => {
           onJoysticksVisibleChange={vi.fn()}
         />,
       );
-      fireEvent.click(
-        screen.getByLabelText(/Automatic brightness/, { selector: "input" }),
-      );
+      fireEvent.click(screen.getByLabelText("Automatic brightness"));
       expect(updateSettings).toHaveBeenLastCalledWith({
         autoExposure: false,
         exposure: handed,
@@ -397,7 +387,7 @@ describe("exposure control", () => {
       autoExposure: false,
       exposure: 1,
     });
-    const slider = screen.getByLabelText(/Exposure/, { selector: "input" });
+    const slider = screen.getByRole("slider", { name: /Exposure/ });
     expect(slider).toBeEnabled();
     expect(slider).toHaveAttribute("step", "0.02");
     fireEvent.change(slider, { target: { value: "2" } });
@@ -495,13 +485,13 @@ describe("terrain generation controls", () => {
     try {
       const updateSettings = renderPanel(terrainSettings);
       fireEvent.change(
-        sectionOf().getByLabelText(/Grid cells/, { selector: "input" }),
+        sectionOf().getByRole("slider", { name: /Grid cells/ }),
         {
           target: { value: "64" },
         },
       );
       fireEvent.change(
-        sectionOf().getByLabelText(/River width/, { selector: "input" }),
+        sectionOf().getByRole("slider", { name: /River width/ }),
         {
           target: { value: "2" },
         },
@@ -554,7 +544,7 @@ describe("terrain generation controls", () => {
         />,
       );
       fireEvent.change(
-        sectionOf().getByLabelText(/Grid cells/, { selector: "input" }),
+        sectionOf().getByRole("slider", { name: /Grid cells/ }),
         {
           target: { value: "64" },
         },
@@ -669,5 +659,71 @@ describe("reset to the scene's default", () => {
     expect(updateSettings).toHaveBeenLastCalledWith({
       exposure: expect.closeTo(berlin.exposure),
     });
+  });
+});
+
+describe("exposure reset", () => {
+  it("is not offered where a scene starts on automatic brightness", () => {
+    renderPanel({ ...DEFAULT_SETTINGS, autoExposure: false, exposure: 3 });
+    expect(screen.queryByRole("button", { name: "Reset Exposure" })).toBeNull();
+  });
+});
+
+describe("automatic brightness on a scene with its own exposure", () => {
+  it("keeps the exposure when it is switched off again", () => {
+    const updateSettings = renderPanel({
+      ...DEFAULT_SETTINGS,
+      ...sceneChangePatch("berlin", DEFAULT_SETTINGS),
+      autoExposure: true,
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset Automatic brightness" }),
+    );
+    expect(updateSettings).toHaveBeenLastCalledWith({ autoExposure: false });
+  });
+});
+
+describe("a default off the slider's step", () => {
+  it("is restored by dragging back to it", () => {
+    const updateSettings = renderPanel();
+    fireEvent.change(screen.getByRole("slider", { name: /Moon age/ }), {
+      target: { value: "14.8" },
+    });
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      moonAgeDays: DEFAULT_SETTINGS.moonAgeDays,
+    });
+  });
+});
+
+describe("untouched settings", () => {
+  it.each([
+    DEFAULT_SETTINGS,
+    {
+      ...DEFAULT_SETTINGS,
+      ...sceneChangePatch("generatedTerrain", DEFAULT_SETTINGS),
+    },
+  ])("offer no reset on $scene", (settings) => {
+    renderPanel(settings);
+    const resets = screen.getAllByRole("button", { name: /^Reset (?!view)/ });
+    expect(resets.length).toBeGreaterThan(20);
+    expect(
+      resets
+        .filter((button) => !button.classList.contains("invisible"))
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual([]);
+  });
+});
+
+describe("slider values", () => {
+  it("keep their unit on the same line", () => {
+    renderPanel();
+    const values = screen
+      .getAllByRole("slider")
+      .map(
+        (slider) =>
+          slider.previousElementSibling?.lastElementChild?.textContent,
+      );
+    expect(values).toContain("512\u00a0frames");
+    expect(values.filter((value) => value?.includes(" ") === true)).toEqual([]);
   });
 });

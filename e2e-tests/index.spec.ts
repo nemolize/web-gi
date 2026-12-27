@@ -479,6 +479,21 @@ test.describe("mobile controls", () => {
     isMobile: true,
   });
 
+  test("closes an open hint with Escape before the panel", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Controls" }).click();
+    const panel = page.getByRole("dialog", { name: "Rendering controls" });
+    await panel.getByRole("button", { name: "About Glare" }).press("Enter");
+    await expect(page.locator(":popover-open")).toHaveCount(1);
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator(":popover-open")).toHaveCount(0);
+    await expect(panel).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  });
+
   test("keeps the render full-screen until the controls are requested", async ({
     page,
   }) => {
