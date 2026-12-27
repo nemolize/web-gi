@@ -24,10 +24,12 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
 - Ceiling (eq. 7c, thresholds of table 1): a bin gets no more display range
   than keeps scene contrast from looking stronger than it would in the scene.
 - A scene that fits the display's range is scaled linearly, centred in it.
-  - Deviation: a wider scene does not jump to the histogram. Its curve moves from
-    that linear scale, held at the darkest sample, to the histogram's as the
-    scene's log range goes from one display range to two. The width of the move
-    is this renderer's choice.
+  - Deviation: a wider scene does not jump to the histogram. Its curve may differ
+    from the whole range squeezed evenly into the display (in shares of the
+    display's log range) by no more than the scene's log range exceeds the
+    display's, counted in display ranges. So it meets the linear scale where the
+    scene just fits, and is the histogram's own from two display ranges. The
+    bound is this renderer's design, not the paper's.
 - Stopping the trim (section 4.4): the paper stops at one tolerance, 2.5% of the
   samples.
   - Deviation: the curve is the mean over tolerances spread evenly from half of
@@ -127,16 +129,20 @@ could repaint the frame, and easing over time only turned the jump into a pulse.
 `tone-map-continuity.test.ts` sweeps one bright sample over five decades and
 bounds the step of a fixed luminance's display code.
 
-Rejected, each failing that sweep: the averaged tolerance without the move from
-the linear scale (steps of 50 to 105 codes), one bin per sample (3.6 codes), and
-a single tolerance (1.8 codes).
+Rejected, each failing that sweep: no bound against the squeezed range (steps of
+50 to 105 codes), one bin per sample (1.2 codes), and a single tolerance (1.8
+codes).
+
+Rejected, passing the sweep but not the look: a weighted mix of the histogram
+with a linear scale. Held at the darkest sample, the scale blew out the Cornell
+box's back wall; squeezed over the whole range, it left a room's window short of
+white.
 
 Known limits:
 
-- The averaged curve, and the mix with the linear scale, do not solve eq. 7c
-  exactly.
-- A scene somewhat wider than the display's range looks different from one that
-  takes the histogram at once, and can be darker.
+- The averaged and bounded curve does not solve eq. 7c exactly.
+- A scene somewhat wider than the display's range can look different from one
+  that takes the histogram at once.
 - The threshold fit of table 1, as rounded, steps by 2.7% at an adaptation of
   0.036 cd/m2 and by 0.7% at 79 cd/m2. It is not corrected.
 

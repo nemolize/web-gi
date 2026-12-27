@@ -125,7 +125,7 @@ export const histogramShapeOf = (
   lnMax: number,
 ): number[] => {
   const binWidth = (lnMax - lnMin) / HISTOGRAM_BINS;
-  const histogramShare = Math.min(
+  const allowedDeparture = Math.min(
     (lnMax - lnMin - LN_DISPLAY_RANGE) / LN_DISPLAY_RANGE,
     1,
   );
@@ -134,7 +134,11 @@ export const histogramShapeOf = (
     lnMin,
     binWidth,
   ).map((trimmed, edge) => {
-    const linear = Math.min((edge * binWidth) / LN_DISPLAY_RANGE, 1);
-    return linear + histogramShare * (trimmed - linear);
+    // The whole range squeezed into the display, which meets the fitting scene's scale.
+    const linear = edge / HISTOGRAM_BINS;
+    return Math.min(
+      Math.max(trimmed, linear - allowedDeparture),
+      linear + allowedDeparture,
+    );
   });
 };
