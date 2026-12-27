@@ -55,18 +55,41 @@ const histogramOf = (
   return histogram;
 };
 
+const trimPass = (
+  counts: readonly number[],
+  lnMin: number,
+  binWidth: number,
+): { readonly counts: number[]; readonly trimmings: number } => {
+  const total = sumOf(counts);
+  const p = cumulative(counts, total);
+  let trimmings = 0;
+  const trimmed = counts.map((count, bin) => {
+    const world = Math.exp(lnMin + (bin + 0.5) * binWidth);
+    const display =
+      DISPLAY_BLACK *
+      Math.exp(LN_DISPLAY_RANGE * (((p[bin] ?? 0) + (p[bin + 1] ?? 0)) / 2));
+    const ceiling =
+      ((thresholdAt(display) / thresholdAt(world)) * total * binWidth * world) /
+      (LN_DISPLAY_RANGE * display);
+    if (count <= ceiling) return count;
+    trimmings += count - ceiling;
+    return ceiling;
+  });
+  return { counts: trimmed, trimmings };
+};
+
 /**
- * The trimmed cumulative distribution (eq. 7c), averaged over the stopping tolerance. A tolerance
- * whose trim collapses counts as 1 at every edge, which leaves the dimming cap alone.
+ * The trimmed cumulative distribution, averaged over the stopping tolerance. A tolerance whose trim
+ * collapses counts as 1 at every edge, which leaves the dimming cap alone.
  */
 const trimmedDistribution = (
   histogram: readonly number[],
   lnMin: number,
   binWidth: number,
 ): number[] => {
-  const counts = [...histogram];
+  let counts: readonly number[] = histogram;
   const tolerance = HISTOGRAM_TOLERANCE * sumOf(counts);
-  const tolerancesBelow = (value: number): number =>
+  const shareOfTolerancesBelow = (value: number): number =>
     Math.min(
       Math.max(
         (value / tolerance - TOLERANCE_AVERAGING_FLOOR) /
@@ -76,32 +99,17 @@ const trimmedDistribution = (
       1,
     );
   const result: number[] = new Array<number>(HISTOGRAM_BINS + 1).fill(0);
+  // The share of the tolerances still trimming, always the lowest ones.
   let undecided = 1;
   for (let pass = 1; undecided > 0; pass++) {
-    const total = sumOf(counts);
-    const p = cumulative(counts, total);
-    let trimmings = 0;
-    for (const [bin, count] of counts.entries()) {
-      const world = Math.exp(lnMin + (bin + 0.5) * binWidth);
-      const display =
-        DISPLAY_BLACK *
-        Math.exp(LN_DISPLAY_RANGE * (((p[bin] ?? 0) + (p[bin + 1] ?? 0)) / 2));
-      const ceiling =
-        ((thresholdAt(display) / thresholdAt(world)) *
-          total *
-          binWidth *
-          world) /
-        (LN_DISPLAY_RANGE * display);
-      if (count > ceiling) {
-        trimmings += count - ceiling;
-        counts[bin] = ceiling;
-      }
-    }
+    const trimmed = trimPass(counts, lnMin, binWidth);
+    counts = trimmed.counts;
     const kept = sumOf(counts);
-    const notCollapsed = Math.min(undecided, tolerancesBelow(kept));
+    // The paper tests the mass before a pass; testing what it leaves keeps the average continuous.
+    const notCollapsed = Math.min(undecided, shareOfTolerancesBelow(kept));
     const stillTrimming =
       pass < MAX_TRIM_PASSES
-        ? Math.min(notCollapsed, tolerancesBelow(trimmings))
+        ? Math.min(notCollapsed, shareOfTolerancesBelow(trimmed.trimmings))
         : 0;
     const collapsed = undecided - notCollapsed;
     const converged = notCollapsed - stillTrimming;

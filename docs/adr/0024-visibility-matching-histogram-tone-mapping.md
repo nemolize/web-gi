@@ -36,6 +36,9 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
     that value up to it. With one tolerance, a sample moving a little could
     change the number of passes, or collapse the trim, and repaint the frame.
     The half is a numerical choice.
+  - Deviation: a pass collapses on the samples it leaves, not, as in the paper,
+    on those it starts with. With the paper's order the continuity sweep and
+    the window test failed, so some frames collapse here that did not before.
 - Dimming: no world luminance shows brighter than `m * L`, with
   `m = t(Lda) / t(Lwa)` (Ward 1994, as used by Ferwerda et al. 1996) and `t` the
   thresholds of table 1. `Lda` is half the display's peak. Without it the
@@ -53,7 +56,8 @@ The display curve is the histogram adjustment of Larson, Rushmeier and Piatko
   - Combining the key with the histogram curve is this renderer's own design.
 - Where the trim of eq. 7c collapses although the range is wider than the
   display's (a peaked histogram, such as a night scene with the moon in view),
-  the scale above applies; a tolerance that collapses adds it to the mean.
+  the scale above applies. A tolerance that collapses enters the mean as display
+  white at every luminance, and the scale then caps the result.
   Centring the range instead showed the whole scene black.
 - A shoulder rolls light brighter than the adaptation level off, up to the
   brightest pixel of the frame (ADR 0025).
@@ -141,8 +145,13 @@ white.
 Known limits:
 
 - The averaged and bounded curve does not solve eq. 7c exactly.
-- A scene somewhat wider than the display's range can look different from one
-  that takes the histogram at once.
+- A scene somewhat wider than the display's range can look very different from
+  before. With 4095 meter cells of 280 to 320 cd/m2 and one 50 times brighter
+  than the darkest, a 300 cd/m2 surface shows at display code 65, against 192.
+- The sweep's bounds hold on its four frames, not on every frame: over a 10 to
+  60 cd/m2 base the largest step is 3.9 codes at 4000 steps, and 2.0 at 8000.
+- A collapse is spread over only half the tolerance, so a few cells entering or
+  leaving the frame can still change its brightness quickly.
 - The threshold fit of table 1, as rounded, steps by 2.7% at an adaptation of
   0.036 cd/m2 and by 0.7% at 79 cd/m2. It is not corrected.
 
