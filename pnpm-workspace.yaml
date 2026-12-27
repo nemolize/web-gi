@@ -8,4 +8,4 @@ allowBuilds:
   sharp: true
   workerd: true
 minimumReleaseAgeExclude:
-  - '@nemolize/frame-ui@0.1.1'
+  - '@nemolize/frame-ui@0.3.0'

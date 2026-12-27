@@ -31,7 +31,7 @@ test("exposes the ReSTIR stages as independent toggles", async ({ page }) => {
 
   const spatialReuse = page
     .getByRole("region", { name: "Indirect light (ReSTIR GI)" })
-    .getByLabel("Spatial reuse");
+    .getByLabel("Spatial reuse", { exact: true });
 
   await expect(page.getByRole("radio", { name: "ReSTIR" })).toHaveAttribute(
     "aria-checked",
@@ -42,7 +42,9 @@ test("exposes the ReSTIR stages as independent toggles", async ({ page }) => {
   // Denoised path tracing bypasses resampling but keeps the shared filter.
   await page.getByRole("radio", { name: "Denoised PT" }).click();
   await expect(spatialReuse).toBeDisabled();
-  await expect(page.getByLabel("À-trous filter")).toBeEnabled();
+  await expect(
+    page.getByLabel("À-trous filter", { exact: true }),
+  ).toBeEnabled();
 
   // Reference path tracing bypasses both resampling and filtering.
   await page.getByRole("radio", { name: "Reference PT" }).click();
@@ -50,7 +52,9 @@ test("exposes the ReSTIR stages as independent toggles", async ({ page }) => {
     page.getByRole("radio", { name: "Reference PT" }),
   ).toHaveAttribute("aria-checked", "true");
   await expect(spatialReuse).toBeDisabled();
-  await expect(page.getByLabel("À-trous filter")).toBeDisabled();
+  await expect(
+    page.getByLabel("À-trous filter", { exact: true }),
+  ).toBeDisabled();
 
   await page.getByRole("radio", { name: "ReSTIR" }).click();
   await expect(spatialReuse).toBeEnabled();
@@ -67,10 +71,16 @@ test("loads the heavy benchmark preset from a short query", async ({
   await expect(
     page.locator("#render-controls").getByLabel("Scene"),
   ).toHaveValue("manyLights");
-  await expect(page.getByLabel("RIS candidates")).toHaveValue("32");
-  await expect(page.getByLabel("Spatial neighbours")).toHaveValue("8");
-  await expect(page.getByLabel("Bounces")).toHaveValue("6");
-  await expect(page.getByLabel("Resolution scale")).toHaveValue("0.75");
+  await expect(page.getByLabel("RIS candidates", { exact: true })).toHaveValue(
+    "32",
+  );
+  await expect(
+    page.getByLabel("Spatial neighbours", { exact: true }),
+  ).toHaveValue("8");
+  await expect(page.getByLabel("Bounces", { exact: true })).toHaveValue("6");
+  await expect(
+    page.getByLabel("Resolution scale", { exact: true }),
+  ).toHaveValue("0.75");
 });
 
 test("starts an automatic comparison from the reference renderer", async ({
@@ -84,7 +94,7 @@ test("starts an automatic comparison from the reference renderer", async ({
   await expect(
     page.locator("#render-controls").getByLabel("Scene"),
   ).toHaveValue("manyLights");
-  await expect(page.getByLabel("Bounces")).toHaveValue("6");
+  await expect(page.getByLabel("Bounces", { exact: true })).toHaveValue("6");
 });
 
 test("restores the Generated terrain controls from a direct link", async ({
@@ -145,30 +155,41 @@ test("loads the paired comparison matrix from one preset", async ({ page }) => {
   await expect(
     page.getByRole("radio", { name: "Reference PT" }),
   ).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByLabel("RIS candidates")).toHaveValue("32");
-  await expect(page.getByLabel("Spatial neighbours")).toHaveValue("8");
-  await expect(page.getByLabel("Bounces")).toHaveValue("6");
+  await expect(page.getByLabel("RIS candidates", { exact: true })).toHaveValue(
+    "32",
+  );
+  await expect(
+    page.getByLabel("Spatial neighbours", { exact: true }),
+  ).toHaveValue("8");
+  await expect(page.getByLabel("Bounces", { exact: true })).toHaveValue("6");
 });
 
 test("preserves the extended DI candidate budget in comparison controls", async ({
   page,
 }) => {
   await page.goto("/?preset=probe&candidates=128");
-  await expect(page.getByLabel("RIS candidates")).toHaveValue("128");
-  await expect(page.getByLabel("RIS candidates")).toHaveAttribute("max", "128");
-  await expect(page.getByLabel("Bounces")).toHaveValue("6");
+  await expect(page.getByLabel("RIS candidates", { exact: true })).toHaveValue(
+    "128",
+  );
+  await expect(
+    page.getByLabel("RIS candidates", { exact: true }),
+  ).toHaveAttribute("max", "128");
+  await expect(page.getByLabel("Bounces", { exact: true })).toHaveValue("6");
 });
 
 test("preserves the extended spatial budget in comparison controls", async ({
   page,
 }) => {
   await page.goto("/?preset=probe&samples=32");
-  await expect(page.getByLabel("Spatial neighbours")).toHaveValue("32");
-  await expect(page.getByLabel("Spatial neighbours")).toHaveAttribute(
-    "max",
+  await expect(
+    page.getByLabel("Spatial neighbours", { exact: true }),
+  ).toHaveValue("32");
+  await expect(
+    page.getByLabel("Spatial neighbours", { exact: true }),
+  ).toHaveAttribute("max", "32");
+  await expect(page.getByLabel("RIS candidates", { exact: true })).toHaveValue(
     "32",
   );
-  await expect(page.getByLabel("RIS candidates")).toHaveValue("32");
 });
 
 test("renders finite output at the extended spatial budget when WebGPU is available", async ({
@@ -181,8 +202,10 @@ test("renders finite output at the extended spatial budget when WebGPU is availa
   await page.goto("/?preset=heavy");
   const accumulated = page.getByTestId("stat-accumulated");
   await requireRenderer(page);
-  await page.getByLabel("Spatial neighbours").fill("32");
-  await expect(page.getByLabel("Spatial neighbours")).toHaveValue("32");
+  await page.getByLabel("Spatial neighbours", { exact: true }).fill("32");
+  await expect(
+    page.getByLabel("Spatial neighbours", { exact: true }),
+  ).toHaveValue("32");
   await waitForAccumulatedFrames(accumulated, 30);
   const output = await page.evaluate(async () => {
     const hooks: unknown = Reflect.get(globalThis, "__gi");
@@ -212,9 +235,14 @@ test("preserves the extended bounce budget in comparison controls", async ({
   page,
 }) => {
   await page.goto("/?preset=probe&bounces=12");
-  await expect(page.getByLabel("Bounces")).toHaveValue("12");
-  await expect(page.getByLabel("Bounces")).toHaveAttribute("max", "12");
-  await expect(page.getByLabel("RIS candidates")).toHaveValue("32");
+  await expect(page.getByLabel("Bounces", { exact: true })).toHaveValue("12");
+  await expect(page.getByLabel("Bounces", { exact: true })).toHaveAttribute(
+    "max",
+    "12",
+  );
+  await expect(page.getByLabel("RIS candidates", { exact: true })).toHaveValue(
+    "32",
+  );
 });
 
 test("renders finite glass-shape output when WebGPU is available", async ({
@@ -551,7 +579,9 @@ test.describe("mobile controls", () => {
     await expect(page.locator("#render-controls")).not.toBeVisible();
 
     await controlsButton.click();
-    const resolutionScale = page.getByLabel("Resolution scale");
+    const resolutionScale = page.getByLabel("Resolution scale", {
+      exact: true,
+    });
     await resolutionScale.focus();
     await page.setViewportSize({ width: 1024, height: 844 });
     await expect(resolutionScale).toBeFocused();

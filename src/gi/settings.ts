@@ -268,6 +268,17 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   ...DEFAULT_SCENE_CONTROLS,
 };
 
+export const sceneDefaultSettings = (
+  scene: SelectableScene,
+): RenderSettings => {
+  const exposure = SCENE_EXPOSURES[scene];
+  return {
+    ...DEFAULT_SETTINGS,
+    ...SCENE_SUN_TIMES[scene],
+    ...(exposure === undefined ? {} : { autoExposure: false, exposure }),
+  };
+};
+
 const HEAVY_SETTINGS: Partial<RenderSettings> = {
   scene: "manyLights",
   diCandidates: 32,

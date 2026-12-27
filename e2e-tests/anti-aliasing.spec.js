@@ -110,7 +110,7 @@ test.describe("display anti-aliasing", () => {
   test("the selector is disabled in Reference mode and keeps its choice", async ({
     page,
   }) => {
-    const select = page.getByLabel("Anti-aliasing");
+    const select = page.getByLabel("Anti-aliasing", { exact: true });
     await select.selectOption("smaa");
     await page
       .getByRole("radio", { name: "Reference PT", exact: true })

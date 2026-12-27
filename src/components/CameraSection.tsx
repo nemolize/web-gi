@@ -9,12 +9,14 @@ import { EXPOSURE_RANGE, LENS_FLARE_BLADES } from "@/gi/settings";
 
 type CameraSectionProps = {
   readonly settings: RenderSettings;
+  readonly defaults: RenderSettings;
   readonly updateSettings: (patch: Partial<RenderSettings>) => void;
   readonly meteredExposure: number;
 };
 
 export const CameraSection = ({
   settings,
+  defaults,
   updateSettings,
   meteredExposure,
 }: CameraSectionProps) => (
@@ -22,6 +24,8 @@ export const CameraSection = ({
     <Pinnable id="autoExposure" label="Automatic brightness">
       <Toggle
         label="Automatic brightness"
+        hint="The exposure slider shows the automatic value while automatic brightness is on."
+        defaultValue={defaults.autoExposure}
         checked={settings.autoExposure}
         onChange={(autoExposure) => {
           updateSettings(
@@ -39,13 +43,10 @@ export const CameraSection = ({
         }}
       />
     </Pinnable>
-    <p className="text-xs text-neutral-400">
-      The exposure slider shows the automatic value while automatic brightness
-      is on.
-    </p>
     <Pinnable id="exposure" label="Exposure">
       <ExposureSlider
         exposure={settings.autoExposure ? meteredExposure : settings.exposure}
+        defaultExposure={defaults.exposure}
         disabled={settings.autoExposure}
         onChange={(exposure) => {
           updateSettings({ exposure });
@@ -55,6 +56,8 @@ export const CameraSection = ({
     <Pinnable id="glare" label="Glare">
       <Toggle
         label="Glare"
+        hint="Changes only how the image is shown, not the light that is computed."
+        defaultValue={defaults.glare}
         checked={settings.glare}
         onChange={(glare) => {
           updateSettings({ glare });
@@ -64,6 +67,8 @@ export const CameraSection = ({
     <Pinnable id="lensFlare" label="Lens flare">
       <Toggle
         label="Lens flare"
+        hint="Changes only how the image is shown, not the light that is computed."
+        defaultValue={defaults.lensFlare}
         checked={settings.lensFlare}
         onChange={(lensFlare) => {
           updateSettings({ lensFlare });
@@ -73,6 +78,7 @@ export const CameraSection = ({
     <Pinnable id="lensFlareBlades" label="Lens flare aperture">
       <Select<string>
         label="Lens flare aperture"
+        defaultValue={String(defaults.lensFlareBlades)}
         value={String(settings.lensFlareBlades)}
         disabled={!settings.lensFlare}
         options={LENS_FLARE_BLADES.map((blades) => ({
@@ -89,9 +95,5 @@ export const CameraSection = ({
         }}
       />
     </Pinnable>
-    <p className="text-xs text-neutral-400">
-      Glare and lens flare change only how the image is shown, not the light
-      that is computed.
-    </p>
   </Section>
 );

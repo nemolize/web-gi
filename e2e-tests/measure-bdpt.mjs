@@ -111,15 +111,17 @@ try {
       .locator("#render-controls")
       .getByLabel("Scene", { exact: true })
       .selectOption(scene);
-    await page.getByLabel("Spatial neighbours").fill(samples);
-    await page.getByLabel("Bounces").fill(bounces);
+    await page.getByLabel("Spatial neighbours", { exact: true }).fill(samples);
+    await page.getByLabel("Bounces", { exact: true }).fill(bounces);
     const effectiveSettings = {
       scene: await page
         .locator("#render-controls")
         .getByLabel("Scene", { exact: true })
         .inputValue(),
-      samples: await page.getByLabel("Spatial neighbours").inputValue(),
-      bounces: await page.getByLabel("Bounces").inputValue(),
+      samples: await page
+        .getByLabel("Spatial neighbours", { exact: true })
+        .inputValue(),
+      bounces: await page.getByLabel("Bounces", { exact: true }).inputValue(),
     };
     if (
       effectiveSettings.scene !== scene ||

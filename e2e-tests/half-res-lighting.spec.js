@@ -27,7 +27,9 @@ const compare = (page, a, b) =>
   );
 
 const lightingResolution = (page, divisor) =>
-  page.getByLabel("Lighting resolution").selectOption(String(divisor));
+  page
+    .getByLabel("Lighting resolution", { exact: true })
+    .selectOption(String(divisor));
 
 for (const [mode, divisor] of [
   ["ReSTIR", 2],
@@ -47,7 +49,7 @@ for (const [mode, divisor] of [
     await page.goto("/");
     await requireRenderer(page, { minFrames: 1 });
     await page.getByRole("radio", { name: mode, exact: true }).click();
-    await page.getByLabel("Smooth camera motion").uncheck();
+    await page.getByLabel("Smooth camera motion", { exact: true }).uncheck();
     await lightingResolution(page, 1);
     const full = await settledCapture(page);
 
@@ -74,7 +76,9 @@ test("reduced lighting survives the motion size switch and restore", async ({
   });
   await page.goto("/");
   await requireRenderer(page, { minFrames: 1 });
-  await expect(page.getByLabel("Smooth camera motion")).toBeChecked();
+  await expect(
+    page.getByLabel("Smooth camera motion", { exact: true }),
+  ).toBeChecked();
   const before = await settledCapture(page);
 
   const moved = await page.evaluate(async () => {

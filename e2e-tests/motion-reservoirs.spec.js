@@ -14,8 +14,10 @@ const MAX_MEAN_ABSOLUTE = 0.013;
 const MIN_REUSED_SHARE = 0.5;
 
 const moveCameraAndSettle = async (page, smooth, divisor) => {
-  await page.getByLabel("Lighting resolution").selectOption(String(divisor));
-  const label = page.getByLabel("Smooth camera motion");
+  await page
+    .getByLabel("Lighting resolution", { exact: true })
+    .selectOption(String(divisor));
+  const label = page.getByLabel("Smooth camera motion", { exact: true });
   if (smooth) await label.check();
   else await label.uncheck();
   await page.getByRole("radio", { name: "ReSTIR", exact: true }).click();

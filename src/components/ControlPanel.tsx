@@ -1,4 +1,4 @@
-import { Segmented, Select, Slider, Toggle } from "@nemolize/frame-ui";
+import { Hint, Segmented, Select, Slider, Toggle } from "@nemolize/frame-ui";
 import { X } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -35,6 +35,7 @@ import {
   MAX_BOUNCES_RANGE,
   MAX_HISTORY_RANGE,
   sceneChangePatch,
+  sceneDefaultSettings,
   SPATIAL_RADIUS_RANGE,
   SPATIAL_SAMPLES_RANGE,
   SUN_DAY_RANGE,
@@ -98,6 +99,7 @@ const SettingsSections = memo(
     const restir = settings.mode === "restir";
     const bdpt = restir && settings.restirMethod === "bdpt";
     const denoised = settings.mode !== "reference";
+    const defaults = sceneDefaultSettings(settings.scene);
 
     return (
       <>
@@ -105,6 +107,7 @@ const SettingsSections = memo(
           <Pinnable id="mode" label="Mode">
             <Segmented<RenderMode>
               label="Mode"
+              defaultValue={defaults.mode}
               value={settings.mode}
               options={[
                 { value: "restir", label: "ReSTIR" },
@@ -120,6 +123,7 @@ const SettingsSections = memo(
             <Pinnable id="restirMethod" label="ReSTIR method">
               <Select<RestirMethod>
                 label="ReSTIR method"
+                defaultValue={defaults.restirMethod}
                 value={settings.restirMethod}
                 options={[
                   { value: "gi", label: "ReSTIR" },
@@ -159,6 +163,7 @@ const SettingsSections = memo(
           <Pinnable id="latitude" label="Latitude">
             <Slider
               label="Latitude"
+              defaultValue={defaults.latitudeDeg}
               value={settings.latitudeDeg}
               min={LATITUDE_RANGE.min}
               max={LATITUDE_RANGE.max}
@@ -174,6 +179,7 @@ const SettingsSections = memo(
           <Pinnable id="longitude" label="Longitude">
             <Slider
               label="Longitude"
+              defaultValue={defaults.longitudeDeg}
               value={settings.longitudeDeg}
               min={LONGITUDE_RANGE.min}
               max={LONGITUDE_RANGE.max}
@@ -189,6 +195,7 @@ const SettingsSections = memo(
           <Pinnable id="date" label="Date">
             <Slider
               label="Date"
+              defaultValue={defaults.sunDayOfYear}
               value={settings.sunDayOfYear}
               min={SUN_DAY_RANGE.min}
               max={SUN_DAY_RANGE.max}
@@ -202,6 +209,8 @@ const SettingsSections = memo(
           <Pinnable id="sunHour" label="Time of day">
             <Slider
               label="Time of day"
+              hint="The clock is that of the time zone nearest the longitude."
+              defaultValue={defaults.sunHour}
               value={settings.sunHour}
               min={SUN_HOUR_RANGE.min}
               max={SUN_HOUR_RANGE.max}
@@ -215,28 +224,31 @@ const SettingsSections = memo(
           <Pinnable id="moonAge" label="Moon age">
             <Slider
               label="Moon age"
+              hint={`The moon is drawn whenever it is up, and lights the scene after dark. Its age counts days since new moon (about ${FULL_MOON_AGE_DAYS.toFixed(1)} is full).`}
+              defaultValue={defaults.moonAgeDays}
               value={settings.moonAgeDays}
               min={MOON_AGE_RANGE.min}
               max={MOON_AGE_RANGE.max}
               step={0.1}
-              format={(days) => `${days.toFixed(1)} d`}
+              format={(days) => `${days.toFixed(1)}\u00a0d`}
               onChange={(moonAgeDays) => {
                 updateSettings({ moonAgeDays });
               }}
             />
           </Pinnable>
-          <p className="text-xs text-neutral-400">
-            Only scenes with a sun respond. The clock is that of the time zone
-            nearest the longitude. The sun is drawn at its true size, about half
-            a degree across; the glare makes it easy to find. Sunlight through
-            glass casts no caustics. The moon is drawn whenever it is up, and
-            lights the scene after dark; its age counts days since new moon
-            (about {FULL_MOON_AGE_DAYS.toFixed(1)} is full).
-          </p>
+          <div className="flex items-center gap-2 text-xs text-neutral-400">
+            <p>Only scenes with a sun respond.</p>
+            <Hint label="About the sun">
+              The sun is drawn at its true size, about half a degree across; the
+              glare makes it easy to find. Sunlight through glass casts no
+              caustics.
+            </Hint>
+          </div>
         </Section>
 
         <CameraSection
           settings={settings}
+          defaults={defaults}
           updateSettings={updateSettings}
           meteredExposure={meteredExposure}
         />
@@ -248,6 +260,7 @@ const SettingsSections = memo(
           <Pinnable id="diEnabled" label="Enabled" group="Direct light">
             <Toggle
               label="Enabled"
+              defaultValue={defaults.diEnabled}
               checked={settings.diEnabled}
               disabled={!restir}
               onChange={(diEnabled) => {
@@ -264,6 +277,7 @@ const SettingsSections = memo(
               >
                 <Toggle
                   label="Temporal reuse"
+                  defaultValue={defaults.diTemporal}
                   checked={settings.diTemporal}
                   disabled={!restir || !settings.diEnabled}
                   onChange={(diTemporal) => {
@@ -278,6 +292,7 @@ const SettingsSections = memo(
               >
                 <Toggle
                   label="Spatial reuse"
+                  defaultValue={defaults.diSpatial}
                   checked={settings.diSpatial}
                   disabled={!restir || !settings.diEnabled}
                   onChange={(diSpatial) => {
@@ -288,11 +303,12 @@ const SettingsSections = memo(
               <Pinnable id="diCandidates" label="RIS candidates">
                 <Slider
                   label="RIS candidates"
+                  defaultValue={defaults.diCandidates}
                   value={settings.diCandidates}
                   min={DI_CANDIDATES_RANGE.min}
                   max={DI_CANDIDATES_RANGE.max}
                   step={1}
-                  format={(value) => `M = ${String(value)}`}
+                  format={(value) => `M\u00a0=\u00a0${String(value)}`}
                   onChange={(diCandidates) => {
                     updateSettings({ diCandidates });
                   }}
@@ -311,6 +327,7 @@ const SettingsSections = memo(
           <Pinnable id="giEnabled" label="Enabled" group="Indirect light">
             <Toggle
               label="Enabled"
+              defaultValue={defaults.giEnabled}
               checked={settings.giEnabled}
               disabled={!restir}
               onChange={(giEnabled) => {
@@ -325,6 +342,7 @@ const SettingsSections = memo(
           >
             <Toggle
               label="Temporal reuse"
+              defaultValue={defaults.giTemporal}
               checked={settings.giTemporal}
               disabled={!restir || (!bdpt && !settings.giEnabled)}
               onChange={(giTemporal) => {
@@ -335,6 +353,7 @@ const SettingsSections = memo(
           <Pinnable id="giSpatial" label="Spatial reuse" group="Indirect light">
             <Toggle
               label="Spatial reuse"
+              defaultValue={defaults.giSpatial}
               checked={settings.giSpatial}
               disabled={!restir || (!bdpt && !settings.giEnabled)}
               onChange={(giSpatial) => {
@@ -345,6 +364,7 @@ const SettingsSections = memo(
           <Pinnable id="maxBounces" label="Bounces">
             <Slider
               label="Bounces"
+              defaultValue={defaults.maxBounces}
               value={settings.maxBounces}
               min={MAX_BOUNCES_RANGE.min}
               max={MAX_BOUNCES_RANGE.max}
@@ -361,6 +381,7 @@ const SettingsSections = memo(
           <Pinnable id="spatialSamples" label="Spatial neighbours">
             <Slider
               label="Spatial neighbours"
+              defaultValue={defaults.spatialSamples}
               value={settings.spatialSamples}
               min={SPATIAL_SAMPLES_RANGE.min}
               max={SPATIAL_SAMPLES_RANGE.max}
@@ -374,6 +395,7 @@ const SettingsSections = memo(
           <Pinnable id="spatialRadius" label="Spatial radius (world)">
             <Slider
               label="Spatial radius (world)"
+              defaultValue={defaults.spatialRadius}
               value={settings.spatialRadius}
               min={SPATIAL_RADIUS_RANGE.min}
               max={SPATIAL_RADIUS_RANGE.max}
@@ -387,6 +409,7 @@ const SettingsSections = memo(
           <Pinnable id="atrousTangentSigma" label="A-trous falloff (world)">
             <Slider
               label="A-trous falloff (world)"
+              defaultValue={defaults.atrousTangentSigma}
               value={settings.atrousTangentSigma}
               min={ATROUS_TANGENT_SIGMA_RANGE.min}
               max={ATROUS_TANGENT_SIGMA_RANGE.max}
@@ -400,6 +423,7 @@ const SettingsSections = memo(
           <Pinnable id="maxHistory" label="Accumulation window">
             <Slider
               label="Accumulation window"
+              defaultValue={defaults.maxHistory}
               value={settings.maxHistory}
               min={MAX_HISTORY_RANGE.min}
               max={MAX_HISTORY_RANGE.max}
@@ -413,6 +437,7 @@ const SettingsSections = memo(
           <Pinnable id="denoise" label="À-trous filter">
             <Toggle
               label="À-trous filter"
+              defaultValue={defaults.denoise}
               checked={settings.denoise}
               disabled={!denoised}
               onChange={(denoise) => {
@@ -422,7 +447,11 @@ const SettingsSections = memo(
           </Pinnable>
         </Section>
 
-        <QualitySection settings={settings} updateSettings={updateSettings} />
+        <QualitySection
+          settings={settings}
+          defaults={defaults}
+          updateSettings={updateSettings}
+        />
 
         <NavigationSection
           resetView={resetView}

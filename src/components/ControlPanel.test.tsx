@@ -56,19 +56,29 @@ const renderPanel = (
 describe("sun controls", () => {
   it("offers place, date and time sliders, and no angle sliders", () => {
     renderPanel();
-    const latitude = screen.getByLabelText(/Latitude/);
+    const latitude = screen.getByLabelText(/Latitude/, { selector: "input" });
     expect(latitude).toHaveAttribute("min", String(LATITUDE_RANGE.min));
     expect(latitude).toHaveAttribute("max", String(LATITUDE_RANGE.max));
-    expect(screen.getByLabelText(/Longitude/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Date/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Time of day/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Sun azimuth/)).toBeNull();
-    expect(screen.queryByLabelText(/Sun elevation/)).toBeNull();
+    expect(
+      screen.getByLabelText(/Longitude/, { selector: "input" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/Date/, { selector: "input" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/Time of day/, { selector: "input" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/Sun azimuth/, { selector: "input" }),
+    ).toBeNull();
+    expect(
+      screen.queryByLabelText(/Sun elevation/, { selector: "input" }),
+    ).toBeNull();
   });
 
   it("moves the sun along with a moved place slider", () => {
     const updateSettings = renderPanel();
-    fireEvent.change(screen.getByLabelText(/Latitude/), {
+    fireEvent.change(screen.getByLabelText(/Latitude/, { selector: "input" }), {
       target: { value: "-30" },
     });
     expect(updateSettings).toHaveBeenLastCalledWith(
@@ -121,15 +131,21 @@ describe("smooth motion controls", () => {
       ...DEFAULT_SETTINGS,
       smoothMotion: true,
     });
-    fireEvent.change(screen.getByLabelText(/Resolution while moving/), {
-      target: { value: "0.3" },
-    });
+    fireEvent.change(
+      screen.getByLabelText(/Resolution while moving/, { selector: "input" }),
+      {
+        target: { value: "0.3" },
+      },
+    );
     expect(updateSettings).toHaveBeenLastCalledWith({
       motionResolutionScale: 0.3,
     });
-    fireEvent.change(screen.getByLabelText(/Wait before restoring/), {
-      target: { value: "500" },
-    });
+    fireEvent.change(
+      screen.getByLabelText(/Wait before restoring/, { selector: "input" }),
+      {
+        target: { value: "500" },
+      },
+    );
     expect(updateSettings).toHaveBeenLastCalledWith({
       motionRestoreDelayMs: 500,
     });
@@ -137,20 +153,22 @@ describe("smooth motion controls", () => {
 
   it("keeps both ranges clear of the values that switch the reduction off", () => {
     renderPanel({ ...DEFAULT_SETTINGS, smoothMotion: true });
-    expect(screen.getByLabelText(/Resolution while moving/)).toHaveAttribute(
-      "max",
-      "0.95",
-    );
-    expect(screen.getByLabelText(/Wait before restoring/)).toHaveAttribute(
-      "min",
-      "50",
-    );
+    expect(
+      screen.getByLabelText(/Resolution while moving/, { selector: "input" }),
+    ).toHaveAttribute("max", "0.95");
+    expect(
+      screen.getByLabelText(/Wait before restoring/, { selector: "input" }),
+    ).toHaveAttribute("min", "50");
   });
 
   it("disables both sliders while smooth motion is off", () => {
     renderPanel({ ...DEFAULT_SETTINGS, smoothMotion: false });
-    expect(screen.getByLabelText(/Resolution while moving/)).toBeDisabled();
-    expect(screen.getByLabelText(/Wait before restoring/)).toBeDisabled();
+    expect(
+      screen.getByLabelText(/Resolution while moving/, { selector: "input" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByLabelText(/Wait before restoring/, { selector: "input" }),
+    ).toBeDisabled();
   });
 });
 
@@ -291,7 +309,9 @@ describe("exposure control", () => {
         onJoysticksVisibleChange={vi.fn()}
       />,
     );
-    const slider = screen.getByLabelText<HTMLInputElement>(/Exposure/);
+    const slider = screen.getByLabelText<HTMLInputElement>(/Exposure/, {
+      selector: "input",
+    });
     expect(slider).toBeDisabled();
     expect(Number(slider.value)).toBeCloseTo(Math.log10(2.5), 2);
   });
@@ -311,7 +331,11 @@ describe("exposure control", () => {
     );
     expect(screen.getByText("5.0e+8")).toBeInTheDocument();
     expect(
-      Number(screen.getByLabelText<HTMLInputElement>(/Exposure/).value),
+      Number(
+        screen.getByLabelText<HTMLInputElement>(/Exposure/, {
+          selector: "input",
+        }).value,
+      ),
     ).toBeCloseTo(Math.log10(1.8e7), 2);
   });
 
@@ -329,7 +353,9 @@ describe("exposure control", () => {
         onJoysticksVisibleChange={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByLabelText(/Automatic brightness/));
+    fireEvent.click(
+      screen.getByLabelText(/Automatic brightness/, { selector: "input" }),
+    );
     expect(updateSettings).toHaveBeenLastCalledWith({
       autoExposure: false,
       exposure: 2.5,
@@ -355,7 +381,9 @@ describe("exposure control", () => {
           onJoysticksVisibleChange={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByLabelText(/Automatic brightness/));
+      fireEvent.click(
+        screen.getByLabelText(/Automatic brightness/, { selector: "input" }),
+      );
       expect(updateSettings).toHaveBeenLastCalledWith({
         autoExposure: false,
         exposure: handed,
@@ -369,7 +397,7 @@ describe("exposure control", () => {
       autoExposure: false,
       exposure: 1,
     });
-    const slider = screen.getByLabelText(/Exposure/);
+    const slider = screen.getByLabelText(/Exposure/, { selector: "input" });
     expect(slider).toBeEnabled();
     expect(slider).toHaveAttribute("step", "0.02");
     fireEvent.change(slider, { target: { value: "2" } });
@@ -466,12 +494,18 @@ describe("terrain generation controls", () => {
     vi.useFakeTimers();
     try {
       const updateSettings = renderPanel(terrainSettings);
-      fireEvent.change(sectionOf().getByLabelText(/Grid cells/), {
-        target: { value: "64" },
-      });
-      fireEvent.change(sectionOf().getByLabelText(/River width/), {
-        target: { value: "2" },
-      });
+      fireEvent.change(
+        sectionOf().getByLabelText(/Grid cells/, { selector: "input" }),
+        {
+          target: { value: "64" },
+        },
+      );
+      fireEvent.change(
+        sectionOf().getByLabelText(/River width/, { selector: "input" }),
+        {
+          target: { value: "2" },
+        },
+      );
       expect(updateSettings).not.toHaveBeenCalled();
       settle();
       expect(updateSettings).toHaveBeenCalledTimes(1);
@@ -519,9 +553,12 @@ describe("terrain generation controls", () => {
           {...props}
         />,
       );
-      fireEvent.change(sectionOf().getByLabelText(/Grid cells/), {
-        target: { value: "64" },
-      });
+      fireEvent.change(
+        sectionOf().getByLabelText(/Grid cells/, { selector: "input" }),
+        {
+          target: { value: "64" },
+        },
+      );
       rerender(
         <ControlPanel
           settings={DEFAULT_SETTINGS}
@@ -599,5 +636,38 @@ describe("panel sections", () => {
     expect(
       region("Navigation").getByRole("button", { name: "Reset view" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("reset to the scene's default", () => {
+  const berlin = {
+    ...DEFAULT_SETTINGS,
+    ...sceneChangePatch("berlin", DEFAULT_SETTINGS),
+  };
+  const reset = (name: string) =>
+    screen.queryByRole("button", { name: `Reset ${name}` });
+
+  it("offers no reset for the values a scene brings with it", () => {
+    renderPanel(berlin);
+    for (const name of ["Latitude", "Time of day", "Exposure"]) {
+      expect(reset(name)).toHaveClass("invisible");
+    }
+    expect(reset("Automatic brightness")).toHaveClass("invisible");
+  });
+
+  it("restores the scene's sun and exposure, not the app's", () => {
+    const updateSettings = renderPanel({
+      ...berlin,
+      sunHour: 9,
+      exposure: 3,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reset Time of day" }));
+    expect(updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sunHour: berlin.sunHour }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reset Exposure" }));
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      exposure: expect.closeTo(berlin.exposure),
+    });
   });
 });

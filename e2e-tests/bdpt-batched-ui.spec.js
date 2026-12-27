@@ -46,11 +46,11 @@ test("batched BDPT defers scene changes while a tile is pending and exposes prog
     )),
     "WebGPU unavailable",
   );
-  await page.getByLabel("Resolution scale").fill("0.25");
+  await page.getByLabel("Resolution scale", { exact: true }).fill("0.25");
   await page.evaluate(() => {
     window.__armTileHold = true;
   });
-  await page.getByLabel("ReSTIR method").selectOption("bdpt");
+  await page.getByLabel("ReSTIR method", { exact: true }).selectOption("bdpt");
   await page.waitForFunction(
     () => window.__releaseTile,
     {},
@@ -119,7 +119,7 @@ test("batched BDPT defers scene changes while a tile is pending and exposes prog
   expect(await page.evaluate(() => window.__historyClears)).toBe(
     beforeMotion.clears,
   );
-  await page.getByLabel("ReSTIR method").selectOption("gi");
+  await page.getByLabel("ReSTIR method", { exact: true }).selectOption("gi");
   await expect
     .poll(async () =>
       Number(await page.getByTestId("stat-accumulated").textContent()),

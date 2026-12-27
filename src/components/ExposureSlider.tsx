@@ -6,17 +6,22 @@ import { EXPOSURE_RANGE } from "@/gi/settings";
 
 type ExposureSliderProps = {
   readonly exposure: number;
+  readonly defaultExposure?: number;
   readonly disabled: boolean;
   readonly onChange: (exposure: number) => void;
 };
 
 export const ExposureSlider = ({
   exposure,
+  defaultExposure,
   disabled,
   onChange,
 }: ExposureSliderProps) => (
   <Slider
     label="Exposure"
+    defaultValue={
+      defaultExposure === undefined ? undefined : Math.log10(defaultExposure)
+    }
     value={Math.log10(clamp(exposure, EXPOSURE_RANGE.min, EXPOSURE_RANGE.max))}
     shown={Math.log10(exposure)}
     disabled={disabled}

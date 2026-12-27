@@ -116,7 +116,7 @@ test("explicit BDPT pixel cap exercises normal rendering without capping ReSTIR 
     page.locator("canvas").evaluate((canvas) => canvas.width * canvas.height);
   expect(await pixels()).toBeLessThanOrEqual(1209);
   await page.getByRole("button", { name: "Controls", exact: true }).click();
-  await page.getByLabel("ReSTIR method").selectOption("gi");
+  await page.getByLabel("ReSTIR method", { exact: true }).selectOption("gi");
   await expect.poll(pixels).toBeGreaterThan(1209);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

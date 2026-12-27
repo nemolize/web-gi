@@ -87,6 +87,7 @@ const SceneSlider = ({
     <Slider
       label={label}
       value={value}
+      defaultValue={control.defaultValue}
       min={min}
       max={max}
       step={onStep ? step : "any"}
