@@ -19,3 +19,14 @@ export const formatExposure = (exposure: number): string =>
   exposure >= 1000 || exposure < 0.01
     ? exposure.toExponential(1)
     : exposure.toPrecision(3);
+
+// A narrow row would otherwise wrap a value away from its unit.
+export const unbroken = (...parts: readonly string[]): string =>
+  parts.join("\u00a0");
+
+// A default off the slider's step grid cannot otherwise be dragged back to.
+export const snapToDefault = (
+  next: number,
+  defaultValue: number,
+  step: number,
+): number => (Math.abs(next - defaultValue) < step / 2 ? defaultValue : next);

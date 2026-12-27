@@ -170,6 +170,11 @@ const SCENE_EXPOSURES: Partial<Record<SelectableScene, number>> = {
 
 type Exposure = Pick<RenderSettings, "autoExposure" | "exposure">;
 
+const fixedExposure = (scene: SelectableScene): Exposure | undefined => {
+  const exposure = SCENE_EXPOSURES[scene];
+  return exposure === undefined ? undefined : { autoExposure: false, exposure };
+};
+
 // What the viewer had before a scene above replaced it.
 let viewerExposure: Exposure | undefined;
 let viewerSun: SunTime | undefined;
@@ -178,7 +183,7 @@ const exposurePatch = (
   scene: SelectableScene,
   current: SunTime & Exposure & Pick<RenderSettings, "scene">,
 ): Partial<RenderSettings> => {
-  const fixed = SCENE_EXPOSURES[scene];
+  const fixed = fixedExposure(scene);
   const wasFixed = SCENE_EXPOSURES[current.scene] !== undefined;
   if (fixed !== undefined) {
     if (!wasFixed) {
@@ -187,7 +192,7 @@ const exposurePatch = (
       const { sunDayOfYear, sunHour, latitudeDeg, longitudeDeg } = current;
       viewerSun = { sunDayOfYear, sunHour, latitudeDeg, longitudeDeg };
     }
-    return { autoExposure: false, exposure: fixed };
+    return fixed;
   }
   if (!wasFixed) return {};
   return (
@@ -267,6 +272,15 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   longitudeDeg: TOKYO.longitudeDeg,
   ...DEFAULT_SCENE_CONTROLS,
 };
+
+export const sceneDefaultSettings = (
+  scene: SelectableScene,
+): RenderSettings => ({
+  ...DEFAULT_SETTINGS,
+  scene,
+  ...fixedExposure(scene),
+  ...sunTimePatch(DEFAULT_SETTINGS, SCENE_SUN_TIMES[scene] ?? {}),
+});
 
 const HEAVY_SETTINGS: Partial<RenderSettings> = {
   scene: "manyLights",

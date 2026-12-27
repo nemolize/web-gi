@@ -26,7 +26,7 @@ test("camera motion reuses targets and restores full-resolution output", async (
   await page.goto("/");
   await requireRenderer(page, { minFrames: 31 });
 
-  const smoothMotion = page.getByLabel("Smooth camera motion");
+  const smoothMotion = page.getByLabel("Smooth camera motion", { exact: true });
   await expect(smoothMotion).toBeChecked();
 
   for (const mode of ["ReSTIR", "Denoised PT", "Reference PT"]) {
@@ -77,7 +77,7 @@ test("camera motion reuses targets and restores full-resolution output", async (
     expect(result.lit).toBe(true);
   }
   await page.getByRole("radio", { name: "ReSTIR", exact: true }).click();
-  await page.getByLabel("Smooth camera motion").uncheck();
+  await page.getByLabel("Smooth camera motion", { exact: true }).uncheck();
   const fixed = await page.evaluate(async () => {
     const canvas = document.querySelector("canvas");
     const before = [canvas.width, canvas.height];

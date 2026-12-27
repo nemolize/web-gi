@@ -50,13 +50,13 @@ test("switches all ReSTIR methods and renders BDPT through motion and resize", a
     Boolean(await navigator.gpu?.requestAdapter()),
   );
   test.skip(!adapter, "WebGPU is unavailable in this browser.");
-  await page.getByLabel("Resolution scale").fill("0.25");
+  await page.getByLabel("Resolution scale", { exact: true }).fill("0.25");
   await page
     .locator("#render-controls")
     .getByLabel("Scene", { exact: true })
     .selectOption("glassShapes");
-  const method = page.getByLabel("ReSTIR method");
-  const smoothMotion = page.getByLabel("Smooth camera motion");
+  const method = page.getByLabel("ReSTIR method", { exact: true });
+  const smoothMotion = page.getByLabel("Smooth camera motion", { exact: true });
   await expect(method.locator("option")).toHaveText([
     "ReSTIR",
     "ReSTIR + PT fallback",
@@ -74,7 +74,9 @@ test("switches all ReSTIR methods and renders BDPT through motion and resize", a
     }
     await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
   }
-  await expect(page.getByLabel("RIS candidates")).toHaveCount(0);
+  await expect(page.getByLabel("RIS candidates", { exact: true })).toHaveCount(
+    0,
+  );
   await expect(smoothMotion).toBeDisabled();
   await page.locator("canvas").dispatchEvent("wheel", { deltaY: 50 });
   await waitForFrames(page);
@@ -142,7 +144,7 @@ test("switching away during BDPT compilation releases the stale buffers", async 
   await expect
     .poll(() => page.evaluate(() => globalThis.bdptResources.pending))
     .toBeGreaterThan(0);
-  await page.getByLabel("ReSTIR method").selectOption("gi");
+  await page.getByLabel("ReSTIR method", { exact: true }).selectOption("gi");
   await waitForFrames(page);
   await expect
     .poll(() => page.evaluate(() => globalThis.bdptResources.pending), {
@@ -180,7 +182,7 @@ test("a failed BDPT compiler does not prevent switching to ReSTIR", async ({
     "Injected BDPT compile failure",
     { timeout: 20_000 },
   );
-  await page.getByLabel("ReSTIR method").selectOption("gi");
+  await page.getByLabel("ReSTIR method", { exact: true }).selectOption("gi");
   await waitForFrames(page);
   expect((await capture(page))?.mean).toBeGreaterThan(0);
 });
@@ -219,12 +221,12 @@ test("Sphere field completes tiled BDPT frames when area-light pipelines cannot 
     )),
     "WebGPU is unavailable in this browser.",
   );
-  await page.getByLabel("Resolution scale").fill("0.25");
+  await page.getByLabel("Resolution scale", { exact: true }).fill("0.25");
   await page
     .locator("#render-controls")
     .getByLabel("Scene", { exact: true })
     .selectOption("sphereField");
-  await page.getByLabel("ReSTIR method").selectOption("bdpt");
+  await page.getByLabel("ReSTIR method", { exact: true }).selectOption("bdpt");
   await expect
     .poll(() => page.evaluate(() => globalThis.bdptSkyCompiled), {
       timeout: 20_000,
@@ -270,12 +272,12 @@ test("BDPT renders every pixel after internal compiler failures at larger workgr
     )),
     "WebGPU is unavailable in this browser.",
   );
-  await page.getByLabel("Resolution scale").fill("0.25");
+  await page.getByLabel("Resolution scale", { exact: true }).fill("0.25");
   await page
     .locator("#render-controls")
     .getByLabel("Scene", { exact: true })
     .selectOption("glassShapes");
-  await page.getByLabel("ReSTIR method").selectOption("bdpt");
+  await page.getByLabel("ReSTIR method", { exact: true }).selectOption("bdpt");
   await waitForFrames(page);
   const result = await capture(page);
   expect(result?.finite).toBe(true);

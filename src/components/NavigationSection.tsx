@@ -3,6 +3,7 @@ import { Toggle } from "@nemolize/frame-ui";
 import { Section } from "@/components/controls";
 import { CopyReproButton } from "@/components/CopyReproButton";
 import { Pinnable } from "@/components/Pinnable";
+import { defaultJoysticksVisible } from "@/utils/pointer";
 
 type NavigationSectionProps = {
   readonly resetView: () => void;
@@ -21,6 +22,7 @@ export const NavigationSection = ({
     <Pinnable id="joysticks" label="Joysticks">
       <Toggle
         label="Joysticks"
+        defaultValue={defaultJoysticksVisible()}
         checked={joysticksVisible}
         onChange={onJoysticksVisibleChange}
       />
