@@ -2224,7 +2224,7 @@ export class GiRenderer {
     // average stalls below the converged value. rgba32float is unfilterable, so
     // every layout entry that samples this texture binds it as `rawTexture`.
     const history = texture("history", "rgba32float", 2);
-    const filtered = texture("atrous", "rgba32float", 1);
+    const atrous = texture("atrous", "rgba32float", 1);
     const reference = texture("reference", "rgba32float", 2);
 
     const storage = (label: string, stride: number): GPUBuffer =>
@@ -2249,7 +2249,7 @@ export class GiRenderer {
     // Denoised modes leave `reference[1]` idle. It takes the raw illumination, then the
     // middle a-trous step, then the upsample; none of these is read after the next starts.
     const sharedRadiance = at(reference, 1);
-    const atrous = [at(filtered, 0), sharedRadiance];
+    const atrousPair = [at(atrous, 0), sharedRadiance];
     const render = { depth, normal, albedo: at(albedo, 0) };
     const reducedLighting = reduced
       ? createReducedLightingTargets(
@@ -2257,7 +2257,7 @@ export class GiRenderer {
           this.layouts,
           { width, height },
           render,
-          at(atrous, 0),
+          at(atrousPair, 0),
           sharedRadiance,
         )
       : null;
@@ -2268,7 +2268,7 @@ export class GiRenderer {
       { width, height },
       { depth, normal, emission: at(emission, 0) },
       {
-        full: view(at(atrous, 0)),
+        full: view(at(atrousPair, 0)),
         reduced: reducedLighting?.upsampled ?? null,
       },
     );
@@ -2283,7 +2283,7 @@ export class GiRenderer {
       width,
       height,
       [
-        sourceViews(view(at(atrous, 0))),
+        sourceViews(view(at(atrousPair, 0))),
         ...parities.map((p) => sourceViews(view(at(reference, p)))),
         ...(reducedLighting === null
           ? []
@@ -2354,17 +2354,17 @@ export class GiRenderer {
             normalAt(1 - p),
             view(at(history, 1 - p)),
             view(at(history, p)),
-            view(at(atrous, 0)),
+            view(at(atrousPair, 0)),
             view(at(emission, 0)),
           ]),
         ),
         // Iteration 0 filters the accumulated history; the chain then ping-pongs
-        // and lands back on atrous[0].
+        // and lands back on atrousPair[0].
         atrous: parities.map((p) => {
           const chain: readonly (readonly [GPUTexture, GPUTexture])[] = [
-            [at(history, p), at(atrous, 0)],
-            [at(atrous, 0), at(atrous, 1)],
-            [at(atrous, 1), at(atrous, 0)],
+            [at(history, p), at(atrousPair, 0)],
+            [at(atrousPair, 0), at(atrousPair, 1)],
+            [at(atrousPair, 1), at(atrousPair, 0)],
           ];
           return chain.map(([source, destination], iteration) =>
             createBindGroup(device, this.layouts.atrous, [
@@ -2416,7 +2416,7 @@ export class GiRenderer {
       meshDepth,
       ...emission,
       ...history,
-      ...filtered,
+      ...atrous,
       ...reference,
       ...(reducedLighting?.textures ?? []),
       ...taa.textures,
@@ -2445,7 +2445,7 @@ export class GiRenderer {
             : lightingGroups(reducedLighting.surfaces),
       },
       resolve: {
-        full: resolveGroups(view(at(atrous, 0)), 0),
+        full: resolveGroups(view(at(atrousPair, 0)), 0),
         reduced:
           reducedLighting === null
             ? null
