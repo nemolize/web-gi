@@ -14,8 +14,9 @@ those civil zones and daylight saving time.
 ## Decision
 
 The app does not implement civil time zones, daylight saving time or local
-calendars. The clock stays on the nearest meridian, and the date stays a month
-and day of a 365-day year.
+calendars. This rules out following those conventions only. The meridian clock
+and the date without a year are how the app works today, and changing either
+for physical accuracy stays open.
 
 These are political conventions, not physics: governments set them and change
 them. Following them does not make the light of a given sun position any more
@@ -24,9 +25,9 @@ calendar in use around the world.
 
 ## Consequences
 
-- Where the civil offset differs from the meridian's, or in daylight saving
-  time, the sun and moon at a clock reading are not where a local clock would
-  put them.
-- Moving the longitude from one meridian's 15-degree band to the next moves
-  them by an hour.
+- Where the civil offset in force, daylight saving included, differs from the
+  meridian's, the sun and moon at a clock reading are not where a local clock
+  would put them.
+- At a fixed clock reading, the sun and moon jump by an hour's motion as the
+  longitude crosses the border between two meridians' 15-degree bands.
 - No time zone data is shipped or kept up to date.
