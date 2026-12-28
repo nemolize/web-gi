@@ -276,6 +276,8 @@ PR; skipping keeps that signal honest.
   — what textures the walls and roofs, and what is made up.
 - [ADR 0014: Chicago's roads](docs/adr/0014-chicago-roads.md)
   — how centrelines get a width and markings, and what is approximate.
+- [ADR 0026: no civil time zones, daylight saving or local calendars](docs/adr/0026-no-civil-time-or-local-calendars.md)
+  — why the clock does not follow the time kept at a place.
 
 ## Known limitations
 
