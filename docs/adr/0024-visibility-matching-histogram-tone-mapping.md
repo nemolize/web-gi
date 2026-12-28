@@ -149,9 +149,16 @@ Known limits:
   before. With 4095 meter cells of 280 to 320 cd/m2 and one 50 times brighter
   than the darkest, a 300 cd/m2 surface shows at display code 65, against 192.
 - The sweep's bounds hold on its four frames, not on every frame: over a 10 to
-  60 cd/m2 base the largest step is 3.9 codes at 4000 steps, and 2.0 at 8000.
-- A collapse is spread over only half the tolerance, so a few cells entering or
-  leaving the frame can still change its brightness quickly.
+  60 cd/m2 base, a 25 cd/m2 surface steps by up to 3.9 codes at 4000 steps and
+  2.0 at 8000, and a 10 cd/m2 surface by 5.3 and 2.8.
+- Some narrow indoor-level frames show brighter than before. With 4095 meter
+  cells of 10 to 60 cd/m2, a 30 cd/m2 surface shows at display code 129. One
+  more cell of 0.5 cd/m2 takes it to 183, against 153 before; one of 6000 cd/m2
+  takes it to 182, against 148.
+- A collapse is spread over only half the tolerance, and the sweep does not vary
+  how many cells a bright source covers. With cells of 600000 cd/m2 in that
+  base, a 30 cd/m2 surface moves by up to 10.7 codes as one more cell turns
+  bright, against 1.6 before.
 - The threshold fit of table 1, as rounded, steps by 2.7% at an adaptation of
   0.036 cd/m2 and by 0.7% at 79 cd/m2. It is not corrected.
 

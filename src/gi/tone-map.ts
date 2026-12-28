@@ -2,11 +2,10 @@ import { highlightShoulder } from "@/gi/highlight-shoulder";
 import {
   DISPLAY_BLACK,
   DISPLAY_WHITE,
-  HISTOGRAM_BINS,
-  histogramShapeOf,
   LN_DISPLAY_RANGE,
   thresholdAt,
-} from "@/gi/tone-histogram";
+} from "@/gi/tone-display";
+import { HISTOGRAM_BINS, histogramShapeOf } from "@/gi/tone-histogram";
 
 export { DISPLAY_BLACK, DISPLAY_WHITE, HISTOGRAM_BINS, thresholdAt };
 
