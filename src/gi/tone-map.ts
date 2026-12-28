@@ -1,4 +1,13 @@
 import { highlightShoulder } from "@/gi/highlight-shoulder";
+import {
+  DISPLAY_BLACK,
+  DISPLAY_WHITE,
+  LN_DISPLAY_RANGE,
+  thresholdAt,
+} from "@/gi/tone-display";
+import { HISTOGRAM_BINS, histogramShapeOf } from "@/gi/tone-histogram";
+
+export { DISPLAY_BLACK, DISPLAY_WHITE, HISTOGRAM_BINS, thresholdAt };
 
 // Ward Larson, Rushmeier and Piatko 1997 (ADR 0024): the curve, and the CPU mirror of how
 // `shaders/tone-map.wgsl` applies it. Luminances are in cd/m2; `tone.test.ts` pins the shared constants.
@@ -8,12 +17,8 @@ export const SOLAR_ILLUMINANCE_LUX = 133334;
 /** The render irradiance that stands for it (`docs/adr/0015-solar-irradiance-scale.md`). */
 export const SOLAR_IRRADIANCE_UNITS = 7;
 
-export const DISPLAY_WHITE = 125;
-export const DISPLAY_BLACK = 4;
 // The sRGB reference black (IEC 61966-2-1). Output is encoded from it, not from DISPLAY_BLACK (ADR 0024).
 export const SCREEN_BLACK = 0.2;
-export const HISTOGRAM_BINS = 100;
-const HISTOGRAM_TOLERANCE = 0.025;
 export const WORLD_LUMINANCE_FLOOR = 1e-4;
 /** The mesopic range in cd/m2 (Larson et al., section 5.2). */
 const MESOPIC_TOP = 5.6;
@@ -25,16 +30,6 @@ export type Rgb = readonly [number, number, number];
 
 export const luminanceOf = (r: number, g: number, b: number): number =>
   0.2126 * r + 0.7152 * g + 0.0722 * b;
-
-/** Just noticeable difference at adaptation `la`: Ferwerda's fit, Larson et al. table 1. */
-export const thresholdAt = (la: number): number => {
-  const l = Math.log10(la);
-  if (l < -3.94) return 10 ** -2.86;
-  if (l < -1.44) return 10 ** ((0.405 * l + 1.6) ** 2.18 - 2.86);
-  if (l < -0.0184) return 10 ** (l - 0.395);
-  if (l < 1.9) return 10 ** ((0.249 * l + 0.65) ** 2.7 - 0.72);
-  return 10 ** (l - 1.255);
-};
 
 /** `table[i]` is the natural log of the display luminance at world log luminance edge i. */
 export type ToneTable = {
@@ -54,52 +49,6 @@ export type ToneSample = {
 };
 
 const LN_BLACK = Math.log(DISPLAY_BLACK);
-const LN_DISPLAY_RANGE = Math.log(DISPLAY_WHITE / DISPLAY_BLACK);
-
-const cumulative = (counts: readonly number[], total: number): number[] => {
-  let sum = 0;
-  const result = [0];
-  for (const count of counts) {
-    sum += count;
-    result.push(sum / total);
-  }
-  return result;
-};
-
-/** Trims each bin to the contrast a viewer could see in the scene (eq. 7c); null when the display range is ample. */
-const trimmed = (
-  histogram: readonly number[],
-  lnMin: number,
-  binWidth: number,
-): number[] | null => {
-  const counts = [...histogram];
-  const tolerance =
-    HISTOGRAM_TOLERANCE * counts.reduce((sum, count) => sum + count, 0);
-  for (let iteration = 0; iteration < 100; iteration++) {
-    const total = counts.reduce((sum, count) => sum + count, 0);
-    if (total < tolerance) return null;
-    const p = cumulative(counts, total);
-    let trimmings = 0;
-    for (const [bin, count] of counts.entries()) {
-      const world = Math.exp(lnMin + (bin + 0.5) * binWidth);
-      const display = Math.exp(
-        LN_BLACK + LN_DISPLAY_RANGE * (((p[bin] ?? 0) + (p[bin + 1] ?? 0)) / 2),
-      );
-      const ceiling =
-        ((thresholdAt(display) / thresholdAt(world)) *
-          total *
-          binWidth *
-          world) /
-        (LN_DISPLAY_RANGE * display);
-      if (count > ceiling) {
-        trimmings += count - ceiling;
-        counts[bin] = ceiling;
-      }
-    }
-    if (trimmings <= tolerance) break;
-  }
-  return counts;
-};
 
 const dimmingScale = (lwa: number): number => {
   const key = 1.03 - 2 / (2 + Math.log10(lwa + 1));
@@ -172,22 +121,11 @@ export const toneCurveOf = (
   );
   const lnMin = Math.min(...logs);
   const lnMax = Math.max(Math.max(...logs), lnMin + 1e-3);
-  const binWidth = (lnMax - lnMin) / HISTOGRAM_BINS;
-  const histogram: number[] = new Array<number>(HISTOGRAM_BINS).fill(0);
-  for (const [index, { weight }] of samples.entries()) {
-    const bin = Math.min(
-      Math.floor(((logs[index] ?? lnMin) - lnMin) / binWidth),
-      HISTOGRAM_BINS - 1,
-    );
-    histogram[bin] = (histogram[bin] ?? 0) + weight;
-  }
   const peak = Math.max(
     Math.exp(lnMax),
     Number.isFinite(scenePeak) ? scenePeak : 0,
   );
-  const fits = lnMax - lnMin <= LN_DISPLAY_RANGE;
-  const counts = fits ? null : trimmed(histogram, lnMin, binWidth);
-  if (fits) {
+  if (lnMax - lnMin <= LN_DISPLAY_RANGE) {
     // The scene fits: a linear scale, centred in the display range. The axis spans
     // the whole display, so light the meter missed still reaches white.
     const low = (lnMin + lnMax - LN_DISPLAY_RANGE) / 2;
@@ -205,20 +143,14 @@ export const toneCurveOf = (
       peak,
     );
   }
-  // The trim can collapse on a peaked histogram with a wide range (a dark scene around the moon).
-  // Centring the range would then black the scene out, so only the cap applies.
-  const shape =
-    counts === null
-      ? new Array<number>(HISTOGRAM_BINS + 1).fill(Math.log(DISPLAY_WHITE))
-      : cumulative(
-          counts,
-          counts.reduce((sum, count) => sum + count, 0),
-        ).map((p) => LN_BLACK + LN_DISPLAY_RANGE * p);
+  const weights = samples.map(({ weight }) => weight);
   return dimmed(
     {
       lnMin,
       lnMax,
-      table: shape,
+      table: histogramShapeOf(logs, weights, lnMin, lnMax).map(
+        (share) => LN_BLACK + LN_DISPLAY_RANGE * share,
+      ),
     },
     samples,
     logs,
