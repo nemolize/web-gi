@@ -75,8 +75,11 @@ the render size. DI, GI, shading, temporal accumulation and the à-trous filter
 run at the chosen fraction of each dimension, rounded up, on a copy of the
 top-left pixel of each block. An upsample after the filter blends the
 neighbouring lighting pixels that lie on the same surface (material, normal and
-plane). A pixel with no such neighbour takes one path sample of its own, with no
-history; in ReSTIR it keeps only the terms whose **Direct light** and
+plane). A diffuse pixel with no such neighbour borrows from one that only nearly
+matches
+([ADR 0027](adr/0027-second-pass-surface-match-for-lighting-upsample.md)). A
+pixel still without one takes one path sample of its own, with no history; in
+ReSTIR that sample keeps only the terms whose **Direct light** and
 **Indirect light** toggles are on.
 
 It is independent of **Smooth camera motion**: with both on, lighting is the
@@ -96,7 +99,8 @@ size than the device's buffer limits would at Full, within the same
 it only guards devices that report smaller limits.
 
 Known costs: contact shadows, hard sun shadows and other detail that does not
-follow geometry blur; glass blurs; the à-trous taps are further apart on screen
+follow geometry blur; illumination blurs across creases and small steps where a
+pixel borrows from a near match; glass blurs; the à-trous taps are further apart on screen
 as the fraction shrinks; features about one pixel wide are lit by their own noisy
 samples and can flicker.
 
