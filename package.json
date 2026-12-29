@@ -26,7 +26,7 @@
     "typecheck:city-gen": "tsc --noEmit -p packages/city-gen"
   },
   "dependencies": {
-    "@nemolize/frame-ui": "^0.3.0",
+    "@nemolize/frame-ui": "^0.4.0",
     "@web-gi/city-gen": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^1.93.0",

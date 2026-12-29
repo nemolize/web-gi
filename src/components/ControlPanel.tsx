@@ -113,7 +113,7 @@ const SettingsSections = memo(
     const defaults = sceneDefaultSettings(settings.scene);
 
     return (
-      <>
+      <div>
         <Section title="Renderer" pinSection="Renderer">
           <Pinnable id="mode" label="Mode">
             <Segmented<RenderMode>
@@ -491,7 +491,7 @@ const SettingsSections = memo(
           joysticksVisible={joysticksVisible}
           onJoysticksVisibleChange={onJoysticksVisibleChange}
         />
-      </>
+      </div>
     );
   },
 );

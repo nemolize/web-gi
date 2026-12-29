@@ -11,7 +11,7 @@
 :root {
   --rise-column-right: 7.25rem;
   --pin-tray-short-right: calc(var(--rise-column-right) + 3.25rem);
-  --pin-tray-short-width: 14rem;
+  --pin-tray-short-width: 16rem;
   /* Short wide screens: the navigation selector sits bottom right and the
      loading card stops left of it. */
   --navigation-mode-short-wide-width: 12rem;
