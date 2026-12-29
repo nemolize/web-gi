@@ -64,6 +64,12 @@ With TAA settled on a still view at 1/4, the worst 3% fell from 0.38 to 0.33 in
 The White Room and from 0.19 to 0.18 in Sponza; the whole-image error went from
 0.047 to 0.044 and from 0.030 to 0.031.
 
+On a Galaxy Z Fold5 (Adreno, Chrome, folded, 660x1513, lighting 1/4) the
+`upsample` time fell from 492 to 106 ms in The White Room, from 250 to 41 ms in
+Sponza and from 104 to 62 ms in Shinjuku, and the frame time from 818 to 431 ms,
+from 491 to 283 ms and from 211 to 169 ms. Each figure is the mean of 2 runs,
+except Shinjuku with the new shader (1 run). No new light leak showed by eye.
+
 ### Accepted regressions
 
 - **Shinjuku, whole image**: 0.0534 to 0.0545 with the old shader (mean 0.0541,
@@ -97,7 +103,7 @@ The figures in this list were taken with only the pixel's plane tested.
 
 ## Limits
 
-- Not measured on a mobile GPU.
+- On a mobile GPU the time was measured and the screen looked at, not the error.
 - The plane limit has no upper bound, so on distant surfaces it accepts steps as
   large as a lighting pixel there.
 - Water faces carry the same material marker as other diffuse surfaces; only the
