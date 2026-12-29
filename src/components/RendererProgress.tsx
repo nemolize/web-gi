@@ -25,7 +25,8 @@ export const RendererProgress = ({ activity }: RendererProgressProps) => {
 
   return (
     // On short wide screens the card is a strip below the joysticks and pin tray.
-    <div className="short-wide:right-[calc(var(--navigation-mode-short-wide-width)+1rem)] short-wide:bottom-1 short-wide:left-2 pointer-events-none absolute inset-x-4 bottom-44 flex justify-center">
+    // Elsewhere the tray can reach it, so it is drawn on top.
+    <div className="short-wide:right-[calc(var(--navigation-mode-short-wide-width)+1rem)] short-wide:bottom-1 short-wide:left-2 pointer-events-none absolute inset-x-4 bottom-44 z-30 flex justify-center">
       <div className="short-wide:relative short-wide:max-w-none short-wide:px-2 short-wide:py-0.5 short-wide:text-left short-wide:[&_p]:mt-0 short-wide:[&_p]:text-[13px]/4 w-full max-w-sm rounded-xl border border-neutral-600 bg-neutral-950/95 p-4 text-center shadow-xl">
         <div
           role="status"

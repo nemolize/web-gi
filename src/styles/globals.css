@@ -5,14 +5,29 @@
 @custom-variant short-wide (
   @media (max-height: 32rem) and (min-width: 35.5rem)
 );
+/* Below lg the tray keeps 15rem free, so titled cards (345px) need more than
+   32rem of height. */
+@custom-variant pin-compact {
+  @media (max-height: 32rem), (max-height: 37rem) and (width < 64rem) {
+    @slot;
+  }
+}
+@custom-variant card-open (&:has(button[aria-expanded="true"]));
 
 /* Short screens: the pin tray sits left of Rise/Descend (2.75rem + gap) and
    the stats panel stops left of the tray, so these move together. */
 :root {
   --rise-column-right: 7.25rem;
   --pin-tray-short-right: calc(var(--rise-column-right) + 3.25rem);
-  --pin-tray-short-width: 16rem;
+  --pin-tray-short-width: 14rem;
   /* Short wide screens: the navigation selector sits bottom right and the
      loading card stops left of it. */
   --navigation-mode-short-wide-width: 12rem;
+}
+
+/* Narrower screens have no room for this beside the stats panel. */
+@media (min-width: 35.5rem) {
+  :root {
+    --pin-tray-short-width: 16rem;
+  }
 }
