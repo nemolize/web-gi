@@ -232,6 +232,10 @@ fn markerIsMirror(marker: f32) -> bool {
   return isMirror(u32(abs(marker) + 0.5));
 }
 
+fn markerIsDiffuse(marker: f32) -> bool {
+  return abs(marker) < 0.5;
+}
+
 /** BDPT and TAA hand the later passes finished radiance rather than illumination to modulate. */
 fn colorIsComposited() -> bool {
   return (uni.flags & (FLAG_BDPT | FLAG_COMPOSITED)) != 0u;

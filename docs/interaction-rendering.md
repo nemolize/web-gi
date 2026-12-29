@@ -99,7 +99,8 @@ size than the device's buffer limits would at Full, within the same
 it only guards devices that report smaller limits.
 
 Known costs: contact shadows, hard sun shadows and other detail that does not
-follow geometry blur; glass blurs; the à-trous taps are further apart on screen
+follow geometry blur; illumination blurs across creases and small steps where a
+pixel borrows from a near match; glass blurs; the à-trous taps are further apart on screen
 as the fraction shrinks; features about one pixel wide are lit by their own noisy
 samples and can flicker.
 

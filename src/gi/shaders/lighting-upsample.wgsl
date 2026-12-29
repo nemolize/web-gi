@@ -32,13 +32,15 @@ fn tapAt(tap: vec2i, x: vec3f, n: vec3f, material: f32, loosePlane: f32) -> Tap 
   if (!surfaceHit(depth) || abs(normal.w - material) > 0.5 || alignment < LOOSE_NORMAL_TOLERANCE) {
     return result;
   }
-  let offPlane = abs(dot(renderSurfacePosition(uni.cam, source, depth) - x, n));
+  let toSource = renderSurfacePosition(uni.cam, source, depth) - x;
+  let offPlane = abs(dot(toSource, n));
   if (offPlane > loosePlane) {
     return result;
   }
   let illumination = vec4f(textureLoad(texFiltered, tap, 0).xyz, 1.0);
-  // Glass and mirrors show a direction, not an irradiance, so only marker 0 (diffuse) may borrow.
-  if (abs(material) < 0.5) {
+  // Glass and mirrors show a direction, not an irradiance, so they may not borrow.
+  // The tap's plane too: the pixel's alone passes a turned surface far behind a grazing one.
+  if (markerIsDiffuse(material) && abs(dot(toSource, normal.xyz)) <= loosePlane) {
     result.nearby = illumination * alignment;
   }
   if (offPlane <= PLANE_TOLERANCE && alignment >= NORMAL_TOLERANCE) {
