@@ -119,7 +119,7 @@ importers:
         version: 0.8.1(prettier@3.10.3)
       proj4:
         specifier: ^2.23.0
-        version: 2.23.0
+        version: 2.23.1
       saxes:
         specifier: ^6.0.0
         version: 6.0.0
@@ -1851,8 +1851,8 @@ packages:
     resolution: {integrity: sha512-Qb1gy5OrP5+zDf2Bvnzdl3jsTf1qXVMazbvCoKhtKqVs4/YK4ozX4gKQJJVyNe+cajNPn0KoC0MC3FUmaHWEmQ==}
     engines: {node: ^10.13.0 || ^12.13.0 || ^14.15.0 || >=15.0.0}
 
-  proj4@2.23.0:
-    resolution: {integrity: sha512-vb1Z/dOztEyXg5JC2LgKc2ye+md4qUdwH/RLS0EUUMKzoIsAC2PT1IGKPIDv9qg51p7uONn93qTh9gtfh+GmOQ==}
+  proj4@2.23.1:
+    resolution: {integrity: sha512-NXDU6w5E1+/XY6o54+prra6lKeBJ+Ni145UzFYai8pJDlDkx5iAWDPY+5ArjLmA6Ir4lakhBqcl8eNtD6aOH3g==}
     peerDependencies:
       geotiff: '*'
     peerDependenciesMeta:
@@ -2124,8 +2124,8 @@ packages:
     engines: {node: '>=20.11'}
     hasBin: true
 
-  wkt-parser@1.9.0:
-    resolution: {integrity: sha512-0muBykCBpbUgMPqmH+2rlvFlFwwH1kdgIMa0YbaQ/JZAlyWCv8Fa4HFSbEvZs2gYRaqJP/0D8xSI1G7Z4tn0vw==}
+  wkt-parser@1.10.0:
+    resolution: {integrity: sha512-8ctOAuAY/Lvd+Kf5geYuPgGDmMxe1ZWzNjxW56guSO9i5xNqhlBuA1oC3mruAYIS4urcH6L6hVvfCQZAZaaSrw==}
 
   word-wrap@1.2.5:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
@@ -3583,10 +3583,10 @@ snapshots:
       ansi-styles: 5.2.0
       react-is: 17.0.2
 
-  proj4@2.23.0:
+  proj4@2.23.1:
     dependencies:
       mgrs: 1.0.0
-      wkt-parser: 1.9.0
+      wkt-parser: 1.10.0
 
   punycode@2.3.1: {}
 
@@ -3810,7 +3810,7 @@ snapshots:
 
   why-is-node-running@3.2.1: {}
 
-  wkt-parser@1.9.0: {}
+  wkt-parser@1.10.0: {}
 
   word-wrap@1.2.5: {}
 
