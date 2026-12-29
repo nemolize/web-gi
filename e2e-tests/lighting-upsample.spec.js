@@ -29,13 +29,20 @@ const GI = 8;
 const PATH_TRACED = 32768;
 const DIVISOR_SHIFT = 65536;
 
-for (const divisor of [2, 3]) {
-  test(`the 1/${String(divisor)} upsample rejects other surfaces and the sky, and its fallback follows the lighting toggles`, async ({
+const MIRROR = 2048;
+
+for (const [divisor, marker] of [
+  [2, 0],
+  [3, 0],
+  [2, MIRROR],
+]) {
+  const surface = marker === MIRROR ? "mirror" : "diffuse";
+  test(`the 1/${String(divisor)} upsample on a ${surface} surface rejects other surfaces and the sky, and its fallback follows the lighting toggles`, async ({
     page,
   }) => {
     await page.goto("/");
     const result = await page.evaluate(
-      async ({ code, cases, divisor }) => {
+      async ({ code, cases, divisor, marker }) => {
         const adapter = await navigator.gpu?.requestAdapter();
         if (!adapter) return null;
         const device = await adapter.requestDevice();
@@ -75,12 +82,25 @@ for (const divisor of [2, 3]) {
           const filtered = texture(2, (x, y) =>
             x === 1 && y === 1 ? [999, 999, 999, 1] : [4, 4, 4, 1],
           );
-          const depth = texture(4, (x, y) =>
-            x === divisor && y === divisor ? [0, 0, 0, 0] : [1, 0, 0, 0],
-          );
-          const normal = texture(4, (x, y) =>
-            x === 1 && y === 1 ? [1, 0, 0, 0] : [0, 0, -1, 0],
-          );
+          // With this camera one lighting pixel spans `divisor / 2` world units per unit of depth.
+          const depth = texture(4, (x, y) => {
+            if (x === divisor && y === divisor) return [0, 0, 0, 0];
+            if (x === 0 && y === 1) return [1.1, 0, 0, 0];
+            if (x === 1 && y === 2) return [0.2, 0, 0, 0];
+            return [1, 0, 0, 0];
+          });
+          const tilted = (degrees) => [
+            Math.sin((degrees * Math.PI) / 180),
+            0,
+            -Math.cos((degrees * Math.PI) / 180),
+            marker,
+          ];
+          const normal = texture(4, (x, y) => {
+            if (x === 1 && y === 1) return tilted(90);
+            if (x === 1 && y === 0) return tilted(40);
+            if (x === 2 && y === 1) return tilted(70);
+            return [0, 0, -1, marker];
+          });
           const output = device.createTexture({
             size: [4, 4],
             format: "rgba32float",
@@ -156,6 +176,10 @@ for (const divisor of [2, 3]) {
               besideSky: red(divisor === 2 ? 3 : 2, divisor === 2 ? 3 : 2),
               sky: red(divisor, divisor),
               unmatched: red(1, 1),
+              slightlyTilted: red(1, 0),
+              steeplyTilted: red(2, 1),
+              offPlaneWithinPixel: red(0, 1),
+              offPlaneBeyondPixel: red(1, 2),
             });
           }
           const error = await device.popErrorScope();
@@ -167,6 +191,7 @@ for (const divisor of [2, 3]) {
       {
         code: shader,
         divisor,
+        marker,
         cases: [
           (divisor * DIVISOR_SHIFT) | DI | GI,
           (divisor * DIVISOR_SHIFT) | DI,
@@ -183,8 +208,16 @@ for (const divisor of [2, 3]) {
       expect(pixels.besideSky).toBe(4);
       expect(pixels.sky).toBe(0);
     }
-    expect(result.rendered.map((pixels) => pixels.unmatched)).toEqual([
-      10, 3, 7, 0, 10,
-    ]);
+    const sampled =
+      marker === MIRROR ? [10, 10, 10, 10, 10] : [10, 3, 7, 0, 10];
+    const nearMatches = ["slightlyTilted", "offPlaneWithinPixel"];
+    for (const name of nearMatches) {
+      expect(result.rendered.map((pixels) => pixels[name])).toEqual(
+        marker === MIRROR ? sampled : [4, 4, 4, 4, 4],
+      );
+    }
+    for (const name of ["unmatched", "steeplyTilted", "offPlaneBeyondPixel"]) {
+      expect(result.rendered.map((pixels) => pixels[name])).toEqual(sampled);
+    }
   });
 }

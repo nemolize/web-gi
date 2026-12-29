@@ -87,8 +87,8 @@ upsample) and before the meter, glare and present passes. For each pixel it
 traces one primary ray with a sub-pixel Halton offset (`traceScenePrimary`, the
 BVH path, also in mesh scenes), composites `illumination * albedo + emission` for
 that hit, and accumulates the result in a 32-bit float history before exposure.
-Illumination comes from the render pixels on the hit's surface (the same
-plane, normal and material test as the upsample), or from
+Illumination comes from the render pixels on the hit's surface (the plane,
+normal and material limits of the upsample's first match), or from
 `illumination-fallback.wgsl`'s path sample when none matches.
 
 The result reaches the later passes through `FLAG_COMPOSITED`: like
