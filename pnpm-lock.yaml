@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@nemolize/frame-ui':
-        specifier: ^0.3.0
-        version: 0.3.0(react@19.3.1)
+        specifier: ^0.4.0
+        version: 0.4.0(react@19.3.1)
       '@web-gi/city-gen':
         specifier: workspace:*
         version: link:packages/city-gen
@@ -715,8 +715,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@nemolize/frame-ui@0.3.0':
-    resolution: {integrity: sha512-MAdswBFZvDWjNcujFoenOYU8h2Qa2se+SHYU60Jtq5pxK1xaeHrHj1S+YAz2Rn9ULiBgDTut73WNGsED8rROlg==}
+  '@nemolize/frame-ui@0.4.0':
+    resolution: {integrity: sha512-4LbXpqYeKtXJqIcSjeggr7QAe4iHDVoficAx6E6bqoYqdF2uwZiX9GYqa5uhbplIWFDdNaStjz9rF1q45f85DA==}
     peerDependencies:
       react: ^19.0.0
 
@@ -2630,7 +2630,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@nemolize/frame-ui@0.3.0(react@19.3.1)':
+  '@nemolize/frame-ui@0.4.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
 

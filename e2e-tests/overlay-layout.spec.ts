@@ -44,6 +44,9 @@ for (const size of [
   { width: 640, height: 360 },
   { width: 640, height: 300 },
   { width: 568, height: 320 },
+  { width: 640, height: 513 },
+  { width: 375, height: 553 },
+  { width: 360, height: 560 },
 ]) {
   test(`shows both default pins without scrolling at ${String(size.width)}x${String(size.height)}`, async ({
     page,
@@ -137,6 +140,33 @@ test.describe("stats panel and pinned controls", () => {
   }
 });
 
+const loadStalledScene = async (page: Page): Promise<Locator> => {
+  // A download that stalls after its first bytes, so the line has a percentage.
+  await page.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = (input, init) =>
+      typeof input === "string" && input.endsWith(".wgmb")
+        ? Promise.resolve(
+            new Response(
+              new ReadableStream({
+                start(stream) {
+                  stream.enqueue(new Uint8Array(1024));
+                },
+              }),
+            ),
+          )
+        : real(input, init);
+  });
+  await page.goto("/");
+  await requireRenderer(page);
+  const tray = page.getByRole("group", { name: "Pinned controls" });
+  // The longest model name, so the longest detail line.
+  await tray.getByRole("combobox", { name: "Scene" }).selectOption("whiteRoom");
+  const status = page.getByRole("status").filter({ hasText: "Loading" });
+  await expect(status).toContainText("(0%)");
+  return status;
+};
+
 for (const size of [
   { width: 640, height: 300 },
   { width: 568, height: 320 },
@@ -145,31 +175,7 @@ for (const size of [
     page,
   }) => {
     await page.setViewportSize(size);
-    // A download that stalls after its first bytes, so the line has a percentage.
-    await page.addInitScript(() => {
-      const real = window.fetch;
-      window.fetch = (input, init) =>
-        typeof input === "string" && input.endsWith(".wgmb")
-          ? Promise.resolve(
-              new Response(
-                new ReadableStream({
-                  start(stream) {
-                    stream.enqueue(new Uint8Array(1024));
-                  },
-                }),
-              ),
-            )
-          : real(input, init);
-    });
-    await page.goto("/");
-    await requireRenderer(page);
-    const tray = page.getByRole("group", { name: "Pinned controls" });
-    // The longest model name, so the longest detail line.
-    await tray
-      .getByRole("combobox", { name: "Scene" })
-      .selectOption("whiteRoom");
-    const status = page.getByRole("status").filter({ hasText: "Loading" });
-    await expect(status).toContainText("(0%)");
+    const status = await loadStalledScene(page);
 
     const card = status.locator("..");
     await expect(card).toBeInViewport({ ratio: 1 });
@@ -204,5 +210,34 @@ for (const size of [
     await page
       .getByRole("button", { name: "Look around" })
       .click({ trial: true, timeout: 2_000 });
+  });
+}
+
+for (const size of [
+  { width: 360, height: 640 },
+  { width: 375, height: 667 },
+]) {
+  test(`draws the loading card over the pins at ${String(size.width)}x${String(size.height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const status = await loadStalledScene(page);
+
+    const coveredPoints = await status.locator("..").evaluate((card) => {
+      // Hit testing skips an element that takes no pointer input.
+      card.style.pointerEvents = "auto";
+      const { x, y, width, height } = card.getBoundingClientRect();
+      const fractions = [0.1, 0.3, 0.5, 0.7, 0.9];
+      return fractions.flatMap((across) =>
+        fractions.filter((down) => {
+          const hit = document.elementFromPoint(
+            x + width * across,
+            y + height * down,
+          );
+          return !card.contains(hit);
+        }),
+      ).length;
+    });
+    expect(coveredPoints).toBe(0);
   });
 }
