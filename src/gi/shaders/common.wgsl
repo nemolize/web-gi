@@ -485,6 +485,8 @@ fn unpackPixel(packed: u32) -> vec2u {
 
 // ---------------------------------------------------------------- reservoirs
 
+const FALLBACK_WORKGROUP_SIZE: u32 = 64u;
+
 fn diReservoirEmpty() -> DiReservoir {
   return DiReservoir(vec4f(0.0), 0u, 0.0, 0.0, 0.0);
 }

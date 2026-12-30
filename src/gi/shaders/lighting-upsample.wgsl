@@ -6,7 +6,7 @@
 @group(1) @binding(2) var texNormal: texture_2d<f32>;
 @group(1) @binding(3) var outIllumination: texture_storage_2d<rgba32float, write>;
 
-// `groups` are the indirect arguments of the fallback dispatch, one group per 64 listed pixels.
+// `groups` are the indirect arguments of the fallback dispatch.
 struct FallbackList {
   groups: array<atomic<u32>, 3>,
   count: atomic<u32>,
@@ -115,8 +115,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
 
   let slot = atomicAdd(&fallbackList.count, 1u);
-  fallbackList.pixels[slot] = pixel.x | (pixel.y << 16u);
-  if (slot % 64u == 0u) {
+  fallbackList.pixels[slot] = packPixel(pixel);
+  if (slot % FALLBACK_WORKGROUP_SIZE == 0u) {
     atomicAdd(&fallbackList.groups[0], 1u);
   }
 }

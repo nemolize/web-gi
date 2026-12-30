@@ -1,6 +1,7 @@
 // Resources that only reduced-resolution lighting uses: its own copy of the G-buffer
 // and the bind groups that upsample its illumination to the render size.
 
+import { DEFAULT_WORKGROUP_SIZE } from "@/gi/atrous";
 import {
   FINEST_REDUCED_DIVISOR,
   type RenderSize,
@@ -21,6 +22,7 @@ export type ReducedLightingTargets = {
   readonly upsample: readonly GPUBindGroup[];
   readonly fallback: readonly GPUBindGroup[];
   readonly fallbackList: GPUBuffer;
+  readonly buffers: readonly GPUBuffer[];
 };
 
 type ReducedLightingLayouts = {
@@ -122,6 +124,7 @@ export const createReducedLightingTargets = (
       ]),
     ),
     fallbackList,
+    buffers: [fallbackList],
   };
 };
 
@@ -132,9 +135,12 @@ export const recordUpsample = (
     readonly upsample: GPUComputePipeline;
     readonly fallback: GPUComputePipeline;
   },
-  targets: ReducedLightingTargets,
+  targets: Pick<
+    ReducedLightingTargets,
+    "upsample" | "fallback" | "fallbackList"
+  >,
   parity: number,
-  workgroups: RenderSize,
+  size: RenderSize,
 ): void => {
   const upsample = targets.upsample[parity];
   const fallback = targets.fallback[parity];
@@ -144,7 +150,10 @@ export const recordUpsample = (
   device.queue.writeBuffer(targets.fallbackList, 0, EMPTY_FALLBACK_LIST_HEADER);
   pass.setPipeline(pipelines.upsample);
   pass.setBindGroup(1, upsample);
-  pass.dispatchWorkgroups(workgroups.width, workgroups.height);
+  pass.dispatchWorkgroups(
+    Math.ceil(size.width / DEFAULT_WORKGROUP_SIZE),
+    Math.ceil(size.height / DEFAULT_WORKGROUP_SIZE),
+  );
   pass.setPipeline(pipelines.fallback);
   pass.setBindGroup(1, fallback);
   pass.dispatchWorkgroupsIndirect(targets.fallbackList, 0);

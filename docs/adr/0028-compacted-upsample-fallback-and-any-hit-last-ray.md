@@ -27,13 +27,13 @@ of three five-second windows. A run is the median of three consecutive rounds,
 and a figure is the median of three runs. A difference counts when it is larger
 than the spread (max - min) of the runs.
 
-`upsample` pass, ms:
+`upsample` pass, ms, with the spread in brackets:
 
-| Scene          | Before | Compaction only | Any-hit only |  Both |
-| -------------- | -----: | --------------: | -----------: | ----: |
-| The White Room |  2.254 |           2.242 |        2.247 | 2.084 |
-| Sponza         |  1.325 |           1.445 |        1.350 | 1.333 |
-| Shinjuku       |  1.764 |           1.851 |        1.843 | 1.778 |
+| Scene          | Before        | Compaction only | Any-hit only  | Both          |
+| -------------- | ------------- | --------------- | ------------- | ------------- |
+| The White Room | 2.254 (0.022) | 2.242 (0.168)   | 2.247 (0.130) | 2.084 (0.093) |
+| Sponza         | 1.325 (0.023) | 1.445 (0.031)   | 1.350 (0.013) | 1.333 (0.075) |
+| Shinjuku       | 1.764 (0.059) | 1.851 (0.061)   | 1.843 (0.058) | 1.778 (0.053) |
 
 Any-hit alone against before, in the other passes that trace `tracePath`, ms,
 in the same way (the ReSTIR rows with TAA on):
@@ -50,19 +50,42 @@ in the same way (the ReSTIR rows with TAA on):
 Linear captures at the same start frame, after 1 and 16 frames, are
 bit-identical to before for ReSTIR, Denoised PT and Reference PT in these three
 scenes and the default one, and for BDPT in these three. BDPT in the default
-scene differs between two loads of the unchanged build by as much as it differs
-from the changed ones.
+scene is not reproducible across loads, so it compares nothing: two loads of the
+unchanged build differ in 190,901 to 239,399 of 260,338 pixels (largest
+difference 0.021 to 0.052), and the unchanged against a changed build in 181,545
+to 244,310 (0.032 to 0.048).
+
+### Re-measured on the final code
+
+The same machine and method at a quieter time, with spreads of at most 0.017 ms
+in `upsample`, ReSTIR, TAA off, in ms. "Split" keeps the closest hit for the
+last ray of `gi` and `shade` through a runtime test of `fromCamera`.
+
+| Pass, scene        | Before |   Kept |  Split |
+| ------------------ | -----: | -----: | -----: |
+| `upsample`, White  |  2.256 |  2.085 |  2.080 |
+| `upsample`, Sponza |  1.321 |  1.331 |  1.334 |
+| `upsample`, Shinj. |  1.718 |  1.745 |  1.749 |
+| `gi`, White        |  5.748 |  5.719 |  6.118 |
+| `gi`, Sponza       |  4.158 |  4.038 |  4.437 |
+| `gi`, Shinj.       |  2.307 |  2.480 |  2.587 |
+| Frame, White       | 11.804 | 11.613 | 11.959 |
+| Frame, Sponza      |  8.656 |  8.552 |  8.954 |
+| Frame, Shinj.      |  7.255 |  7.473 |  7.570 |
 
 ### Accepted regression
 
-Shinjuku in ReSTIR: `gi` is 0.21 ms (10%) slower from the any-hit ray, and the
-frame with TAA on was slower in all nine rounds (16.36 to 16.60 ms, within the
-spread of the runs). It is accepted for the gain in The White Room's `upsample`
-and in Reference PT.
+[#750](https://github.com/nemolize/web-gi/issues/750) keeps a change only if no
+scene gets slower. The pair fails that on the second measurement: `upsample` is
+0.010 ms slower in Sponza and 0.027 ms in Shinjuku. In Shinjuku, ReSTIR's `gi`
+is also 0.17 ms slower and the frame 0.22 ms (3%). The owner kept both anyway,
+for The White Room's `upsample`, the shorter frame in two of the three scenes and
+the gain in Reference PT.
 
 ## Rejected
 
 - **Either change alone**, by the figures above.
+- **The split above.** It made `gi` slower than before in all three scenes.
 - **Any-hit only in the path tracers.** It keeps the gain where it is largest,
   but leaves the compaction without a measured gain.
 

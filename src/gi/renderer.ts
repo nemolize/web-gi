@@ -2221,8 +2221,7 @@ export class GiRenderer {
         }),
       );
 
-    // View-space depth, not a world position: the fourth channel only ever
-    // carried a hit flag, and this is the most-read target in the pipeline.
+    // View-space depth, not a world position: this is the most-read target in the pipeline.
     const depth = texture("depth", "r32float", 2);
     const normal = texture("normal", "rgba16float", 2);
     const albedo = texture("albedo", "rgba8unorm", 1);
@@ -2241,10 +2240,8 @@ export class GiRenderer {
     });
     // f32 because a half float has only a few steps at twilight and moonlit radiance.
     const emission = texture("emission", "rgba32float", 1);
-    // f32 because the accumulator is a running mean: at a long history length
-    // the per-frame increment falls under half precision's resolution and the
-    // average stalls below the converged value. rgba32float is unfilterable, so
-    // every layout entry that samples this texture binds it as `rawTexture`.
+    // f32 because a running mean stalls below the converged value once its
+    // per-frame increment falls under half precision's resolution.
     const history = texture("history", "rgba32float", 2);
     const atrous = texture("atrous", "rgba32float", 1);
     const reference = texture("reference", "rgba32float", 2);
@@ -2380,8 +2377,6 @@ export class GiRenderer {
             view(at(emission, 0)),
           ]),
         ),
-        // Iteration 0 filters the accumulated history; the chain then ping-pongs
-        // and lands back on atrousPair[0].
         atrous: parities.map((p) => {
           const chain: readonly (readonly [GPUTexture, GPUTexture])[] = [
             [at(history, p), at(atrousPair, 0)],
@@ -2451,7 +2446,7 @@ export class GiRenderer {
       ...giFinal,
       ...taa.buffers,
       ...glare.buffers,
-      ...(reducedLighting === null ? [] : [reducedLighting.fallbackList]),
+      ...(reducedLighting?.buffers ?? []),
     ];
 
     return {
@@ -3065,10 +3060,7 @@ export class GiRenderer {
           },
           requireReduced(targets.reducedLighting),
           parity,
-          {
-            width: Math.ceil(targets.width / WORKGROUP_SIZE),
-            height: Math.ceil(targets.height / WORKGROUP_SIZE),
-          },
+          targets,
         );
         if (sharedPass === null) pass.end();
       }
@@ -3319,8 +3311,6 @@ export class GiRenderer {
             if (begin === null || from < begin) begin = from;
             if (end === null || to > end) end = to;
           });
-          // Spans the frame's first pass to its last, so it is an elapsed
-          // duration rather than a sum of per-pass medians.
           if (begin !== null && end !== null) {
             probe.samples.push({
               frameMs: Number(end - begin) / 1e6,

@@ -11,13 +11,12 @@ struct FallbackList {
 }
 @group(1) @binding(3) var<storage, read> fallbackList: FallbackList;
 
-@compute @workgroup_size(64)
+@compute @workgroup_size(FALLBACK_WORKGROUP_SIZE)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (gid.x >= fallbackList.count) {
     return;
   }
-  let listed = fallbackList.pixels[gid.x];
-  let pixel = vec2u(listed & 0xffffu, listed >> 16u);
+  let pixel = unpackPixel(fallbackList.pixels[gid.x]);
   let depth = textureLoad(texDepth, pixel, 0).x;
   let x = renderSurfacePosition(uni.cam, pixel, depth);
   let radiance = fallbackRadiance(pixel, x, textureLoad(texNormal, pixel, 0));
