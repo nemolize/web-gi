@@ -62,6 +62,7 @@ import { presentWhenMetered } from "@/gi/held-presentation";
 import {
   createReducedLightingTargets,
   type LightingSurfaces,
+  recordUpsample,
   type ReducedLightingTargets,
 } from "@/gi/lighting-targets";
 import {
@@ -135,6 +136,7 @@ import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
 import { composeRasterGbuffer } from "@/gi/shaders/gbuffer-source";
 import illuminationFallbackWgsl from "@/gi/shaders/illumination-fallback.wgsl?raw";
 import lensFlareWgsl from "@/gi/shaders/lens-flare.wgsl?raw";
+import upsampleFallbackWgsl from "@/gi/shaders/lighting-fallback.wgsl?raw";
 import lightingGbufferWgsl from "@/gi/shaders/lighting-gbuffer.wgsl?raw";
 import upsampleWgsl from "@/gi/shaders/lighting-upsample.wgsl?raw";
 import meshRasterWgsl from "@/gi/shaders/mesh-raster.wgsl?raw";
@@ -416,6 +418,7 @@ type Layouts = {
   readonly atrous: GPUBindGroupLayout;
   readonly lightingGbuffer: GPUBindGroupLayout;
   readonly upsample: GPUBindGroupLayout;
+  readonly upsampleFallback: GPUBindGroupLayout;
   readonly taa: GPUBindGroupLayout;
   readonly presentUniform: GPUBindGroupLayout;
   readonly presentRestir: GPUBindGroupLayout;
@@ -433,6 +436,7 @@ type TraversalPipelines<TCompute extends object> = {
   readonly getPathTracePipeline: () => TCompute;
   readonly getReferencePipeline: () => TCompute;
   readonly getUpsamplePipeline: () => TCompute;
+  readonly getUpsampleFallbackPipeline: () => TCompute;
   readonly getTaaPipeline: () => TCompute;
 };
 
@@ -555,6 +559,7 @@ type PipelineAssemblyLayouts<TLayout extends object> = {
   readonly atrous: TLayout;
   readonly lightingGbuffer: TLayout;
   readonly upsample: TLayout;
+  readonly upsampleFallback: TLayout;
   readonly taa: TLayout;
   readonly presentRestir: TLayout;
   readonly presentReference: TLayout;
@@ -605,6 +610,7 @@ const assembleTraversalPipelines = <
   let pathTracePipeline: TCompute | null = null;
   let referencePipeline: TCompute | null = null;
   let upsamplePipeline: TCompute | null = null;
+  let upsampleFallbackPipeline: TCompute | null = null;
   let taaPipeline: TCompute | null = null;
   let gbufferRasterPipeline: TCompute | null = null;
   return {
@@ -648,10 +654,18 @@ const assembleTraversalPipelines = <
     getUpsamplePipeline: () => {
       upsamplePipeline ??= compute(
         "lighting-upsample",
-        `${illuminationFallbackWgsl}\n${upsampleWgsl}`,
+        upsampleWgsl,
         layouts.upsample,
       );
       return upsamplePipeline;
+    },
+    getUpsampleFallbackPipeline: () => {
+      upsampleFallbackPipeline ??= compute(
+        "lighting-fallback",
+        `${illuminationFallbackWgsl}\n${upsampleFallbackWgsl}`,
+        layouts.upsampleFallback,
+      );
+      return upsampleFallbackPipeline;
     },
     getTaaPipeline: () => {
       taaPipeline ??= compute(
@@ -745,6 +759,7 @@ export const requestStartupPipelines = <
   if (activeLightingDivisor(settings) > 1) {
     pipelines.getLightingGbufferPipeline();
     pipelines.getUpsamplePipeline();
+    pipelines.getUpsampleFallbackPipeline();
   }
   if (settings.mode === "path-traced") pipelines.getPathTracePipeline();
   if (activeAntiAliasing(settings) === "taa") pipelines.getTaaPipeline();
@@ -1399,6 +1414,13 @@ export class GiRenderer {
         rawTexture,
         floatTexture,
         storageTexture("rgba32float"),
+        storageBinding,
+      ]),
+      upsampleFallback: createLayout(device, "lighting-fallback", compute, [
+        rawTexture,
+        floatTexture,
+        storageTexture("rgba32float"),
+        readOnlyStorage,
       ]),
       taa: createTaaLayout(device),
       presentUniform: createLayout(device, "present-uniform", fragment, [
@@ -2429,6 +2451,7 @@ export class GiRenderer {
       ...giFinal,
       ...taa.buffers,
       ...glare.buffers,
+      ...(reducedLighting === null ? [] : [reducedLighting.fallbackList]),
     ];
 
     return {
@@ -3030,11 +3053,24 @@ export class GiRenderer {
         );
       }
       if (reduced) {
-        dispatch(
-          traversal.getUpsamplePipeline(),
-          at(requireReduced(targets.reducedLighting).upsample, parity),
-          "upsample",
+        const pass =
+          sharedPass ?? encoder.beginComputePass(timestampWrites("upsample"));
+        pass.setBindGroup(0, this.sceneBindGroup);
+        recordUpsample(
+          this.device,
+          pass,
+          {
+            upsample: traversal.getUpsamplePipeline(),
+            fallback: traversal.getUpsampleFallbackPipeline(),
+          },
+          requireReduced(targets.reducedLighting),
+          parity,
+          {
+            width: Math.ceil(targets.width / WORKGROUP_SIZE),
+            height: Math.ceil(targets.height / WORKGROUP_SIZE),
+          },
         );
+        if (sharedPass === null) pass.end();
       }
     }
     sharedPass?.end();

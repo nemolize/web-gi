@@ -78,7 +78,9 @@ neighbouring lighting pixels that lie on the same surface (material, normal and
 plane). A diffuse pixel with no such neighbour borrows from one that only nearly
 matches
 ([ADR 0027](adr/0027-second-pass-surface-match-for-lighting-upsample.md)). A
-pixel still without one takes one path sample of its own, with no history; in
+pixel still without one takes one path sample of its own, with no history, in a
+second dispatch that packs those pixels together
+([ADR 0028](adr/0028-compacted-upsample-fallback-and-any-hit-last-ray.md)); in
 ReSTIR that sample keeps only the terms whose **Direct light** and
 **Indirect light** toggles are on.
 

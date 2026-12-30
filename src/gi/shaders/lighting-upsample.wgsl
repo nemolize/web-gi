@@ -1,10 +1,18 @@
 // Edge-aware upsample of the filtered, demodulated illumination to the render grid.
-// Pixels the lighting grid cannot stand in for take one path sample of their own.
+// Pixels the lighting grid cannot stand in for are listed for `lighting-fallback.wgsl`.
 
 @group(1) @binding(0) var texFiltered: texture_2d<f32>;
 @group(1) @binding(1) var texDepth: texture_2d<f32>;
 @group(1) @binding(2) var texNormal: texture_2d<f32>;
 @group(1) @binding(3) var outIllumination: texture_storage_2d<rgba32float, write>;
+
+// `groups` are the indirect arguments of the fallback dispatch, one group per 64 listed pixels.
+struct FallbackList {
+  groups: array<atomic<u32>, 3>,
+  count: atomic<u32>,
+  pixels: array<u32>,
+}
+@group(1) @binding(4) var<storage, read_write> fallbackList: FallbackList;
 
 const PLANE_TOLERANCE: f32 = 0.02;
 const NORMAL_TOLERANCE: f32 = 0.9;
@@ -106,6 +114,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     return;
   }
 
-  let radiance = min(fallbackRadiance(pixel, x, packedNormal), vec3f(MAX_ILLUMINATION));
-  textureStore(outIllumination, pixel, vec4f(radiance, 1.0));
+  let slot = atomicAdd(&fallbackList.count, 1u);
+  fallbackList.pixels[slot] = pixel.x | (pixel.y << 16u);
+  if (slot % 64u == 0u) {
+    atomicAdd(&fallbackList.groups[0], 1u);
+  }
 }
