@@ -78,7 +78,9 @@ neighbouring lighting pixels that lie on the same surface (material, normal and
 plane). A diffuse pixel with no such neighbour borrows from one that only nearly
 matches
 ([ADR 0027](adr/0027-second-pass-surface-match-for-lighting-upsample.md)). A
-pixel still without one takes one path sample of its own, with no history; in
+pixel still without one takes one path sample of its own, with no history, in a
+second dispatch that packs those pixels together
+([ADR 0028](adr/0028-compacted-upsample-fallback-and-any-hit-last-ray.md)); in
 ReSTIR that sample keeps only the terms whose **Direct light** and
 **Indirect light** toggles are on.
 
@@ -89,8 +91,8 @@ the previous frame up on its own lighting grid (the previous render size divided
 by the same fraction, rounded up). Changing **Lighting resolution** itself
 still resets them.
 
-The extra textures (the lighting G-buffer copy) exist
-only below Full, and the DI and GI reservoirs are allocated at the lighting
+The extra textures (the lighting G-buffer copy) and the list of pixels for the
+second dispatch exist only below Full, and the DI and GI reservoirs are allocated at the lighting
 grid, sized for 1/2 and shared by 1/3 and 1/4. Switching between Full and a
 reduced fraction therefore re-allocates the render targets. The render size cap
 follows the reservoirs that are allocated: below Full it allows a larger render

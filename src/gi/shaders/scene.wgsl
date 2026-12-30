@@ -657,7 +657,14 @@ fn tracePath(
       dir = cosineSampleHemisphere(normal, rand(), rand());
     }
 
-    let hit = traceScene(offsetAlongRay(pos, normal, dir), dir);
+    let origin = offsetAlongRay(pos, normal, dir);
+    if (escapeOnly) {
+      if (!traceEnvironmentOccluded(origin, dir)) {
+        radiance += throughput * skyRadiance(dir);
+      }
+      break;
+    }
+    let hit = traceScene(origin, dir);
     if (!hit.hit) {
       if (discVisible && cameraChain) {
         radiance += throughput * primarySkyRadiance(dir);
@@ -666,9 +673,6 @@ fn tracePath(
       } else {
         radiance += throughput * skyRadiance(dir);
       }
-      break;
-    }
-    if (escapeOnly) {
       break;
     }
     if (deltaScatter && maxComponent(hit.emission) > 0.0) {

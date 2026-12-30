@@ -8,9 +8,15 @@ const source = (name) =>
     "utf8",
   );
 
-const shader = [
+const header = [
   source("common"),
   "@group(0) @binding(0) var<uniform> uni: Uniforms;",
+];
+
+const listShader = [...header, source("lighting-upsample")].join("\n");
+
+const traceShader = [
+  ...header,
   "fn materialAlbedo(index: u32) -> vec3f { return vec3f(1.0); }",
   "fn nextEventEstimation(p: vec3f, n: vec3f, a: vec3f) -> vec3f { return vec3f(2.0); }",
   "fn celestialDiffuse(p: vec3f, n: vec3f, a: vec3f) -> vec3f { return vec3f(1.0); }",
@@ -21,7 +27,7 @@ const shader = [
     return pathRadiance(p, n, a, m, f, i, b);
   }`,
   source("illumination-fallback"),
-  source("lighting-upsample"),
+  source("lighting-fallback"),
 ].join("\n");
 
 const DI = 1;
@@ -43,7 +49,7 @@ const tilted = (degrees, marker = 0) => [
 const upsample = async (page, { fixture, probes, cases }) => {
   await page.goto("/");
   const result = await page.evaluate(
-    async ({ code, cases, fixture, probes }) => {
+    async ({ codes, cases, fixture, probes }) => {
       const adapter = await navigator.gpu?.requestAdapter();
       if (!adapter) return null;
       const device = await adapter.requestDevice();
@@ -51,11 +57,13 @@ const upsample = async (page, { fixture, probes, cases }) => {
         device.pushErrorScope("validation");
         const { createUniformData, UNIFORM_BYTES } =
           await import("/src/gi/uniforms.ts");
+        const { recordUpsample } = await import("/src/gi/lighting-targets.ts");
         const uniforms = createUniformData();
         const floats = new Float32Array(uniforms);
         const integers = new Uint32Array(uniforms);
         floats.set([0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0], 0);
-        integers.set([4, 4], 32);
+        const size = Math.sqrt(fixture.depth.length);
+        integers.set([size, size], 32);
         const uniform = device.createBuffer({
           size: UNIFORM_BYTES,
           usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -82,11 +90,14 @@ const upsample = async (page, { fixture, probes, cases }) => {
         };
         const from = (size, values) =>
           texture(size, (x, y) => values[y * size + x]);
-        const filtered = from(2, fixture.filtered);
-        const depth = from(4, fixture.depth);
-        const normal = from(4, fixture.normal);
+        const filtered = from(
+          Math.sqrt(fixture.filtered.length),
+          fixture.filtered,
+        );
+        const depth = from(size, fixture.depth);
+        const normal = from(size, fixture.normal);
         const output = device.createTexture({
-          size: [4, 4],
+          size: [size, size],
           format: "rgba32float",
           usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC,
         });
@@ -96,42 +107,76 @@ const upsample = async (page, { fixture, probes, cases }) => {
             { binding: 0, visibility: compute, buffer: { type: "uniform" } },
           ],
         });
-        const group1 = device.createBindGroupLayout({
-          entries: [0, 1, 2, 3].map((binding) => ({
-            binding,
-            visibility: compute,
-            ...(binding === 3
-              ? {
-                  storageTexture: {
-                    access: "write-only",
-                    format: "rgba32float",
-                  },
-                }
-              : { texture: { sampleType: "unfilterable-float" } }),
-          })),
+        const list = device.createBuffer({
+          size: 16 + size * size * 4,
+          usage:
+            GPUBufferUsage.STORAGE |
+            GPUBufferUsage.INDIRECT |
+            GPUBufferUsage.COPY_DST,
         });
-        const pipeline = device.createComputePipeline({
-          layout: device.createPipelineLayout({
-            bindGroupLayouts: [group0, group1],
-          }),
-          compute: {
-            module: device.createShaderModule({ code }),
-            entryPoint: "main",
-          },
-        });
+        const sampled = { texture: { sampleType: "unfilterable-float" } };
+        const written = {
+          storageTexture: { access: "write-only", format: "rgba32float" },
+        };
+        const stage = (code, entries, resources) => {
+          const layout = device.createBindGroupLayout({
+            entries: entries.map((entry, binding) => ({
+              binding,
+              visibility: compute,
+              ...entry,
+            })),
+          });
+          return {
+            pipeline: device.createComputePipeline({
+              layout: device.createPipelineLayout({
+                bindGroupLayouts: [group0, layout],
+              }),
+              compute: {
+                module: device.createShaderModule({ code }),
+                entryPoint: "main",
+              },
+            }),
+            group: device.createBindGroup({
+              layout,
+              entries: resources.map((resource, binding) => ({
+                binding,
+                resource,
+              })),
+            }),
+          };
+        };
+        const lister = stage(
+          codes.list,
+          [sampled, sampled, sampled, written, { buffer: { type: "storage" } }],
+          [
+            filtered.createView(),
+            depth.createView(),
+            normal.createView(),
+            output.createView(),
+            { buffer: list },
+          ],
+        );
+        const tracer = stage(
+          codes.trace,
+          [
+            sampled,
+            sampled,
+            written,
+            { buffer: { type: "read-only-storage" } },
+          ],
+          [
+            depth.createView(),
+            normal.createView(),
+            output.createView(),
+            { buffer: list },
+          ],
+        );
         const bind0 = device.createBindGroup({
           layout: group0,
           entries: [{ binding: 0, resource: { buffer: uniform } }],
         });
-        const bind1 = device.createBindGroup({
-          layout: group1,
-          entries: [filtered, depth, normal, output].map((t, binding) => ({
-            binding,
-            resource: t.createView(),
-          })),
-        });
         const staging = device.createBuffer({
-          size: 1024,
+          size: 256 * size,
           usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
         });
         const rendered = [];
@@ -140,15 +185,24 @@ const upsample = async (page, { fixture, probes, cases }) => {
           device.queue.writeBuffer(uniform, 0, uniforms);
           const encoder = device.createCommandEncoder();
           const pass = encoder.beginComputePass();
-          pass.setPipeline(pipeline);
           pass.setBindGroup(0, bind0);
-          pass.setBindGroup(1, bind1);
-          pass.dispatchWorkgroups(1, 1);
+          recordUpsample(
+            device,
+            pass,
+            { upsample: lister.pipeline, fallback: tracer.pipeline },
+            {
+              upsample: [lister.group],
+              fallback: [tracer.group],
+              fallbackList: list,
+            },
+            0,
+            { width: size, height: size },
+          );
           pass.end();
           encoder.copyTextureToBuffer(
             { texture: output },
             { buffer: staging, bytesPerRow: 256 },
-            [4, 4],
+            [size, size],
           );
           device.queue.submit([encoder.finish()]);
           await staging.mapAsync(GPUMapMode.READ);
@@ -169,7 +223,7 @@ const upsample = async (page, { fixture, probes, cases }) => {
         device.destroy();
       }
     },
-    { code: shader, fixture, probes, cases },
+    { codes: { list: listShader, trace: traceShader }, fixture, probes, cases },
   );
   test.skip(result === null, "requires a WebGPU adapter");
   expect(result.error).toBeNull();
@@ -189,6 +243,27 @@ const scene = (divisor, { lighting, depthAt, normalAt }) => ({
     0,
   ]),
   normal: grid(4, (x, y) => normalAt?.(x, y) ?? facing()),
+});
+
+test("every listed pixel is traced when they fill more than one workgroup", async ({
+  page,
+}) => {
+  const size = 16;
+  const pixels = grid(size, (x, y) => [x, y]);
+  const onTap = ([x, y]) => x % 2 === 0 && y % 2 === 0;
+  const [rendered] = await upsample(page, {
+    fixture: {
+      filtered: grid(size / 2, () => [4, 4, 4, 1]),
+      // Sky under every tap leaves the three other pixels of each block unmatched.
+      depth: grid(size, (x, y) => [onTap([x, y]) ? 0 : 1, 0, 0, 0]),
+      normal: grid(size, () => facing()),
+    },
+    probes: Object.fromEntries(pixels.map((pixel) => [pixel.join(), pixel])),
+    cases: [(2 * DIVISOR_SHIFT) | DI | GI],
+  });
+  expect(pixels.map((pixel) => rendered[pixel.join()])).toEqual(
+    pixels.map((pixel) => (onTap(pixel) ? 0 : 10)),
+  );
 });
 
 const MIRROR = 2048;

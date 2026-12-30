@@ -62,6 +62,7 @@ import { presentWhenMetered } from "@/gi/held-presentation";
 import {
   createReducedLightingTargets,
   type LightingSurfaces,
+  recordUpsample,
   type ReducedLightingTargets,
 } from "@/gi/lighting-targets";
 import {
@@ -135,6 +136,7 @@ import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
 import { composeRasterGbuffer } from "@/gi/shaders/gbuffer-source";
 import illuminationFallbackWgsl from "@/gi/shaders/illumination-fallback.wgsl?raw";
 import lensFlareWgsl from "@/gi/shaders/lens-flare.wgsl?raw";
+import upsampleFallbackWgsl from "@/gi/shaders/lighting-fallback.wgsl?raw";
 import lightingGbufferWgsl from "@/gi/shaders/lighting-gbuffer.wgsl?raw";
 import upsampleWgsl from "@/gi/shaders/lighting-upsample.wgsl?raw";
 import meshRasterWgsl from "@/gi/shaders/mesh-raster.wgsl?raw";
@@ -416,6 +418,7 @@ type Layouts = {
   readonly atrous: GPUBindGroupLayout;
   readonly lightingGbuffer: GPUBindGroupLayout;
   readonly upsample: GPUBindGroupLayout;
+  readonly upsampleFallback: GPUBindGroupLayout;
   readonly taa: GPUBindGroupLayout;
   readonly presentUniform: GPUBindGroupLayout;
   readonly presentRestir: GPUBindGroupLayout;
@@ -433,6 +436,7 @@ type TraversalPipelines<TCompute extends object> = {
   readonly getPathTracePipeline: () => TCompute;
   readonly getReferencePipeline: () => TCompute;
   readonly getUpsamplePipeline: () => TCompute;
+  readonly getUpsampleFallbackPipeline: () => TCompute;
   readonly getTaaPipeline: () => TCompute;
 };
 
@@ -555,6 +559,7 @@ type PipelineAssemblyLayouts<TLayout extends object> = {
   readonly atrous: TLayout;
   readonly lightingGbuffer: TLayout;
   readonly upsample: TLayout;
+  readonly upsampleFallback: TLayout;
   readonly taa: TLayout;
   readonly presentRestir: TLayout;
   readonly presentReference: TLayout;
@@ -605,6 +610,7 @@ const assembleTraversalPipelines = <
   let pathTracePipeline: TCompute | null = null;
   let referencePipeline: TCompute | null = null;
   let upsamplePipeline: TCompute | null = null;
+  let upsampleFallbackPipeline: TCompute | null = null;
   let taaPipeline: TCompute | null = null;
   let gbufferRasterPipeline: TCompute | null = null;
   return {
@@ -648,10 +654,18 @@ const assembleTraversalPipelines = <
     getUpsamplePipeline: () => {
       upsamplePipeline ??= compute(
         "lighting-upsample",
-        `${illuminationFallbackWgsl}\n${upsampleWgsl}`,
+        upsampleWgsl,
         layouts.upsample,
       );
       return upsamplePipeline;
+    },
+    getUpsampleFallbackPipeline: () => {
+      upsampleFallbackPipeline ??= compute(
+        "lighting-fallback",
+        `${illuminationFallbackWgsl}\n${upsampleFallbackWgsl}`,
+        layouts.upsampleFallback,
+      );
+      return upsampleFallbackPipeline;
     },
     getTaaPipeline: () => {
       taaPipeline ??= compute(
@@ -745,6 +759,7 @@ export const requestStartupPipelines = <
   if (activeLightingDivisor(settings) > 1) {
     pipelines.getLightingGbufferPipeline();
     pipelines.getUpsamplePipeline();
+    pipelines.getUpsampleFallbackPipeline();
   }
   if (settings.mode === "path-traced") pipelines.getPathTracePipeline();
   if (activeAntiAliasing(settings) === "taa") pipelines.getTaaPipeline();
@@ -1399,6 +1414,13 @@ export class GiRenderer {
         rawTexture,
         floatTexture,
         storageTexture("rgba32float"),
+        storageBinding,
+      ]),
+      upsampleFallback: createLayout(device, "lighting-fallback", compute, [
+        rawTexture,
+        floatTexture,
+        storageTexture("rgba32float"),
+        readOnlyStorage,
       ]),
       taa: createTaaLayout(device),
       presentUniform: createLayout(device, "present-uniform", fragment, [
@@ -2199,8 +2221,7 @@ export class GiRenderer {
         }),
       );
 
-    // View-space depth, not a world position: the fourth channel only ever
-    // carried a hit flag, and this is the most-read target in the pipeline.
+    // View-space depth, not a world position: this is the most-read target in the pipeline.
     const depth = texture("depth", "r32float", 2);
     const normal = texture("normal", "rgba16float", 2);
     const albedo = texture("albedo", "rgba8unorm", 1);
@@ -2219,10 +2240,8 @@ export class GiRenderer {
     });
     // f32 because a half float has only a few steps at twilight and moonlit radiance.
     const emission = texture("emission", "rgba32float", 1);
-    // f32 because the accumulator is a running mean: at a long history length
-    // the per-frame increment falls under half precision's resolution and the
-    // average stalls below the converged value. rgba32float is unfilterable, so
-    // every layout entry that samples this texture binds it as `rawTexture`.
+    // f32 because a running mean stalls below the converged value once its
+    // per-frame increment falls under half precision's resolution.
     const history = texture("history", "rgba32float", 2);
     const atrous = texture("atrous", "rgba32float", 1);
     const reference = texture("reference", "rgba32float", 2);
@@ -2358,8 +2377,6 @@ export class GiRenderer {
             view(at(emission, 0)),
           ]),
         ),
-        // Iteration 0 filters the accumulated history; the chain then ping-pongs
-        // and lands back on atrousPair[0].
         atrous: parities.map((p) => {
           const chain: readonly (readonly [GPUTexture, GPUTexture])[] = [
             [at(history, p), at(atrousPair, 0)],
@@ -2429,6 +2446,7 @@ export class GiRenderer {
       ...giFinal,
       ...taa.buffers,
       ...glare.buffers,
+      ...(reducedLighting?.buffers ?? []),
     ];
 
     return {
@@ -3030,11 +3048,21 @@ export class GiRenderer {
         );
       }
       if (reduced) {
-        dispatch(
-          traversal.getUpsamplePipeline(),
-          at(requireReduced(targets.reducedLighting).upsample, parity),
-          "upsample",
+        const pass =
+          sharedPass ?? encoder.beginComputePass(timestampWrites("upsample"));
+        pass.setBindGroup(0, this.sceneBindGroup);
+        recordUpsample(
+          this.device,
+          pass,
+          {
+            upsample: traversal.getUpsamplePipeline(),
+            fallback: traversal.getUpsampleFallbackPipeline(),
+          },
+          requireReduced(targets.reducedLighting),
+          parity,
+          targets,
         );
+        if (sharedPass === null) pass.end();
       }
     }
     sharedPass?.end();
@@ -3283,8 +3311,6 @@ export class GiRenderer {
             if (begin === null || from < begin) begin = from;
             if (end === null || to > end) end = to;
           });
-          // Spans the frame's first pass to its last, so it is an elapsed
-          // duration rather than a sum of per-pass medians.
           if (begin !== null && end !== null) {
             probe.samples.push({
               frameMs: Number(end - begin) / 1e6,

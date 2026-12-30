@@ -21,6 +21,7 @@ const layouts = {
   atrous: { label: "atrous" },
   lightingGbuffer: { label: "lighting-gbuffer" },
   upsample: { label: "lighting-upsample" },
+  upsampleFallback: { label: "lighting-fallback" },
   taa: { label: "taa" },
   presentRestir: { label: "present-restir" },
   presentReference: { label: "present-reference" },
@@ -86,7 +87,11 @@ describe("startup pipeline requests", () => {
   };
 
   it("asks for the lighting pipelines the default settings dispatch", () => {
-    expect(requested({})).toEqual(["lighting-gbuffer", "lighting-upsample"]);
+    expect(requested({})).toEqual([
+      "lighting-gbuffer",
+      "lighting-upsample",
+      "lighting-fallback",
+    ]);
   });
 
   it("asks only for the reference pipeline in reference mode", () => {
