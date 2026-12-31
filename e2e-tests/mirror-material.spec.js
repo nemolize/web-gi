@@ -210,10 +210,22 @@ const measure = (technique, layout) =>
         try {
           const luminance = async ({ scene, camera, before, columns }) => {
             globalThis.__gi.useScene(scene);
+            // An animation frame draws nothing while pipelines compile or the GPU
+            // is busy, so wait on the renderer's frame number instead.
             const frames = async (view, count) => {
-              for (let i = 0; i < count; i++) {
+              const deadline = performance.now() + 60_000;
+              const target = renderer.frame + count;
+              while (renderer.frame < target) {
                 renderer.renderFrame(view);
                 await new Promise((resolve) => requestAnimationFrame(resolve));
+                if (renderer.allocationError || performance.now() > deadline)
+                  throw Error(
+                    [
+                      `${target - renderer.frame} of ${count} frames not drawn`,
+                      renderer.allocationError,
+                      ...messages,
+                    ].join("\n"),
+                  );
               }
             };
             let result;
