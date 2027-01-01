@@ -1,7 +1,7 @@
 import { Slider } from "@nemolize/frame-ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { fieldClass } from "@/components/control-classes";
+import { fieldButtonClass, fieldClass } from "@/components/control-classes";
 import { Section } from "@/components/controls";
 import {
   type SceneControl,
@@ -58,7 +58,7 @@ const NumberControl = ({
               const size = Math.floor(control.max) - min + 1;
               onChange(min + Math.floor(Math.random() * size));
             }}
-            className={cn(fieldClass, "w-auto shrink-0")}
+            className={cn(fieldButtonClass, "w-auto shrink-0")}
           >
             Random
           </button>
