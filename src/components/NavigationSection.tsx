@@ -1,5 +1,6 @@
 import { Toggle } from "@nemolize/frame-ui";
 
+import { panelButtonClass } from "@/components/control-classes";
 import { Section } from "@/components/controls";
 import { CopyReproButton } from "@/components/CopyReproButton";
 import { Pinnable } from "@/components/Pinnable";
@@ -27,11 +28,7 @@ export const NavigationSection = ({
         onChange={onJoysticksVisibleChange}
       />
     </Pinnable>
-    <button
-      type="button"
-      onClick={resetView}
-      className="w-full rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-sm text-neutral-200 hover:bg-neutral-700"
-    >
+    <button type="button" onClick={resetView} className={panelButtonClass}>
       Reset view
     </button>
     <CopyReproButton reproductionUrl={reproductionUrl} />

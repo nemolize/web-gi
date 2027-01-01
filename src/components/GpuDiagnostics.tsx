@@ -1,7 +1,22 @@
+import { controlStyles } from "@nemolize/frame-ui";
 import { useEffect, useRef, useState } from "react";
 
+import { targetClass } from "@/components/control-classes";
 import { runGpuDiagnostics } from "@/gi/diagnostics/runner";
 import { diagnosticSuites } from "@/gi/diagnostics/suites";
+import { cn } from "@/utils/cn";
+
+// WebKit ignores `min-height` on a <select>: nemolize/frame-ui docs/design-principles.md, Size.
+const selectClass = cn(
+  targetClass,
+  controlStyles.disabled,
+  "ml-3 h-[max(2.75rem,44px)] rounded border bg-neutral-900 p-2",
+);
+const buttonClass = cn(
+  targetClass,
+  controlStyles.disabled,
+  "rounded border px-4 py-2",
+);
 
 const GpuDiagnostics = () => {
   const [suiteId, setSuiteId] = useState(() => {
@@ -65,7 +80,7 @@ const GpuDiagnostics = () => {
       <label className="mb-4 block">
         Diagnostic suite
         <select
-          className="ml-3 rounded border bg-neutral-900 p-2"
+          className={selectClass}
           value={suite.id}
           disabled={running}
           onChange={(event) => {
@@ -84,21 +99,21 @@ const GpuDiagnostics = () => {
       <p className="mb-4 text-sm text-neutral-400">{suite.description}</p>
       <div className="mb-4 flex flex-wrap gap-4">
         <button
-          className="rounded border px-4 py-2 disabled:opacity-50"
+          className={buttonClass}
           disabled={running}
           onClick={() => void run()}
         >
           Run diagnostics
         </button>
         <button
-          className="rounded border px-4 py-2 disabled:opacity-50"
+          className={buttonClass}
           disabled={!running}
           onClick={() => active.current?.abort()}
         >
           Stop
         </button>
         <button
-          className="rounded border px-4 py-2 disabled:opacity-50"
+          className={buttonClass}
           disabled={lines.length === 0}
           onClick={() => void copy()}
         >
