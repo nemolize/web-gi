@@ -26,6 +26,26 @@ test("renders the control panel and starts (or reports) the WebGPU renderer", as
   await waitForRendererStartup(page);
 });
 
+test("gives the panel buttons a hover colour and a 44px target", async ({
+  page,
+}) => {
+  await page.goto("/?scene=generatedTerrain");
+
+  for (const name of ["Random", "Reset view", "Copy reproduction URL"]) {
+    const button = page.getByRole("button", { name, exact: true });
+    const background = () =>
+      button.evaluate((element) => getComputedStyle(element).backgroundColor);
+    await button.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    const resting = await background();
+
+    await button.hover();
+
+    await expect.poll(background).not.toBe(resting);
+    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test("exposes the ReSTIR stages as independent toggles", async ({ page }) => {
   await page.goto("/");
 

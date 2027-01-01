@@ -1,6 +1,7 @@
 import { Slider } from "@nemolize/frame-ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { fieldButtonClass, fieldClass } from "@/components/control-classes";
 import { Section } from "@/components/controls";
 import {
   type SceneControl,
@@ -8,6 +9,7 @@ import {
   type SceneControlSettings,
   validSceneControlValue,
 } from "@/gi/scene-controls";
+import { cn } from "@/utils/cn";
 
 const COMMIT_DELAY_MS = 250;
 
@@ -45,7 +47,7 @@ const NumberControl = ({
             setInput({ text: event.target.value, value: valid ? next : value });
             if (valid) onChange(next);
           }}
-          className="w-full rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-xs text-neutral-200"
+          className={fieldClass}
         />
         {control.random === true && (
           <button
@@ -56,7 +58,7 @@ const NumberControl = ({
               const size = Math.floor(control.max) - min + 1;
               onChange(min + Math.floor(Math.random() * size));
             }}
-            className="rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-700"
+            className={cn(fieldButtonClass, "w-auto shrink-0")}
           >
             Random
           </button>

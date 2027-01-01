@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { panelButtonClass } from "@/components/control-classes";
+
 export const CopyReproButton = ({
   reproductionUrl,
 }: {
@@ -26,7 +28,7 @@ export const CopyReproButton = ({
     <>
       <button
         type="button"
-        className="w-full rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-sm text-neutral-200 hover:bg-neutral-700"
+        className={panelButtonClass}
         onClick={() => void copy()}
       >
         Copy reproduction URL
