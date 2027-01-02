@@ -237,6 +237,51 @@ test.describe("glare and lens flare", () => {
     expect(largestGain(awayWithout, away)).toBeLessThan(0.08);
   });
 
+  test("the scratches add streaks across themselves, and nothing between them", async ({
+    page,
+  }) => {
+    await stage(page, {
+      scene: "outdoor",
+      camera: SUN_VIEW,
+      settings: {
+        sunAzimuthDeg: 180,
+        sunElevationDeg: 25,
+        glare: false,
+        autoExposure: false,
+        exposure: 0.5,
+        lensFlare: true,
+      },
+    });
+    await settle(page);
+    const clean = await shoot(page);
+    await configure(page, { lensFlareImperfections: true });
+    await settle(page);
+    const scratched = await shoot(page);
+
+    // The strongest gain across a short arc, so a one-pixel streak is not missed.
+    const gainAt = (degrees) => {
+      const radius = clean.height * 0.15;
+      let largest = 0;
+      for (let step = -8; step <= 8; step++) {
+        const angle = ((degrees + step * 0.1) * Math.PI) / 180;
+        const x = Math.round(clean.width / 2 + radius * Math.cos(angle));
+        const y = Math.round(clean.height / 2 + radius * Math.sin(angle));
+        largest = Math.max(
+          largest,
+          luminanceAt(scratched, x, y) - luminanceAt(clean, x, y),
+        );
+      }
+      return largest;
+    };
+    // Screen degrees, clockwise from right: the streak of each scratch, then gaps.
+    for (const streak of [17, 28, 103]) {
+      expect(gainAt(streak)).toBeGreaterThan(0.008);
+    }
+    for (const gap of [45, 75, 135]) {
+      expect(gainAt(gap)).toBeLessThan(0.002);
+    }
+  });
+
   test("the effects reach only the display: the captured linear image keeps its noise floor", async ({
     page,
   }) => {

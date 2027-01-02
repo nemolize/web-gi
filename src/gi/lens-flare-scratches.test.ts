@@ -2,22 +2,26 @@ import { describe, expect, it } from "vitest";
 
 import {
   aperturePsf,
+  FLARE_CUTOFF,
+  pupilRadius,
+  type Vec2,
+  WAVELENGTH_BLUE,
+  WAVELENGTH_GREEN,
+  WAVELENGTH_RED,
+} from "@/gi/lens-flare";
+import {
   CORE_HALF_WIDTH,
   coreEnergy,
-  pupilRadius,
+  negligibleStreak,
   scatteredShare,
   type Scratch,
   SCRATCH_PATH_DIFFERENCE,
   scratchedPsf,
   SCRATCHES,
   streakPsf,
-  type Vec2,
-  WAVELENGTH_BLUE,
-  WAVELENGTH_GREEN,
-  WAVELENGTH_RED,
-} from "@/gi/lens-flare";
+} from "@/gi/lens-flare-scratches";
 import { LENS_FLARE_BLADES, type LensFlareBlades } from "@/gi/settings";
-import lensFlareWgsl from "@/gi/shaders/lens-flare.wgsl?raw";
+import scratchesWgsl from "@/gi/shaders/lens-flare-scratches.wgsl?raw";
 import { wgslConstant } from "@/gi/wgsl-constant.test-helper";
 
 const SUN_RADIUS = 0.00465;
@@ -34,25 +38,25 @@ const lensAt = (fovDegrees: number) => {
 describe("the WGSL scratches the mirror pins", () => {
   it("lists the same scratches", () => {
     const listed = [
-      ...lensFlareWgsl.matchAll(
+      ...scratchesWgsl.matchAll(
         /^ {2}vec3f\(([\d.]+), ([\d.]+), ([\d.e-]+)\),$/gm,
       ),
     ].map(([, angle, length, width]) => ({
-      angle: Number(angle),
+      angleDeg: Number(angle),
       length: Number(length),
       width: Number(width),
     }));
     expect(listed).toEqual(SCRATCHES);
-    expect(lensFlareWgsl).toContain(
+    expect(scratchesWgsl).toContain(
       `const SCRATCH_COUNT: u32 = ${String(SCRATCHES.length)}u;`,
     );
   });
 
   it("uses the same groove depth and central region", () => {
-    expect(wgslConstant(lensFlareWgsl, "SCRATCH_PATH_DIFFERENCE")).toBe(
+    expect(wgslConstant(scratchesWgsl, "SCRATCH_PATH_DIFFERENCE")).toBe(
       SCRATCH_PATH_DIFFERENCE,
     );
-    expect(lensFlareWgsl).toContain(
+    expect(scratchesWgsl).toContain(
       `const CORE_HALF_WIDTH: i32 = ${String(CORE_HALF_WIDTH)};`,
     );
   });
@@ -63,7 +67,7 @@ describe("a single straight scratch", () => {
 
   const streakDirection = (angle: number): number => {
     const { pupil, pixelAngle } = lensAt(29);
-    const scratch: Scratch = { angle, length: 0.34, width: 4e-6 };
+    const scratch: Scratch = { angleDeg: angle, length: 0.34, width: 4e-6 };
     let best = 0;
     let top = 0;
     for (let tenth = 0; tenth < 1800; tenth++) {
@@ -96,6 +100,36 @@ describe("a single straight scratch", () => {
 });
 
 describe("skipping the scratches that cannot show", () => {
+  it.each([29, 62])(
+    "at %i degrees the display's own threshold drops less than it can show",
+    (fov) => {
+      const { pupil, pixelAngle } = lensAt(fov);
+      const share = scatteredShare(6, WAVELENGTH_GREEN, pupil);
+      const irradiance = 2;
+      let skipped = 0;
+      for (let y = -400; y <= 400; y += 7) {
+        for (let x = -400; x <= 400; x += 7) {
+          const value = (negligible: number) =>
+            streakPsf(
+              [x * pixelAngle, y * pixelAngle],
+              WAVELENGTH_GREEN,
+              pupil,
+              pixelAngle,
+              SUN_RADIUS,
+              SCRATCHES,
+              negligible,
+            );
+          const dropped = value(0) - value(negligibleStreak(irradiance, share));
+          if (dropped > 0) skipped++;
+          expect(irradiance * share * dropped).toBeLessThanOrEqual(
+            FLARE_CUTOFF,
+          );
+        }
+      }
+      expect(skipped).toBeGreaterThan(0);
+    },
+  );
+
   it.each([29, 62])(
     "at %i degrees drops only less than the threshold, and keeps the streaks",
     (fov) => {

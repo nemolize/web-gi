@@ -11,6 +11,7 @@ import blurWgsl from "@/gi/shaders/glare-blur.wgsl?raw";
 import extractWgsl from "@/gi/shaders/glare-extract.wgsl?raw";
 import flareWgsl from "@/gi/shaders/glare-flare.wgsl?raw";
 import lensFlareWgsl from "@/gi/shaders/lens-flare.wgsl?raw";
+import scratchesWgsl from "@/gi/shaders/lens-flare-scratches.wgsl?raw";
 
 const HALO_FORMAT: GPUTextureFormat = "rgba16float";
 export const FLARE_STATE_BYTES = 48;
@@ -133,7 +134,7 @@ export const createGlarePipelines = (
     ),
     flare: pipeline(
       "glare-flare",
-      `${lensFlareWgsl}\n${flareWgsl}`,
+      `${lensFlareWgsl}\n${scratchesWgsl}\n${flareWgsl}`,
       layouts.flare,
     ),
     downsample: blur("glare-down", 0),

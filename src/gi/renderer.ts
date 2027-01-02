@@ -136,6 +136,7 @@ import gbufferWgsl from "@/gi/shaders/gbuffer.wgsl?raw";
 import { composeRasterGbuffer } from "@/gi/shaders/gbuffer-source";
 import illuminationFallbackWgsl from "@/gi/shaders/illumination-fallback.wgsl?raw";
 import lensFlareWgsl from "@/gi/shaders/lens-flare.wgsl?raw";
+import scratchesWgsl from "@/gi/shaders/lens-flare-scratches.wgsl?raw";
 import upsampleFallbackWgsl from "@/gi/shaders/lighting-fallback.wgsl?raw";
 import lightingGbufferWgsl from "@/gi/shaders/lighting-gbuffer.wgsl?raw";
 import upsampleWgsl from "@/gi/shaders/lighting-upsample.wgsl?raw";
@@ -1494,7 +1495,7 @@ export class GiRenderer {
     const presentModule = createReportedModule(
       device,
       "present",
-      `${commonWgsl}\n${lensFlareWgsl}\n${toneCommonWgsl}\n${toneMapWgsl}\n${presentWgsl}`,
+      `${commonWgsl}\n${lensFlareWgsl}\n${scratchesWgsl}\n${toneCommonWgsl}\n${toneMapWgsl}\n${presentWgsl}`,
     );
     const present = (
       label: string,
