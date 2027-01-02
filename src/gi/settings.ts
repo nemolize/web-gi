@@ -72,6 +72,7 @@ export type RenderSettings = SceneControlSettings & {
   readonly glare: boolean;
   readonly lensFlare: boolean;
   readonly lensFlareBlades: LensFlareBlades;
+  readonly lensFlareImperfections: boolean;
   readonly antiAliasing: AntiAliasing;
   readonly sunAzimuthDeg: number;
   readonly sunElevationDeg: number;
@@ -262,6 +263,7 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   glare: true,
   lensFlare: true,
   lensFlareBlades: DEFAULT_LENS_FLARE_BLADES,
+  lensFlareImperfections: false,
   antiAliasing: "fxaa",
   sunAzimuthDeg: DEFAULT_SUN.azimuthDeg,
   sunElevationDeg: DEFAULT_SUN.elevationDeg,
@@ -543,6 +545,7 @@ export const LIGHTING_DIVISOR_SHIFT = 16;
 export const FLAG_HAS_WATER = 1 << 19;
 export const FLAG_HAS_MIRROR = 1 << 20;
 export const LENS_FLARE_BLADES_SHIFT = 21;
+export const FLAG_LENS_FLARE_IMPERFECTIONS = 1 << 25;
 export const LIGHTING_DIVISORS = [1, 2, 3, 4] as const;
 export type LightingDivisor = (typeof LIGHTING_DIVISORS)[number];
 
@@ -579,6 +582,7 @@ export const packFlags = (settings: RenderSettings): number =>
   (settings.mode === "path-traced" ? FLAG_PATH_TRACED : 0) |
   (settings.glare ? FLAG_GLARE : 0) |
   (settings.lensFlare ? FLAG_LENS_FLARE : 0) |
+  (settings.lensFlareImperfections ? FLAG_LENS_FLARE_IMPERFECTIONS : 0) |
   (activeLightingDivisor(settings) * 2 ** LIGHTING_DIVISOR_SHIFT +
     activeLensFlareBlades(settings.lensFlareBlades) *
       2 ** LENS_FLARE_BLADES_SHIFT);
@@ -627,6 +631,7 @@ const DISPLAY_KEYS: readonly string[] = [
   "glare",
   "lensFlare",
   "lensFlareBlades",
+  "lensFlareImperfections",
   "antiAliasing",
 ];
 

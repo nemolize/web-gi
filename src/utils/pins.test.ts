@@ -6,7 +6,14 @@ describe("the pinned tray's regrouped sections", () => {
   it.each([
     [
       "Camera",
-      ["autoExposure", "exposure", "glare", "lensFlare", "lensFlareBlades"],
+      [
+        "autoExposure",
+        "exposure",
+        "glare",
+        "lensFlare",
+        "lensFlareBlades",
+        "lensFlareImperfections",
+      ],
     ],
     [
       "Quality & performance",

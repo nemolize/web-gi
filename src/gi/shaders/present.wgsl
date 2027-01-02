@@ -11,7 +11,7 @@
 @group(1) @binding(3) var texSnapshot: texture_2d<f32>;
 // The glare halo and the flare state; see `glare.ts`.
 @group(2) @binding(0) var glareHalo: texture_2d<f32>;
-@group(2) @binding(1) var<storage, read> flareState: array<vec4f, 2>;
+@group(2) @binding(1) var<storage, read> flareState: array<vec4f, 3>;
 
 @vertex
 fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -73,15 +73,18 @@ fn flareLight(pixel: vec2f) -> vec3f {
   let theta = offset * 2.0 * tanHalfFov;
   let pixelAngle = 2.0 * tanHalfFov / resolution.y;
   let irradiance = flareState[1].xyz;
-  var diffraction = vec3f(0.0);
+  var psf = vec3f(0.0);
   if (maxComponent(irradiance) * aperturePsfBound(blades, theta, pupil) >= FLARE_CUTOFF) {
-    diffraction = irradiance * vec3f(
+    psf = vec3f(
       aperturePsf(blades, theta, WAVELENGTH_RED, pupil, pixelAngle, sourceRadius),
       aperturePsf(blades, theta, WAVELENGTH_GREEN, pupil, pixelAngle, sourceRadius),
       aperturePsf(blades, theta, WAVELENGTH_BLUE, pupil, pixelAngle, sourceRadius),
     );
   }
-  return state.z * (irradiance * ghosts + diffraction);
+  if ((uni.flags & FLAG_LENS_FLARE_IMPERFECTIONS) != 0u) {
+    psf = scratchedPsf(psf, flareState[2].xyz, blades, pixel - state.xy * resolution, irradiance, pupil, pixelAngle, sourceRadius);
+  }
+  return state.z * (irradiance * ghosts + irradiance * psf);
 }
 
 fn displayExposed(exposedIn: vec3f, pixel: vec2f) -> vec4f {

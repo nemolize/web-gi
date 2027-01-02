@@ -270,6 +270,24 @@ describe("lens flare aperture selector", () => {
   });
 });
 
+describe("lens flare imperfections toggle", () => {
+  const toggle = () => screen.getByLabelText("Lens flare imperfections");
+
+  it("is off by default and turns the imperfections on", () => {
+    const updateSettings = renderPanel();
+    expect(toggle()).not.toBeChecked();
+    fireEvent.click(toggle());
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      lensFlareImperfections: true,
+    });
+  });
+
+  it("is disabled while the lens flare is off", () => {
+    renderPanel({ ...DEFAULT_SETTINGS, lensFlare: false });
+    expect(toggle()).toBeDisabled();
+  });
+});
+
 describe("the Bistro scene", () => {
   it("shows its CC BY credit while Bistro is presented", () => {
     renderPanel();
@@ -595,6 +613,7 @@ describe("panel sections", () => {
         "Glare",
         "Lens flare",
         "Lens flare aperture",
+        "Lens flare imperfections",
       ],
     ],
     [
@@ -612,7 +631,9 @@ describe("panel sections", () => {
   ])("hold their controls in order: %s", (name, labels) => {
     renderPanel();
     const controls = labels.map((label) =>
-      region(name).getByLabelText(new RegExp(`^${label}(?! aperture)`)),
+      region(name).getByLabelText(
+        new RegExp(`^${label}(?! aperture| imperfections)`),
+      ),
     );
     controls.slice(1).forEach((control, index) => {
       expect(controls[index]?.compareDocumentPosition(control)).toBe(

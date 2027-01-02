@@ -10,9 +10,10 @@ import {
 import blurWgsl from "@/gi/shaders/glare-blur.wgsl?raw";
 import extractWgsl from "@/gi/shaders/glare-extract.wgsl?raw";
 import flareWgsl from "@/gi/shaders/glare-flare.wgsl?raw";
+import lensFlareWgsl from "@/gi/shaders/lens-flare.wgsl?raw";
 
 const HALO_FORMAT: GPUTextureFormat = "rgba16float";
-export const FLARE_STATE_BYTES = 32;
+export const FLARE_STATE_BYTES = 48;
 const WORKGROUP = 8;
 const UNIFORM_BYTES = 16;
 
@@ -130,7 +131,11 @@ export const createGlarePipelines = (
       `${scattered}${extractWgsl}`,
       layouts.extract,
     ),
-    flare: pipeline("glare-flare", flareWgsl, layouts.flare),
+    flare: pipeline(
+      "glare-flare",
+      `${lensFlareWgsl}\n${flareWgsl}`,
+      layouts.flare,
+    ),
     downsample: blur("glare-down", 0),
     horizontal: blur("glare-blur-h", 1),
     vertical: blur("glare-blur-v", 2),

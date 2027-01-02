@@ -126,6 +126,7 @@ const SETTING_CHECKS: {
   glare: boolean,
   lensFlare: boolean,
   lensFlareBlades: oneOf(LENS_FLARE_BLADES),
+  lensFlareImperfections: boolean,
   antiAliasing: oneOf(ANTI_ALIASING_MODES),
   sunAzimuthDeg: within(SUN_AZIMUTH_RANGE),
   sunElevationDeg: within(SUN_ELEVATION_RANGE),

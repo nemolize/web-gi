@@ -1,7 +1,8 @@
 // Visibility is traced, not read from the image: a blocker's brightness says nothing about whether it hides the sun.
 
 // [0]: xy = the source's screen UV, z = flare strength in 0..1. [1]: xyz = its exposed irradiance, w = its disc's tangent radius.
-@group(1) @binding(0) var<storage, read_write> flareState: array<vec4f, 2>;
+// [2]: xyz = the energy of the clean pattern's central pixels, written only with imperfections on.
+@group(1) @binding(0) var<storage, read_write> flareState: array<vec4f, 3>;
 
 /** The flare is full strength while the source is this far inside the frame (NDC), and gone at the edge. */
 const FLARE_FADE_START: f32 = 0.7;
@@ -9,6 +10,8 @@ const FLARE_FADE_START: f32 = 0.7;
 const DISC_SAMPLES: u32 = 64u;
 
 var<workgroup> seen: array<f32, DISC_SAMPLES>;
+/** One central pixel per invocation: `(2 * CORE_HALF_WIDTH)^2` is `DISC_SAMPLES`. */
+var<workgroup> coreTerms: array<vec3f, DISC_SAMPLES>;
 
 struct FlareSource {
   direction: vec3f,
@@ -62,15 +65,27 @@ fn main(@builtin(local_invocation_index) sample: u32) {
     visible = select(0.0, 1.0, unblocked(source, discDirection(source.direction, source.cosRadius, sample)));
   }
   seen[sample] = visible;
+  let discTanRadius = sqrt(1.0 - source.cosRadius * source.cosRadius) / source.cosRadius;
+  let imperfect = (uni.flags & FLAG_LENS_FLARE_IMPERFECTIONS) != 0u;
+  if (imperfect) {
+    let resolution = vec2f(uni.resolution);
+    let tanHalfFov = camTanHalfFov(uni.cam);
+    let pupil = SENSOR_HEIGHT / (4.0 * APERTURE_F_NUMBER * tanHalfFov);
+    coreTerms[sample] = coreTerm(sample, lensFlareBlades(), source.projected.xy * resolution, pupil, 2.0 * tanHalfFov / resolution.y, discTanRadius);
+  }
   workgroupBarrier();
   if (sample != 0u) {
     return;
   }
   var visibleCount = 0.0;
+  var core = vec3f(0.0);
   for (var i = 0u; i < DISC_SAMPLES; i++) {
     visibleCount += seen[i];
+    if (imperfect) {
+      core += coreTerms[i];
+    }
   }
-  let discTanRadius = sqrt(1.0 - source.cosRadius * source.cosRadius) / source.cosRadius;
   flareState[0] = vec4f(source.projected.xy, visibleCount / f32(DISC_SAMPLES) * source.fade, 0.0);
   flareState[1] = vec4f(source.irradiance * uni.exposure, discTanRadius);
+  flareState[2] = vec4f(core, 0.0);
 }

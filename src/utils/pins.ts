@@ -6,7 +6,14 @@ export const PIN_SECTIONS = [
   },
   {
     title: "Camera",
-    ids: ["autoExposure", "exposure", "glare", "lensFlare", "lensFlareBlades"],
+    ids: [
+      "autoExposure",
+      "exposure",
+      "glare",
+      "lensFlare",
+      "lensFlareBlades",
+      "lensFlareImperfections",
+    ],
   },
   {
     title: "Direct light",

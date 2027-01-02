@@ -68,6 +68,8 @@ accumulated; the panel holds the per-stage toggles and sliders.</sub>
   when it is off.
 - **Lens flare aperture** (`Circular` by default; `3` to `12 blades` too) sets the shape of the flare's spikes and ghosts: even blade counts give that many spikes, odd counts twice as many, and a circle gives none; see
   [ADR 0023](docs/adr/0023-lens-flare-aperture-diffraction.md).
+- **Lens flare imperfections** (off by default) adds the irregular streaks of a few fine scratches on the glass; see
+  [ADR 0029](docs/adr/0029-lens-flare-scratches.md).
 - **Anti-aliasing** (`FXAA` by default; `Off` and `SMAA` too) filters the
   tone-mapped image on the way to the screen, so it costs no rays and leaves
   the accumulated lighting and the linear capture untouched. Reference PT and

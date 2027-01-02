@@ -95,5 +95,17 @@ export const CameraSection = ({
         }}
       />
     </Pinnable>
+    <Pinnable id="lensFlareImperfections" label="Lens flare imperfections">
+      <Toggle
+        label="Lens flare imperfections"
+        hint="Adds the streaks of a few fine scratches on the glass."
+        defaultValue={defaults.lensFlareImperfections}
+        checked={settings.lensFlareImperfections}
+        disabled={!settings.lensFlare}
+        onChange={(lensFlareImperfections) => {
+          updateSettings({ lensFlareImperfections });
+        }}
+      />
+    </Pinnable>
   </Section>
 );

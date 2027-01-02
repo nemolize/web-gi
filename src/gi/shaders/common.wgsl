@@ -215,6 +215,7 @@ const LIGHTING_DIVISOR_SHIFT: u32 = 16u;
 const FLAG_HAS_WATER: u32 = 524288u;
 const FLAG_HAS_MIRROR: u32 = 1048576u;
 const LENS_FLARE_BLADES_SHIFT: u32 = 21u;
+const FLAG_LENS_FLARE_IMPERFECTIONS: u32 = 33554432u;
 
 /** A power of two the G-buffer's half-float marker holds exactly; glass shapes stay below it (`MIRROR_MATERIAL` in `scene.ts`). */
 const MIRROR_MATERIAL: u32 = 2048u;

@@ -21,6 +21,7 @@ import {
   FLAG_GI_TEMPORAL,
   FLAG_GLARE,
   FLAG_LENS_FLARE,
+  FLAG_LENS_FLARE_IMPERFECTIONS,
   FLAG_PATH_TRACED,
   FLAG_PT_FALLBACK,
   FLAG_REFERENCE,
@@ -887,7 +888,7 @@ it("defaults the lens flare to a circular aperture, treats a change as display-o
     expect(displayOnlyChange(DEFAULT_SETTINGS, next)).toBe(true);
     expect(taaHistoryInvalidated(DEFAULT_SETTINGS, next)).toBe(false);
     const flags = packFlags(next);
-    expect(flags >>> LENS_FLARE_BLADES_SHIFT).toBe(lensFlareBlades);
+    expect((flags >>> LENS_FLARE_BLADES_SHIFT) & 15).toBe(lensFlareBlades);
     expect((flags >>> LIGHTING_DIVISOR_SHIFT) & 7).toBe(
       activeLightingDivisor(next),
     );
@@ -899,8 +900,19 @@ it("falls back to a circular aperture for a value outside the list", () => {
     const settings = Object.assign({}, DEFAULT_SETTINGS, {
       lensFlareBlades: bad,
     });
-    expect(packFlags(settings) >>> LENS_FLARE_BLADES_SHIFT).toBe(0);
+    expect((packFlags(settings) >>> LENS_FLARE_BLADES_SHIFT) & 15).toBe(0);
   }
+});
+
+it("keeps the lens flare imperfections off by default, treats a change as display-only, and sends it as one flag bit", () => {
+  expect(DEFAULT_SETTINGS.lensFlareImperfections).toBe(false);
+  const next = { ...DEFAULT_SETTINGS, lensFlareImperfections: true };
+  expect(requiresAccumulationReset(DEFAULT_SETTINGS, next)).toBe(false);
+  expect(displayOnlyChange(DEFAULT_SETTINGS, next)).toBe(true);
+  expect(taaHistoryInvalidated(DEFAULT_SETTINGS, next)).toBe(false);
+  expect(packFlags(next) ^ packFlags(DEFAULT_SETTINGS)).toBe(
+    FLAG_LENS_FLARE_IMPERFECTIONS,
+  );
 });
 
 it("defaults anti-aliasing to FXAA and treats its change as display-only", () => {
